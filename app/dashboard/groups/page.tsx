@@ -86,6 +86,11 @@ interface GroupSummary {
   displayStatus: 'ACTIVE' | 'COMPLETED' | 'UPCOMING'
 }
 
+/** S2507: finishing a group does not move its children, so the question says how many are still in it. */
+const finishQuestion = (left: number) => (left
+  ? L(`${left} student(s) are still active in this group. They will have no sessions and no new invoice until you move them. Mark it completed anyway?`, `لسه ${arCount(left, AR_NOUN.student)} في الجروب ده. مش هيبقى ليهم حصص ولا فاتورة جديدة لحد ما تنقلهم لجروب تاني. تعتبره خلص برضه؟`)
+  : L('Mark this group completed?', 'تعتبر الجروب ده خلص؟'))
+
 interface GroupDetail extends Omit<GroupSummary, 'campus' | 'level'> {
   className: string
   sectionName: string
@@ -869,7 +874,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                         <DropdownMenuItem onClick={openAdvanceDialog}>{L('Advance cycle', 'رحّل للشهر الجاي')}</DropdownMenuItem>
                       )}
                       {canEditGroups && (detail.status === 'ACTIVE'
-                        ? <DropdownMenuItem disabled={toggleStatusMutation.isPending} onClick={async () => { if ((await ask(L('Mark this group completed?', 'تعتبر الجروب ده خلص؟')))) toggleStatusMutation.mutate('COMPLETED') }}><CheckCircle2 className="w-3.5 h-3.5 me-2" />{L('Mark completed', 'اعتبره خلص')}</DropdownMenuItem>
+                        ? <DropdownMenuItem disabled={toggleStatusMutation.isPending} onClick={async () => { if ((await ask(finishQuestion(detail.enrollments.filter((e) => e.status === 'ACTIVE').length)))) toggleStatusMutation.mutate('COMPLETED') }}><CheckCircle2 className="w-3.5 h-3.5 me-2" />{L('Mark completed', 'اعتبره خلص')}</DropdownMenuItem>
                         : <DropdownMenuItem disabled={toggleStatusMutation.isPending} onClick={() => toggleStatusMutation.mutate('ACTIVE')}>{L('Reopen', 'افتحه تاني')}</DropdownMenuItem>)}
                       {canDeleteGroups && (
                         <DropdownMenuItem className="text-red-600" onClick={() => setConfirmDelete(true)}><Trash2 className="w-3.5 h-3.5 me-2" />{L('Delete', 'امسح')}</DropdownMenuItem>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkPermission } from '@/lib/rbac'
-import { actSchema, closeProblem, nameInside, needsFollow, reportSchema, timeProblem } from '@/lib/incidents/rules'
+import { actSchema, closeProblem, nameInside, needsFollow, reportSchema, sameReport, timeProblem, type Saved } from '@/lib/incidents/rules'
 
 const base = { kind: 'INJURY', classSectionId: 'g1', date: '2027-01-10', time: '17:30', text: 'وقع من على الكرسي' }
 const now = new Date('2027-01-10T16:00:00Z')
@@ -68,5 +68,19 @@ describe('who may do what', () => {
     for (const r of ['TEACHER', 'SECRETARY'] as const) { expect(checkPermission(r, 'incidents', 'create')).toBe(true); expect(checkPermission(r, 'incidents', 'read')).toBe(false); expect(checkPermission(r, 'incidents', 'update')).toBe(false) }
     expect(checkPermission('BRANCH_MANAGER', 'incidents', 'update')).toBe(true)
     for (const r of ['PARENT', 'STUDENT', 'ACCOUNTANT', 'PARTNER'] as const) expect(checkPermission(r as never, 'incidents', 'create')).toBe(false)
+  })
+})
+
+describe('the same tap again (night 25/12: a corrected report was lost)', () => {
+  const at = new Date('2027-01-10T15:30:00Z'), t0 = new Date('2027-01-10T15:40:00Z')
+  const v = reportSchema.parse({ ...base, studentIds: ['a', 'b'], whereText: '', toldInPerson: true })
+  const saved: Saved = { kind: 'INJURY', severity: 'LIGHT', classSectionId: 'g1', campusId: 'c1', happenedAt: at, whereText: null, text: base.text, witnesses: null, action: null, thing: null, createdAt: t0, students: [{ studentId: 'b' }, { studentId: 'a' }], notes: [{ kind: 'REPORTED', text: null, createdAt: t0 }, { kind: 'FAMILY_TOLD', text: 'IN_PERSON', createdAt: t0 }] }
+  it('the same words are the same report, also after a manager changed the degree', () => {
+    expect(sameReport(v, at, saved)).toBe(true)
+    expect(sameReport(v, at, { ...saved, severity: 'SERIOUS', notes: [...saved.notes, { kind: 'NOTE', text: 'SEVERITY:LIGHT>SERIOUS', createdAt: new Date('2027-01-10T16:00:00Z') }] })).toBe(true)
+  })
+  it('any change is another report', () => {
+    for (const x of [{ severity: 'SERIOUS' }, { text: 'وقع وكسر دراعه' }, { studentIds: ['a'] }, { action: 'تلج' }, { toldInPerson: false }, { kind: 'OTHER' }, { classSectionId: 'g2' }, { classSectionId: null, campusId: 'c1' }]) expect(sameReport({ ...v, ...x } as typeof v, at, saved)).toBe(false)
+    expect(sameReport(v, new Date(at.getTime() + 60_000), saved)).toBe(false)
   })
 })

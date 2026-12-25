@@ -43,7 +43,7 @@ export async function visibleAccountWhere(user: Who) {
   return places.all ? {} : { campusId: { in: places.campusIds.length ? places.campusIds : ['__none__'] } }
 }
 
-async function assertAccount(user: Who, id: string) {
+export async function assertAccount(user: Who, id: string) {
   const acc = await prisma.moneyAccount.findFirst({ where: { id, ...(await visibleAccountWhere(user)) } })
   if (!acc) throw new TreasuryError('Account not found in your places')
   return acc

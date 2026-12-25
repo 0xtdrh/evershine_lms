@@ -36,6 +36,19 @@ export const reportSchema = z.object({
 })
 export type Report = z.infer<typeof reportSchema>
 
+/** What was saved, as it was first written (a manager may have changed the degree or told the family since). */
+export interface Saved { kind: string; severity: string; classSectionId: string | null; campusId: string; happenedAt: Date; whereText: string | null; text: string; witnesses: string | null; action: string | null; thing: string | null; createdAt: Date; students: { studentId: string }[]; notes: { kind: string; text: string | null; createdAt: Date }[] }
+/** Night 25/12: the same tap again brings the same words; other words with the same key are NOT the same report (a corrected degree was lost). */
+export function sameReport(v: Report, at: Date, s: Saved): boolean {
+  const first = s.notes.map((n) => /^SEVERITY:(\w+)>\w+$/.exec(n.text ?? '')?.[1]).find(Boolean) ?? s.severity
+  const told = s.notes.some((n) => n.kind === 'FAMILY_TOLD' && n.text === 'IN_PERSON' && Math.abs(n.createdAt.getTime() - s.createdAt.getTime()) < 1000)
+  const kids = (ids: string[]) => [...new Set(ids)].sort().join()
+  return v.kind === s.kind && v.severity === first && at.getTime() === s.happenedAt.getTime() && v.toldInPerson === told
+    && (v.classSectionId ? v.classSectionId === s.classSectionId : !s.classSectionId && v.campusId === s.campusId)
+    && (['whereText', 'text', 'witnesses', 'action', 'thing'] as const).every((k) => (v[k] || null) === (s[k] || null))
+    && kids(v.studentIds) === kids(s.students.map((x) => x.studentId))
+}
+
 export const MAX_DAYS_BACK = 30
 /** not in the future (5 minutes for a slow phone clock), not older than a month */
 export function timeProblem(at: Date, now: Date): 'FUTURE' | 'OLD' | null {

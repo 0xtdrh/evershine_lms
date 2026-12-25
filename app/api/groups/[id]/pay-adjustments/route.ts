@@ -15,6 +15,8 @@ import { canSeeGroup, canSeeTeacher } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
+import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 import { errors, createdResponse, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission, campusScope } from '@/lib/academic/api-helpers'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
@@ -28,7 +30,7 @@ const bodySchema = z.object({
   substituteAssignmentId: z.string().min(1).optional(),
 })
 
-export async function POST(
+async function POST_(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -94,6 +96,7 @@ export async function POST(
 
   return createdResponse(adjustment, 'Adjustment recorded')
 }
+export const POST = withOnce(withMonthLock(POST_), ({ user, params }) => !requirePermission(user.role, 'fees', 'create') && !requirePermission(user.role, 'salaries', 'create') && canSeeGroup(user, params.id))
 
 export async function DELETE(
   request: NextRequest,

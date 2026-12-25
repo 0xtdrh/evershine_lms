@@ -88,7 +88,7 @@ function Body({ f, id }: { f: SchoolFile; id: string }) {
         {r.target != null && <Fact t={L('Target', 'المستهدف')} v={`${r.booked} / ${r.target}`} />}
         {r.ours > 0 && <Fact t={L('Our students from it', 'طلابنا منها')} v={String(r.ours)} />}
         {r.waiting > 0 && <Fact t={L('Waiting for a group', 'مستنيين جروب')} v={String(r.waiting)} />}
-        {r.partner && <Fact t={L('Learning at the school', 'بيتعلموا في المدرسة')} v={L(`${r.partner.children} in ${r.partner.groups} group(s)`, `${r.partner.children} في ${arCount(r.partner.groups, AR_NOUN.group)}`)} />}
+        {r.partner && <Fact t={L('Learning at the school', 'بيتعلموا في المدرسة')} v={L(`${r.partner.children} in ${r.partner.groups} group(s)`, `${arCount(r.partner.children, AR_NOUN.child)} في ${arCount(r.partner.groups, AR_NOUN.group)}`)} />}
         {r.partner?.happyPct != null && <Fact t={L('Happy children (30 days)', 'أطفال مبسوطين (30 يوم)')} v={`😀 ${r.partner.happyPct}%`} />}
         {r.money && <>
           <Fact t={L('Money in', 'الفلوس اللي جت')} v={egp(r.money.income)} /><Fact t={L('Workshops cost', 'تكلفة الورش')} v={egp(r.money.cost)} />

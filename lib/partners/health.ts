@@ -210,11 +210,27 @@ export async function saveAreas(userId: string, raw: unknown): Promise<string[]>
 }
 
 // ── the orderly ending ───────────────────────────────────────────────────────
+/** S2511: sessions held at the partner's places after the latest statement that covers the place (a cancelled one billed nothing). A partner with no deal is never billed. */
+async function unbilledSessions(partnerId: string, places: string[]): Promise<number> {
+  if (!places.length) return 0
+  const [deals, statements, groups] = await Promise.all([
+    prisma.partnerDeal.findMany({ where: { partnerId, isActive: true }, select: { validFrom: true } }),
+    prisma.partnerStatement.findMany({ where: { partnerId, status: { not: 'CANCELLED' } }, select: { campusId: true, periodTo: true } }),
+    prisma.classSection.findMany({ where: { campusId: { in: places } }, select: { id: true, campusId: true } }),
+  ])
+  if (!deals.length || !groups.length) return 0
+  const start = new Date(Math.min(...deals.map((d) => d.validFrom.getTime())))
+  const billedTo = new Map(places.map((id) => [id, Math.max(start.getTime() - 86_400_000, ...statements.filter((s) => !s.campusId || s.campusId === id).map((s) => s.periodTo.getTime()))]))
+  const placeOf = new Map(groups.map((g) => [g.id, g.campusId]))
+  const held = await prisma.groupSessionLog.findMany({ where: { classSectionId: { in: groups.map((g) => g.id) }, status: 'HELD', sessionDate: { gte: start } }, select: { classSectionId: true, sessionDate: true } })
+  return held.filter((h) => h.sessionDate.getTime() > billedTo.get(placeOf.get(h.classSectionId)!)!).length
+}
+
 export async function endingState(partnerId: string) {
   const p = await prisma.partner.findUnique({ where: { id: partnerId }, select: { id: true, isActive: true, places: { select: { id: true } } } })
   if (!p) return null
   const places = p.places.map((x) => x.id)
-  const [groups, students, statements, requests, collections, accounts, leads] = await Promise.all([
+  const [groups, students, statements, requests, collections, accounts, leads, unbilled] = await Promise.all([
     places.length ? prisma.classSection.findMany({ where: { campusId: { in: places }, status: 'ACTIVE', isActive: true }, select: { id: true, className: true, sectionName: true } }) : [],
     places.length ? prisma.studentEnrollment.count({ where: { status: 'ACTIVE', classSection: { campusId: { in: places }, status: 'ACTIVE', isActive: true } } }) : 0,
     prisma.partnerStatement.count({ where: { partnerId, status: { in: ['DRAFT', ...OPEN_STATEMENT] } } }),
@@ -222,8 +238,9 @@ export async function endingState(partnerId: string) {
     prisma.partnerCollection.count({ where: { partnerId, status: 'PENDING' } }),
     prisma.user.count({ where: { partnerId, role: 'PARTNER', isActive: true } }),
     prisma.partnerLead.count({ where: { partnerId, status: { in: ['NEW', 'CONTACTED'] } } }),
+    unbilledSessions(partnerId, places),
   ])
-  const steps = endingSteps({ activeGroups: groups.length, activeStudents: students, openStatements: statements, openRequests: requests, pendingCollections: collections, accounts, waitingLeads: leads })
+  const steps = endingSteps({ activeGroups: groups.length, activeStudents: students, openStatements: statements, openRequests: requests, pendingCollections: collections, accounts, waitingLeads: leads, unbilledSessions: unbilled })
   return { active: p.isActive, steps, canClose: p.isActive && canClose(steps), accounts, groups: groups.map((g) => ({ id: g.id, name: `${g.className} ${g.sectionName ?? ''}`.trim() })) }
 }
 /** Close the partner: only when nothing blocking is open. Accounts are switched off and signed out, the join link stops, the partner is closed. Nothing is deleted. */

@@ -9957,3 +9957,22 @@ model StudentPhotoConsent {
 
   @@unique([studentId, who])
 }
+
+/// Night 25/12: one press = one save. A POST that creates money or a seat carries a random key; the same key again gets the
+/// saved answer instead of a second save (lib/http/once.ts). Rows older than two days are deleted by the daily job.
+model RequestOnce {
+  /// sha256 of the browser's key (compared exactly: MySQL text ignores capital letters)
+  key        String   @id @db.VarChar(64)
+  userId     String   @db.VarChar(40)
+  route      String   @db.VarChar(191)
+  /// sha256 of the body: the same key with another body is refused
+  bodyHash   String   @db.VarChar(64)
+  /// RUNNING | DONE | STOPPED (an error in the middle: nobody knows what was saved)
+  status     String   @default("RUNNING") @db.VarChar(8)
+  httpStatus Int?
+  /// the answer without anything secret
+  answer     String?  @db.MediumText
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+}

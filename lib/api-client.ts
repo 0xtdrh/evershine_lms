@@ -16,7 +16,9 @@
 import { hasUnsavedTyping, installTypedGuard, SESSION_HOLD_EVENT } from './ui/typed-guard'
 import { browserLang, localizeFieldMessage, localizeMessage, networkMessage, validationSummary } from './i18n/api-messages'
 import { DB_DOWN_EVENT, checkDatabaseAfterError, noteRequestWorked } from './db/health-client'
-import { REPEAT_HEADER, REPEAT_MAX_MS } from './http/repeat'
+import { ENDED_HEADER, KEY_LIFE_MS, newRequestKey, ONCE_HEADER, pressEnded, REPEATED_HEADER } from './http/once-rules'
+import { notify } from './notify'
+import { noteServerTime } from './ui/phone-clock'
 import { announceFieldErrors } from './ui/field-errors'
 import { perfRequestEnd, perfRequestStart } from './perf/client'
 
@@ -119,8 +121,8 @@ export function signOutToLogin() {
  * a new change as usual.
  */
 const inFlight = new Map<string, Promise<any>>()
-/** Night 25/12: a change whose answer never came (the internet was cut) and when it was first sent: sending it again says so (lib/http/repeat.ts). */
-const cutOff = new Map<string, number>()
+/** Night 25/12: a POST whose answer never came keeps its key, so sending it again never saves twice (lib/http/once-rules.ts). */
+const unanswered = new Map<string, { key: string; at: number }>()
 
 /** S861: fired after any saved change (POST / PUT / PATCH / DELETE that worked). */
 export const DATA_WROTE_EVENT = 'tn-data-wrote'
@@ -132,15 +134,29 @@ function baseRequest(endpoint: string, options: RequestInit = {}): Promise<any> 
   const key = `${method} ${endpoint} ${options.body ?? ''}`
   const running = inFlight.get(key)
   if (running) return running
-  const now = Date.now(), before = cutOff.get(key), first = before !== undefined && now - before <= REPEAT_MAX_MS ? before : now
-  const p = sendRequest(endpoint, first === now ? options : { ...options, headers: { ...(options.headers as Record<string, string>), [REPEAT_HEADER]: String(now - first) } })
-    .then((r) => { cutOff.delete(key); return r }, (e) => { if (e instanceof ApiError && e.code === 'NETWORK') cutOff.set(key, first); else cutOff.delete(key); throw e })
-    .finally(() => inFlight.delete(key))
+  if (method !== 'POST') return track(key, sendRequest(endpoint, options))
+  const old = unanswered.get(key), kept = old && Date.now() - old.at <= KEY_LIFE_MS ? old : undefined
+  const press = kept ?? { key: newRequestKey(), at: Date.now() }, said: Said = {}
+  return track(key, sendRequest(endpoint, { ...options, headers: { ...(options.headers as Record<string, string>), [ONCE_HEADER]: press.key } }, said)
+    .then((r) => { unanswered.delete(key); if (kept && said.repeated) sayRepeated(kept.at); return r }, (e) => {
+      if (e instanceof ApiError && pressEnded({ status: e.status, code: e.code, ended: !!said.ended }, !!kept)) unanswered.delete(key); else unanswered.set(key, press)
+      throw e
+    }))
+}
+/** What the server said about the press beside its answer. */
+interface Said { ended?: boolean; repeated?: boolean }
+/** The person may have meant a second, equal one (the first is in the list already): say that nothing new was recorded. */
+function sayRepeated(at: number) {
+  const ar = browserLang() === 'ar', when = new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
+  notify.warning(ar ? 'دي كانت متسجّلة من المرة الأولى' : 'This was already saved the first time', { id: 'request-repeated', duration: 20_000, description: ar ? `اتسجّلت ${when}، وماتسجّلش حاجة جديدة دلوقتي. لو عايز تسجّل واحدة كمان زيها، دوس تاني.` : `Saved ${when}. Nothing new was recorded now. To record another one like it, press again.` })
+}
+function track(key: string, sent: Promise<any>): Promise<any> {
+  const p = sent.finally(() => inFlight.delete(key))
   inFlight.set(key, p)
   return p
 }
 
-async function sendRequest(endpoint: string, options: RequestInit = {}): Promise<any> {
+async function sendRequest(endpoint: string, options: RequestInit = {}, said: Said = {}): Promise<any> {
   const headers = {
     'Accept': 'application/json',
     ...options.headers,
@@ -168,6 +184,10 @@ async function sendRequest(endpoint: string, options: RequestInit = {}): Promise
   } finally {
     perfRequestEnd(endpoint, t0)
   }
+
+  said.ended = response.headers?.get?.(ENDED_HEADER) === '1'
+  said.repeated = response.headers?.get?.(REPEATED_HEADER) === '1'
+  if (endpoint === '/api/security/policy') noteServerTime(response.headers?.get?.('date'))
 
   if (!response.ok) {
     if (response.status === 401) leaveExpiredSession(endpoint)
@@ -231,7 +251,9 @@ async function sendRequest(endpoint: string, options: RequestInit = {}): Promise
   // S861 (12/12): a change was saved → the key numbers above the screen reload fresh (components/ui/key-numbers.tsx)
   const m = (options.method ?? 'GET').toUpperCase()
   if (m !== 'GET' && m !== 'HEAD' && typeof window !== 'undefined' && !endpoint.startsWith('/api/perf') && !endpoint.startsWith('/api/activity')) window.dispatchEvent(new Event(DATA_WROTE_EVENT))
-  return response.json()
+  if (m !== 'POST') return response.json()
+  // the line was cut in the middle of the answer: the change is not known to the person, so it counts as unanswered
+  return response.json().catch((e) => { throw e instanceof DOMException && e.name === 'AbortError' ? e : new ApiError(networkMessage(browserLang()), 0, 'NETWORK') })
 }
 
 /**

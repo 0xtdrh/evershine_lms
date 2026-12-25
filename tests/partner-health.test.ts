@@ -91,8 +91,8 @@ describe('the orderly ending', () => {
     expect(canClose(endingSteps({ ...none, pendingCollections: 1 }))).toBe(false)
   })
   it('open requests and families to call are shown but do not block', () => {
-    const s = endingSteps({ ...none, openRequests: 2, waitingLeads: 3 })
-    expect(s.filter((x) => !x.done).map((x) => x.key)).toEqual(['REQUESTS', 'LEADS'])
+    const s = endingSteps({ ...none, openRequests: 2, waitingLeads: 3, unbilledSessions: 4 }) // S2511: the last sessions with no statement
+    expect(s.filter((x) => !x.done).map((x) => x.key)).toEqual(['UNBILLED', 'REQUESTS', 'LEADS'])
     expect(canClose(s)).toBe(true)
   })
 })

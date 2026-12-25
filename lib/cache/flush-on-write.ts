@@ -11,7 +11,7 @@ import { forgetSessionState } from '../session-cache'
 
 const WRITES = new Set(['create', 'createMany', 'createManyAndReturn', 'update', 'updateMany', 'upsert', 'delete', 'deleteMany'])
 /** written on almost every request (sign-in checks, activity pings, logs, views) — they never change a task count */
-const NOISY = new Set(['RateLimitHit', 'UserActivityDay', 'AuditLog', 'LessonView', 'VideoViewing', 'VideoWatch', 'OnlineJoin', 'CspReport', 'WebsiteVisit', 'DocumentCounter', 'Notification'])
+const NOISY = new Set(['RateLimitHit', 'UserActivityDay', 'AuditLog', 'LessonView', 'VideoViewing', 'VideoWatch', 'OnlineJoin', 'CspReport', 'WebsiteVisit', 'DocumentCounter', 'Notification', 'RequestOnce'])
 
 export const CACHE_PREFIXES = ['today:', 'insights:']
 

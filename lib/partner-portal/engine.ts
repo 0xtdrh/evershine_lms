@@ -42,7 +42,7 @@ async function loadGroups(ctx: PortalCtx) {
     select: {
       id: true, className: true, sectionName: true, campusId: true, programmeId: true, scheduleSlots: true, startDate: true, unnamedHeadcount: true, maxStudents: true,
       level: { select: { name: true, subject: { select: { name: true } } } },
-      subjectOfferings: { where: { teacherId: { not: null } }, orderBy: { createdAt: 'desc' }, take: 1, select: { teacher: { select: { firstName: true } } } },
+      subjectOfferings: { where: { teacherId: { not: null } }, orderBy: { createdAt: 'desc' }, take: 1, select: { teacher: { select: { firstName: true, partnerId: true } } } },
       _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } },
     },
   })
@@ -103,6 +103,10 @@ export async function portalHome(ctx: PortalCtx) {
   return { ...base, ...out, week: { done: week.steps.filter((s) => s.done).length, total: week.steps.length } }
 }
 
+/** S2572: the body's own instructor was shown to it as «TechNova instructor»: it knows its own person, so the name is shown. */
+const trainerOf = (ctx: PortalCtx, t: { firstName: string; partnerId: string | null } | null | undefined) =>
+  t?.partnerId && t.partnerId === ctx.partnerId ? ownTrainerLabel(t.firstName) : trainerLabel(t?.firstName, !!ctx.switches.showTrainerName)
+
 // ── programmes & groups ──────────────────────────────────────────────────────
 export async function portalGroups(ctx: PortalCtx) {
   if (ctx.demo) return demoGroups(ctx.demo)
@@ -121,7 +125,7 @@ export async function portalGroups(ctx: PortalCtx) {
     unnamed: !g._count.enrollments && !!g.unnamedHeadcount,
     maxStudents: g.maxStudents,
     started: !!g.startDate,
-    trainer: trainerLabel(g.subjectOfferings[0]?.teacher?.firstName, !!ctx.switches.showTrainerName),
+    trainer: trainerOf(ctx, g.subjectOfferings[0]?.teacher),
   }))
   return { programmes, groups, places: places.length > 1 ? places : [], noClassGiven }
 }
@@ -196,7 +200,7 @@ export async function portalToday(ctx: PortalCtx) {
       groupId: g.id, group: `${g.className} ${g.sectionName ?? ''}`.trim(), place: placeName.get(g.campusId) ?? '', time: s.time, state,
       present: mine.length ? mine.filter((m) => PRESENT.includes(m.status)).length : log?.status === 'HELD' ? log.headcount ?? null : null,
       expected: g._count.enrollments || g.unnamedHeadcount || 0,
-      trainer: licence ? { en: 'Your teacher', ar: 'مدرّسكم' } : trainerLabel(g.subjectOfferings[0]?.teacher?.firstName, !!ctx.switches.showTrainerName),
+      trainer: licence ? { en: 'Your teacher', ar: 'مدرّسكم' } : trainerOf(ctx, g.subjectOfferings[0]?.teacher),
       // a licensed programme: their own teacher teaches, so their coordinator records that the session happened
       canRecord: licence && ctx.role !== 'VIEWER' && !ctx.preview && state === 'SCHEDULED',
       arrivedAt: licence ? null : arrived.get(g.id) ?? null,
