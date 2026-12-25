@@ -2,44 +2,19 @@
  * a03 month close — ONE guard for every money table (wired in lib/prisma.ts, like the change log): a create / update /
  * delete of a row dated in a closed month is refused with MonthLockedError, whoever does it (screen, import, job).
  * Rules (which column dates a row, what may still change): lib/month-close/rules.ts → GUARDED.
- * Costs nothing while no month is closed; otherwise only rows old enough to be in a closed month are read first.
+ * A new row of this month costs nothing; a changed / deleted row is read first, and a past month is asked for in the database
+ * at that very moment. Nothing is kept in memory (S2525): another copy of the server may have closed the month a second ago.
  * Uses the plain client for its reads (no loops). RELATIVE imports only (tsx scripts load lib/prisma.ts).
  */
 
 import type { PrismaClient } from '@prisma/client'
-import { canLockYm, GUARDED, isLocked, latestLockedEnd, refusalMessage, rowYm, touchesClosedFields, type LockRow } from './rules'
+import { canLockYm, GUARDED, isLocked, pastMonthsEnd, refusalMessage, rowYm, touchesClosedFields, type LockRow } from './rules'
 import { MonthLockedError, noteRefusal } from './refusal'
 import { inTx } from '../db/tx-scope'
 
-const TTL = 15_000
-let cache: { at: number; locks: LockRow[] } | null = null
-/** goes up with every close / reopen: an answer read before it is not kept */
-let turn = 0
 let base: PrismaClient | null = null
 /** Inside a save: the save's own connection, never a second one (lib/db/tx-scope.ts). */
 const db = () => inTx<PrismaClient>() ?? base
-
-/** Call after closing / reopening a month (this server; others see it within 15 s). */
-export function forgetLocks() { cache = null; turn++ }
-
-async function locks(): Promise<LockRow[]> {
-  if (cache && Date.now() - cache.at < TTL) return cache.locks
-  const save = inTx<PrismaClient>(), reader = save ?? base, asked = turn
-  if (!reader) return []
-  try {
-    const rows = await reader.monthLock.findMany({ where: { status: 'LOCKED' }, select: { ym: true, scopeKey: true } })
-    // a save sees the data as it was when the save began, maybe before a close that has just finished: its answer is for
-    // itself only. The same for an answer asked before the last forgetLocks()
-    if (!save && asked === turn) cache = { at: Date.now(), locks: rows }
-    return rows
-  } catch (e) {
-    // the table is not there yet (schema push pending) — never block writes because of the guard itself.
-    // Any other failure (no free connection…): the last known answer, else the write is refused — never «nothing is closed»
-    if ((e as { code?: string }).code === 'P2021') cache = { at: Date.now(), locks: [] }
-    else if (!cache) throw e
-  }
-  return cache!.locks
-}
 
 type Row = Record<string, unknown>
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
@@ -140,9 +115,7 @@ async function check(model: string, row: Row, ask: Ask) {
  * closed, else null. `row` needs the date column(s) and the ids used to find its branch (e.g. createdAt, classSectionId, studentId).
  */
 export async function closedMonthMessage(model: keyof typeof GUARDED, row: Row): Promise<string | null> {
-  const all = await locks()
-  if (!all.length) return null
-  try { await check(model, row, () => all); return null } catch (e) {
+  try { await check(model, row, lockedNow); return null } catch (e) {
     if (e instanceof MonthLockedError) return e.message
     throw e
   }
@@ -162,6 +135,7 @@ export function flatWhere(where: Row | undefined): Row {
   return out
 }
 
+const PAGE = 500
 /** the fields a row's branch is found by */
 const WHERE = ['invoiceId', 'studentId', 'classSectionId', 'campusId', 'fromAccountId', 'toAccountId', 'accountId', 'studentEnrollmentId', 'statementId', 'hostId']
 
@@ -179,14 +153,22 @@ async function guarded({ model, operation, args, query }: Op): Promise<unknown> 
     }
     return query(args)
   }
-  const all = await locks()
-  if (!all.length) return query(args)
-  const end = latestLockedEnd(all)!
   const delegate = (db() as unknown as Record<string, { findMany: (x: unknown) => Promise<Row[]> }>)[lowerFirst(model)]
-  // rows that are old enough to be in a closed month (a newer row can never be)
+  /** every row, page by page: a big update / delete is checked to its end */
+  const every = async (where: Row) => {
+    const out: Row[] = []
+    for (;;) {
+      const page = await delegate.findMany({ where, orderBy: { id: 'asc' }, skip: out.length, take: PAGE })
+      out.push(...page)
+      if (page.length < PAGE) return out
+    }
+  }
+  // rows of the months that are over (only these can be closed)
   const oldRows = async (where: Row | undefined) => {
-    const or = rule.dates.map((f) => ({ [f]: { lte: end } }))
-    return delegate.findMany({ where: { AND: [flatWhere(where), { OR: or }] }, take: 500 })
+    const flat = flatWhere(where), day = rule.dates.length === 1 ? rowYm(model, flat) : null
+    if (day && !canLockYm(day)) return [] // asked for by its day (attendance): a day of this month needs no read
+    const end = pastMonthsEnd()
+    return every({ AND: [flat, { OR: rule.dates.map((f) => ({ [f]: { lte: end } })) }] })
   }
 
   switch (operation) {
@@ -198,14 +180,20 @@ async function guarded({ model, operation, args, query }: Op): Promise<unknown> 
       // invoices are updated all the time by payments / refunds: no extra read for them
       if (rule.createDeleteOnly && operation !== 'upsert') break
       const before = await oldRows(a.where)
-      if (operation === 'upsert' && !before.length && !(await delegate.findMany({ where: flatWhere(a.where), take: 1 })).length) await check(model, (a.create ?? {}) as Row, ask)
+      const newOne = operation === 'upsert' && !before.length ? rowYm(model, (a.create ?? {}) as Row) : null
+      if (newOne && canLockYm(newOne) && !(await delegate.findMany({ where: flatWhere(a.where), take: 1 })).length) await check(model, (a.create ?? {}) as Row, ask)
       if (rule.createDeleteOnly) break
-      for (const r of before) if (touchesClosedFields(model, data, r)) await check(model, r, ask)
+      const moved = WHERE.filter((f) => idOf(data, f)).map((f) => [f, idOf(data, f)] as const)
+      for (const r of before) if (touchesClosedFields(model, data, r)) {
+        await check(model, r, ask)
+        // the same day in another place: that place may be closed
+        if (moved.length) await check(model, { ...r, ...Object.fromEntries(moved) }, ask)
+      }
       // moving a row INTO a closed month (e.g. changing an expense's date back)
       const newYm = rule.dates.some((f) => data[f] !== undefined) ? rowYm(model, data) : null
       if (newYm && canLockYm(newYm)) {
-        const rows = await delegate.findMany({ where: flatWhere(a.where), take: 500 })
-        for (const r of rows.length ? rows : [{}]) await check(model, { ...r, ...data }, ask)
+        const rows = await every(flatWhere(a.where))
+        for (const r of rows.length ? rows : [{}]) await check(model, { ...r, ...data, ...Object.fromEntries(moved) }, ask)
       }
       break
     }

@@ -18,7 +18,7 @@ export interface TeamPhoto { id: string; groupId: string; group: string; date: s
 export function PhotoCard({ p, manager, showGroup, mayHide }: { p: TeamPhoto; manager: boolean; showGroup?: boolean; mayHide?: boolean }) {
   const ar = useI18n().locale === 'ar', qc = useQueryClient()
   const [why, setWhy] = useState<string | null>(null)
-  const act = useMutation({ mutationFn: (b: object) => fetchApi(`/api/albums/${p.id}`, { method: 'POST', body: JSON.stringify(b) }), onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); setWhy(null); void qc.invalidateQueries({ queryKey: ['album'] }); void qc.invalidateQueries({ queryKey: ['today-tasks'] }) }, onError: (e: Error) => notify.error(e.message) })
+  const act = useMutation({ mutationFn: (b: object) => fetchApi(`/api/albums/${p.id}`, { method: 'POST', body: JSON.stringify(b) }), onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); setWhy(null); void qc.invalidateQueries({ queryKey: ['album'] }); void qc.invalidateQueries({ queryKey: ['today-tasks'] }) }, onError: (e: Error) => { notify.error(e.message); void qc.invalidateQueries({ queryKey: ['album'] }) } })
   const refused = p.children.some((c) => !c.agreed)
   return (
     <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white" data-testid="team-photo">
@@ -34,7 +34,7 @@ export function PhotoCard({ p, manager, showGroup, mayHide }: { p: TeamPhoto; ma
           <div className="space-y-2"><Input className="h-11" autoFocus aria-label={L('Why hide it?', 'هتخفيها ليه؟')} placeholder={L('Why hide it?', 'هتخفيها ليه؟')} value={why} onChange={(e) => setWhy(e.target.value)} /><div className="flex gap-2"><Button className="h-11 flex-1" disabled={why.trim().length < 3 || act.isPending} onClick={() => act.mutate({ action: 'HIDE', why })}>{L('Hide it', 'اخفيها')}</Button><Button variant="outline" className="h-11" onClick={() => setWhy(null)}>{L('Cancel', 'إلغاء')}</Button></div></div>
         ) : (
           <div className="flex flex-wrap gap-2">
-            {manager && p.status !== 'APPROVED' && <Button className="h-11 flex-1" disabled={refused || act.isPending} onClick={() => act.mutate({ action: 'APPROVE' })}>{L('Show it', 'اظهرها')}</Button>}
+            {manager && p.status !== 'APPROVED' && <Button className="h-11 flex-1" disabled={refused || act.isPending} onClick={() => act.mutate({ action: 'APPROVE', seen: p.status })}>{L('Show it', 'اظهرها')}</Button>}
             {(manager || mayHide) && p.status !== 'HIDDEN' && <Button variant="outline" className="h-11 flex-1" onClick={() => setWhy('')}>{L('Hide', 'اخفي')}</Button>}
             {manager && p.status === 'APPROVED' && (p.marketingOk || p.marketing) && <Button variant="outline" className="h-11 flex-1" disabled={act.isPending} onClick={() => act.mutate({ action: 'MARKETING', on: !p.marketing })}>{p.marketing ? L('Not for our page', 'مش لصفحتنا') : L('For our page', 'لصفحتنا')}</Button>}
           </div>

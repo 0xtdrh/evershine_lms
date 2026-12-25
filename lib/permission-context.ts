@@ -7,12 +7,13 @@
  *
  * Order ("the most specific wins"): UserPermissionOverride > LocationPermissionOverride (the person's PRIMARY place,
  * their role first, then ALL roles) > Permissions page (role) > the code matrix. Super Admin is never affected.
- * Loaded at most every 30 s per person; a failure never blocks a request (the role rules apply).
+ * Loaded at most every 30 s per person, and again as soon as a right changes (lib/cache/rights-stamp.ts); a failure never blocks a request (the role rules apply).
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { prisma } from '@/lib/prisma'
 import { setPermissionContextProvider, type PermissionContext } from '@/lib/rbac'
+import { onRightsChanged } from '@/lib/cache/rights-stamp'
 import { setActorProvider } from '@/lib/audit/actor'
 import { setTxStore, type TxScope } from '@/lib/db/tx-scope'
 
@@ -109,3 +110,4 @@ export function forgetPermissionContext(userId: string | null = null) {
   if (userId) cache.delete(userId)
   else cache.clear()
 }
+onRightsChanged(forgetPermissionContext)

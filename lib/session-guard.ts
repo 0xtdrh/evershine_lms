@@ -9,12 +9,13 @@
  *  - account deleted or deactivated      -> no session (signed out)
  *  - signed in before sessionsRevokedAt  -> no session (password changed/reset)
  *  - role changed                        -> the session uses the current role
- * Cached per user for 30 s to avoid a query on every request. A database
+ * Cached per user for 30 s to avoid a query on every request; a change is heard within 3 s (lib/cache/rights-stamp.ts). A database
  * error never signs anyone out (fails open, like the rest of auth).
  */
 
 import { prisma } from '@/lib/prisma'
 import { forgetSessionState, sessionCache } from '@/lib/session-cache'
+import { stampRights } from '@/lib/cache/rights-stamp'
 import type { Role } from '@prisma/client'
 
 const TTL_MS = 30_000
@@ -33,6 +34,7 @@ export async function markSignedOut(userId: string, loginAt: number | undefined)
   try {
     await prisma.rateLimitHit.create({ data: { key: `${SIGNED_OUT}${userId}:${loginAt}`.slice(0, 191) } })
   } catch (err) { console.error('[SESSION_GUARD_SIGNOUT]', err) }
+  await stampRights(prisma, userId)
   forgetSessionState(userId)
 }
 const cache = sessionCache as unknown as Map<string, { at: number; live: Live | null }>

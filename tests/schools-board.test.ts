@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_BOARD as S, badTimeSchema, bestMonth, boardSettingsSchema, firstTouch, needsWorkshop, nextStepOf, readBadTimes, resultOf, stageOf, stateOf, stayed, worthOf, type SchoolFacts,
+  DEFAULT_BOARD as S, badTimeSchema, bestMonth, boardSettingsSchema, deskFor, firstTouch, needsWorkshop, nextStepOf, readBadTimes, resultOf, stageOf, stateOf, stayed, worthOf, type SchoolFacts,
 } from '@/lib/schools/board-rules'
 import { weeklyText } from '@/lib/schools/board-text'
 
@@ -123,5 +123,30 @@ describe('settings, exam days and the weekly text', () => {
     expect(owner.ar).toContain('1,500 ج.م'); expect(owner.ar).toContain('فواتير متأخرة: 5'); expect(owner.ar).not.toContain('شكاوى')
     const manager = weeklyText(rows, null)
     expect(manager.ar).not.toContain('ج.م'); expect(manager.ar).toContain('النيل — مضّوا العقد')
+  })
+})
+
+describe('the settings of a school that is linked and unlinked (S2529)', () => {
+  const d = (id: string, contactId: string | null, partnerId: string | null, x: object = {}) => ({ id, contactId, partnerId, schoolId: null, codeBatch: null, eventIds: null, target: null, badTimes: null, quietUntil: null, ...x })
+  const here = new Set(['p1'])
+  it('a file joins a partner that has its own: the partner\'s come first, the rest from the file, workshops of both', () => {
+    const r = deskFor([d('f', 'c1', null, { target: 5, codeBatch: 'NILE', eventIds: ['e1'] }), d('p', null, 'p1', { target: 40, eventIds: ['e2'] })], 'p1', ['c1'], here)
+    expect(r.desk).toMatchObject({ id: 'p', target: 40, codeBatch: 'NILE', eventIds: ['e2', 'e1'] })
+    expect(r.others).toEqual(['f'])
+    expect(r.otherCodes).toEqual([])
+  })
+  it('both have codes: the partner\'s count, the file\'s are named (S2703)', () => {
+    const r = deskFor([d('f', 'c1', null, { codeBatch: 'OLD' }), d('p', null, 'p1', { codeBatch: 'NILE' })], 'p1', ['c1'], here)
+    expect(r.desk?.codeBatch).toBe('NILE')
+    expect(r.otherCodes).toEqual(['OLD'])
+  })
+  it('a file that left the partner does not take the partner\'s settings with it', () => {
+    const both = [d('x', 'c1', 'p1', { codeBatch: 'NILE' })]
+    expect(deskFor(both, 'p1', [], here).desk?.id).toBe('x')
+    expect(deskFor(both, null, ['c1'], here).desk).toBeNull()
+  })
+  it('one file, one row', () => {
+    const one = [d('f', 'c1', null, { target: 5 })]
+    expect(deskFor(one, null, ['c1'], here)).toEqual({ desk: one[0], others: [], otherCodes: [] })
   })
 })

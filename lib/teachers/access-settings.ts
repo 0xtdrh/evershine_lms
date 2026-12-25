@@ -5,6 +5,8 @@
  */
 
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
+import { stampRights } from '@/lib/cache/rights-stamp'
+import { prisma } from '@/lib/prisma'
 
 export interface TeacherAccessSettings { finishedGroupDays: number }
 const KEY = 'teachers.access'
@@ -15,4 +17,7 @@ export async function getTeacherAccessSettings(): Promise<TeacherAccessSettings>
   const v = await getSetting<TeacherAccessSettings>(KEY, DEFAULT_TEACHER_ACCESS)
   return { finishedGroupDays: clampDays(v.finishedGroupDays) }
 }
-export const saveTeacherAccessSettings = (v: TeacherAccessSettings, userId: string) => setSetting(KEY, { finishedGroupDays: clampDays(v.finishedGroupDays) }, userId)
+export async function saveTeacherAccessSettings(v: TeacherAccessSettings, userId: string) {
+  await setSetting(KEY, { finishedGroupDays: clampDays(v.finishedGroupDays) }, userId)
+  await stampRights(prisma, '*') // fewer days = groups leave the instructors' lists, on every copy of the server (S2648)
+}

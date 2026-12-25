@@ -16,8 +16,9 @@ import { loadPlaces, type Places } from '@/lib/places/server'
 import { contractState, daysLeft } from '@/lib/partners/rules'
 import { CrmError, touchContact } from '@/lib/crm/engine'
 import { schoolKey } from './rules'
+import { withDesks } from './desk'
 import {
-  DEFAULT_BOARD, badTimeSchema, bestMonth, boardSettingsSchema, firstTouch, needsWorkshop, nextStepOf, readBadTimes, resultOf, stageOf, stateOf, stayed, worthOf,
+  DEFAULT_BOARD, EMPTY_DESK, badTimeSchema, deskFor, bestMonth, boardSettingsSchema, firstTouch, needsWorkshop, nextStepOf, readBadTimes, resultOf, stageOf, stateOf, stayed, worthOf,
   type BadTime, type BoardSettings, type Life, type SchoolFacts, type SchoolStage, type SchoolState, type Step, type Touch, type Worth,
 } from './board-rules'
 
@@ -58,7 +59,7 @@ type PartnerRow = Prisma.PartnerGetPayload<{ select: typeof partnerSelect }>
 type Desk = Prisma.SchoolDeskGetPayload<object>
 
 /** One school: `id` is what the address uses (c_<contact> or p_<partner>, stable: the oldest file). */
-interface Base { id: string; name: string; contacts: Contact[]; partner: PartnerRow | null; desk: Desk | null }
+interface Base { id: string; name: string; contacts: Contact[]; partner: PartnerRow | null; desk: Desk | null; /** settings of files that joined it: moved into `desk` at the next save */ otherDesks: string[]; /** codes of those files that are not counted: the school has others */ otherCodes: string[] }
 
 async function allSchools(): Promise<Base[]> {
   const [contacts, partners, desks] = await Promise.all([
@@ -82,11 +83,12 @@ async function allSchools(): Promise<Base[]> {
     const row = byKey.get(k) ?? { contacts: [], partner: null }
     row.contacts.push(c); byKey.set(k, row)
   }
-  return [...byKey.values()].map((r) => ({
+  const here = new Set(partners.map((p) => p.id))
+  return [...byKey.values()].map((r) => { const own = deskFor(desks, r.partner?.id ?? null, r.contacts.map((c) => c.id), here); return {
     id: r.contacts.length ? `c_${r.contacts[0].id}` : `p_${r.partner!.id}`,
     name: r.partner?.name ?? r.contacts[0].orgName ?? r.contacts[0].name, ...r,
-    desk: desks.find((d) => (d.partnerId && d.partnerId === r.partner?.id) || (d.contactId && r.contacts.some((c) => c.id === d.contactId))) ?? null,
-  }))
+    desk: own.desk, otherDesks: own.others, otherCodes: own.otherCodes,
+  } })
 }
 
 /** My schools: every place = all of them; else the ones of my branches or given to me (a school with no branch waits for the management). */
@@ -325,6 +327,7 @@ export async function schoolPage(user: User, id: string) {
     base.desk?.schoolId ? prisma.school.findUnique({ where: { id: base.desk.schoolId }, select: { id: true, name: true } }) : null,
     Promise.resolve(base.desk),
   ])
+  const codesHidden = !!desk?.codeBatch && (await hiddenCodes(user, desk.codeBatch))
   return {
     row, settings, money: seesMoney(user.role),
     people: [...base.contacts.map((c) => ({ id: c.id, name: c.name, role: null as string | null, phone: c.phone, href: `/dashboard/crm/${c.id}` as string | null })), ...people.map((c) => ({ id: c.id, name: c.name, role: c.jobTitle || c.role, phone: c.phone, href: null }))]
@@ -332,12 +335,18 @@ export async function schoolPage(user: User, id: string) {
     workshops: n.workshops, codes: codesFor(user.role, n.codes),
     children: n.children.map((c) => ({ name: c.name, paid: c.paid, active: !!c.life?.active, started: c.life ? ymd(new Date(c.life.start)) : null })),
     log: [...events.map((e) => ({ id: e.id, kind: e.kind, outcome: e.outcome, text: e.note, at: e.at })), ...acts.map((a) => ({ id: a.id, kind: a.kind, outcome: null, text: a.summary, at: a.happenedAt }))].sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 20),
-    desk: { schoolId: school?.id ?? null, school: school?.name ?? null, codeBatch: desk?.codeBatch ?? null, target: desk?.target ?? null, badTimes: bad, quietUntil: desk?.quietUntil ?? null, eventIds: idList(desk?.eventIds) },
+    desk: { schoolId: school?.id ?? null, school: school?.name ?? null, codeBatch: desk?.codeBatch ?? null, target: desk?.target ?? null, badTimes: bad, quietUntil: desk?.quietUntil ?? null, eventIds: idList(desk?.eventIds), otherCodes: base.otherCodes, codesHidden },
   }
 }
 
 // ── what staff set ──────────────────────────────────────────────────────────
 
+/** codes this person may not see (free ones); a group with no codes left is not hidden */
+async function hiddenCodes(user: User, batch: string): Promise<boolean> {
+  const row = await prisma.enrolmentCode.findFirst({ where: { batch }, select: { kind: true } })
+  return !!row && !codesFor(user.role, [row]).length
+}
+const CODES_FIRST = 'It has codes already: unlink them first · المدرسة ليها أكواد متربطة: فك ربطها الأول'
 const day = realDay()
 export const deskSchema = z.object({
   target: z.number().int().min(1).max(5000).nullable().optional(),
@@ -351,8 +360,16 @@ export const deskSchema = z.object({
   ownerId: z.string().max(40).nullable().optional(),
 }).strict()
 
+/** the settings rows that belong to a school on the board */
+const onBoard = async () => new Set((await allSchools()).flatMap((s) => [...(s.desk ? [s.desk.id] : []), ...s.otherDesks]))
+
 export async function saveDesk(user: User, id: string, input: unknown) {
   const v = deskSchema.parse(input)
+  await withDesks(() => saveOnce(user, id, v))
+  return schoolPage(user, id)
+}
+
+async function saveOnce(user: User, id: string, v: z.infer<typeof deskSchema>) {
   const { more: { base } } = await oneSchool(user, id)
   const p = await loadPlaces(user)
   const bad = (m: string): never => { throw new CrmError('INVALID', m) }
@@ -378,12 +395,23 @@ export async function saveDesk(user: User, id: string, input: unknown) {
       } else if (!base.contacts.length) bad('The management changes this on the partner’s page · الإدارة بتغيّرها من صفحة الشريك')
     }
   }
-  if (v.schoolId && !(await prisma.school.count({ where: { id: v.schoolId } }))) bad('School not found · المدرسة مش موجودة')
+  // S2714: a partner that is not a school any more left the board: what it had is not «taken», and goes to whoever links it now
+  const seen = v.schoolId || v.codeBatch || v.addEventId ? await onBoard() : new Set<string>()
+  const left = async (where: Prisma.SchoolDeskWhereInput, data: Prisma.SchoolDeskUncheckedUpdateManyInput) => { await prisma.schoolDesk.updateMany({ where: { ...where, id: { notIn: [...seen] } }, data }) }
+  const mineDesks = [...(base.desk ? [base.desk.id] : []), ...base.otherDesks]
+  if (v.schoolId && v.schoolId !== base.desk?.schoolId) {
+    if (!(await prisma.school.count({ where: { id: v.schoolId } }))) bad('School not found · المدرسة مش موجودة')
+    // its students are counted for one school only
+    if (await prisma.schoolDesk.count({ where: { schoolId: v.schoolId, id: { in: [...seen], notIn: mineDesks } } })) bad('This school of the students’ list is linked to another one here · المدرسة دي في قايمة الطلاب متربطة بمدرسة تانية هنا')
+  }
   let codeBatch = v.codeBatch
+  // S2706: whoever may not see free codes could unlink them, and then never link them back
+  if (codeBatch !== undefined && base.desk?.codeBatch && (codeBatch || '').toUpperCase() !== base.desk.codeBatch && (await hiddenCodes(user, base.desk.codeBatch))) bad('These are free codes: the management links and unlinks them · دي أكواد مجانية: الإدارة هي اللي بتربطها وتفكها')
   if (codeBatch) {
     codeBatch = codeBatch.toUpperCase()
     if (!codesFor(user.role, await prisma.enrolmentCode.findMany({ where: { batch: codeBatch }, select: { kind: true }, take: 1 })).length) bad('This code group does not exist · مجموعة الأكواد دي مش موجودة')
-    if (await prisma.schoolDesk.count({ where: { codeBatch, ...(base.desk ? { id: { not: base.desk.id } } : {}) } })) bad('These codes belong to another school · الأكواد دي بتاعة مدرسة تانية')
+    if (base.desk?.codeBatch && base.desk.codeBatch !== codeBatch) bad(CODES_FIRST)
+    if (await prisma.schoolDesk.count({ where: { codeBatch, id: { in: [...seen], notIn: mineDesks } } })) bad('These codes belong to another school · الأكواد دي بتاعة مدرسة تانية')
   }
   let eventIds: string[] | undefined
   if (v.addEventId || v.removeEventId) {
@@ -391,7 +419,7 @@ export async function saveDesk(user: User, id: string, input: unknown) {
     if (v.addEventId) {
       const e = await prisma.event.findUnique({ where: { id: v.addEventId }, select: { campusId: true } })
       if (!e || (!p.all && (!e.campusId || !p.campusIds.includes(e.campusId)))) bad('Event not found · الفعالية مش موجودة')
-      const other = (await prisma.schoolDesk.findMany({ where: { eventIds: { not: Prisma.DbNull } }, select: { id: true, eventIds: true } })).find((d) => d.id !== base.desk?.id && idList(d.eventIds).includes(v.addEventId!))
+      const other = (await prisma.schoolDesk.findMany({ where: { eventIds: { not: Prisma.DbNull } }, select: { id: true, eventIds: true } })).find((d) => seen.has(d.id) && !mineDesks.includes(d.id) && idList(d.eventIds).includes(v.addEventId!))
       if (other) bad('This workshop belongs to another school · الورشة دي بتاعة مدرسة تانية')
       eventIds = [...new Set([...eventIds, v.addEventId])].slice(-50)
     }
@@ -401,15 +429,29 @@ export async function saveDesk(user: User, id: string, input: unknown) {
     ...(v.badTimes && { badTimes: v.badTimes }), ...(codeBatch !== undefined && { codeBatch: codeBatch || null }), ...(eventIds && { eventIds }),
   }
   if (Object.keys(data).length) {
-    const link = { contactId: base.contacts[0]?.id ?? null, partnerId: base.partner?.id ?? null }
-    if (base.desk) await prisma.schoolDesk.update({ where: { id: base.desk.id }, data: { ...data, ...link } })
-    else await prisma.schoolDesk.create({ data: { ...link, ...data, createdById: user.id } }).catch(async (e) => {
-      // two people set the first thing at the same moment: the second one edits the row the first made
-      if (!(e instanceof Prisma.PrismaClientKnownRequestError) || e.code !== 'P2002') throw e
-      await prisma.schoolDesk.updateMany({ where: { OR: [...(link.contactId ? [{ contactId: link.contactId }] : []), ...(link.partnerId ? [{ partnerId: link.partnerId }] : [])] }, data })
-    })
+    if (v.schoolId) await left({ schoolId: v.schoolId }, { schoolId: null })
+    if (codeBatch) await left({ codeBatch }, { codeBatch: null })
+    // a partner's settings hang on the partner alone: a file that leaves it later starts with its own
+    const link = base.partner ? { contactId: null, partnerId: base.partner.id } : { contactId: base.contacts[0].id, partnerId: null }
+    if (base.desk && base.otherDesks.length) {
+      const { schoolId, codeBatch: codes, target, quietUntil, eventIds: events, badTimes } = base.desk
+      const others = await prisma.schoolDesk.findMany({ where: { id: { in: base.otherDesks } }, select: { id: true, codeBatch: true, schoolId: true } })
+      await prisma.$transaction([
+        // S2703: codes / a students' school that differ stay with the file (shown on the page), never dropped in silence
+        ...others.map((o) => prisma.schoolDesk.update({ where: { id: o.id }, data: { ...EMPTY_DESK, codeBatch: o.codeBatch === codes ? null : o.codeBatch, schoolId: o.schoolId === schoolId ? null : o.schoolId, eventIds: Prisma.DbNull, badTimes: Prisma.DbNull } })),
+        prisma.schoolDesk.update({ where: { id: base.desk.id }, data: { schoolId, codeBatch: codes, target, quietUntil, eventIds: (events ?? []) as Prisma.InputJsonValue, badTimes: (badTimes ?? []) as Prisma.InputJsonValue, ...data, ...(base.partner ? link : {}) } }),
+      ])
+    } else if (base.desk) await prisma.schoolDesk.update({ where: { id: base.desk.id }, data: { ...data, ...(base.partner ? link : { partnerId: null }) } }) // its row may hang on another of its files (S2705)
+    else {
+      // its old settings stayed with the partner it left
+      if (link.contactId) await prisma.schoolDesk.updateMany({ where: { contactId: link.contactId, partnerId: { not: null } }, data: { contactId: null } })
+      await prisma.schoolDesk.create({ data: { ...link, ...data, createdById: user.id } }).catch(async (e) => {
+        // two people set the first thing at the same moment: the second one edits the row the first made
+        if (!(e instanceof Prisma.PrismaClientKnownRequestError) || e.code !== 'P2002') throw e
+        await prisma.schoolDesk.updateMany({ where: link.partnerId ? { partnerId: link.partnerId } : { contactId: link.contactId }, data })
+      })
+    }
   }
-  return schoolPage(user, id)
 }
 
 /** A new school from the board = a CRM file of kind SCHOOL (the same mobile = the same file, so a family's mobile is refused). */
@@ -433,26 +475,32 @@ export async function addSchool(user: User, input: unknown) {
 export const schoolCodeSchema = z.object({ batch: z.string().trim().min(2).max(30), kind: z.enum(['PERCENT', 'AMOUNT']), value: z.number().positive().max(100_000), maxUses: z.number().int().min(1).max(5000).default(200), expiresAt: day.nullable().optional() })
 export async function schoolCode(user: User, id: string, input: unknown) {
   const v = schoolCodeSchema.parse(input)
+  return withDesks(() => codeOnce(user, id, v)) // S2701: two at once made two codes, and one was linked to nobody
+}
+
+async function codeOnce(user: User, id: string, v: z.infer<typeof schoolCodeSchema>) {
   const { more: { base } } = await oneSchool(user, id)
+  if (base.desk?.codeBatch) throw new CrmError('INVALID', CODES_FIRST) // else the families who used the old codes stop counting, and nobody notices
   const { batchSchema } = await import('@/lib/site/codes')
   const b = batchSchema.parse({ ...v, count: 1, expiresAt: v.expiresAt ?? null, partnerId: base.partner?.id ?? null, note: base.name.slice(0, 200) })
   if (await prisma.enrolmentCode.count({ where: { batch: b.batch.toUpperCase() } })) throw new CrmError('INVALID', 'This batch name is used · اسم المجموعة ده مستخدم')
   const { createBatch } = await import('@/lib/site/codes-store')
   const made = await createBatch(user.id, b)
-  await saveDesk(user, id, { codeBatch: made.batch })
+  await saveOnce(user, id, { codeBatch: made.batch })
   return { code: made.codes[0] }
 }
 
 /** What the school page may choose from: the students' schools, code groups not taken, the last workshops of my places. */
 export async function deskChoices(user: User) {
   const p = await loadPlaces(user), from = ymd(new Date(Date.now() - 180 * DAY))
-  const [schools, codes, desks, events] = await Promise.all([
+  const [schools, codes, allDesks, events, here] = await Promise.all([
     prisma.school.findMany({ where: { isActive: true }, select: { id: true, name: true, city: true }, orderBy: { name: 'asc' }, take: 1000 }),
     prisma.enrolmentCode.groupBy({ by: ['batch'], where: { isActive: true, kind: { notIn: checkPermission(user.role as never, 'discounts', 'read') ? ['PREPAID'] : FREE_KINDS } }, _max: { createdAt: true }, orderBy: { _max: { createdAt: 'desc' } }, take: 100 }),
-    prisma.schoolDesk.findMany({ select: { codeBatch: true, eventIds: true } }),
+    prisma.schoolDesk.findMany({ select: { id: true, codeBatch: true, eventIds: true } }),
     prisma.event.findMany({ where: { status: { in: ['PUBLISHED', 'DONE'] }, days: { some: { date: { gte: from } } }, ...(p.all ? {} : { campusId: { in: p.campusIds } }) }, select: { id: true, titleEn: true, titleAr: true, kind: true, days: { select: { date: true }, orderBy: { date: 'asc' }, take: 1 } }, orderBy: { createdAt: 'desc' }, take: 60 }),
+    onBoard(),
   ])
-  const taken = new Set(desks.map((d) => d.codeBatch)), tied = new Set(desks.flatMap((d) => idList(d.eventIds)))
+  const desks = allDesks.filter((d) => here.has(d.id)), taken = new Set(desks.map((d) => d.codeBatch)), tied = new Set(desks.flatMap((d) => idList(d.eventIds)))
   return { schools, batches: codes.map((c) => c.batch).filter((b) => !taken.has(b)), events: events.filter((e) => !tied.has(e.id)).map((e) => ({ id: e.id, titleEn: e.titleEn, titleAr: e.titleAr, kind: e.kind, date: e.days[0]?.date ?? '' })) }
 }
 

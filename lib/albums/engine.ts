@@ -128,9 +128,13 @@ export async function sessionAlbum(user: Who, groupId: string, date: string) {
 }
 
 const folderOf = (groupId: string, date: string) => `${getBaseUploadFolder()}/albums/${groupId}/${date}`
-async function roomLeft(groupId: string, date: string) {
+async function switchedOn() {
   const s = await albumSettings()
   if (!s.on) no('OFF', 'The album is switched off · الألبوم مقفول', 409)
+  return s
+}
+async function roomLeft(groupId: string, date: string) {
+  const s = await switchedOn()
   if (date > cairoToday()) no('FUTURE', 'This session has not happened yet · الحصة دي لسه ماحصلتش')
   if ((await prisma.sessionPhoto.count({ where: { classSectionId: groupId, sessionDate: day(date), status: { not: 'HIDDEN' } } })) >= s.perSession) no('FULL', `${s.perSession} photos at most in one session · ${s.perSession} صورة بالكتير في الحصة`, 409)
   return s
@@ -190,13 +194,24 @@ export async function actPhoto(user: Who, id: string, raw: unknown) {
   const ids = p.children.map((c) => c.studentId), ok = await consents(ids)
   if (v.action === 'APPROVE') {
     if (p.status === 'APPROVED') return { id, status: p.status }
+    const changed = () => no('CHANGED', `Somebody hid this photo${p.hiddenWhy ? `: ${p.hiddenWhy}` : ''}. Reload the page and look again · حد خفى الصورة دي${p.hiddenWhy ? `: ${p.hiddenWhy}` : ''}. حدّث الصفحة وبص تاني`, 409)
+    if (v.seen && v.seen !== p.status) changed()
+    // a hidden photo gave its place to another one: it needs a place again; nobody is told about an album that is switched off
+    if (p.status === 'HIDDEN') await roomLeft(p.classSectionId, ymd(p.sessionDate))
+    else await switchedOn()
     if (ids.some((x) => !ok.album.has(x))) no('NO_CONSENT', 'A family in this photo has not agreed (any more): hide it · فيه أهل في الصورة دي مش موافقين (أو سحبوا موافقتهم): اخفيها', 409)
-    await prisma.sessionPhoto.update({ where: { id }, data: { status: 'APPROVED', hiddenWhy: null, decidedById: user.id, decidedAt: new Date() } })
+    if (!(await prisma.sessionPhoto.updateMany({ where: { id, status: p.status }, data: { status: 'APPROVED', hiddenWhy: null, decidedById: user.id, decidedAt: new Date() } })).count) {
+      // two at the same moment: the other one showed it, or hid it
+      if ((await prisma.sessionPhoto.findUnique({ where: { id }, select: { status: true } }))?.status === 'APPROVED') return { id, status: 'APPROVED' }
+      changed()
+    }
     await tell(p.classSectionId, ymd(p.sessionDate), ids)
-  } else if (v.action === 'HIDE') await prisma.sessionPhoto.update({ where: { id }, data: { status: 'HIDDEN', hiddenWhy: v.why, marketing: false, decidedById: user.id, decidedAt: new Date() } })
-  else {
+  } else if (v.action === 'HIDE') {
+    // hidden already: the first reason stays
+    await prisma.sessionPhoto.updateMany({ where: { id, status: { not: 'HIDDEN' } }, data: { status: 'HIDDEN', hiddenWhy: v.why, marketing: false, decidedById: user.id, decidedAt: new Date() } })
+  } else {
     if (v.on && !marketingOk(facts(p), ok.album, ok.marketing)) no('NO_MARKETING', 'Not every family in it agreed to our page · مش كل الأهالي اللي فيها موافقين على صفحتنا', 409)
-    await prisma.sessionPhoto.update({ where: { id }, data: { marketing: v.on } })
+    await prisma.sessionPhoto.updateMany({ where: { id, ...(v.on && { status: 'APPROVED' }) }, data: { marketing: v.on } })
   }
   return { id, status: v.action === 'APPROVE' ? 'APPROVED' : v.action === 'HIDE' ? 'HIDDEN' : p.status }
 }

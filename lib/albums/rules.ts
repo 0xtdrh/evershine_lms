@@ -30,7 +30,8 @@ export const photoSchema = z.object({
 }).refine((v) => (v.noFaces ? !v.studentIds.length : v.studentIds.length > 0), { message: 'Choose the children in the photo, or «no faces» · اختار الأطفال اللي في الصورة، أو «مفيش وشوش»', path: ['studentIds'] })
 
 export const photoActSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('APPROVE') }),
+  /** `seen` = what the photo was on the screen of the one who pressed: somebody may have hidden it since */
+  z.object({ action: z.literal('APPROVE'), seen: z.enum(['PENDING', 'HIDDEN']).optional() }),
   z.object({ action: z.literal('HIDE'), why: z.string().trim().min(3).max(200) }),
   z.object({ action: z.literal('MARKETING'), on: z.boolean() }),
 ])

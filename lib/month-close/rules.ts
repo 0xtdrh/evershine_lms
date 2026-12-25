@@ -77,12 +77,8 @@ export function isLocked(locks: LockRow[], ym: string, campusIds: (string | null
   return locks.some((l) => l.ym === ym && (l.scopeKey === ALL_SCOPE || campusIds.includes(l.scopeKey)))
 }
 
-/** The last instant that can belong to a closed month (to skip the check for newer rows quickly). */
-export function latestLockedEnd(locks: LockRow[]): Date | null {
-  if (!locks.length) return null
-  const last = locks.reduce((a, l) => (l.ym > a ? l.ym : a), locks[0].ym)
-  return new Date(monthRange(last).to.getTime() + 86_400_000)
-}
+/** The last instant that can belong to a month that is over, a day more to be safe (newer rows are never in a closed month). */
+export const pastMonthsEnd = (now: Date = new Date()) => new Date(monthRange(currentYm(now)).from.getTime() + 86_400_000)
 
 const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
 const EN_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']

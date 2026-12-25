@@ -5,6 +5,7 @@
  */
 
 import { cookies } from 'next/headers'
+import { onRightsChanged } from '@/lib/cache/rights-stamp'
 import { prisma } from '@/lib/prisma'
 import { getTeacherAccessSettings } from '@/lib/teachers/access-settings'
 import { narrow, resolvePlaces, PORTAL_ROLES, type Places, allowsCampus, allowsGroup, TEACHER_STUDENT_STATUSES } from './rules'
@@ -83,6 +84,7 @@ export function forgetAllPlaces() { cache.clear() }
 export function forgetPlaces(userId: string) {
   for (const k of [...cache.keys()]) if (k.startsWith(`${userId}:`)) cache.delete(k)
 }
+onRightsChanged((who) => (who ? forgetPlaces(who) : forgetAllPlaces()))
 
 async function selectedPlace(): Promise<string | null> {
   try { return (await cookies()).get(PLACE_COOKIE)?.value ?? null } catch { return null }

@@ -4,19 +4,21 @@
  * Server-only. Called from auth() (lib/auth.ts), so every API route that checks
  * a session has fresh overrides before it calls checkPermission.
  *
- * Refreshed at most every 30s per server instance: a change on the Permissions
- * page reaches every instance within ~30s (immediately on the instance that
- * saved it). If the DB read fails, the last loaded overrides (or the static
+ * Refreshed at most every 30s per server instance; a change on the Permissions
+ * page reaches every instance within ~3s (lib/cache/rights-stamp.ts), and the
+ * instance that saved it at once. If the DB read fails, the last loaded overrides (or the static
  * matrix) keep applying; a failure never blocks a request.
  */
 
 import { prisma } from '@/lib/prisma'
 import { setPermissionOverrides } from '@/lib/rbac'
+import { onRightsChanged } from '@/lib/cache/rights-stamp'
 
 const TTL_MS = 30_000
 
 let loadedAt = 0
 let inflight: Promise<void> | null = null
+onRightsChanged((who) => { if (!who) loadedAt = 0 })
 
 export async function ensurePermissionOverrides(): Promise<void> {
   if (Date.now() - loadedAt < TTL_MS) return

@@ -174,7 +174,10 @@ function CodePart({ f, id, edit, canMake, onSaved }: { f: SchoolFile; id: string
         </div>
       ))}
       {!f.codes.length && <p className="text-sm text-slate-500">{L('One code for its families: whoever books with it counts for the school.', 'كود واحد لعيلات المدرسة: أي حد يحجز بيه بيتحسب للمدرسة.')}</p>}
-      {canMake && !form && <Button variant="outline" className="h-11 w-full" onClick={() => setForm({ batch: '', kind: 'PERCENT', value: '10', maxUses: '200', expiresAt: '' })}>{L('Make a code', 'اعمل كود')}</Button>}
+      {f.desk.otherCodes.length > 0 && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{L('Its file had other codes before it became a partner, and they do not count here:', 'ملفها كان عليه أكواد تانية قبل ما تبقى شريك، ومش بتتحسب هنا:')} <span dir="ltr" className="font-mono">{f.desk.otherCodes.join(', ')}</span>. {L('Unlink the codes above to count these instead.', 'فك ربط الأكواد اللي فوق عشان دي تتحسب بدالها.')}</p>}
+      {f.desk.codesHidden && <p className="text-sm text-slate-500">{L('It has free codes: the management looks after them.', 'ليها أكواد مجانية: الإدارة هي اللي ماسكاها.')}</p>}
+      {edit && f.desk.codeBatch && !f.desk.codesHidden && <UnlinkCode id={id} batch={f.desk.codeBatch} onSaved={onSaved} />}
+      {canMake && !f.desk.codeBatch && !form && <Button variant="outline" className="h-11 w-full" onClick={() => setForm({ batch: '', kind: 'PERCENT', value: '10', maxUses: '200', expiresAt: '' })}>{L('Make a code', 'اعمل كود')}</Button>}
       {form && (
         <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3">
           <label className="col-span-2 space-y-1 text-xs font-medium text-slate-600"><span>{L('Name in English letters', 'الاسم بحروف إنجليزي')}</span><Input dir="ltr" className="h-11" placeholder="NILE-SCHOOL" value={form.batch} onChange={(e) => setForm({ ...form, batch: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '') })} /></label>
@@ -188,6 +191,19 @@ function CodePart({ f, id, edit, canMake, onSaved }: { f: SchoolFile; id: string
       )}
       {edit && !f.desk.codeBatch && !form && <LinkCode id={id} onSaved={onSaved} />}
     </Part>
+  )
+}
+
+/** The codes stay on the codes page and keep working; their families stop counting for this school until the group is linked again. */
+function UnlinkCode({ id, batch, onSaved }: { id: string; batch: string; onSaved: () => void }) {
+  const [ask, setAsk] = useState(false)
+  const off = useMutation({ mutationFn: () => fetchApi(`/api/schools-board/${id}`, { method: 'PATCH', body: JSON.stringify({ codeBatch: null }) }), onSuccess: () => { notify.success(L('Unlinked', 'اتفك الربط')); setAsk(false); onSaved() }, onError: (e: Error) => notify.error(e.message) })
+  if (!ask) return <button type="button" onClick={() => setAsk(true)} className="min-h-11 text-sm font-medium text-slate-600">{L('Unlink these codes', 'فك ربط الأكواد دي')} <span dir="ltr">({batch})</span></button>
+  return (
+    <div className="space-y-2 rounded-xl bg-slate-50 p-3 text-sm">
+      <p>{L('The codes keep working, but whoever used them stops counting for this school until you link them again.', 'الأكواد هتفضل شغالة، بس اللي استخدمها مش هيتحسب للمدرسة دي لحد ما تربطها تاني.')}</p>
+      <div className="flex gap-2"><Button className="h-11 flex-1" disabled={off.isPending} onClick={() => off.mutate()}>{L('Unlink', 'فك الربط')}</Button><Button variant="outline" className="h-11 flex-1" onClick={() => setAsk(false)}>{L('Cancel', 'إلغاء')}</Button></div>
+    </div>
   )
 }
 

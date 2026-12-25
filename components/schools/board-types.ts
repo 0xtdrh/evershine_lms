@@ -23,5 +23,5 @@ export interface SchoolFile {
   codes: { code: string; uses: number; maxUses: number | null; expiresAt: string | null; isActive: boolean }[]
   children: { name: string; paid: boolean; active: boolean; started: string | null }[]
   log: { id: string; kind: string; outcome: string | null; text: string | null; at: string }[]
-  desk: { schoolId: string | null; school: string | null; codeBatch: string | null; target: number | null; badTimes: BadTime[]; quietUntil: string | null; eventIds: string[] }
+  desk: { schoolId: string | null; school: string | null; codeBatch: string | null; target: number | null; badTimes: BadTime[]; quietUntil: string | null; eventIds: string[]; otherCodes: string[]; codesHidden: boolean }
 }
