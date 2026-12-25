@@ -76,6 +76,8 @@ export function PayInvoiceSheet({ invoice, open, onOpenChange }: { invoice: PayI
   })
 
   const n = Number(shownAmount)
+  // S2557: the blue note named the whole invoice even after the parent chose «this instalment only»
+  const part = !!plan && partNeed > 0 && n === partNeed && n < plan.missing
   const canSend = !!file && n > 0 && (!plan || n + 0.001 >= (wallet?.minimumTopUp ?? 0))
 
   return (
@@ -103,7 +105,9 @@ export function PayInvoiceSheet({ invoice, open, onOpenChange }: { invoice: PayI
                 {/* 9/12 owner: «where is pay from the wallet?» — say why, and point at a sibling's wallet that has money */}
                 <p className="rounded-lg bg-sky-50 px-3 py-2 text-xs leading-relaxed text-sky-900" data-testid="pay-why-topup">
                   {wallet!.balance > 0
-                    ? L(`The wallet has ${money(wallet!.balance)} — send the ${money(plan.missing)} left; once the branch checks the receipt, the invoice is paid from the wallet by itself.`, `المحفظة فيها ${money(wallet!.balance)} بس — حوّل الباقي ${money(plan.missing)}، وأول ما الفرع يراجع الإيصال الفاتورة بتتدفع من المحفظة لوحدها.`)
+                    ? part ? L(`Send ${money(n)}; once the branch checks the receipt, this instalment is paid from the wallet by itself.`, `حوّل ${money(n)}، وأول ما الفرع يراجع الإيصال القسط ده بيتدفع من المحفظة لوحده.`)
+                    : L(`The wallet has ${money(wallet!.balance)} — send the ${money(plan.missing)} left; once the branch checks the receipt, the invoice is paid from the wallet by itself.`, `المحفظة فيها ${money(wallet!.balance)} بس — حوّل الباقي ${money(plan.missing)}، وأول ما الفرع يراجع الإيصال الفاتورة بتتدفع من المحفظة لوحدها.`)
+                    : part ? L(`${wallet!.name}'s wallet is empty — send ${money(n)}; once the branch checks the receipt, this instalment is paid from the wallet by itself.`, `محفظة ${wallet!.name} فاضية — حوّل ${money(n)}، وأول ما الفرع يراجع الإيصال القسط ده بيتدفع من المحفظة لوحده.`)
                     : L(`${wallet!.name}'s wallet is empty — send ${money(plan.missing)}; once the branch checks the receipt, the invoice is paid from the wallet by itself.`, `محفظة ${wallet!.name} فاضية — حوّل ${money(plan.missing)}، وأول ما الفرع يراجع الإيصال الفاتورة بتتدفع من المحفظة لوحدها.`)}
                 </p>
                 {(() => {

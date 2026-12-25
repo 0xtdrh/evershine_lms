@@ -266,13 +266,15 @@ export default function GroupsPage() {
   const applies = detail?.applies ?? null
   const nextSession = useMemo(() => {
     if (!detail || detail.status !== 'ACTIVE' || !detail.scheduleSlots?.length) return null
-    const ymd = nextSlotDate(detail.scheduleSlots, cairoToday())
+    const today = cairoToday(), start = detail.startDate?.slice(0, 10)
+    // S2574: a group that starts tomorrow has no «next session» today
+    const ymd = nextSlotDate(detail.scheduleSlots, start && start > today ? start : today)
     if (!ymd) return null
     const dow = new Date(`${ymd}T00:00:00Z`).getUTCDay()
     const time = detail.scheduleSlots.filter((s) => s.dayOfWeek === dow).map((s) => s.time).sort()[0]
     return `${dayName(dow)} ${formatDate(`${ymd}T12:00:00Z`)}${time ? ` ${time12(time, locale === 'ar')}` : ''}` // S1034: «4:00 م» like the group rules
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [detail?.id, detail?.status, detail?.scheduleSlots, locale])
+  }, [detail?.id, detail?.status, detail?.scheduleSlots, detail?.startDate, locale])
 
   // ── Reference data used by the create/edit forms ─────────────────────
   const { data: campuses = [] } = useQuery<Campus[]>({ queryKey: ['campuses'], queryFn: () => fetchApi('/api/campuses') })

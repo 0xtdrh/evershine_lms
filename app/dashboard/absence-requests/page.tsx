@@ -65,7 +65,7 @@ function isUrgent(row: AbsenceRow): boolean {
 }
 
 /** S2570: «pick one yourself» had nowhere to pick from — the manager was stuck between «go on» and «cancel». */
-function PickInstructor({ disabled, onPick }: { disabled: boolean; onPick: (teacherId: string) => void }) {
+function PickInstructor({ disabled, absentId, onPick }: { disabled: boolean; absentId?: string; onPick: (teacherId: string) => void }) {
   const [id, setId] = useState('')
   const { data } = useQuery({
     queryKey: ['substitute-any-teacher'],
@@ -75,7 +75,7 @@ function PickInstructor({ disabled, onPick }: { disabled: boolean; onPick: (teac
     <div className="flex gap-2">
       <select value={id} onChange={(e) => setId(e.target.value)} aria-label={L('Instructor', 'المدرب')} className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-2 text-sm">
         <option value="">{L('Choose an instructor…', 'اختار مدرب…')}</option>
-        {(data?.data ?? []).map((t) => <option key={t.id} value={t.id}>{t.firstName} {t.lastName}</option>)}
+        {(data?.data ?? []).filter((t) => t.id !== absentId).map((t) => <option key={t.id} value={t.id}>{t.firstName} {t.lastName}</option>)}
       </select>
       <Button size="sm" className="h-10" disabled={!id || disabled} onClick={() => onPick(id)}>{L('Ask', 'اطلب منه')}</Button>
     </div>
@@ -301,7 +301,7 @@ export default function AbsenceRequestsPage() {
                   ) : sg.candidates.length === 0 ? (
                     <div className="space-y-2">
                       <p className="text-xs text-rose-600">{L('No qualified instructor is free. Ask anyone you trust with it, or:', 'مفيش مدرب مؤهل وفاضي. اطلب من أي حد تثق إنه يقدر عليها، أو:')}</p>
-                      <PickInstructor disabled={assignMutation.isPending} onPick={(id) => assignMutation.mutate({ classSectionId: sg.classSectionId, substituteTeacherId: id })} />
+                      <PickInstructor disabled={assignMutation.isPending} absentId={rows.find((r) => r.id === substituteDialogId)?.teacher.id} onPick={(id) => assignMutation.mutate({ classSectionId: sg.classSectionId, substituteTeacherId: id })} />
                       <div className="flex gap-2">
                         <Button
                           size="sm" variant="outline"
