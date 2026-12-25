@@ -217,6 +217,10 @@ export async function recordPayment(input: RecordPaymentInput): Promise<RecordPa
   } catch (err) {
     if (err instanceof InvoiceChangedError) return { ok: false, code: 'CHANGED', message: err.message }
     if (err instanceof PaymentRefusedError) return { ok: false, code: 'REFUSED', message: err.message }
+    // S2719: the invoice was deleted while this payment was being saved. Nothing was written: say so instead of a 500.
+    if ((err as { code?: string } | null)?.code === 'P2003' && !(await prisma.feeInvoice.count({ where: { id: input.invoiceId } }))) {
+      return { ok: false, code: 'CHANGED', message: new InvoiceChangedError().message }
+    }
     throw err
   }
 }
