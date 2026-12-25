@@ -41,6 +41,16 @@ export const NO_CONSENT: Consent = { album: false, marketing: false }
 /** marketing without the album makes no sense: the album is the smaller yes */
 export const cleanConsent = (c: Consent): Consent => ({ album: c.album, marketing: c.album && c.marketing })
 
+/** S2497: each parent (and the signed paper) has his own answer; the child is photographed only when somebody said yes and nobody said no. */
+export interface Answer extends Consent { who: string }
+export const PAPER = 'PAPER'
+/** `family` = the people linked to the child now: the answer of somebody no longer linked does not count. */
+export function combine(rows: Answer[], family: Set<string>): Consent & { answered: boolean; familyNo: Consent } {
+  const live = rows.filter((r) => r.who === PAPER || family.has(r.who)), parents = live.filter((r) => r.who !== PAPER)
+  const album = live.length > 0 && live.every((r) => r.album)
+  return { album, marketing: album && live.every((r) => r.marketing), answered: live.length > 0, familyNo: { album: parents.some((r) => !r.album), marketing: parents.some((r) => !r.marketing) } }
+}
+
 /** A child may be tagged only when he was in the session and his family agreed. */
 export function tagProblem(ids: string[], present: Set<string>, agreed: Set<string>): { why: 'NOT_THERE' | 'NO_CONSENT'; id: string } | null {
   for (const id of ids) {

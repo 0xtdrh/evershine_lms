@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { albumSettingsSchema, answersMissing, cleanConsent, familySees, marketingOk, outside, partnerSees, photoSchema, tagProblem } from '@/lib/albums/rules'
+import { albumSettingsSchema, answersMissing, cleanConsent, combine, familySees, marketingOk, outside, partnerSees, photoSchema, tagProblem } from '@/lib/albums/rules'
 
 const S = (...x: string[]) => new Set(x)
 const photo = (p: object = {}) => ({ status: 'APPROVED', noFaces: false, studentIds: ['omar', 'sara'], ...p })
@@ -47,6 +47,18 @@ describe('adding a photo', () => {
 })
 
 describe('consent and settings', () => {
+  it('a «no» from either parent or the paper wins; somebody no longer linked does not count (S2497)', () => {
+    const yes = (who: string, marketing = true) => ({ who, album: true, marketing }), nay = (who: string) => ({ who, album: false, marketing: false })
+    const c = (rows: Parameters<typeof combine>[0]) => { const r = combine(rows, S('dad', 'mum')); return [r.album, r.marketing, r.answered] }
+    expect(c([])).toEqual([false, false, false])
+    expect(c([yes('dad')])).toEqual([true, true, true])
+    expect(c([yes('dad'), nay('mum')])).toEqual([false, false, true])
+    expect(c([yes('dad'), yes('mum', false)])).toEqual([true, false, true])
+    expect(c([yes('dad'), nay('PAPER')])).toEqual([false, false, true])
+    expect(c([yes('uncle')])).toEqual([false, false, false])
+    expect(c([yes('dad'), nay('uncle')])).toEqual([true, true, true])
+    expect(combine([nay('PAPER')], S('dad')).familyNo.album).toBe(false)
+  })
   it('«our page» without the album is no', () => {
     expect(cleanConsent({ album: false, marketing: true })).toEqual({ album: false, marketing: false })
     expect(cleanConsent({ album: true, marketing: true })).toEqual({ album: true, marketing: true })

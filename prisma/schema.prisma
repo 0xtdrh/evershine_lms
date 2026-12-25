@@ -9940,17 +9940,20 @@ model SessionPhotoChild {
   @@index([studentId])
 }
 
-/// Photo consent of a child for the session albums. No row = NOT agreed (the default). Every change is in the audit log.
+/// Photo consent of a child for the session albums: one row for each person who answered (S2497: a «no» from any of them wins).
+/// No row = NOT agreed (the default). Every change is in the audit log.
 model StudentPhotoConsent {
-  id          String   @id @default(cuid())
-  studentId   String   @unique @db.VarChar(40)
+  id        String   @id @default(cuid())
+  studentId String   @db.VarChar(40)
+  /// the parent's user id, or PAPER = a signed paper entered by the branch
+  who       String   @db.VarChar(40)
   /// the group's album inside TechNova: the families of the children in the photo + the partner of the place
-  album       Boolean  @default(false)
+  album     Boolean  @default(false)
   /// our page / social media
-  marketing   Boolean  @default(false)
-  /// FAMILY (in the app) | PAPER (a signed paper, entered by the branch)
-  source      String   @db.VarChar(6)
-  byUserId    String   @db.VarChar(40)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  marketing Boolean  @default(false)
+  byUserId  String   @db.VarChar(40)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([studentId, who])
 }

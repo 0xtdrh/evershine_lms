@@ -15,7 +15,7 @@ import { canSeeGroup, canSeeStudent, loadPlaces, type Who } from '@/lib/places/s
 import { groupWhere } from '@/lib/places/rules'
 import { nameInside } from '@/lib/incidents/rules'
 import { viewerGroups, type PortalCtx } from '@/lib/partner-portal/server'
-import { ALBUM_DEFAULTS, ALBUM_FORMATS, NO_CONSENT, albumSettingsSchema, answersMissing, cleanConsent, consentSchema, familySees, marketingOk, partnerSees, photoActSchema, photoSchema, tagProblem, type AlbumSettings, type Consent } from './rules'
+import { ALBUM_DEFAULTS, ALBUM_FORMATS, NO_CONSENT, PAPER, albumSettingsSchema, answersMissing, cleanConsent, combine, consentSchema, familySees, marketingOk, partnerSees, photoActSchema, photoSchema, tagProblem, type AlbumSettings, type Consent } from './rules'
 
 export class AlbumError extends Error { constructor(public code: string, message: string, public status = 400) { super(message) } }
 const no = (code: string, message: string, status = 400): never => { throw new AlbumError(code, message, status) }
@@ -36,29 +36,43 @@ export async function saveAlbumSettings(user: Who, patch: unknown) {
 
 // ── consent ────────────────────────────────────────────────────────────────
 
+/** Every answer of these children + who is linked to them now, joined by the rule «a no from anybody wins». */
+async function answersOf(ids: string[]) {
+  const all = [...new Set(ids)], user = { select: { userId: true } }
+  const [rows, kids] = await Promise.all([prisma.studentPhotoConsent.findMany({ where: { studentId: { in: all } }, select: { studentId: true, who: true, album: true, marketing: true } }), prisma.student.findMany({ where: { id: { in: all } }, select: { id: true, guardians: user, parents: user } })])
+  return new Map(kids.map((k) => { const mine = rows.filter((r) => r.studentId === k.id); return [k.id, { rows: mine, ...combine(mine, new Set([...k.guardians, ...k.parents].flatMap((g) => (g.userId ? [g.userId] : [])))) }] as const }))
+}
 async function consents(ids: string[]) {
-  const rows = await prisma.studentPhotoConsent.findMany({ where: { studentId: { in: [...new Set(ids)] } }, select: { studentId: true, album: true, marketing: true } })
-  return { album: new Set(rows.filter((r) => r.album).map((r) => r.studentId)), marketing: new Set(rows.filter((r) => r.album && r.marketing).map((r) => r.studentId)) }
+  const all = [...(await answersOf(ids))]
+  return { album: new Set(all.filter(([, a]) => a.album).map(([id]) => id)), marketing: new Set(all.filter(([, a]) => a.marketing).map(([id]) => id)), answered: new Set(all.filter(([, a]) => a.answered).map(([id]) => id)) }
 }
-export async function consentOf(studentId: string) {
-  const r = await prisma.studentPhotoConsent.findUnique({ where: { studentId } })
-  return r ? { album: r.album, marketing: r.marketing, answered: true, source: r.source, at: r.updatedAt } : { ...NO_CONSENT, answered: false, source: null, at: null }
+/** What applies to the child; for a parent also his own answer («mine»), never what the other one said. */
+export async function consentOf(studentId: string, userId?: string) {
+  const a = (await answersOf([studentId])).get(studentId)
+  if (!a) return { ...NO_CONSENT, answered: false, familyNo: NO_CONSENT }
+  const base = { album: a.album, marketing: a.marketing, answered: a.answered }
+  if (!userId) return { ...base, familyNo: a.familyNo }
+  const me = a.rows.find((r) => r.who === userId)
+  return { ...base, mine: { album: !!me?.album, marketing: !!me?.marketing, answered: !!me } }
 }
-async function putConsent(studentId: string, c: Consent, source: 'FAMILY' | 'PAPER', byUserId: string) {
-  const v = { ...cleanConsent(c), source, byUserId }
-  const before = await prisma.studentPhotoConsent.findUnique({ where: { studentId }, select: { album: true, marketing: true, source: true } })
-  await prisma.studentPhotoConsent.upsert({ where: { studentId }, create: { studentId, ...v }, update: v })
-  await prisma.auditLog.create({ data: { userId: byUserId, action: before ? 'UPDATE' : 'CREATE', entityType: 'StudentPhotoConsent', entityId: studentId, changes: { before, after: v } as never } }).catch(() => null)
-  return consentOf(studentId)
+async function putConsent(studentId: string, c: Consent, who: string, byUserId: string) {
+  const v = { ...cleanConsent(c), byUserId }, key = { studentId_who: { studentId, who } }
+  const before = await prisma.studentPhotoConsent.findUnique({ where: key, select: { album: true, marketing: true } })
+  await prisma.studentPhotoConsent.upsert({ where: key, create: { studentId, who, ...v }, update: v })
+  await prisma.auditLog.create({ data: { userId: byUserId, action: before ? 'UPDATE' : 'CREATE', entityType: 'StudentPhotoConsent', entityId: studentId, changes: { before, after: { ...cleanConsent(c), from: who === PAPER ? PAPER : 'FAMILY' } } as never } }).catch(() => null)
 }
-/** The family's own answer (the route already checked the parent, the child and the photos area). */
-export const familyConsent = async (userId: string, studentId: string, raw: unknown) => putConsent(studentId, consentSchema.parse(raw) as Consent, 'FAMILY', userId)
-/** A signed paper, entered by the branch. A family that answered «no» in the app is never turned into «yes» here. */
+/** One parent's own answer (the route already checked the parent, the child and the photos area). */
+export async function familyConsent(userId: string, studentId: string, raw: unknown) {
+  await putConsent(studentId, consentSchema.parse(raw) as Consent, userId, userId)
+  return consentOf(studentId, userId)
+}
+/** A signed paper, entered by the branch. A parent's «no» in the app is never turned into «yes» here. */
 export async function paperConsent(user: Who, studentId: string, raw: unknown) {
   if (!checkPermission(user.role as never, 'students', 'update') || user.role === 'TEACHER' || !(await canSeeStudent(user, studentId))) no('FORBIDDEN', 'Not your student · مش طالب عندك', 403)
   const want = cleanConsent(consentSchema.parse(raw) as Consent), now = await consentOf(studentId)
-  if (now.source === 'FAMILY' && ((want.album && !now.album) || (want.marketing && !now.marketing))) no('FAMILY_SAID_NO', 'The family said no in the app: only the family can change it · الأهل قالوا لأ من التطبيق: هما بس اللي يغيّروها', 409)
-  return putConsent(studentId, want, 'PAPER', user.id)
+  if ((want.album && now.familyNo?.album) || (want.marketing && now.familyNo?.marketing)) no('FAMILY_SAID_NO', 'A parent said no in the app: only that parent can change it · ولي أمر قال لأ من التطبيق: هو بس اللي يغيّرها', 409)
+  await putConsent(studentId, want, PAPER, user.id)
+  return consentOf(studentId)
 }
 
 // ── one session ────────────────────────────────────────────────────────────
@@ -216,9 +230,9 @@ async function finish(rows: Row[], sees: (r: Row, agreed: Set<string>) => boolea
   const groups = await prisma.classSection.findMany({ where: { id: { in: [...new Set(seen.map((r) => r.classSectionId))] } }, select: { id: true, className: true, sectionName: true } })
   return seen.map((r) => cover(r, groups.find((g) => g.id === r.classSectionId))).filter((r) => r.url)
 }
-export async function familyAlbum(studentId: string) {
+export async function familyAlbum(studentId: string, userId?: string) {
   const rows = await prisma.sessionPhoto.findMany({ where: { status: 'APPROVED', children: { some: { studentId } } }, include, orderBy: [{ sessionDate: 'desc' }, { createdAt: 'asc' }], take: 200 })
-  return { consent: await consentOf(studentId), photos: await finish(rows, (r, ok) => familySees(facts(r), ok, studentId)) }
+  return { consent: await consentOf(studentId, userId), photos: await finish(rows, (r, ok) => familySees(facts(r), ok, studentId)) }
 }
 export async function partnerAlbum(ctx: PortalCtx) {
   if (ctx.demo) return []
@@ -265,16 +279,16 @@ export async function albumGaps(user: Who) {
   const groups = await prisma.classSection.findMany({ where: { AND: [groupWhere(p), { status: 'ACTIVE', isActive: true, kind: { not: 'RECORDED' } }] }, select: { id: true, className: true, sectionName: true, campus: { select: { name: true } }, enrollments: { where: { status: 'ACTIVE' }, select: { studentId: true } } } })
   const ids = groups.map((g) => g.id)
   const [answers, held, photos] = await Promise.all([
-    prisma.studentPhotoConsent.findMany({ where: { studentId: { in: [...new Set(groups.flatMap((g) => g.enrollments.map((e) => e.studentId)))] } }, select: { studentId: true, album: true } }),
+    consents(groups.flatMap((g) => g.enrollments.map((e) => e.studentId))),
     prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: { gte: from, lte: day(today) }, status: { in: ['PRESENT', 'LATE'] }, studentEnrollment: { classSectionId: { in: ids } } }, select: { attendanceDate: true, studentEnrollment: { select: { classSectionId: true, studentId: true } } } }),
     prisma.sessionPhoto.findMany({ where: { classSectionId: { in: ids }, sessionDate: { gte: from }, status: { not: 'HIDDEN' } }, select: { classSectionId: true, sessionDate: true } }),
   ])
-  const yes = new Set(answers.filter((a) => a.album).map((a) => a.studentId)), has = new Set(photos.map((x) => `${x.classSectionId}|${ymd(x.sessionDate)}`))
+  const yes = answers.album, has = new Set(photos.map((x) => `${x.classSectionId}|${ymd(x.sessionDate)}`))
   const name = (id: string) => { const g = groups.find((x) => x.id === id)!; return { groupId: id, group: groupName(g), place: g.campus?.name ?? '' } }
   // only a session where at least one child may be photographed
   const could = new Set(held.filter((h) => yes.has(h.studentEnrollment.studentId)).map((h) => `${h.studentEnrollment.classSectionId}|${ymd(h.attendanceDate)}`))
   return {
     sessions: [...could].filter((k) => !has.has(k)).map((k) => ({ ...name(k.split('|')[0]), date: k.split('|')[1] })).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 100),
-    answers: groups.map((g) => ({ ...name(g.id), ...answersMissing(g.enrollments.map((e) => e.studentId), new Set(answers.map((a) => a.studentId))) })).filter((g) => g.missing > 0).sort((a, b) => b.missing - a.missing).slice(0, 100),
+    answers: groups.map((g) => ({ ...name(g.id), ...answersMissing(g.enrollments.map((e) => e.studentId), answers.answered) })).filter((g) => g.missing > 0).sort((a, b) => b.missing - a.missing).slice(0, 100),
   }
 }

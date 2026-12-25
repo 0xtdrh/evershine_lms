@@ -5,11 +5,11 @@ import { L } from '@/lib/i18n/client'
 
 export interface ConsentValue { album: boolean; marketing: boolean }
 
-export function ConsentSwitches({ value, busy, onChange }: { value: ConsentValue; busy?: boolean; onChange: (v: ConsentValue) => void }) {
+export function ConsentSwitches({ value, busy, locked, onChange }: { value: ConsentValue; busy?: boolean; /** a parent said no to these: they cannot be switched on here */ locked?: ConsentValue; onChange: (v: ConsentValue) => void }) {
   const line = (key: keyof ConsentValue, title: string, hint: string, off = false) => (
     <label className={`flex min-h-12 items-start justify-between gap-3 py-2 ${off ? 'opacity-50' : ''}`}>
       <span><span className="block text-sm font-medium text-slate-900">{title}</span><span className="block text-xs text-slate-500">{hint}</span></span>
-      <input type="checkbox" role="switch" className="mt-0.5 h-6 w-6 shrink-0" checked={value[key]} disabled={busy || off} onChange={(e) => onChange(key === 'album' ? { album: e.target.checked, marketing: e.target.checked && value.marketing } : { ...value, marketing: e.target.checked })} />
+      <input type="checkbox" role="switch" className="mt-0.5 h-6 w-6 shrink-0" checked={value[key]} disabled={busy || off || (!!locked?.[key] && !value[key])} onChange={(e) => onChange(key === 'album' ? { album: e.target.checked, marketing: e.target.checked && value.marketing } : { ...value, marketing: e.target.checked })} />
     </label>
   )
   return (

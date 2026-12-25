@@ -1,4 +1,4 @@
-/** S2402: the family's album of one child. GET ?studentId= = consent + photos this child is in · PUT ?studentId= { album, marketing } = the family's answer. */
+/** S2402: the family's album of one child. GET ?studentId= = consent (what applies + my own answer) + photos this child is in · PUT ?studentId= { album, marketing } = this parent's answer; a «no» from the other one still wins (S2497). */
 import { NextRequest } from 'next/server'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession } from '@/lib/academic/api-helpers'
@@ -22,7 +22,7 @@ async function parent(req: NextRequest) {
 export async function GET(req: NextRequest) {
   const p = await parent(req)
   if ('error' in p) return p.error
-  try { return successResponse(await familyAlbum(p.studentId)) } catch (e) { return failed(e) }
+  try { return successResponse(await familyAlbum(p.studentId, p.userId)) } catch (e) { return failed(e) }
 }
 
 export async function PUT(req: NextRequest) {
