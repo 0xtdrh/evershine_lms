@@ -70,6 +70,7 @@ const giverOf = async (g: Awaited<ReturnType<typeof groupOf>>, day: string) =>
  * Moved back to its first day the cover there counts again, so it is the substitute who must be free.
  */
 const moving = async (g: Awaited<ReturnType<typeof groupOf>>, from: string, to: string, fn: (teacherId: string | undefined) => Promise<void>) => {
+  if (from === to) return fn(undefined) // refused there, before anything is looked up
   const [a, b] = [from, to].sort()
   await withCover(g.id, a, () => withCover(g.id, b, async () => {
     const id = DAY.test(to) ? await giverOf(g, to) : undefined
