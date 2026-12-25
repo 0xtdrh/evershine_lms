@@ -140,6 +140,7 @@ async function moveRow(r: Row, to: { subjectId: string; levelId: string | null; 
     await prisma.waitingListEntry.update({ where: { id: twin.id }, data: { createdAt: r.createdAt < twin.createdAt ? r.createdAt : twin.createdAt, priority: Math.max(r.priority, twin.priority) } })
     await prisma.waitingListEntry.updateMany({ where: { id: r.id, status: 'WAITING' }, data: { status: 'CANCELLED', leftReason: 'SAME_WAIT', leftAt: now, offerUntil: null } })
   } else await prisma.waitingListEntry.updateMany({ where: { id: r.id, status: 'WAITING' }, data: { ...to, offeredAt: null, offerUntil: null } })
+  await (await import('@/lib/bookings/quote')).forgetQuote({ waitingEntryId: r.id, status: 'WAITING' }, to.classSectionId ?? null)
   await prisma.courseBooking.updateMany({ where: { waitingEntryId: r.id, status: 'WAITING' }, data: { classSectionId: to.classSectionId, ...(to.levelId !== r.levelId && { levelId: to.levelId }), waitingEntryId: twin?.id ?? r.id } })
 }
 

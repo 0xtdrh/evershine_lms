@@ -15,11 +15,12 @@ import { loadPlaces } from '@/lib/places/server'
 import { takeNumber } from '@/lib/ids/counter'
 import { cairoToday } from '@/lib/dates/cairo'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
+import { TreasuryError } from './errors'
 import { syncMovements } from './sync'
 import { countOutcome, DEFAULT_EXPENSE_CATEGORIES, DEFAULT_TREASURY_SETTINGS, openingStart, type TreasurySettings } from './rules'
 
 type Who = { id: string; role: string }
-export class TreasuryError extends Error {}
+export { TreasuryError }
 
 const KEY = 'treasury.settings'
 export const getTreasurySettings = () => getSetting<TreasurySettings>(KEY, DEFAULT_TREASURY_SETTINGS)
@@ -30,6 +31,7 @@ export async function saveTreasurySettings(v: Partial<TreasurySettings>, userId:
   next.expenseApprovalFrom = Math.max(0, Number(next.expenseApprovalFrom) || 0)
   next.expenseApprovalOn = next.expenseApprovalOn !== false
   next.expenseWeeklyFrom = Math.max(0, Number(next.expenseWeeklyFrom) || 0)
+  next.cashRefundFrom = Math.max(0, Number(next.cashRefundFrom) || 0)
   await setSetting(KEY, next, userId)
   return next
 }

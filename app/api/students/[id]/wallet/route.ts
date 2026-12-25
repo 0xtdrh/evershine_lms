@@ -12,7 +12,7 @@ import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import { errors, successResponse } from '@/lib/api-response'
 import { canViewReceipt } from '@/lib/fees/receipt'
-import { minimumTopUp, siblingsOf, walletBalance, withdrawalAllowed } from '@/lib/wallet/engine'
+import { bonusAtRisk, minimumTopUp, siblingsOf, walletBalance, withdrawalAllowed } from '@/lib/wallet/engine'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,12 +41,13 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   }
   if (!staff) return successResponse(base)
 
-  const [siblingIds, min, canWithdraw, pendingTopUps, pendingWithdrawals] = await Promise.all([
+  const [siblingIds, min, canWithdraw, pendingTopUps, pendingWithdrawals, bonus] = await Promise.all([
     siblingsOf(id),
     minimumTopUp(id),
     withdrawalAllowed(id),
     prisma.walletTopUp.count({ where: { studentId: id, status: 'PENDING' } }),
     prisma.walletWithdrawal.findMany({ where: { studentId: id, status: 'PENDING' }, select: { id: true, amount: true, payoutMethod: true, createdAt: true } }),
+    bonusAtRisk(id),
   ])
   const siblings = siblingIds.length ? await prisma.student.findMany({ where: { id: { in: siblingIds }, isActive: true }, select: { id: true, firstName: true, lastName: true } }) : []
   return successResponse({
@@ -54,6 +55,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     siblings: siblings.map((s) => ({ id: s.id, name: `${s.firstName} ${s.lastName}` })),
     minimumTopUp: min,
     withdrawalAllowed: canWithdraw,
+    bonusAtRisk: bonus,
     pendingTopUps,
     pendingWithdrawals: pendingWithdrawals.map((w) => ({ ...w, amount: Number(w.amount) })),
   })

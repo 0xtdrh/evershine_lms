@@ -52,10 +52,26 @@ interface ExpenseRecord {
   recordedByUserId?: string | null
   waitKind?: string | null
   overReason?: string | null
+  /** S2614: an edit of an approved expense that waits — the approved values */
+  beforeEdit?: { title?: string; amount?: number; date?: string; paymentSource?: string | null; byId?: string } | null
 }
 
 /** FIN-1: categories come from Settings (ExpenseCategoryDef) — the owner adds, renames and hides them. */
 interface CategoryDef { id: string; key: string; nameEn: string; nameAr: string; isActive: boolean }
+
+/** S2614: only what changed, «was → now». */
+function EditDiff({ before: b, now }: { before: NonNullable<ExpenseRecord['beforeEdit']>; now: ExpenseRecord }) {
+  const rows = [
+    [L('Name', 'الاسم'), b.title, now.title], [L('Amount', 'المبلغ'), b.amount, Number(now.amount)],
+    [L('Date', 'التاريخ'), b.date, now.date.slice(0, 10)], [L('Paid from', 'اتدفع منين'), b.paymentSource ?? '—', now.paymentSource ?? '—'],
+  ].filter(([, x, y]) => x !== undefined && x !== y)
+  return (
+    <div className="mt-1 space-y-0.5 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900">
+      {rows.map(([k, x, y]) => <p key={String(k)}>{k}: <s>{x}</s> ← <b>{y}</b></p>)}
+      {!rows.length && <p>{L('The description, item or reference changed.', 'الوصف أو البند أو رقم العملية اتغيّر.')}</p>}
+    </div>
+  )
+}
 
 const PAYMENT_METHODS = ['Cash', 'Bank Transfer', 'Cheque', 'Petty Cash', 'Online']
 
@@ -75,7 +91,7 @@ export default function AccountantExpensesPage() {
   // owner 7/12: a big expense waits for a second person (never the one who recorded it, except Super Admin)
   const canApprove = can('expenses', 'approve')
   const myId = (session?.user as { id?: string } | undefined)?.id
-  const canDecide = (e: ExpenseRecord) => canApprove && !e.isApproved && (role === 'SUPER_ADMIN' || e.recordedByUserId !== myId)
+  const canDecide = (e: ExpenseRecord) => canApprove && !e.isApproved && (role === 'SUPER_ADMIN' || (e.recordedByUserId !== myId && e.beforeEdit?.byId !== myId))
   const [waitingOnly, setWaitingOnly] = useState(false)
   useEffect(() => { try { if (new URLSearchParams(window.location.search).get('waiting') === '1') setWaitingOnly(true) } catch { /* ignore */ } }, [])
 
@@ -204,8 +220,8 @@ export default function AccountantExpensesPage() {
     },
     onError: (e: Error) => notify.error(e.message),
   })
-  const rejectExpense = async (id: string) => {
-    const reason = (await askText(L('Why is it rejected? The expense is removed and the person who recorded it is told.', 'سبب الرفض؟ المصروف هيتشال واللي سجّله هيوصله إشعار.'), { danger: true, yes: L('Reject', 'رفض'), min: 3 }))?.trim()
+  const rejectExpense = async (id: string, edit: boolean) => {
+    const reason = (await askText(edit ? L('Why is the edit refused? The expense goes back to what was approved.', 'سبب رفض التعديل؟ المصروف هيرجع زي ما كان متوافق عليه.') : L('Why is it rejected? The expense is removed and the person who recorded it is told.', 'سبب الرفض؟ المصروف هيتشال واللي سجّله هيوصله إشعار.'), { danger: true, yes: L('Reject', 'رفض'), min: 3 }))?.trim()
     if (reason) decide({ id, approve: false, reason })
   }
 
@@ -566,10 +582,11 @@ export default function AccountantExpensesPage() {
                         <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] uppercase tracking-[0.18em] text-slate-600">{catName(item)}</span>
                         {item.isApproved
                           ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] uppercase tracking-[0.18em] text-emerald-700">{L('Approved', 'متوافق عليه')}</span>
-                          : <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{L('Waiting for approval — not counted yet', 'مستني موافقة — لسه مش محسوب')}</span>}
+                          : <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{item.beforeEdit ? L('Edited — waiting for approval', 'اتعدّل — مستني موافقة') : L('Waiting for approval — not counted yet', 'مستني موافقة — لسه مش محسوب')}</span>}
                       </div>
                       <p className="text-sm text-slate-500">{item.description || item.notes || L('No further notes.', 'مفيش ملاحظات.')}</p>
-                      {item.overReason && <p className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900">{item.waitKind === 'WEEKLY' ? L('Over the weekly limit', 'فوق الحد الأسبوعي') : L('Over the one-expense limit', 'فوق حد المصروف الواحد')} — {L('reason:', 'السبب:')} {item.overReason}</p>}
+                      {item.beforeEdit && <EditDiff before={item.beforeEdit} now={item} />}
+                      {item.overReason && item.waitKind !== 'EDIT' && <p className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900">{item.waitKind === 'WEEKLY' ? L('Over the weekly limit', 'فوق الحد الأسبوعي') : L('Over the one-expense limit', 'فوق حد المصروف الواحد')} — {L('reason:', 'السبب:')} {item.overReason}</p>}
                       {(item.paymentSource || item.paymentReference) && (
                         <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-500">
                           {item.paymentSource && <span className="rounded-full bg-slate-100 px-2 py-1">{L('Method:', 'الطريقة:')} {walletNote(item.paymentSource)}</span>}
@@ -583,7 +600,7 @@ export default function AccountantExpensesPage() {
                       <div className="flex flex-wrap gap-2">
                         {canDecide(item) && <>
                           <Button size="sm" disabled={isDeciding} className="bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => decide({ id: item.id, approve: true })}>{L('Approve', 'موافقة')}</Button>
-                          <Button size="sm" variant="outline" disabled={isDeciding} className="border-rose-300 text-rose-700" onClick={() => void rejectExpense(item.id)}>{L('Reject', 'رفض')}</Button>
+                          <Button size="sm" variant="outline" disabled={isDeciding} className="border-rose-300 text-rose-700" onClick={() => void rejectExpense(item.id, !!item.beforeEdit)}>{item.beforeEdit ? L('Refuse the edit', 'ارفض التعديل') : L('Reject', 'رفض')}</Button>
                         </>}
                         {canUpdate && <Button
                           variant="outline"

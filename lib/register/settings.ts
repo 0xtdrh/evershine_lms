@@ -39,13 +39,15 @@ export const DEFAULT_TEXTS: Record<TextKey, Bi> = {
 }
 
 /** offerHours (د6 S421): how long a freed seat waits for the first family in the queue before it goes to the next one. */
-export type RegisterSettings = { holdWorkingHours: number; offerHours: number; texts: Record<TextKey, Bi> }
-export const DEFAULT_REGISTER_SETTINGS: RegisterSettings = { holdWorkingHours: 48, offerHours: 24, texts: DEFAULT_TEXTS }
+/** priceHoldDays (S2501): how long the price the family saw when it booked is kept (0 = not kept). */
+export type RegisterSettings = { holdWorkingHours: number; offerHours: number; priceHoldDays: number; texts: Record<TextKey, Bi> }
+export const DEFAULT_REGISTER_SETTINGS: RegisterSettings = { holdWorkingHours: 48, offerHours: 24, priceHoldDays: 14, texts: DEFAULT_TEXTS }
 
 const bi = z.object({ en: z.string().trim().max(400), ar: z.string().trim().max(400) })
 export const registerSettingsSchema = z.object({
   holdWorkingHours: z.number().int().min(1).max(240).optional(),
   offerHours: z.number().int().min(1).max(72).optional(),
+  priceHoldDays: z.number().int().min(0).max(90).optional(),
   texts: z.object(Object.fromEntries(TEXT_KEYS.map((k) => [k, bi.optional()])) as Record<TextKey, z.ZodOptional<typeof bi>>).optional(),
 })
 
@@ -58,7 +60,8 @@ export function mergeSettings(raw: Partial<RegisterSettings> | null | undefined)
   }
   const h = Number(raw?.holdWorkingHours)
   const o = Number(raw?.offerHours)
-  return { holdWorkingHours: Number.isInteger(h) && h >= 1 && h <= 240 ? h : 48, offerHours: Number.isInteger(o) && o >= 1 && o <= 72 ? o : 24, texts }
+  const p = Number(raw?.priceHoldDays ?? 14)
+  return { holdWorkingHours: Number.isInteger(h) && h >= 1 && h <= 240 ? h : 48, offerHours: Number.isInteger(o) && o >= 1 && o <= 72 ? o : 24, priceHoldDays: Number.isInteger(p) && p >= 0 && p <= 90 ? p : 14, texts }
 }
 
 /** {hours} → the number. */

@@ -85,18 +85,21 @@ async function freeName(campusId: string, base: string) {
   return name
 }
 
-export async function enrol(user: Who, i: { studentId: string; campusId: string; levelId: string; plan: AccessPlan }, opts: { openCourse?: boolean } = {}) {
+/** price (S2501): what this family pays when the course costs `now` */
+type EnrolOpts = { openCourse?: boolean; price?: (now: number) => Promise<number> }
+export async function enrol(user: Who, i: { studentId: string; campusId: string; levelId: string; plan: AccessPlan }, opts: EnrolOpts = {}) {
   return withNamedLock(`tn-rec:${i.studentId}:${i.levelId}`.slice(0, 64), () => enrolOnce(user, i, opts), () => { throw new RecordedError('Being enrolled right now · بيتسجل دلوقتي', 409, 'ALREADY') })
 }
 
-async function enrolOnce(user: Who, i: { studentId: string; campusId: string; levelId: string; plan: AccessPlan }, opts: { openCourse?: boolean } = {}) {
+async function enrolOnce(user: Who, i: { studentId: string; campusId: string; levelId: string; plan: AccessPlan }, opts: EnrolOpts = {}) {
   // 9-ب: joining an open (free) course is done by the system for the student / parent — no place checks
   if (!opts.openCourse && !allowsCampus(await loadPlaces(user as never), i.campusId)) throw new RecordedError('This place is not yours', 403)
   if (!opts.openCourse && !(await canSeeStudent(user as never, i.studentId))) throw new RecordedError('This student is not in your places', 403)
   const course = await prisma.recordedCourse.findUnique({ where: { levelId: i.levelId } })
   if (!course?.isActive) throw new RecordedError('This level is not offered as a recorded course · المستوى ده مش متاح ككورس مسجل', 409, 'NOT_A_COURSE')
   if (!opts.openCourse && !(await isLevelOfferedIn(i.levelId, i.campusId))) throw new RecordedError('This level is not offered in this place · المستوى ده مش متاح في المكان ده', 409, 'NOT_OFFERED')
-  const offer = planOffer(row(course), i.plan)
+  const now = planOffer(row(course), i.plan)
+  const offer = now && opts.price ? { ...now, price: await opts.price(now.price) } : now
   if (!offer) throw new RecordedError('This course does not offer that plan · الكورس مش متاح بالنظام ده', 409, 'NO_PLAN')
   if (offer.price > 0 && (await getVideoSettings()).blockUnprotectedPaid && (await unprotectedVideos(i.levelId)) > 0) throw new RecordedError('This paid course has videos that are not protected. Upload them again first · الكورس المدفوع ده فيه فيديوهات مش محمية. ارفعها تاني الأول', 409, 'UNPROTECTED_VIDEO')
   const same = await prisma.studentEnrollment.count({ where: { studentId: i.studentId, status: 'ACTIVE', classSection: { kind: KIND_RECORDED, levelId: i.levelId, status: 'ACTIVE' } } })

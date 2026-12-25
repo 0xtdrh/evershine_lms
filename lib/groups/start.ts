@@ -222,7 +222,7 @@ async function cancelOnce(staff: { id: string; role: string }, groupId: string, 
           await createYearEnrollmentForStudent({ studentId, academicYearId: year.id, classSectionId: t.id, rollNumber: reg.replace(/\//g, '-') })
         }
         const { generateMissingCycleInvoices } = await import('./generate-invoices')
-        await generateMissingCycleInvoices(t.id, staff.id, studentId).catch((e) => console.error('[CANCEL_GROUP] new invoice', e))
+        await generateMissingCycleInvoices(t.id, staff.id, studentId, { moved: true }).catch((e) => console.error('[CANCEL_GROUP] new invoice', e))
         await holdUntilPaid(studentId, t.id, { tellFamily: false }).catch(() => false)
         await checkReady(t.id).catch(() => false)
         toGroup = t.className

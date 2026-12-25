@@ -68,7 +68,7 @@ async function PATCH_(request: NextRequest, { params }: { params: Promise<{ id: 
   }
   const parsed = bodySchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
-  const r = parsed.data.action === 'approve' ? await approveRefund(id, session.user.id) : await rejectRefund(id, session.user.id, parsed.data.reason)
+  const r = parsed.data.action === 'approve' ? await approveRefund(id, session.user.id, { role: session.user.role }) : await rejectRefund(id, session.user.id, parsed.data.reason)
   if ('message' in r) return errorResponse('REFUND_REFUSED', r.message, r.status)
   return successResponse(r)
 }

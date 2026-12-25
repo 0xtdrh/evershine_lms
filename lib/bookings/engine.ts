@@ -22,6 +22,7 @@ import { bookableGroupPlaces, partnerOnlyFor } from '@/lib/partners/join'
 import { cairoToday } from '@/lib/dates/cairo'
 import { publicCatalog, type PublicCourse } from '@/lib/site/courses-store'
 import { cyclePrice } from '@/lib/pricing/group-price'
+import { forgetQuote, heldUntil, priceHoldDays, priceToBill } from './quote'
 import { effectiveModes } from '@/lib/delivery/modes'
 import { groupSeats, notifySeatFreed, waitForGroup, withSeatLock } from '@/lib/groups/capacity'
 import { resolveBatchId } from '@/lib/batches/default-batch'
@@ -179,10 +180,12 @@ async function bookOnce(guardian: Guardian, v: BookInput, extra: { holdHours?: n
   const person = (await familyOf(guardian.id)).find((p) => p.key === v.person)!
   let campusId: string | null = null
   let groupId: string | null = null
+  let quotedPrice: number | null = null // S2501: what the family saw
   const placement = v.experience === 'BEFORE' && opts.askExperience
   if (v.mode === 'RECORDED') {
     if (!opts.recorded) throw new BookingError('NO_WAY', 'This course is not offered recorded · الكورس ده مش متاح مسجل')
     if (!placement && !opts.recorded.plans.some((p) => p.plan === v.plan)) throw new BookingError('NO_PLAN', 'Choose a plan · اختار النظام')
+    quotedPrice = opts.recorded.plans.find((p) => p.plan === v.plan)?.price ?? null
     campusId = await onlineCampusId()
     if (!campusId) throw new BookingError('NO_WAY', 'Online learning is not set up yet · التعلم أونلاين لسه مش جاهز')
   } else {
@@ -193,6 +196,7 @@ async function bookOnce(guardian: Guardian, v: BookInput, extra: { holdHours?: n
       if (!g) throw new BookingError('NO_GROUP', 'This group is not available · الجروب ده مش متاح')
       groupId = g.id
       campusId = g.campusId
+      quotedPrice = g.price
     } else {
       campusId = v.mode === 'ONLINE' ? await onlineCampusId() : opts.branch?.find((b) => b.id === v.campusId)?.id ?? null
       if (!campusId) throw new BookingError('NO_PLACE', 'Choose a branch · اختار الفرع')
@@ -230,7 +234,7 @@ async function bookOnce(guardian: Guardian, v: BookInput, extra: { holdHours?: n
   const row = await prisma.courseBooking.create({
     data: {
       guardianId: guardian.id, memberId: person.memberId, studentId: person.studentId, listingSlug: v.slug, levelId: opts.level.id, mode: v.mode, plan: v.plan ?? null,
-      campusId, classSectionId: groupId, code, status: placement ? 'PLACEMENT' : rule.confirm === 'STAFF' ? 'REVIEW' : 'HOLD', createdById: guardian.userId,
+      campusId, classSectionId: groupId, quotedPrice, code, status: placement ? 'PLACEMENT' : rule.confirm === 'STAFF' ? 'REVIEW' : 'HOLD', createdById: guardian.userId,
       ...(phoneCheck && !placement ? { reason: PHONE_CHECK_REASON } : {}),
       source: extra.source ?? (v.link && groupId === v.link ? 'GROUP_LINK' : guardian.partnerId ? 'PARTNER' : null),
       campaign: extra.campaign?.trim().slice(0, 40) || null,
@@ -325,6 +329,7 @@ export async function takeQueueOffer(guardianId: string, bookingId: string, acto
   if (b.status !== 'WAITING' || !e || !groupId || e.status !== 'WAITING' || !e.offerUntil || e.offerUntil <= new Date()) throw new BookingError('NO_OFFER', 'This seat offer has ended · عرض المكان ده خلص', 409)
   await withSeatLock(groupId, async () => {
     if (!(await placeEntry(e.id, groupId, actorId, { offered: true }))) throw new BookingError('NO_OFFER', 'This seat offer has ended · عرض المكان ده خلص', 409)
+    await forgetQuote({ id: b.id }, groupId)
     await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'HOLD', waitingEntryId: null, classSectionId: groupId } })
     await placeUnlocked(b.id, actorId)
   })
@@ -354,7 +359,7 @@ async function placeUnlocked(bookingId: string, actorId: string, holdHours?: num
   if (b.mode === 'RECORDED') {
     const { enrol } = await import('@/lib/recorded/engine')
     // the family books its own child: the staff place checks of enrol() are passed as the company
-    const r = await enrol({ id: actorId, role: 'SUPER_ADMIN' } as never, { studentId, campusId: b.campusId!, levelId: b.levelId!, plan: (b.plan as 'ONE_TIME' | 'SUBSCRIPTION') ?? 'ONE_TIME' })
+    const r = await enrol({ id: actorId, role: 'SUPER_ADMIN' } as never, { studentId, campusId: b.campusId!, levelId: b.levelId!, plan: (b.plan as 'ONE_TIME' | 'SUBSCRIPTION') ?? 'ONE_TIME' }, { price: (now) => bookedOr(b, now) })
     groupId = r.groupId
     // S845 (owner 15/12): the recorded course's rules are accepted at booking too (the family saw them in the booking dialog)
     await rulesAcceptedAtBooking(b.guardianId, studentId, r.groupId).catch((e) => console.error('[BOOKING] rules acceptance (recorded)', e))
@@ -400,6 +405,8 @@ async function placeUnlocked(bookingId: string, actorId: string, holdHours?: num
   if (inv && holdUntil) await dueByHold(inv.id, holdUntil)
   await tellFamily(b.id)
 }
+
+const bookedOr = async (b: { quotedPrice: unknown; createdAt: Date }, now: number) => priceToBill(now, b.quotedPrice === null ? null : Number(b.quotedPrice), b.createdAt, await priceHoldDays())
 
 async function rulesAcceptedAtBooking(guardianId: string | null, studentId: string, groupId: string) {
   if (!guardianId) return
@@ -645,7 +652,7 @@ export async function decide(staff: { id: string; role: string }, bookingId: str
     const opts = await placementOptions(b.id)
     if (!place2?.levelId || !opts.levels.some((l) => l.id === place2.levelId)) throw new BookingError('NO_LEVEL', 'Choose the level · اختار المستوى')
     if (place2.groupId && !opts.groups.some((g) => g.id === place2.groupId && g.levelId === place2.levelId)) throw new BookingError('NO_GROUP', 'Choose a group of this level · اختار جروب من المستوى ده')
-    await prisma.courseBooking.update({ where: { id: b.id }, data: { levelId: place2.levelId, classSectionId: place2.groupId || null, plan: b.mode === 'RECORDED' ? place2.plan || b.plan || 'ONE_TIME' : b.plan, status: 'REVIEW', decidedById: staff.id } })
+    await prisma.courseBooking.update({ where: { id: b.id }, data: { levelId: place2.levelId, classSectionId: place2.groupId || null, plan: b.mode === 'RECORDED' ? place2.plan || b.plan || 'ONE_TIME' : b.plan, quotedPrice: null, status: 'REVIEW', decidedById: staff.id } })
     await place(b.id, staff.id)
   } else if (action === 'APPROVE') {
     if (b.status !== 'REVIEW') throw new BookingError('CLOSED', 'Already decided · اتقرر قبل كده', 409)
@@ -701,14 +708,16 @@ export async function shape(rows: Awaited<ReturnType<typeof prisma.courseBooking
     attended.set(`${e.studentId}|${e.classSectionId}`, (attended.get(`${e.studentId}|${e.classSectionId}`) ?? 0) + n)
   }
   const offers = new Map((waitingIds.length ? await prisma.waitingListEntry.findMany({ where: { id: { in: waitingIds }, status: 'WAITING', offerUntil: { gt: new Date() } }, select: { id: true, offerUntil: true } }) : []).map((e) => [e.id, e.offerUntil]))
+  const days = rows.some((b) => b.quotedPrice !== null) ? await priceHoldDays() : 0
   return rows.map((b) => {
+    const kept = b.quotedPrice !== null && !b.invoiceId && ['REVIEW', 'HOLD', 'WAITING'].includes(b.status) ? heldUntil(b.createdAt, days) : null
     const l = listings.find((x) => x.slug === b.listingSlug)
     const g = groups.find((x) => x.id === b.classSectionId)
     const inv = invoices.find((x) => x.id === b.invoiceId)
     const who = students.find((x) => x.id === b.studentId) ?? members.find((x) => x.id === b.memberId)
     const lv = levels.find((x) => x.id === b.levelId)
     return {
-      id: b.id, status: b.status as BookingStatus, statusText: STATUS_TEXT[b.status as BookingStatus], mode: b.mode, plan: b.plan, code: b.code,
+      id: b.id, keptPrice: kept && kept > new Date() ? { amount: Number(b.quotedPrice), until: kept } : null, status: b.status as BookingStatus, statusText: STATUS_TEXT[b.status as BookingStatus], mode: b.mode, plan: b.plan, code: b.code,
       // C05: never the link name (nova-explorer) — the course title, else the course of the level
       course: { slug: b.listingSlug, en: l?.titleEn || lv?.subject?.name || b.listingSlug, ar: l?.titleAr || l?.titleEn || lv?.subject?.name || b.listingSlug }, level: lv ? `${lv.subject?.name ?? ''} — ${lv.name}` : null,
       who: who ? `${who.firstName} ${who.lastName}` : '—', registrationNumber: (who as { registrationNumber?: string } | undefined)?.registrationNumber ?? null,

@@ -74,6 +74,8 @@ export async function createCycleInvoice(params: {
   academicYearName: string
   issuedBy: string
   label: string
+  /** S2506: sessions it covers when the student joined in the middle; null = the whole cycle */
+  sessionsBilled?: number | null
 }): Promise<string | null> {
   if (await (await import('@/lib/students/stop')).isDeceased(params.studentId)) return null // S2665: no new invoice, silently
   // ش1 (owner 16/12): a group whose programme the body pays for (or a free one) never bills the families
@@ -107,6 +109,7 @@ export async function createCycleInvoice(params: {
             classSectionId: params.classSectionId,
             levelId: params.levelId,
             cycleNumber: params.cycleNumber,
+            sessionsBilled: params.sessionsBilled ?? null,
             ...(atPartner && { paidAtPartner: true }),
           },
         }),

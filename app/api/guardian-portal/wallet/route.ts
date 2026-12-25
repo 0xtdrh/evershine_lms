@@ -10,7 +10,7 @@ import { errors, successResponse } from '@/lib/api-response'
 import { getChildrenForGuardianUser } from '@/lib/academic/guardian'
 import { listPaymentMethods, publicPaymentAccounts } from '@/lib/fees/payment-settings'
 import { isPaymobConfigured } from '@/lib/payments/paymob'
-import { getWalletSettings, minimumTopUp, walletBalance, walletReward, withdrawalAllowed } from '@/lib/wallet/engine'
+import { bonusAtRisk, getWalletSettings, minimumTopUp, walletBalance, walletReward, withdrawalAllowed } from '@/lib/wallet/engine'
 
 export const dynamic = 'force-dynamic'
 
@@ -46,6 +46,7 @@ export async function GET() {
       invoicesVisibleToStudent: invoicesVisible.get(c.id) ?? true,
       minimumTopUp: min,
       withdrawalAllowed: canWithdraw,
+      bonusAtRisk: await bonusAtRisk(c.id),
       pendingTopUps: pending.map((p) => ({ ...p, amount: Number(p.amount) })),
       transactions: tx.map((t) => ({ id: t.id, type: t.type, amount: Number(t.amount), note: t.note, createdAt: t.createdAt, topUpId: t.topUpId, paymentId: t.paymentId })),
     }

@@ -32,6 +32,7 @@ type Action = 'MOVE' | 'KEEP' | 'END'
 interface Preview {
   student: { id: string; name: string }
   from: { label: string }
+  newBill?: { amount: number; sessions: number | null; cycle: number } | null
   to: { label: string; price: number; course: { name: string } | null; level: { name: string } | null; teacher: { name: string } | null }
   invoice: {
     challanNumber: string
@@ -237,6 +238,9 @@ export function TransferStudentDialog({
                 <p className="text-xs text-slate-500">
                   {preview.to.course?.name} · {preview.to.level?.name}{preview.to.teacher ? ` · ${preview.to.teacher.name}` : ''} {L('· price', '· السعر')} {money(preview.to.price)}
                 </p>
+                {preview.newBill?.sessions != null && (
+                  <p className="mt-1 text-xs font-medium text-emerald-800">{preview.newBill.sessions === 0 ? L('This month is over there: nothing to pay now, the next month is billed normally.', 'الشهر خلص هناك: مفيش دفع دلوقتي، والشهر الجاي بفاتورته العادية.') : L(`Pays only the sessions still to come: ${preview.newBill.sessions} of ${preview.newBill.cycle} = ${money(preview.newBill.amount)}`, `هيدفع الحصص الباقية بس: ${preview.newBill.sessions} من ${preview.newBill.cycle} = ${money(preview.newBill.amount)}`)}</p>
+                )}
                 {preview.toSeats && (
                   <p className={`mt-1 text-xs ${full ? 'font-semibold text-rose-700' : 'text-slate-500'}`}>
                     {preview.toSeats.count}{preview.toSeats.max != null ? `/${preview.toSeats.max}` : ''} {L('students', 'طالب')}{full ? ` · ${L('this group is full', 'الجروب ده مليان')}` : preview.toSeats.free != null ? ` · ${preview.toSeats.free} ${L('free', 'فاضي')}` : ''}

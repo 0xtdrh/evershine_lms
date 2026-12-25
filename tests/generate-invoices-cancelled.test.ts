@@ -8,9 +8,11 @@ vi.mock('@/lib/prisma', () => ({
     classSection: { findUnique: vi.fn(async () => ({ id: 'g1', campusId: 'c1', priceOverride: null, currentCycleNumber: 1, levelId: 'l1', level: { pricingType: 'MONTHLY', name: 'Level 1', subject: { name: 'Course' } }, enrollments: [{ studentId: 's1' }] })) },
     feeInvoice: { findFirst: (a: unknown) => findFirst(a) },
     groupGathering: { count: () => held() },
+    groupTransfer: { findFirst: vi.fn(async () => null) },
   },
 }))
 vi.mock('@/lib/db/named-lock', () => ({ withNamedLock: (_k: string, fn: () => unknown) => fn() }))
+vi.mock('@/lib/bookings/quote', () => ({ bookedPrice: vi.fn(async (_s: string, _g: string, now: number) => now) }))
 vi.mock('@/lib/pricing/group-price', () => ({ cyclePrice: vi.fn(async () => 850) }))
 vi.mock('@/lib/academic/engine', () => ({ getActiveAcademicYear: vi.fn(async () => ({ id: 'y1', name: '2025-2026' })) }))
 vi.mock('@/lib/groups/sync-progress', () => ({ createCycleInvoice: (a: unknown) => createCycleInvoice(a) }))

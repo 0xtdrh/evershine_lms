@@ -232,12 +232,12 @@ export async function referralSummaryForGuardianUser(userId: string) {
 }
 
 /** Staff report: every referral + the top referrers. */
-export async function referralReport(campusId?: string | null) {
+export async function referralReport(campusId?: string | string[] | null) {
   // place filter INSIDE the where (the referred child's place), so totals + top count every referral
   let where: { referredStudentId?: { in: string[] } } = {}
   if (campusId) {
     const all = await prisma.referral.findMany({ select: { referredStudentId: true } })
-    const inPlace = await prisma.student.findMany({ where: { id: { in: all.map((r) => r.referredStudentId) }, campusId }, select: { id: true } })
+    const inPlace = await prisma.student.findMany({ where: { id: { in: all.map((r) => r.referredStudentId) }, campusId: Array.isArray(campusId) ? { in: campusId } : campusId }, select: { id: true } })
     where = { referredStudentId: { in: inPlace.map((s) => s.id) } }
   }
   const [refs, grouped] = await Promise.all([

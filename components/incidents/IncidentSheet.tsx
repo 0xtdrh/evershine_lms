@@ -24,7 +24,7 @@ export interface Incident {
   place: string; partner: boolean; group: string | null; quietFamilies: boolean; by: string; mine: boolean; owner: string | null; ownerId: string | null; followUpAt: string | null; due: boolean
   partnerToldAt: string | null; closedAt: string | null; closeNote: string | null
   students: { id: string; name: string; firstName: string; toldHow: Told | null; toldAt: string | null; toldBy: string | null }[]
-  notes: { id: string; kind: string; text: string | null; by: string; at: string }[]
+  notes: { id: string; kind: string; text: string | null; by: string; at: string; private?: boolean }[]
   can: { act: boolean; note: boolean }
 }
 export const SEV_TONE: Record<string, Tone> = { LIGHT: 'neutral', MEDIUM: 'wait', SERIOUS: 'bad' }
@@ -57,13 +57,14 @@ function Body({ r }: { r: Incident }) {
   const qc = useQueryClient()
   const [panel, setPanel] = useState<Panel>(null)
   const [text, setText] = useState('')
+  const [secret, setSecret] = useState(false)
   const [how, setHow] = useState<Told>(r.quietFamilies ? 'CALL' : 'APP')
   const [day, setDay] = useState('')
   const [owner, setOwner] = useState(r.ownerId ?? '')
   const { data: opt } = useQuery({ queryKey: ['crm-options'], queryFn: () => fetchApi<{ people: { id: string; name: string; role: string }[] }>('/api/crm/options'), enabled: r.can.act && panel === 'FOLLOW', staleTime: 300_000 })
   const go = useMutation({
     mutationFn: (body: Record<string, unknown>) => fetchApi<Incident>(`/api/incidents/${r.id}`, { method: 'POST', body: JSON.stringify(body) }),
-    onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); setPanel(null); setText(''); void qc.invalidateQueries({ queryKey: ['incidents'] }); void qc.invalidateQueries({ queryKey: ['today-tasks'] }) },
+    onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); setPanel(null); setText(''); setSecret(false); void qc.invalidateQueries({ queryKey: ['incidents'] }); void qc.invalidateQueries({ queryKey: ['today-tasks'] }) },
     onError: (e: Error) => notify.error(e.message),
   })
   const open = (p: Panel, start = '') => { setPanel(p); setText(start) }
@@ -110,7 +111,7 @@ function Body({ r }: { r: Incident }) {
       )}
       {r.partner && (r.partnerToldAt ? <p className="inline-flex items-center gap-1 text-sm text-emerald-700"><Check className="h-4 w-4" />{L('The partner knows', 'الشريك عرف')}</p> : <p className="text-sm text-amber-800">{L('The partner does not know yet.', 'الشريك لسه ماعرفش.')}</p>)}
       {panel === 'PARTNER' && <div className="space-y-2 rounded-2xl bg-slate-50 p-3.5">{field(L('What the partner reads', 'اللي الشريك هيقراه'), L('No child names: the system refuses them.', 'من غير أسماء أطفال: السيستم هيرفضها.'))}{done(L('Tell the partner', 'بلّغ الشريك'), { action: 'PARTNER', text }, text.trim().length < 5)}</div>}
-      {panel === 'NOTE' && <div className="space-y-2 rounded-2xl bg-slate-50 p-3.5">{field(L('Note', 'ملاحظة'))}{done(L('Add', 'ضيف'), { action: 'NOTE', text }, text.trim().length < 2)}</div>}
+      {panel === 'NOTE' && <div className="space-y-2 rounded-2xl bg-slate-50 p-3.5">{field(L('Note', 'ملاحظة'))}{r.can.act && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={secret} onChange={(e) => setSecret(e.target.checked)} />{L('For the management only (the instructor does not see it)', 'للإدارة بس (المدرب مايشوفهاش)')}</label>}{done(L('Add', 'ضيف'), { action: 'NOTE', text, managersOnly: secret }, text.trim().length < 2)}</div>}
       {panel === 'FOLLOW' && (
         <div className="space-y-2 rounded-2xl bg-slate-50 p-3.5">
           <div className="grid gap-2 sm:grid-cols-2"><label className="flex flex-col gap-1.5 text-xs font-medium text-slate-600"><span>{L('Look again on', 'نبص عليها تاني يوم')}</span><DateInput className="h-11" min={cairoToday()} value={day} onChange={(e) => setDay(e.target.value)} /></label>
@@ -132,7 +133,7 @@ function Body({ r }: { r: Incident }) {
       {!panel && r.status === 'CLOSED' && r.can.act && <Button variant="outline" className="h-11 w-full" onClick={() => open('REOPEN')}>{L('Open it again', 'افتحها تاني')}</Button>}
       <div className="rounded-2xl border border-slate-200 p-3.5">
         <p className="mb-2 text-sm font-semibold text-slate-800">{L('Every step', 'كل اللي حصل')}</p>
-        <ol className="space-y-2.5 border-s-2 border-slate-200 ps-3">{r.notes.map((n) => <li key={n.id} className="text-sm"><span className="font-medium text-slate-800">{STEP[n.kind] ? L(...STEP[n.kind]) : L('Step', 'خطوة')}</span><span className="block text-xs text-slate-500">{n.by} · {whenText(n.at, ar)}</span>{n.text && <p className="whitespace-pre-wrap text-slate-700" dir="auto">{stepText(n.kind, n.text, ar)}</p>}</li>)}</ol>
+        <ol className="space-y-2.5 border-s-2 border-slate-200 ps-3">{r.notes.map((n) => <li key={n.id} className="text-sm"><span className="font-medium text-slate-800">{STEP[n.kind] ? L(...STEP[n.kind]) : L('Step', 'خطوة')}{n.private ? ` 🔒 ${L('management only', 'للإدارة بس')}` : ''}</span><span className="block text-xs text-slate-500">{n.by} · {whenText(n.at, ar)}</span>{n.text && <p className="whitespace-pre-wrap text-slate-700" dir="auto">{stepText(n.kind, n.text, ar)}</p>}</li>)}</ol>
       </div>
     </div>
   )

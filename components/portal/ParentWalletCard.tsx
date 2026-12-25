@@ -17,7 +17,7 @@ import { PayAccounts, accountKey, rememberAccount } from './PayAccounts'
 import { Wallet, Plus, ArrowRightLeft, Undo2, FileText } from 'lucide-react'
 import { L } from '@/lib/i18n/client'
 
-interface ChildWallet { studentId: string; name: string; balance: number; reward?: number; visibleToStudent: boolean; invoicesVisibleToStudent: boolean; minimumTopUp: number; withdrawalAllowed: boolean; pendingTopUps: { id: string; amount: number; createdAt: string }[]; transactions: LedgerRow[] }
+interface ChildWallet { studentId: string; name: string; balance: number; reward?: number; bonusAtRisk?: number; visibleToStudent: boolean; invoicesVisibleToStudent: boolean; minimumTopUp: number; withdrawalAllowed: boolean; pendingTopUps: { id: string; amount: number; createdAt: string }[]; transactions: LedgerRow[] }
 interface Data { wallets: ChildWallet[]; online: { enabled: boolean; feePercent: number; feeFixed: number }; accounts: { label: string; accountNumber?: string | null; accountName?: string | null; kind?: string }[]; payoutMethods: string[]; withdrawFees?: Record<string, { type: 'FIXED' | 'PERCENT'; value: number } | null> }
 type Mode = { kind: 'topup' | 'transfer' | 'withdraw'; child: ChildWallet } | null
 
@@ -122,6 +122,7 @@ export function ParentWalletCard() {
               {mode?.kind === 'topup' && (mode.child.minimumTopUp ? `${L('Minimum', 'أقل مبلغ')} ${money(mode.child.minimumTopUp)}.` : L('Any amount.', 'أي مبلغ.'))}
               {mode?.kind === 'transfer' && `${L('Balance', 'الرصيد')} ${money(mode.child.balance)}.`}
               {mode?.kind === 'withdraw' && L('Needs approval. A fee may apply depending on how the money goes back.', 'محتاج موافقة. ممكن يكون فيه رسوم حسب طريقة رجوع الفلوس.')}
+              {mode?.kind === 'withdraw' && (mode.child.bonusAtRisk ?? 0) > 0 && <b className="mt-1 block text-amber-800">{L(`The top-up bonus not used yet (${money(mode.child.bonusAtRisk!)}) ends if you withdraw.`, `مكافأة الشحن اللي لسه ما استخدمتوهاش (${money(mode.child.bonusAtRisk!)}) هتنتهي لو سحبتوا.`)}</b>}
               {mode?.kind === 'withdraw' && (mode.child.reward ?? 0) > 0 && ` ${L('Most you can ask:', 'أقصى مبلغ:')} ${money(mode.child.balance - (mode.child.reward ?? 0))} (${L('the referral reward is for courses only', 'مكافأة الإحالة للكورسات بس')}).`}
             </DialogDescription>
           </DialogHeader>

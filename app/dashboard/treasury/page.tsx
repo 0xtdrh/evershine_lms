@@ -24,6 +24,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { L, useI18n } from '@/lib/i18n/client'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
+import { BoxDiffs } from '@/components/treasury/BoxDiffs'
 import { BudgetTab } from '@/components/treasury/BudgetTab'
 import { CashflowTab, ReconcileTab, WhereMoneyTab } from '@/components/treasury/FinanceTabs'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
@@ -86,6 +87,7 @@ export default function TreasuryPage() {
       />
       <ScreenNumbers screen="treasury" pick={(n) => n.key === 'TR_TRANSFERS' ? { active: cur === 'transfers', onClick: () => setTab('transfers') } : n.key === 'TR_COUNTS' ? { active: cur === 'counts', onClick: () => setTab('counts') } : n.key === 'TR_TOTAL' ? { active: cur === 'accounts', onClick: () => setTab('accounts') } : undefined} />
       <AttentionLine screen="treasury" />
+      <BoxDiffs onDone={refresh} />
       <div className="print:hidden"><DataExchangeButtons dataset="movements" /></div>
       <Tabs value={cur} onValueChange={setTab}>
         <TabsList className="flex w-full justify-start overflow-x-auto">
@@ -412,7 +414,7 @@ function Categories() {
 
 function TreasurySettingsCard() {
   const qc = useQueryClient()
-  const { data } = useQuery({ queryKey: ['treasury-settings'], queryFn: () => fetchApi<{ dailyCloseRequired: boolean; closeAfterHour: number; tolerance: number; transferNeedsApproval: boolean; branchToCompany: boolean; expenseApprovalOn: boolean; expenseApprovalFrom: number; expenseWeeklyFrom: number }>('/api/treasury/settings') })
+  const { data } = useQuery({ queryKey: ['treasury-settings'], queryFn: () => fetchApi<{ dailyCloseRequired: boolean; closeAfterHour: number; tolerance: number; transferNeedsApproval: boolean; branchToCompany: boolean; expenseApprovalOn: boolean; expenseApprovalFrom: number; cashRefundFrom: number; expenseWeeklyFrom: number }>('/api/treasury/settings') })
   const save = useMutation({
     mutationFn: (v: Record<string, unknown>) => fetchApi('/api/treasury/settings', { method: 'PUT', body: JSON.stringify(v) }),
     onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); qc.invalidateQueries({ queryKey: ['treasury-settings'] }) },
@@ -431,6 +433,10 @@ function TreasurySettingsCard() {
         <label className="flex flex-wrap items-center gap-2">{L('From', 'من أول')}<Input type="number" min={0} className="h-8 w-28" defaultValue={data.expenseApprovalFrom} disabled={!data.expenseApprovalOn} onBlur={(e) => save.mutate({ expenseApprovalFrom: Number(e.target.value) })} />{L('EGP the expense waits for approval and is not counted until then', 'ج.م المصروف يستنى الموافقة ومايتحسبش لحد ما يتوافق عليه')}</label>
         <label className="flex flex-wrap items-center gap-2">{L('Weekly limit per person', 'حد أسبوعي للشخص')}<Input type="number" min={0} className="h-8 w-28" defaultValue={data.expenseWeeklyFrom} disabled={!data.expenseApprovalOn} onBlur={(e) => save.mutate({ expenseWeeklyFrom: Number(e.target.value) })} />{L('EGP — when one person’s expenses in the last 7 days reach it, the next ones wait too (so a big expense is not split into small ones). 0 = off', 'ج.م — لما مصاريف نفس الشخص في آخر 7 أيام توصل للرقم ده، اللي بعدها يستنى الموافقة برضه (عشان محدش يقسّم مصروف كبير لصغيرين). 0 = مقفول')}</label>
         <p className="text-xs text-slate-500">{L('Who approves: anyone with "Expenses: approve" on the Permissions page (Super Admin and Admin by default). The person who recorded it can not approve it — except Super Admin, whose own expenses never wait.', 'مين يوافق: أي حد عنده «المصاريف: approve» في صفحة الصلاحيات (الـ Super Admin والـ Admin من الأول). اللي سجّل المصروف مايقدرش يوافق عليه — ما عدا الـ Super Admin، ومصاريفه هو مابتستناش.')}</p>
+      </div>
+      <div className="space-y-1 rounded-lg border border-slate-200 p-3">
+        <label className="flex flex-wrap items-center gap-2">{L('A cash refund above', 'استرداد كاش أكتر من')}<Input type="number" min={0} className="h-8 w-28" defaultValue={data.cashRefundFrom} onBlur={(e) => save.mutate({ cashRefundFrom: Number(e.target.value) })} />{L('EGP needs a second person', 'ج.م محتاج شخص تاني يوافق')}</label>
+        <p className="text-xs text-slate-500">{L('The one who asked for it cannot approve it (Super Admin excepted). Back to the wallet never waits for this.', 'اللي طلبه مايقدرش يوافق عليه (ما عدا الـ Super Admin). الرجوع للمحفظة مالوش دعوة بالحد ده.')}</p>
       </div>
       <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">{L('Who counts, approves and manages accounts is set on the Permissions page ("Money accounts": create / approve / update).', 'مين يجرد ومين يوافق ومين يدير الحسابات بيتظبط من صفحة الصلاحيات («الحسابات والخزن»: create / approve / update).')}</p>
     </div>

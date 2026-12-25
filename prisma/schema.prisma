@@ -1252,6 +1252,8 @@ model FeeInvoice {
   classSectionId String?
   levelId        String?
   cycleNumber    Int? // which billing month this covers; null for a one-time FULL_LEVEL invoice
+  /// S2506 (owner 25/12): sessions this invoice covers when the student joined in the middle (moved / merged); null = the whole cycle
+  sessionsBilled Int?
 
   student            Student             @relation(fields: [studentId], references: [id])
   items              FeeItem[]
@@ -1785,6 +1787,8 @@ model MoneyMovement {
   reconciledAt     DateTime?
   reconciledById   String?
   bankRef          String?       @db.VarChar(100)
+  /// S2616/S2617: what a person decided when the source changed after a count / a closed month: { how: KEEP | FIX, the source values he saw, the box as it stands, byId, at }
+  settled          Json?
   createdAt        DateTime      @default(now())
   account          MoneyAccount? @relation(fields: [accountId], references: [id])
 
@@ -3334,6 +3338,8 @@ model Expense {
   waitKind         String?         @db.VarChar(10)
   /// owner 8/12: the recorder's reason for going over the limit (required when it waits)
   overReason       String?         @db.VarChar(300)
+  /// S2614 (owner 25/12): an approved expense that was edited waits again; this is how it was (a refused edit puts it back) + byId of the editor
+  beforeEdit       Json?
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
@@ -6601,6 +6607,8 @@ model CourseBooking {
   plan           String?   @db.VarChar(12)
   campusId       String?   @db.VarChar(40)
   classSectionId String?   @db.VarChar(40)
+  /// S2501 (owner 25/12): the price the family saw when it booked; the first invoice keeps it for N days (register.settings priceHoldDays)
+  quotedPrice    Decimal?  @db.Decimal(10, 2)
   code           String?   @db.VarChar(40)
   /// Six phases 1-C: where the booking came from: GROUP_LINK (a group's booking link / QR), PARTNER, null = the account
   source         String?   @db.VarChar(20)
@@ -9901,6 +9909,8 @@ model IncidentNote {
   /// REPORTED | NOTE | FAMILY_TOLD | PARTNER_TOLD | FOLLOW_UP | CLOSED | REOPENED
   kind       String   @db.VarChar(12)
   text       String?  @db.VarChar(1000)
+  /// S2610 (owner 25/12): only the people who follow incidents up read it, never the one who wrote the report
+  managersOnly Boolean @default(false)
   byUserId   String   @db.VarChar(40)
   createdAt  DateTime @default(now())
 

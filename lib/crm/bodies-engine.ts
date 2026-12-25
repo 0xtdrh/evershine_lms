@@ -295,8 +295,9 @@ export async function startWinBack(user: User, guardianId: string) {
   return { contactId: id }
 }
 
-/** Ambassadors: the families who brought the most friends (referrals). */
-export async function ambassadors() {
+/** Ambassadors: the families who brought the most friends (referrals). S2645: his places; the company team (all places) = everybody. */
+export async function ambassadors(user: User) {
   const { referralReport } = await import('@/lib/referrals/engine')
-  return referralReport(null)
+  const p = await loadPlaces(user)
+  return referralReport(p.all ? null : p.campusIds)
 }

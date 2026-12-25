@@ -6566,7 +6566,7 @@ EXS=$(ac6 POST /api/accountant/expenses "{\"title\":\"E2E small markers\",\"amou
 check "owner 7/12: from 1,000 EGP an accountant's expense waits (not counted), below it is approved at once; the approvers see a task" "$(M "SELECT isApproved FROM Expense WHERE id='$EXW'")/$(M "SELECT isApproved FROM Expense WHERE id='$EXS'")/$(api GET /api/today | jq_ "any(t['key']=='expensesToApprove' and t['count']>0 for t in d['data']['tasks'])")" "0/1/True"
 check "…the waiting expense never reaches the cash box (money sync) and the list filter shows it" "$(api GET /api/treasury >/dev/null; M "SELECT COUNT(*) FROM MoneyMovement WHERE expenseId='$EXW'")/$(api GET '/api/accountant/expenses?waiting=1&limit=100' | jq_ "any(e['id']=='$EXW' for e in d['data']) and all(not e['isApproved'] for e in d['data'])")" "0/True"
 check "the accountant cannot decide it; a reject needs a reason; the Super Admin approves; a second decision is refused" "$(ac6 POST /api/accountant/expenses/$EXW/decision '{"approve":true}' | jq_ "d['success']")/$(api POST /api/accountant/expenses/$EXW/decision '{"approve":false}' | jq_ "d['success']")/$(api POST /api/accountant/expenses/$EXW/decision '{"approve":true}' | jq_ "d['success']")/$(M "SELECT isApproved FROM Expense WHERE id='$EXW'")/$(api POST /api/accountant/expenses/$EXW/decision '{"approve":true}' | jq_ "d['success']")" "False/False/True/1/False"
-check "raising an approved expense above the limit makes it wait again; rejected with a reason = removed, the recorder told" "$(ac6 PATCH /api/accountant/expenses/$EXS '{"amount":2500}' >/dev/null; M "SELECT isApproved FROM Expense WHERE id='$EXS'")/$(api POST /api/accountant/expenses/$EXS/decision '{"approve":false,"reason":"no receipt"}' | jq_ "d['success']")/$(M "SELECT CONCAT(isDeleted,'/',notes LIKE '%no receipt%') FROM Expense WHERE id='$EXS'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE relatedId='$EXS' AND title LIKE 'Expense rejected%'")" "0/True/1/1/1"
+check "S2614: raising an approved expense makes it wait again; rejected with a reason = back to the approved amount, the editor told" "$(ac6 PATCH /api/accountant/expenses/$EXS '{"amount":2500}' >/dev/null; M "SELECT isApproved FROM Expense WHERE id='$EXS'")/$(api POST /api/accountant/expenses/$EXS/decision '{"approve":false,"reason":"no receipt"}' | jq_ "d['success']")/$(M "SELECT CONCAT(isDeleted,'/',isApproved,'/',CAST(amount AS DOUBLE)) FROM Expense WHERE id='$EXS'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE relatedId='$EXS'")" "0/True/0/1/200/1"
 check "the Super Admin's own big expense never waits" "$(M "SELECT isApproved FROM Expense WHERE id='$(api POST /api/accountant/expenses "{\"title\":\"E2E SA big\",\"amount\":5000,\"category\":\"EQUIPMENT\",\"date\":\"$(D 0)\",\"campusId\":\"$CAMPUS\",\"paymentSource\":\"Cash\"}" | jq_ "d['data']['id']")'")" "1"
 api PUT /api/treasury/settings '{"expenseWeeklyFrom":2000}' >/dev/null
 ACJ7=$(mktemp); login_jar $ACCE E2eAcc12345 "$ACJ7" 10.0.12.71
@@ -9029,6 +9029,100 @@ curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
 check "S2678: the morning after, the account and the instructor file stop, his cover is free again, the management is told" "$(M "SELECT CONCAT(u.isActive,t.isActive) FROM User u JOIN Teacher t ON t.userId=u.id WHERE u.id='$UB28'")/$(M "SELECT status FROM SubstituteAssignment WHERE id='e2esub28'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='STAFF_FILE' AND relatedId='$UB28'")/$(M "SELECT COUNT(*) FROM AppSetting WHERE \`key\`='staff.lastDays' AND value LIKE '%$UB28%'")" "00/DECLINED/1/0"
 check "S2676: who left is still in the salary list, marked as left (his last month can be paid)" "$(as28 "$C28J" GET '/api/salaries?getStaff=true' | jq_ "[(p['left'], p['salary']) for p in d['data'] if p['id']=='$UB28']")" "[(True, 1500)]"
 rm -f "$S28J" "$B28J" "$A28J" "$C28J"
+echo "== P29. MONEY DECISIONS 25/12: big cash refund, edited and old expenses, unused bonus, rest of the month, booked price, private notes (S2501, S2506, S2606, S2610, S2614-S2617, S2645, S2646)"
+AD29=$(mktemp); BM29=$(mktemp); AC29=$(mktemp); SE29=$(mktemp)
+api POST /api/users/create-admin "{\"firstName\":\"Money\",\"lastName\":\"Admin\",\"email\":\"ad29@e2e.local\",\"password\":\"E2eStaff12345\",\"role\":\"ADMIN\",\"campusId\":\"$CAMPUS\"}" >/dev/null
+api POST /api/users/create-admin "{\"firstName\":\"Money\",\"lastName\":\"Boss\",\"email\":\"bm29@e2e.local\",\"password\":\"E2eStaff12345\",\"role\":\"BRANCH_MANAGER\",\"campusId\":\"$CAMPUS\"}" >/dev/null
+api POST /api/users/create-admin "{\"firstName\":\"Money\",\"lastName\":\"Desk\",\"email\":\"se29@e2e.local\",\"password\":\"E2eStaff12345\",\"role\":\"SECRETARY\",\"campusId\":\"$CAMPUS\"}" >/dev/null
+login_jar ad29@e2e.local E2eStaff12345 "$AD29" 10.0.229.1; login_jar bm29@e2e.local E2eStaff12345 "$BM29" 10.0.229.2; login_jar $ACCE E2eAcc12345 "$AC29" 10.0.229.3; login_jar se29@e2e.local E2eStaff12345 "$SE29" 10.0.229.4
+as29() { if [ -n "${4:-}" ]; then printf '%s' "$4" | curl -s -b "$1" -X "$2" -H 'Content-Type: application/json' --data-binary @- "$B$3"; else curl -s -b "$1" -X "$2" "$B$3"; fi; } # jar method path body
+ok29() { jq_ "d['success']"; }
+OLDR29=$(M "SELECT accountId FROM AccountRoute WHERE method='Cash' AND campusId='$CAMPUS' LIMIT 1")
+BOX29=$(api POST /api/treasury/accounts "{\"name\":\"E2E box 29\",\"kind\":\"CASH\",\"campusId\":\"$CAMPUS\",\"openingBalance\":5000}" | jq_ "d['data']['id']")
+BANK29=$(api POST /api/treasury/accounts '{"name":"E2E bank 29","kind":"BANK","campusId":null,"openingBalance":0}' | jq_ "d['data']['id']")
+api PUT /api/treasury/routes "{\"method\":\"Cash\",\"campusId\":\"$CAMPUS\",\"accountId\":\"$BOX29\"}" >/dev/null; api PUT /api/treasury/routes "{\"method\":\"Bank Transfer\",\"campusId\":null,\"accountId\":\"$BANK29\"}" >/dev/null
+api PUT /api/treasury/settings '{"cashRefundFrom":1000,"expenseWeeklyFrom":0}' >/dev/null
+check "P29 setup: four people sign in, a box and a bank" "$(as29 "$AD29" GET /api/treasury | ok29)/$(as29 "$BM29" GET /api/treasury | ok29)/$(as29 "$AC29" GET /api/treasury | ok29)/$([ -n "$BOX29" ] && [ -n "$BANK29" ] && echo boxes)" "True/True/True/boxes"
+mv29() { api GET /api/treasury/box-diffs >/dev/null; M "SELECT CONCAT(CAST(amount AS DOUBLE),'/',accountId='$BOX29') FROM MoneyMovement WHERE expenseId='$1'"; }
+ex29() { as29 "$AC29" POST /api/accountant/expenses "{\"title\":\"$1\",\"amount\":$2,\"category\":\"STATIONERY\",\"date\":\"$(D 0)\",\"paymentSource\":\"Cash\"}" | jq_ "d['data']['id']"; }
+# S2614
+E29=$(ex29 "E2E paper 29" 200)
+check "S2614: 200 leaves the box" "$(mv29 $E29)" "200/1"
+as29 "$AC29" PATCH /api/accountant/expenses/$E29 "{\"title\":\"E2E paper 29\",\"amount\":200,\"date\":\"$(D 0)\",\"paymentSource\":\"Cash\"}" >/dev/null
+check "S2614: saving the form with nothing changed does not send it back to approval" "$(M "SELECT isApproved FROM Expense WHERE id='$E29'")" "1"
+as29 "$AC29" PATCH /api/accountant/expenses/$E29 '{"title":"E2E paper and pens 29","amount":260}' >/dev/null
+check "S2614: an edit of an approved expense waits, the box still says what was approved; the editor cannot decide it" "$(M "SELECT CONCAT(isApproved,'/',waitKind) FROM Expense WHERE id='$E29'")/$(mv29 $E29)/$(as29 "$AC29" POST /api/accountant/expenses/$E29/decision '{"approve":true}' | ok29)" "0/EDIT/200/1/False"
+check "S2614: refused → it is as it was before the edit, approved, not removed; the editor is told" "$(as29 "$AD29" POST /api/accountant/expenses/$E29/decision '{"approve":false,"reason":"no receipt"}' | ok29)/$(M "SELECT CONCAT(title,'/',CAST(amount AS DOUBLE),'/',isApproved,'/',isDeleted,'/',beforeEdit IS NULL) FROM Expense WHERE id='$E29'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE relatedId='$E29'")" "True/E2E paper 29/200/1/0/1/1"
+as29 "$AC29" PATCH /api/accountant/expenses/$E29 '{"amount":250}' >/dev/null; as29 "$AD29" POST /api/accountant/expenses/$E29/decision '{"approve":true}' >/dev/null
+check "S2617: approved and nothing counted after it → the box is corrected by itself, one movement" "$(mv29 $E29)" "250/1"
+# S2616 / S2617: counted, then changed
+cnt29() { local b; b=$(api GET /api/treasury | jq_ "[a['balance'] for a in d['data']['accounts'] if a['id']=='$BOX29'][0]"); api POST /api/treasury/counts "{\"accountId\":\"$BOX29\",\"counted\":$b}" | jq_ "d['data']['status']"; }
+check "the box is counted with no difference" "$(cnt29)" "APPROVED"
+as29 "$AC29" PATCH /api/accountant/expenses/$E29 '{"amount":300}' >/dev/null; as29 "$AD29" POST /api/accountant/expenses/$E29/decision '{"approve":true}' >/dev/null
+DF29() { as29 "$1" GET /api/treasury/box-diffs | jq_ "[$2 for r in d['data'] if r['name'].startswith('E2E paper')]"; }
+check "S2617: changed after the count → the box does not move, a decision waits; who changed it has no button" "$(mv29 $E29)/$(DF29 "$BM29" "(r['before']['amount'], r['after']['amount'], r['choices'])")/$(DF29 "$AC29" "(r['mine'], r['choices'])")" "250/1/[(250, 300, ['KEEP', 'FIX', 'REVERT'])]/[(True, [])]"
+MV29=$(M "SELECT id FROM MoneyMovement WHERE expenseId='$E29'")
+check "S2617: «your work today» shows it to the branch manager; the secretary cannot see or decide" "$(as29 "$BM29" GET /api/today | jq_ "any(t['key']=='boxDiffsToDecide' for t in d['data']['tasks'])")/$(as29 "$SE29" GET /api/treasury/box-diffs | ok29)/$(as29 "$SE29" POST /api/treasury/box-diffs "{\"id\":\"$MV29\",\"how\":\"KEEP\"}" | ok29)/$(as29 "$AC29" POST /api/treasury/box-diffs "{\"id\":\"$MV29\",\"how\":\"KEEP\"}" | ok29)" "True/False/False/False"
+BB29=$(api GET /api/treasury | jq_ "[a['balance'] for a in d['data']['accounts'] if a['id']=='$BOX29'][0]")
+check "S2616: the branch manager corrects his box: 50 more out today, the counted line stays 250, once only" "$(as29 "$BM29" POST /api/treasury/box-diffs "{\"id\":\"$MV29\",\"how\":\"FIX\"}" | ok29)/$(api GET /api/treasury | jq_ "round([a['balance'] for a in d['data']['accounts'] if a['id']=='$BOX29'][0] - $BB29, 2)")/$(mv29 $E29)/$(as29 "$BM29" POST /api/treasury/box-diffs "{\"id\":\"$MV29\",\"how\":\"FIX\"}" | ok29)/$(DF29 "$BM29" "1")" "True/-50/250/1/False/[]"
+check "S2616: the decision is in the log with its name" "$(M "SELECT COUNT(*) FROM AuditLog a JOIN User u ON u.id=a.userId WHERE a.action='DECIDE' AND a.entityId='$E29' AND u.email='bm29@e2e.local'")" "1"
+# to the company bank: not the branch manager's
+E29B=$(ex29 "E2E paper two 29" 70); mv29 $E29B >/dev/null; cnt29 >/dev/null
+as29 "$AC29" PATCH /api/accountant/expenses/$E29B '{"paymentSource":"Bank Transfer"}' >/dev/null; as29 "$AD29" POST /api/accountant/expenses/$E29B/decision '{"approve":true}' >/dev/null
+MB29=$(M "SELECT id FROM MoneyMovement WHERE expenseId='$E29B'")
+check "S2616: a company account is in it → the branch manager may not, the Admin puts it back" "$(mv29 $E29B)/$(as29 "$BM29" POST /api/treasury/box-diffs "{\"id\":\"$MB29\",\"how\":\"FIX\"}" | ok29)/$(as29 "$AD29" POST /api/treasury/box-diffs "{\"id\":\"$MB29\",\"how\":\"REVERT\"}" | ok29)/$(M "SELECT paymentSource FROM Expense WHERE id='$E29B'")/$(DF29 "$AD29" "1")" "70/1/False/True/Cash/[]"
+api DELETE /api/accountant/expenses/$E29B >/dev/null
+check "S2617: deleted after the count → the money stays until the decision; put back = the expense is there again" "$(mv29 $E29B)/$(DF29 "$BM29" "r['deleted']")/$(as29 "$BM29" POST /api/treasury/box-diffs "{\"id\":\"$MB29\",\"how\":\"REVERT\"}" | ok29)/$(M "SELECT isDeleted FROM Expense WHERE id='$E29B'")" "70/1/[True]/True/0"
+E29C=$(ex29 "E2E paper three 29" 40); mv29 $E29C >/dev/null; api DELETE /api/accountant/expenses/$E29C >/dev/null
+check "a deleted expense with nothing counted after it leaves the box at once" "$(mv29 $E29C)" ""
+# S2615
+G29=$(api POST /api/groups "{\"campusId\":\"$CAMPUS\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E Money29\",\"sectionName\":\"A\",\"levelId\":\"$NLEVEL\"}" | jq_ "d['data']['id']")
+H29=$(api POST /api/groups "{\"campusId\":\"$CAMPUS\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E Money29b\",\"sectionName\":\"A\",\"levelId\":\"$NLEVEL\"}" | jq_ "d['data']['id']")
+api PATCH /api/groups/$G29 '{"priceOverride":3000}' >/dev/null; api PATCH /api/groups/$H29 '{"priceOverride":800}' >/dev/null
+S29=$(mkstu Moneyone 01066629001 '' ''); T29=$(mkstu Moneytwo 01066629002 '' ''); V29=$(mkstu Moneythree 01066629003 '' ''); W29=$(mkstu Moneyfour 01066629004 '' '')
+add29() { api POST /api/groups/$1/students "{\"studentId\":\"$2\"}" >/dev/null; }
+iv29() { M "SELECT id FROM FeeInvoice WHERE studentId='$1' AND classSectionId='$2' AND status<>'CANCELLED' ORDER BY createdAt DESC LIMIT 1"; }
+add29 $G29 $S29; I29=$(iv29 $S29 $G29); pay $I29 3000 >/dev/null
+rf29() { as29 "$1" POST /api/refunds "{\"invoiceId\":\"$I29\",\"amount\":$2,\"method\":\"$3\",\"payoutMethod\":\"Cash\",\"reason\":\"e2e 29\"}"; }
+R29=$(rf29 "$AD29" 1200 CASH); RID29=$(echo "$R29" | jq_ "d['data']['refundId']")
+check "S2615: 1,200 back in cash waits for a second person, also when an Admin asks; he cannot approve his own" "$(echo "$R29" | jq_ "d['data']['status']")/$(as29 "$AD29" PATCH /api/refunds/$RID29 '{"action":"approve"}' | ok29)/$(M "SELECT status FROM Refund WHERE id='$RID29'")" "PENDING/False/PENDING"
+check "S2615: another manager approves it; 1,000 in cash and any amount to the wallet are not stopped" "$(as29 "$BM29" PATCH /api/refunds/$RID29 '{"action":"approve"}' | ok29)/$(rf29 "$AD29" 1000 CASH | jq_ "d['data']['status']")/$(rf29 "$AD29" 100 WALLET | jq_ "d['data']['status']")" "True/APPROVED/APPROVED"
+# S2606
+OWS29=$(api GET /api/wallet/settings | jq_ "__import__('json').dumps(d['data'].get('settings', d['data']).get('promos', []))")
+api PUT /api/wallet/settings '{"promos":[{"minAmount":500,"bonus":60,"active":true}]}' >/dev/null; api PUT /api/wallet/rules '{"rules":[{"kind":"WITHDRAW","scopeType":"ALL","allowed":true}]}' >/dev/null
+api POST /api/wallet/topups "{\"studentId\":\"$T29\",\"amount\":600,\"method\":\"Cash\"}" >/dev/null
+WD29=$(api POST /api/wallet/withdrawals "{\"studentId\":\"$T29\",\"amount\":100,\"payoutMethod\":\"Cash\"}" | jq_ "d['data']['withdrawalId']")
+check "S2606: before the withdrawal the family is warned about its unused bonus; approved → the bonus ends" "$(api GET /api/students/$T29/wallet | jq_ "d['data']['bonusAtRisk']")/$(api PATCH /api/wallet/withdrawals/$WD29 '{"action":"approve"}' | ok29)/$(api GET /api/students/$T29/wallet | jq_ "(d['data']['bonusAtRisk'], d['data']['balance'])")/$(M "SELECT GROUP_CONCAT(status) FROM DiscountAssignment WHERE studentId='$T29'")" "60/True/(0, 500)/ENDED"
+api PUT /api/wallet/settings "{\"promos\":${OWS29:-[]}}" >/dev/null
+# S2506
+add29 $H29 $V29; EV29=$(M "SELECT id FROM StudentEnrollment WHERE studentId='$V29' AND classSectionId='$H29'")
+sess $H29 $(D -3) "$(rec $EV29 PRESENT)" >/dev/null
+CY29=$(M "SELECT COALESCE(g.cycleSessions, l.sessionsPerWeek*4, 0) FROM ClassSection g JOIN Level l ON l.id=g.levelId WHERE g.id='$H29'" 2>/dev/null)
+NB29=$(api GET "/api/students/$S29/transfer?from=$G29&to=$H29" | jq_ "(d['data']['newBill']['sessions'], d['data']['newBill']['cycle'], d['data']['newBill']['amount'])")
+api POST /api/students/$S29/transfer "{\"fromClassSectionId\":\"$G29\",\"toClassSectionId\":\"$H29\",\"creditTo\":\"WALLET\"}" >/dev/null
+check "S2506: moved after one session was held → the bill is for the sessions left, as the preview said ($NB29)" "$(M "SELECT CONCAT(sessionsBilled,'/',CAST(subtotal AS DOUBLE)) FROM FeeInvoice WHERE id='$(iv29 $S29 $H29)'")/$(python -c "s,c,a=$NB29; print(s==c-1 and abs(a-800*s/c)<0.02)")" "$(python -c "s,c,a=$NB29; print(f'{s}/{a:g}')")/True"
+# S2501
+bk29() { M "INSERT INTO CourseBooking (id,guardianId,studentId,listingSlug,mode,classSectionId,quotedPrice,status,createdAt,updatedAt) SELECT '$1',(SELECT id FROM Guardian LIMIT 1),'$2','e2e-course','PHYSICAL','$H29',$3,'HOLD',DATE_SUB(UTC_TIMESTAMP(3), INTERVAL $4 DAY),NOW(3)"; }
+bk29 e2ebk29a $T29 650 3; bk29 e2ebk29b $W29 650 20; add29 $H29 $T29; add29 $H29 $W29
+check "S2501: booked 3 days ago at 650, the group is 800 now → billed 650; booked 20 days ago → the price of today" "$(M "SELECT CAST(subtotal AS DOUBLE) FROM FeeInvoice WHERE id='$(iv29 $T29 $H29)'")/$(M "SELECT CAST(subtotal AS DOUBLE) FROM FeeInvoice WHERE id='$(iv29 $W29 $H29)'")" "650/800"
+M "DELETE FROM CourseBooking WHERE id IN ('e2ebk29a','e2ebk29b')"
+# S2646, S2645, Q14
+check "S2646: the registration settings are the management's; the front desk and the branch manager only read them" "$(as29 "$SE29" PUT /api/register/settings '{"priceHoldDays":3}' | ok29)/$(as29 "$BM29" PUT /api/register/settings '{"priceHoldDays":3}' | ok29)/$(api PUT /api/register/settings '{"priceHoldDays":14}' | ok29)" "False/False/True"
+M "INSERT INTO Referral (id,code,referrerGuardianId,referredStudentId,status,createdById,createdAt) SELECT 'ref29','TN-REF-E2E29',(SELECT id FROM Guardian ORDER BY id LIMIT 1),'$V29','PENDING','$SA_ID',NOW(3)"
+OC29=$(M "SELECT id FROM Campus WHERE id<>'$CAMPUS' LIMIT 1"); am29() { as29 "$1" GET /api/crm/ambassadors | jq_ "d['data']['totals']['referrals']"; }
+A29=$(am29 "$BM29"); AA29=$(am29 "$JAR"); M "UPDATE Student SET campusId='$OC29' WHERE id='$V29'"
+check "S2645: a branch manager counts the ambassadors of his branch only; who sees every place counts all" "$((A29 - $(am29 "$BM29")))/$((AA29 - $(am29 "$JAR")))" "1/0"
+M "UPDATE Student SET campusId='$CAMPUS' WHERE id='$V29'; DELETE FROM Referral WHERE id='ref29'"
+GV29=$(M "SELECT id FROM Guardian WHERE phoneNumber='01066629003'")
+check "Q14: the secretary opens the family invoice but cannot take the money from it" "$(as29 "$SE29" GET "/api/family-invoice?guardianId=$GV29" | ok29)/$(as29 "$SE29" POST /api/family-invoice/pay "{\"guardianId\":\"$GV29\",\"amount\":10,\"method\":\"Cash\"}" | ok29)" "True/False"
+# S2610
+IN29=$(as29 "$SE29" POST /api/incidents "{\"kind\":\"OTHER\",\"severity\":\"LIGHT\",\"campusId\":\"$CAMPUS\",\"date\":\"$(D 0)\",\"time\":\"00:00\",\"text\":\"e2e 29 the door was open\"}" | jq_ "d['data']['id']")
+api POST /api/incidents/$IN29 '{"action":"NOTE","text":"talk to him alone first","managersOnly":true}' >/dev/null; api POST /api/incidents/$IN29 '{"action":"NOTE","text":"we fixed the door"}' >/dev/null
+nt29() { as29 "$1" GET /api/incidents/$IN29 | jq_ "[n['text'] for n in d['data']['notes'] if n['kind']=='NOTE']"; }
+check "S2610: a note «for the management only» is not shown to who reported it" "$(nt29 "$SE29")/$(nt29 "$JAR" | grep -c 'talk to him alone')" "['we fixed the door']/1"
+[ -n "$OLDR29" ] && api PUT /api/treasury/routes "{\"method\":\"Cash\",\"campusId\":\"$CAMPUS\",\"accountId\":\"$OLDR29\"}" >/dev/null
+api PUT /api/treasury/settings '{"expenseWeeklyFrom":3000}' >/dev/null
+rm -f "$AD29" "$BM29" "$AC29" "$SE29"
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"

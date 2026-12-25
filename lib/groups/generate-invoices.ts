@@ -3,6 +3,9 @@ import { prisma } from '@/lib/prisma'
 import { withNamedLock } from '@/lib/db/named-lock'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
 import { createCycleInvoice } from './sync-progress'
+import { sessionsPerCycle } from './cycle-rules'
+import { restOfCycle } from './transfer-calc'
+import { bookedPrice } from '@/lib/bookings/quote'
 
 export interface GenerateInvoicesResult {
   generated: number
@@ -23,16 +26,26 @@ export interface GenerateInvoicesResult {
 export async function generateMissingCycleInvoices(
   classSectionId: string,
   actingUserId: string,
-  onlyForStudentId?: string
+  onlyForStudentId?: string,
+  opts: BillOpts = {}
 ): Promise<GenerateInvoicesResult> {
   // «is there an invoice already?» then «make one» — two runs at once (a double click, adding a student while the group is
   // being billed) both saw «none» and billed the student twice. One run per group at a time.
-  return withNamedLock(`tn-billing:${classSectionId}`, () => billGroup(classSectionId, actingUserId, onlyForStudentId), () => {
+  return withNamedLock(`tn-billing:${classSectionId}`, () => billGroup(classSectionId, actingUserId, onlyForStudentId, opts), () => {
     throw new Error('This group is being billed right now, please try again · فواتير الجروب بتتعمل دلوقتي، جرّب تاني')
   }, 60)
 }
 
-async function billGroup(classSectionId: string, actingUserId: string, onlyForStudentId?: string): Promise<GenerateInvoicesResult> {
+/** moved (S2506): the student comes from another group now, so only the sessions still to come are billed */
+type BillOpts = { moved?: boolean }
+
+/** Sessions already held in a group (each billing cycle is its own group); `until` = as they were at that moment. */
+export async function heldSessions(classSectionId: string, until?: Date): Promise<number> {
+  const rows = await prisma.enrollmentAttendanceRecord.findMany({ where: { studentEnrollment: { classSectionId }, ...(until && { attendanceDate: { lte: until }, createdAt: { lte: until } }) }, select: { attendanceDate: true }, distinct: ['attendanceDate'] })
+  return rows.length
+}
+
+async function billGroup(classSectionId: string, actingUserId: string, onlyForStudentId: string | undefined, opts: BillOpts): Promise<GenerateInvoicesResult> {
   const group = await prisma.classSection.findUnique({
     where: { id: classSectionId },
     include: {
@@ -73,17 +86,25 @@ async function billGroup(classSectionId: string, actingUserId: string, onlyForSt
       skipped++
       continue
     }
+    // S2501: the price he saw when he booked. S2506: moved here in the middle of the month = the rest of it only (also when
+    // the invoice is made later with «Generate invoices»: as it was on the day he moved)
+    const price = await bookedPrice(e.studentId, classSectionId, amount)
+    const move = opts.moved ? new Date() : (await prisma.groupTransfer.findFirst({ where: { studentId: e.studentId, toClassSectionId: classSectionId }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } }))?.createdAt
+    const cycle = sessionsPerCycle(group.level, group.cycleSessions)
+    const rest = move ? restOfCycle(price, cycle, await heldSessions(classSectionId, move)) : { amount: price, sessions: null }
+    if (rest.sessions === 0) { skipped++; continue } // the month is over there: the next one is billed normally
     await createCycleInvoice({
       studentId: e.studentId,
       classSectionId,
       levelId: group.levelId!,
       cycleNumber,
-      amount,
+      amount: rest.amount,
+      sessionsBilled: rest.sessions,
       academicYearName,
       issuedBy: actingUserId,
-      label: cycleNumber
+      label: (cycleNumber
         ? `${group.level.subject.name} — ${group.level.name} — Month ${cycleNumber}`
-        : `${group.level.subject.name} — ${group.level.name}`,
+        : `${group.level.subject.name} — ${group.level.name}`) + (rest.sessions ? ` (${rest.sessions}/${cycle})` : ''),
     })
     generated++
   }

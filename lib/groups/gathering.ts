@@ -224,6 +224,7 @@ async function enrol(o: { studentId: string; groupId: string; entryId: string })
   await seatStudent(o.studentId, o.groupId)
   await placeEntry(o.entryId, o.groupId, null)
   // a booking that was waiting for a place follows the child into the group (the bookings sweep attaches its invoice)
+  await (await import('@/lib/bookings/quote')).forgetQuote({ waitingEntryId: o.entryId, status: 'WAITING' }, o.groupId)
   await prisma.courseBooking.updateMany({ where: { waitingEntryId: o.entryId, status: 'WAITING' }, data: { status: 'HOLD', classSectionId: o.groupId, waitingEntryId: null } })
 }
 

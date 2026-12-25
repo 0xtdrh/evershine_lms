@@ -46,7 +46,8 @@ async function dress(user: Who, rows: Row[]) {
       by: names.get(r.createdById) ?? '', mine: r.createdById === user.id, owner: r.ownerId ? names.get(r.ownerId) ?? null : null, ownerId: r.ownerId, followUpAt: r.followUpAt, due: needsFollow(r, today, now),
       partnerToldAt: r.partnerToldAt, closedAt: r.closedAt, closeNote: r.closeNote,
       students: r.students.map((s) => { const st = students.find((x) => x.id === s.studentId); return { id: s.studentId, name: st ? `${st.firstName} ${st.lastName}`.trim() : '—', firstName: st?.firstName ?? '', toldHow: s.toldHow, toldAt: s.toldAt, toldBy: s.toldById ? names.get(s.toldById) ?? null : null } }),
-      notes: r.notes.map((n) => ({ id: n.id, kind: n.kind, text: n.text, by: names.get(n.byUserId) ?? '', at: n.createdAt })),
+      // S2610: a note «for the management only» never reaches the instructor / the one who reported
+      notes: r.notes.filter((n) => edit || !n.managersOnly).map((n) => ({ id: n.id, private: n.managersOnly, kind: n.kind, text: n.text, by: names.get(n.byUserId) ?? '', at: n.createdAt })),
       can: { act: edit, note: r.status !== 'CLOSED' && (edit || r.createdById === user.id) },
     }
   })
@@ -173,7 +174,7 @@ export async function act(user: Who, id: string, input: unknown) {
   const v = actSchema.parse(input), r = await one(user, id), edit = can(user, 'update')
   if (v.action !== 'NOTE' && !edit) no('FORBIDDEN', 'A manager does this · المدير هو اللي بيعمل دي', 403)
   if (v.action === 'NOTE' && !edit && r.createdById !== user.id) no('FORBIDDEN', 'Not allowed · مش مسموح', 403)
-  const line = (kind: string, text?: string | null) => prisma.incidentNote.create({ data: { incidentId: r.id, kind, text: text || null, byUserId: user.id } })
+  const line = (kind: string, text?: string | null, managersOnly = false) => prisma.incidentNote.create({ data: { incidentId: r.id, kind, text: text || null, managersOnly, byUserId: user.id } })
   const working = r.status === 'OPEN' ? { status: 'FOLLOW_UP' } : {}
   /** a change of the report itself; somebody may have closed it since it was read: it stays closed */
   const put = (data: Prisma.IncidentUpdateManyMutationInput) => prisma.incident.updateMany({ where: { id: r.id, status: { not: 'CLOSED' } }, data })
@@ -181,7 +182,7 @@ export async function act(user: Who, id: string, input: unknown) {
   const kids = async () => (await namesAround([r.id])).get(r.id) ?? []
   if (r.status === 'CLOSED' && v.action !== 'REOPEN') closedNow()
   switch (v.action) {
-    case 'NOTE': await prisma.$transaction([line('NOTE', v.text), ...(edit ? [put(working)] : [])]); break
+    case 'NOTE': await prisma.$transaction([line('NOTE', v.text, edit && !!v.managersOnly), ...(edit ? [put(working)] : [])]); break
     case 'SEVERITY':
       if (v.severity === r.severity) break
       // S2704: only the one who really changed it writes the line and rings

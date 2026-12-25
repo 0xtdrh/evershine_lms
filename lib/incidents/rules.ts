@@ -57,7 +57,7 @@ export function timeProblem(at: Date, now: Date): 'FUTURE' | 'OLD' | null {
 }
 
 export const actSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('NOTE'), text: z.string().trim().min(2).max(1000) }),
+  z.object({ action: z.literal('NOTE'), text: z.string().trim().min(2).max(1000), managersOnly: z.boolean().optional() }),
   z.object({ action: z.literal('TOLD'), studentId: z.string().max(40), how: z.enum(TOLD), text: z.string().trim().max(600).nullish() }),
   z.object({ action: z.literal('PARTNER'), text: z.string().trim().min(5).max(600) }),
   z.object({ action: z.literal('FOLLOW'), date: day, ownerId: z.string().max(40).nullish(), text: z.string().trim().max(1000).nullish() }),

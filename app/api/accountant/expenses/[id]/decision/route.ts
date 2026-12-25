@@ -19,7 +19,7 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
   if (!parsed.success) return errors.validation(parsed.error)
   try {
     const r = await decideExpense(session.user as never, id, parsed.data.approve, parsed.data.reason)
-    return successResponse(r, r.approved ? 'Approved · اتوافق عليه' : 'Rejected · اترفض')
+    return successResponse(r, r.approved ? 'Approved · اتوافق عليه' : r.putBack ? 'The edit was refused, the expense is as it was · التعديل اترفض والمصروف رجع زي ما كان' : 'Rejected · اترفض')
   } catch (err) {
     if (err instanceof ExpenseDecisionError) return errorResponse(err.status === 404 ? 'NOT_FOUND' : err.status === 403 ? 'FORBIDDEN' : err.status === 400 ? 'BAD_REQUEST' : 'CONFLICT', err.message, err.status)
     throw err

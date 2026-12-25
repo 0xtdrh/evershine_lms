@@ -17,6 +17,8 @@
 import { lessonsUsed } from '@/lib/recorded/rules'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { getSetting } from '@/lib/settings/app-settings'
+import { DEFAULT_TREASURY_SETTINGS, refundNeedsTwo, type TreasurySettings } from '@/lib/treasury/rules'
 import { cairoToday } from '@/lib/dates/cairo'
 import { checkPermission } from '@/lib/rbac'
 import { isUniqueConflictOn } from '@/lib/ids/sequence'
@@ -165,7 +167,7 @@ export async function suggestRefund(invoiceId: string, db: Db = prisma): Promise
   const inv = await db.feeInvoice.findUnique({
     where: { id: invoiceId },
     select: {
-      id: true, studentId: true, totalAmount: true, paidAmount: true, refundedAmount: true, classSectionId: true, cycleNumber: true, createdAt: true,
+      id: true, studentId: true, totalAmount: true, paidAmount: true, refundedAmount: true, classSectionId: true, cycleNumber: true, createdAt: true, sessionsBilled: true,
       classSection: { select: { cycleSessions: true, startDate: true, scheduleSlots: true, kind: true, accessPlan: true, accessEndsAt: true, accessApplied: true } },
       level: { select: { numberOfSessions: true, numberOfMonths: true, pricingType: true } },
     },
@@ -179,7 +181,7 @@ export async function suggestRefund(invoiceId: string, db: Db = prisma): Promise
   const pending = round2(Number(pendingAgg._sum.amount ?? 0))
 
   let sessionsCounted = 0
-  const sessionsInCycle = inv.level ? sessionsPerCycle(inv.level, inv.classSection?.cycleSessions) : null
+  const sessionsInCycle = inv.sessionsBilled ?? (inv.level ? sessionsPerCycle(inv.level, inv.classSection?.cycleSessions) : null)
   const recorded = inv.classSection?.kind === 'RECORDED'
   if (inv.classSectionId && recorded) {
     // a recorded course has no attendance: the lessons opened since this invoice count
@@ -192,7 +194,7 @@ export async function suggestRefund(invoiceId: string, db: Db = prisma): Promise
   } else if (inv.classSectionId) {
     if (rule.deductBasis === 'HELD') {
       const dates = await db.enrollmentAttendanceRecord.findMany({
-        where: { studentEnrollment: { classSectionId: inv.classSectionId } },
+        where: { studentEnrollment: { classSectionId: inv.classSectionId }, ...(inv.sessionsBilled && { createdAt: { gte: inv.createdAt } }) }, // S2506: he came in the middle
         select: { attendanceDate: true },
         distinct: ['attendanceDate'],
       })
@@ -218,6 +220,7 @@ export async function suggestRefund(invoiceId: string, db: Db = prisma): Promise
 }
 
 // ── request / approve / reject ──────────────────────────────────────────────
+const getTreasurySettings = () => getSetting<TreasurySettings>('treasury.settings', DEFAULT_TREASURY_SETTINGS)
 export const canApproveRefunds = (role: string) => checkPermission(role as never, 'refunds', 'approve')
 
 export type RefundOutcome = { ok: true; refundId: string; status: string; refundNumber: string | null } | { ok: false; status: number; message: string }
@@ -274,8 +277,9 @@ export async function requestRefund(input: {
     },
   })
   // Someone who can approve does not need to ask anyone.
-  if (canApproveRefunds(input.role)) return approveRefund(refund.id, input.userId)
-  await notifyRefundApprovers(refund.id, amount)
+  // S2615 (owner 25/12): … unless it is a big one in cash, which a second person approves (Super Admin excepted)
+  if (canApproveRefunds(input.role) && (input.role === 'SUPER_ADMIN' || !refundNeedsTwo({ method: input.method, amount }, await getTreasurySettings()))) return approveRefund(refund.id, input.userId)
+  await notifyRefundApprovers(refund.id, amount, input.userId)
   return { ok: true, refundId: refund.id, status: 'PENDING', refundNumber: null }
 }
 
@@ -284,10 +288,11 @@ export async function nextRefundNumber(db: Db, opts: { resync?: boolean } = {}) 
   return takeNumber(db, { prefix: `TN-RFND-${new Date().getFullYear()}-`, pad: 5, table: 'Refund', column: 'refundNumber' }, opts)
 }
 
-/** `quiet`: S940 (owner 15/12) — the caller sends ONE message that already says the money came back (e.g. a cancelled group) */
-export async function approveRefund(refundId: string, userId: string, opts: { quiet?: boolean } = {}): Promise<RefundOutcome> {
+/** `role`: a person pressing «approve» (S2615: never his own big cash refund). `quiet`: S940 (owner 15/12) — the caller sends ONE message that already says the money came back (e.g. a cancelled group) */
+export async function approveRefund(refundId: string, userId: string, opts: { quiet?: boolean; role?: string } = {}): Promise<RefundOutcome> {
   try {
     const of = await prisma.refund.findUnique({ where: { id: refundId }, select: { invoiceId: true } })
+    const treasury = await getTreasurySettings()
     const out = await retryTx(async (tx) => {
       if (of) await lockInvoice(tx, of.invoiceId) // before any read: a payment cancelled at the same moment is seen
       const r = await tx.refund.findUnique({ where: { id: refundId } })
@@ -296,6 +301,7 @@ export async function approveRefund(refundId: string, userId: string, opts: { qu
       const inv = await tx.feeInvoice.findUnique({ where: { id: r.invoiceId }, select: { paidAmount: true, refundedAmount: true, classSectionId: true } })
       if (!inv) throw new RefundError(404, 'Invoice not found')
       const amount = Number(r.amount)
+      if (opts.role && opts.role !== 'SUPER_ADMIN' && r.requestedById === userId && refundNeedsTwo({ method: r.method, amount }, treasury)) throw new RefundError(403, 'You asked for this refund, so another person approves it · إنت اللي طلبت الاسترداد ده، فلازم حد تاني يوافق عليه')
       const netPaid = Number(inv.paidAmount) - Number(inv.refundedAmount)
       if (amount > netPaid + 0.001) throw new RefundError(409, 'The invoice no longer has that much paid on it')
       if (r.method === 'CASH') { const max = await cashRefundable(r.invoiceId, tx); if (amount > max + 0.001) throw new RefundError(409, cashTooMuch(max)) } // S1319
@@ -425,10 +431,10 @@ export async function payFromWallet(invoiceId: string, userId: string, amount?: 
 
 // ── notifications (never break the main action) ─────────────────────────────
 const STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'SECRETARY'] as const
-async function notifyRefundApprovers(refundId: string, amount: number) {
+async function notifyRefundApprovers(refundId: string, amount: number, askedBy: string) {
   try {
     const roles = STAFF_ROLES.filter((r) => canApproveRefunds(r))
-    const users = await prisma.user.findMany({ where: { role: { in: [...roles] }, isActive: true }, select: { id: true } })
+    const users = await prisma.user.findMany({ where: { role: { in: [...roles] }, isActive: true, id: { not: askedBy } }, select: { id: true } })
     if (users.length) {
       await prisma.notification.createMany({
         data: users.map((u) => ({ userId: u.id, title: 'Refund request', titleAr: 'طلب استرداد', message: `A refund of ${amount} EGP is waiting for approval`, messageAr: `استرداد ${amount} ج.م مستني الموافقة`, type: 'REFUND_REQUEST', relatedId: refundId })),

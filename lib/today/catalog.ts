@@ -16,7 +16,7 @@ export const TASK_KEYS = [
   'groupsToAdvance', 'renewalsUnanswered', 'oneToOneRequests', 'oneToOneEvents', 'oneToOneNoTeacher', 'recordedEnding', 'videoSuspicious', 'waitingReady', 'waitingCalls', 'waitingList', 'overdueInvoices', 'lessonsLocked', 'lateInstallments', 'birthdays',
   // partners / learning
   'partnerStatements', 'partnerContracts', 'partnersAsleep', 'partnersNotReady', 'partnerObjections', 'partnerProofs', 'partnersLongLate', 'partnerRequests', 'partnerIssues', 'partnerCollections', 'partnerLeads', 'partnerWaitingGroups', 'partnersAtRisk', 'partnerRenewals', 'curriculumReview', 'announcementsToApprove', 'announcementsToConfirm',
-  'cashCountsToApprove', 'expensesToApprove', 'transfersToApprove', 'cashBoxesNotCounted', 'moneyNotPlaced', 'budgetOver', 'cashForecastLow', 'bankNotReconciled', 'monthNotClosed', 'sessionsWithoutRoom', 'systemErrors', 'studentRequests', 'stopsToConfirm', 'discountsToApprove', 'studentRequestsApproval', 'studentMerges',
+  'boxDiffsToDecide', 'cashCountsToApprove', 'expensesToApprove', 'transfersToApprove', 'cashBoxesNotCounted', 'moneyNotPlaced', 'budgetOver', 'cashForecastLow', 'bankNotReconciled', 'monthNotClosed', 'sessionsWithoutRoom', 'systemErrors', 'studentRequests', 'stopsToConfirm', 'discountsToApprove', 'studentRequestsApproval', 'studentMerges',
   // instructors
   'mySessionsToday', 'myMissingAttendance', 'novaNoStar', 'novaClaims', 'novaToHand', 'homeworkToGrade', 'substituteRequests', 'oneToOneOffers',
 ] as const
@@ -152,6 +152,7 @@ export const TASKS: TaskDef[] = [
   { key: 'curriculumReview', en: 'Curriculum versions waiting for review', ar: 'نسخ منهج مستنية مراجعة', href: '/dashboard/curriculum', perm: ['curriculum', 'approve'] },
   { key: 'announcementsToApprove', en: 'Announcements waiting for your approval', ar: 'إعلانات مستنية موافقتك', href: '/dashboard/announcements?tab=pending', urgent: true, perm: ['announcements', 'approve'] },
   { key: 'announcementsToConfirm', en: 'Important announcements to confirm you read', ar: 'إعلانات مهمة محتاجة تأكيد إنك قريتها', href: '/dashboard/announcements', urgent: true, roles: [...STAFF, 'TEACHER'] },
+  { key: 'boxDiffsToDecide', en: 'Old expenses changed after the box was counted: decide', ar: 'مصاريف قديمة اتغيّرت بعد جرد الخزنة: محتاجة قرارك', href: '/dashboard/treasury#box-diffs', urgent: true, perm: ['treasury', 'approve'] },
   { key: 'cashCountsToApprove', en: 'Cash count differences to approve', ar: 'فروق جرد خزنة مستنية موافقة', href: '/dashboard/treasury?tab=counts', urgent: true, perm: ['treasury', 'approve'] },
   { key: 'expensesToApprove', en: 'Expenses waiting for your approval', ar: 'مصاريف مستنية موافقتك', href: '/dashboard/accountant/expenses?waiting=1', urgent: true, perm: ['expenses', 'approve'] },
   { key: 'transfersToApprove', en: 'Transfers between accounts to approve', ar: 'تحويلات بين الحسابات مستنية موافقة', href: '/dashboard/treasury?tab=transfers', urgent: true, perm: ['treasury', 'approve'] },

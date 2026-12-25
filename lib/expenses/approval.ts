@@ -1,15 +1,17 @@
 /**
  * Owner 7/12: an expense of the set amount or more (Accounts & Cash → Settings) waits for a second person who has
  * expenses:approve. While it waits it is left out of the cash box, budget, P&L and profit (they all read isApproved).
- * Reject = the expense is removed (soft delete, reason kept in notes). One decision at a time (updateMany claim).
+ * Reject = the expense is removed (soft delete, reason kept in notes); a refused EDIT of an approved expense puts back what was
+ * approved (S2614, `beforeEdit`). One decision at a time (updateMany claim).
  */
 
 import { addToNote } from '@/lib/db/note'
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { allowsCampus } from '@/lib/places/rules'
 import { loadPlaces } from '@/lib/places/server'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
-import { expenseDecisionRefusal } from '@/lib/treasury/rules'
+import { expenseDecisionRefusal, type ExpenseBefore } from '@/lib/treasury/rules'
 
 type Who = { id: string; role: string; campusId?: string | null }
 export class ExpenseDecisionError extends Error {
@@ -38,11 +40,17 @@ export async function announcePendingExpense(e: { id: string; title: string; amo
   }
 }
 
+/** The approved values, as an update. */
+function putBack({ byId: _by, date, ...b }: ExpenseBefore): Prisma.ExpenseUncheckedUpdateManyInput {
+  return { ...(b as Prisma.ExpenseUncheckedUpdateManyInput), ...(date && { date: new Date(`${date}T00:00:00Z`) }) }
+}
+
 export async function decideExpense(user: Who, id: string, approve: boolean, reason?: string | null) {
-  const e = await prisma.expense.findUnique({ where: { id }, select: { id: true, title: true, amount: true, campusId: true, isApproved: true, isDeleted: true, recordedByUserId: true, notes: true } })
+  const e = await prisma.expense.findUnique({ where: { id }, select: { id: true, title: true, amount: true, campusId: true, isApproved: true, isDeleted: true, recordedByUserId: true, notes: true, beforeEdit: true } })
   if (!e) throw new ExpenseDecisionError('Expense not found · المصروف مش موجود', 404)
   if (!allowsCampus(await loadPlaces(user as never), e.campusId)) throw new ExpenseDecisionError('Expense not found · المصروف مش موجود', 404)
-  const refusal = expenseDecisionRefusal(e, user)
+  const before = e.beforeEdit as unknown as ExpenseBefore | null
+  const refusal = expenseDecisionRefusal({ ...e, editedById: before?.byId }, user)
   if (refusal) throw new ExpenseDecisionError(refusal, refusal.startsWith('Another') ? 403 : 409)
   const why = (reason ?? '').trim().slice(0, 300)
   if (!approve && !why) throw new ExpenseDecisionError('Write why it is rejected · اكتب سبب الرفض', 400)
@@ -51,14 +59,15 @@ export async function decideExpense(user: Who, id: string, approve: boolean, rea
   const claimed = await prisma.expense.updateMany({
     where: { id, isApproved: false, isDeleted: false },
     data: approve
-      ? { isApproved: true, approvedBy: user.id }
+      ? { isApproved: true, approvedBy: user.id, beforeEdit: Prisma.DbNull }
+      : before ? { ...putBack(before), isApproved: true, beforeEdit: Prisma.DbNull, waitKind: null, notes: addToNote(e.notes, `Edit refused · التعديل اترفض: ${why}`) }
       : { isDeleted: true, approvedBy: user.id, notes: addToNote(e.notes, `Rejected · اترفض: ${why}`) },
   })
   if (claimed.count !== 1) throw new ExpenseDecisionError('Someone already decided this expense · حد تاني قرر في المصروف ده خلاص')
 
   await prisma.auditLog.create({ data: { userId: user.id, action: approve ? 'APPROVE' : 'REJECT', entityType: 'Expense', entityId: id, changes: { amount: Number(e.amount), reason: why || null } } }).catch(() => null)
-  await notifyUsers([e.recordedByUserId !== user.id ? e.recordedByUserId : null], 'TREASURY_APPROVAL', approve
+  await notifyUsers([...new Set([e.recordedByUserId, before?.byId])].map((x) => (x && x !== user.id ? x : null)), 'TREASURY_APPROVAL', approve
     ? { title: `Expense approved: ${e.title}`, message: `${Number(e.amount)} EGP`, titleAr: `المصروف اتوافق عليه: ${e.title}`, messageAr: `${Number(e.amount)} ج.م`, relatedId: id }
     : { title: `Expense rejected: ${e.title}`, message: why, titleAr: `المصروف اترفض: ${e.title}`, messageAr: why, relatedId: id })
-  return { id, approved: approve }
+  return { id, approved: approve, putBack: !approve && !!before }
 }

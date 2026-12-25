@@ -4,7 +4,7 @@ import { ambassadors } from '@/lib/crm/bodies-engine'
 import { fail, staff } from '@/lib/crm/http'
 
 export async function GET() {
-  const { error } = await staff('read')
+  const { user, error } = await staff('read')
   if (error) return error
-  try { return successResponse(await ambassadors()) } catch (e) { return fail(e) }
+  try { return successResponse(await ambassadors(user!)) } catch (e) { return fail(e) }
 }

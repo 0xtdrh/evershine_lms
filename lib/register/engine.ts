@@ -306,11 +306,11 @@ export async function registerSettings() {
   const { mergeSettings, DEFAULT_REGISTER_SETTINGS } = await import('./settings')
   return mergeSettings(await getSetting(SETTINGS_KEY, DEFAULT_REGISTER_SETTINGS))
 }
-export async function saveRegisterSettings(userId: string, patch: { holdWorkingHours?: number; offerHours?: number; texts?: Partial<Record<string, { en: string; ar: string }>> }) {
+export async function saveRegisterSettings(userId: string, patch: { holdWorkingHours?: number; offerHours?: number; priceHoldDays?: number; texts?: Partial<Record<string, { en: string; ar: string }>> }) {
   const { setSetting } = await import('@/lib/settings/app-settings')
   const { mergeSettings } = await import('./settings')
   const cur = await registerSettings()
-  const next = mergeSettings({ holdWorkingHours: patch.holdWorkingHours ?? cur.holdWorkingHours, offerHours: patch.offerHours ?? cur.offerHours, texts: { ...cur.texts, ...(patch.texts ?? {}) } as never })
+  const next = mergeSettings({ holdWorkingHours: patch.holdWorkingHours ?? cur.holdWorkingHours, offerHours: patch.offerHours ?? cur.offerHours, priceHoldDays: patch.priceHoldDays ?? cur.priceHoldDays, texts: { ...cur.texts, ...(patch.texts ?? {}) } as never })
   await setSetting(SETTINGS_KEY, next, userId)
   return next
 }

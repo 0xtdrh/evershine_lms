@@ -333,6 +333,12 @@ export async function transferBetweenSiblings(input: { fromId: string; toId: str
 }
 
 // ── withdrawals ─────────────────────────────────────────────────────────────
+const unusedBonus = (studentId: string) => ({ studentId, status: 'ACTIVE', timesUsed: 0, discountType: { name: 'Top-up bonus', kind: 'PROMO' as const } })
+/** S2606 (owner 25/12): the top-up bonus not used yet — it ends when money is withdrawn (shown before the family asks). */
+export async function bonusAtRisk(studentId: string): Promise<number> {
+  return round2(Number((await prisma.discountAssignment.aggregate({ where: unusedBonus(studentId), _sum: { value: true } }))._sum.value ?? 0))
+}
+
 export async function requestWithdrawal(input: { studentId: string; amount: number; payoutMethod: string; reason?: string | null; via: 'PARENT' | 'STAFF'; userId: string }): Promise<WalletOutcome<{ withdrawalId: string; fee: number }>> {
   const amount = round2(input.amount)
   if (!(amount > 0)) return { ok: false, status: 400, message: 'The amount must be more than zero' }
@@ -370,6 +376,7 @@ export async function decideWithdrawal(id: string, userId: string, approve: bool
     return { ok: true, withdrawalNumber: null }
   }
   let number: string | null = null
+  let bonusEnded = 0
   try {
     await retryTx(async (tx) => {
       const bal = await walletBalance(w.studentId, tx)
@@ -388,13 +395,15 @@ export async function decideWithdrawal(id: string, userId: string, approve: bool
         }
       }
       await tx.walletTransaction.create({ data: { studentId: w.studentId, amount: -Number(w.amount), type: 'WITHDRAW', withdrawalId: id, note: `Withdrawal ${number} (${w.payoutMethod}, fee ${Number(w.fee)})`, createdById: userId } })
+      // S2606: the bonus was for keeping the money here
+      bonusEnded = (await tx.discountAssignment.updateMany({ where: unusedBonus(w.studentId), data: { status: 'ENDED', endedAt: new Date(), endedById: userId } })).count
     })
   } catch (err) {
     if (err instanceof Error && err.message === 'HANDLED') return { ok: false, status: 409, message: 'This request was already handled' }
     if (err instanceof Error && err.message.startsWith('NOT_ENOUGH:')) return { ok: false, status: 409, message: `The wallet no longer has that much (${err.message.split(':')[1]} EGP)` }
     throw err
   }
-  await notifyParents(w.studentId, 'Withdrawal approved', `${Number(w.amount) - Number(w.fee)} EGP will be paid back by ${w.payoutMethod} (${number}).`, id, { title: 'السحب اتوافق عليه', message: `${Number(w.amount) - Number(w.fee)} ج.م هترجع بـ ${w.payoutMethod} (${number}).` })
+  await notifyParents(w.studentId, 'Withdrawal approved', `${Number(w.amount) - Number(w.fee)} EGP will be paid back by ${w.payoutMethod} (${number}).${bonusEnded ? ' The top-up bonus not used yet has ended.' : ''}`, id, { title: 'السحب اتوافق عليه', message: `${Number(w.amount) - Number(w.fee)} ج.م هترجع بـ ${w.payoutMethod} (${number}).${bonusEnded ? ' ومكافأة الشحن اللي لسه ما اتستخدمتش انتهت.' : ''}` })
   return { ok: true, withdrawalNumber: number }
 }
 

@@ -99,6 +99,7 @@ export async function GET(request: NextRequest) {
     isApproved: true,
     approvedBy: true,
     waitKind: true,
+    beforeEdit: true,
     overReason: true,
     isDeleted: true,
     createdAt: true,

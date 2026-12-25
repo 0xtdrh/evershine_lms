@@ -9,7 +9,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { ask } from '@/components/ui/confirm-dialog'
 import { DeviceCheck } from '../DeviceCheck'
 
-type MyBooking = { id: string; status: string; statusText: { en: string; ar: string }; mode: string; course: { en: string; ar: string }; who: string; level: string | null; group: { name: string; campus: string } | null; invoice: { total: number; paid: number; status: string; proofStatus: string | null } | null; holdUntil: string | null; reason: string | null; start?: { state: string; expectedStartDate: string | null; firstSession: string | null } | null; offerUntil?: string | null }
+type MyBooking = { id: string; keptPrice?: { amount: number; until: string } | null; status: string; statusText: { en: string; ar: string }; mode: string; course: { en: string; ar: string }; who: string; level: string | null; group: { name: string; campus: string } | null; invoice: { total: number; paid: number; status: string; proofStatus: string | null } | null; holdUntil: string | null; reason: string | null; start?: { state: string; expectedStartDate: string | null; firstSession: string | null } | null; offerUntil?: string | null }
 
 export function MyBookings() {
   const ar = useI18n().locale === 'ar'
@@ -40,6 +40,7 @@ export function MyBookings() {
             <p className="mt-1 text-slate-600">{b.level ?? ''}{b.group ? ` · ${b.group.name} · ${b.group.campus}` : ''}</p>
             {['HOLD', 'CONFIRMED'].includes(b.status) && b.start?.state === 'WAITING_COUNT' ? <p className="mt-1 text-amber-800">{L('The group waits to be complete', 'الجروب مستني اكتمال العدد')}{b.start.expectedStartDate ? ` · ${L('expected start', 'البداية المتوقعة')} ${new Date(`${b.start.expectedStartDate}T12:00:00Z`).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long' })}` : ''}</p> : null}
             {['HOLD', 'CONFIRMED'].includes(b.status) && b.start?.state === 'READY' && b.start.firstSession ? <p className="mt-1 text-emerald-800">{L('Starts', 'هيبدأ')} {new Date(`${b.start.firstSession}T12:00:00Z`).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long' })}</p> : null}
+            {b.keptPrice ? <p className="mt-1 text-emerald-800">🔒 {L(`Your price ${b.keptPrice.amount} EGP is kept until`, `سعرك ${b.keptPrice.amount} ج.م محفوظ لحد`)} {new Date(b.keptPrice.until).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long' })}</p> : null}
             {b.status === 'HOLD' && b.holdUntil ? <p className="mt-1 text-amber-800">{L('Pay before', 'ادفع قبل')} {new Date(b.holdUntil).toLocaleString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{b.invoice ? ` · ${b.invoice.total - b.invoice.paid} ${L('EGP', 'ج.م')}` : ''}{b.invoice?.proofStatus === 'PENDING' ? ` · ${L('receipt being checked', 'الإيصال بيتراجع')}` : ''}</p> : null}
             {b.status === 'WAITING' && b.offerUntil ? (
               <div className="mt-2 space-y-2 rounded-xl border border-emerald-300 bg-emerald-50 p-3">
