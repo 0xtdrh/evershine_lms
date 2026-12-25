@@ -195,7 +195,7 @@ function CollectPaymentModal({ invoice, onClose }: CollectPaymentModalProps) {
             <Input
               placeholder={L('Any notes...', 'أي ملاحظات…')}
               value={remarks}
-              onChange={(e) => setRemarks(e.target.value)}
+              onChange={(e) => setRemarks(e.target.value)} maxLength={500}
             />
           </div>
 

@@ -9,6 +9,7 @@
 
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
+import { cutText } from '@/lib/db/note'
 import { prisma } from '@/lib/prisma'
 import { notifySessionCancelled } from '@/lib/notifications/session-events'
 import { errors, successResponse } from '@/lib/api-response'
@@ -52,7 +53,7 @@ export async function POST(
       create: {
         classSectionId: parsed.data.classSectionId,
         date: absence.date,
-        reason: parsed.data.reason ?? `No substitute available — ${absence.reason}`,
+        reason: parsed.data.reason ?? cutText(`No substitute available — ${absence.reason}`, 190),
         cancelledBy: session.user.id,
       },
       update: {},

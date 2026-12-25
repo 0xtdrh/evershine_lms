@@ -139,7 +139,7 @@ export function ParentWalletCard() {
                     {/* S599: one-tap copy, the account used last first */}
                     <PayAccounts accounts={data.accounts} value={account} onChange={setAccount} />
                     <div className="space-y-1"><Label>{L('Transfer receipt (photo or PDF)', 'إيصال التحويل (صورة أو PDF)')}</Label><Input type="file" accept="image/jpeg,image/png,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
-                    <div className="space-y-1"><Label>{L('Note (optional)', 'ملاحظة (اختياري)')}</Label><Input value={remarks} onChange={(e) => setRemarks(e.target.value)} /></div>
+                    <div className="space-y-1"><Label>{L('Note (optional)', 'ملاحظة (اختياري)')}</Label><Input value={remarks} onChange={(e) => setRemarks(e.target.value)} maxLength={500} /></div>
                   </>
                 )}
               </>

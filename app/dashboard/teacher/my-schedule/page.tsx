@@ -265,7 +265,7 @@ export default function MySchedulePage() {
               {excuseTarget ? sessionDay(excuseTarget.date.slice(0, 10), L('en', 'ar') === 'ar') : ''} {L('— needs at least 6 hours notice unless force-majeure.', '— لازم قبلها بـ 6 ساعات على الأقل إلا لو ظرف قهري.')}
             </DialogDescription>
           </DialogHeader>
-          <Textarea placeholder={L('Reason', 'السبب')} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Textarea placeholder={L('Reason', 'السبب')} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
           <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
             <Checkbox checked={isForceMajeure} onCheckedChange={setIsForceMajeure} />
             {L('This is a force-majeure emergency (severe illness, bereavement)', 'ده ظرف قهري (مرض شديد، وفاة)')}

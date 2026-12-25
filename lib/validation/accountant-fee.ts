@@ -3,6 +3,7 @@
  */
 
 import { z } from 'zod'
+import { noteText } from '@/lib/validation/note'
 import { cairoToday } from '@/lib/dates/cairo'
 
 // ─── Fee invoice creation ─────────────────────────────────────────────────────
@@ -23,7 +24,7 @@ export const accountantCreateInvoiceSchema = z.object({
     )
     .min(1, 'At least one fee item is required'),
   discount: z.number().min(0).default(0),
-  notes:    z.string().max(500).optional(),
+  notes:    noteText().optional(),
 })
 
 export type AccountantCreateInvoiceInput = z.infer<typeof accountantCreateInvoiceSchema>
@@ -34,7 +35,7 @@ export const updateInvoiceStatusSchema = z.object({
   status:   z.enum(['ISSUED', 'PARTIALLY_PAID', 'OVERDUE', 'CANCELLED']),
   lateFee:  z.number().min(0).optional(),
   discount: z.number().min(0).optional(),
-  notes:    z.string().max(500).optional(),
+  notes:    noteText().optional(),
 })
 
 export type UpdateInvoiceStatusInput = z.infer<typeof updateInvoiceStatusSchema>
@@ -45,7 +46,7 @@ export const recordPaymentSchema = z.object({
   amount:        z.number().positive('Amount must be greater than zero').max(10_000_000),
   paymentMethod: z.string().trim().min(1, 'Choose a payment method').max(50), // checked against Settings > Payments
   transactionId: z.string().max(100).optional(),
-  remarks:       z.string().max(500).optional(),
+  remarks:       noteText().optional(),
   /** ISO datetime string. Defaults to now() if not provided. */
   paymentDate:   z.string().datetime().refine((v) => cairoToday(new Date(v)) <= cairoToday(), 'A payment cannot be dated after today · الدفع مايتسجّلش بتاريخ بعد النهارده').optional(),
 })
@@ -56,7 +57,7 @@ export type RecordPaymentInput = z.infer<typeof recordPaymentSchema>
 
 export const proofActionSchema = z.object({
   action:     z.enum(['APPROVE', 'REJECT', 'TWICE', 'SAME']),
-  remarks:    z.string().max(500).optional(),
+  remarks:    noteText().optional(),
   /** The amount on the receipt; needed when the parent did not write one (S1314). */
   paidAmount: z.number().positive('Paid amount must be greater than zero').max(10_000_000).optional(),
   /** S1314: the receipt picture the staff member looked at (approval refused if it changed) */

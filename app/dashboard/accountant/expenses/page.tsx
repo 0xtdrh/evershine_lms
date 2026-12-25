@@ -401,7 +401,7 @@ export default function AccountantExpensesPage() {
             )}
             <div className="space-y-2">
               <Label htmlFor="edit-notes">{L('Notes', 'ملاحظات')}</Label>
-              <Textarea id="edit-notes" value={editForm.notes} onChange={(e) => setEditForm((prev) => ({ ...prev, notes: e.target.value }))} />
+              <Textarea id="edit-notes" maxLength={500} value={editForm.notes} onChange={(e) => setEditForm((prev) => ({ ...prev, notes: e.target.value }))} />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={closeEditModal} type="button">{L('Cancel', 'إلغاء')}</Button>
@@ -504,7 +504,7 @@ export default function AccountantExpensesPage() {
             )}
             <div className="space-y-2">
               <Label htmlFor="notes">{L('Notes', 'ملاحظات')}</Label>
-              <Textarea id="notes" value={form.notes} onChange={(e) => setForm((prev) => ({ ...prev, notes: e.target.value }))} placeholder={L('Optional remarks for the finance team', 'ملاحظات اختيارية للحسابات')} />
+              <Textarea id="notes" maxLength={500} value={form.notes} onChange={(e) => setForm((prev) => ({ ...prev, notes: e.target.value }))} placeholder={L('Optional remarks for the finance team', 'ملاحظات اختيارية للحسابات')} />
             </div>
             <StillNeeded items={[!form.title && L('what it was for', 'البيان'), !form.amount && L('amount', 'المبلغ')]} />
             <Button

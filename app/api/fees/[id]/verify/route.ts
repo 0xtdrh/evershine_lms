@@ -11,10 +11,11 @@ import type { Role, InvoiceStatus } from '@prisma/client'
 import { withMonthLock } from '@/lib/month-close/with-lock'
 import { canSeeInvoice } from '@/lib/places/server'
 import { notifyProofDecision } from '@/lib/fees/proof-notify'
+import { noteText } from '@/lib/validation/note'
 
 const verifyProofSchema = z.object({
   action: z.enum(['APPROVE', 'REJECT']),
-  remarks: z.string().max(500).optional(),
+  remarks: noteText().optional(),
   /** Optional: exact amount student paid (for partial approval). Defaults to full remaining balance. */
   paidAmount: z.number().positive('Paid amount must be greater than zero').max(10_000_000).optional(),
   /** S1314: the receipt picture the staff member looked at (approval refused if it changed) */

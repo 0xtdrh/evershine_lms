@@ -3,6 +3,7 @@
  */
 
 import { z } from 'zod'
+import { noteText } from '@/lib/validation/note'
 import { cairoToday } from '@/lib/dates/cairo'
 import { webUrl } from '@/lib/validation/web-url'
 import { ExpenseCategory } from '@prisma/client'
@@ -11,7 +12,7 @@ import { ExpenseCategory } from '@prisma/client'
 
 export const createExpenseSchema = z.object({
   title:       z.string().min(3, 'Title must be at least 3 characters').max(200),
-  description: z.string().max(1000).optional(),
+  description: z.string().max(191, 'The description is longer than 191 letters: put the rest in the notes · الوصف أطول من 191 حرف، حط الباقي في الملاحظات').optional(),
   /** Amount in EGP. Must be positive and have at most 2 decimal places. */
   amount:      z
     .number({ required_error: 'Amount is required' })
@@ -24,7 +25,7 @@ export const createExpenseSchema = z.object({
   /** ISO date string "YYYY-MM-DD" */
   date:       z.string().date('Date must be a real date (YYYY-MM-DD) · التاريخ ده مش موجود في النتيجة').refine((v) => v >= '2020-01-01' && v <= cairoToday(), 'An expense is dated between 2020 and today · المصروف بيتسجّل بتاريخ من 2020 لحد النهارده'),
   receiptUrl: webUrl.optional(),
-  notes:      z.string().max(500).optional(),
+  notes:      noteText().optional(),
   /** Required if the accountant has 'All Campuses' access */
   campusId:   z.string().cuid('Campus ID is invalid').optional(),
   paymentSource: z.string().max(100).optional().nullable(),

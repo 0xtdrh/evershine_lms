@@ -286,7 +286,7 @@ export function PaymentProofUploadModal({
               id="remarks"
               placeholder={L('Enter bank transfer details or deposit slip notes', 'اكتب بيانات التحويل أو الإيداع')}
               value={proofRemarks}
-              onChange={(event) => setProofRemarks(event.target.value)}
+              onChange={(event) => setProofRemarks(event.target.value)} maxLength={500}
               disabled={isUploading}
               rows={4}
             />

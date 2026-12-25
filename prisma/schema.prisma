@@ -1221,13 +1221,13 @@ model FeeInvoice {
   paidAmount    Decimal       @default(0) @db.Decimal(10, 2)
   status        InvoiceStatus @default(ISSUED)
   pdfUrl        String? // Cloudinary URL of generated challan PDF
-  notes         String?
+  notes         String? @db.VarChar(500)
   issuedBy      String // Admin user ID
 
   // Payment Proof & Multi-Bank Fields
   bankAccounts        String? // Semicolon-separated account list e.g. "Allied Bank: 1234; HBL: 5678"
   proofUrl            String? // Cloudinary receipt image URL
-  proofRemarks        String? // Student/guardian deposit comments
+  proofRemarks        String? @db.VarChar(500) // Student/guardian deposit comments
   proofUploadedAt     DateTime?
   proofStatus         String? // "PENDING", "APPROVED", "REJECTED"
   // What the guardian said they paid when uploading proof — only used when
@@ -1284,7 +1284,7 @@ model FeePayment {
   transactionId String? // Bank reference number
   status        PaymentStatus @default(COMPLETED)
   receivedBy    String // Accountant/Admin user ID
-  remarks       String?
+  remarks       String? @db.VarChar(500)
   /// Receipt number TN-RCPT-YYYY-NNNNN (lib/fees/record-payment.ts). Null for payments recorded before 2026-10-02.
   receiptNumber String?       @unique @db.VarChar(30)
   /// STAFF | PROOF | ONLINE | WALLET — how the payment came in.
@@ -2822,7 +2822,7 @@ model TeacherAbsence {
   date            DateTime      @db.Date
   scope           AbsenceScope
   classSectionId  String? // set when scope = SINGLE_SESSION
-  reason          String
+  reason          String @db.VarChar(500)
   isForceMajeure  Boolean       @default(false)
   status          AbsenceStatus @default(PENDING)
   requestedAt     DateTime      @default(now())
@@ -3323,7 +3323,7 @@ model Expense {
   // WHY isDeleted soft-delete: Financial records must never be hard-deleted.
   // Regulators and auditors require immutable historical records.
   isDeleted        Boolean         @default(false)
-  notes            String?
+  notes            String? @db.VarChar(500)
   /// S159 (owner 3/12): the project this expense belongs to (WorkProject id; set from the project page)
   workProjectId    String?         @db.VarChar(40)
   /// S1197: the event this expense belongs to (Event id; set from the event's money tab)

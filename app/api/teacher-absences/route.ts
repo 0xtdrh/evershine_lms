@@ -21,12 +21,14 @@ import { getTeacherSessionsOnDate } from '@/lib/teachers/schedule'
 import { cairoDateTimeToUtc } from '@/lib/dates/cairo'
 import type { Role } from '@prisma/client'
 import { qFieldEnum } from '@/lib/http/query'
+import { noteText } from '@/lib/validation/note'
+import { cutText } from '@/lib/db/note'
 
 const bodySchema = z.object({
   date: z.string().min(1),
   scope: z.enum(['FULL_DAY', 'SINGLE_SESSION']),
   classSectionId: z.string().min(1).optional(),
-  reason: z.string().min(3, 'Give a reason'),
+  reason: noteText().min(3, 'Give a reason · اكتب السبب'),
   isForceMajeure: z.boolean().optional(),
 }).refine(
   (d) => d.scope !== 'SINGLE_SESSION' || !!d.classSectionId,
@@ -119,9 +121,10 @@ export async function POST(request: NextRequest) {
       data: approverUsers.map((u) => ({
         userId: u.id,
         title: `${urgentPrefix}Absence request from ${teacher?.firstName} ${teacher?.lastName}`,
-        message: parsed.data.scope === 'FULL_DAY'
+        // this column takes 191 letters: a long reason stopped the whole notice, and nobody knew about the request
+        message: cutText(parsed.data.scope === 'FULL_DAY'
           ? `Requesting the full day off on ${parsed.data.date}. Reason: ${parsed.data.reason}`
-          : `Requesting to skip one session on ${parsed.data.date}. Reason: ${parsed.data.reason}`,
+          : `Requesting to skip one session on ${parsed.data.date}. Reason: ${parsed.data.reason}`, 190),
         titleAr: `${isLate ? '🚨 عاجل — ' : ''}طلب غياب من ${teacher?.firstName} ${teacher?.lastName}`,
         messageAr: parsed.data.scope === 'FULL_DAY'
           ? `طالب اليوم كله يوم ${parsed.data.date}. السبب: ${parsed.data.reason}`

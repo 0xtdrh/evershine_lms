@@ -322,7 +322,7 @@ export default function GenerateChallanPage() {
 
               <div className="space-y-1.5">
                 <Label className="text-xs">{L('Notes (optional)', 'ملاحظات (اختياري)')}</Label>
-                <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={L('Any additional notes...', 'أي ملاحظات...')} className="h-8 text-sm" />
+                <Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder={L('Any additional notes...', 'أي ملاحظات...')} className="h-8 text-sm" />
               </div>
             </CardContent>
           </Card>

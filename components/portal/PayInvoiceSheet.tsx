@@ -136,7 +136,7 @@ export function PayInvoiceSheet({ invoice, open, onOpenChange }: { invoice: PayI
                   {n > plan.missing && plan.topUp <= plan.missing && <p className="text-xs text-slate-500">{L('The extra stays in the wallet for next month.', 'الزيادة تفضل في المحفظة للشهر الجاي.')}</p>}
                 </div>
                 <div className="space-y-1"><Label>{L('Transfer receipt (photo or PDF)', 'صورة إيصال التحويل (صورة أو PDF)')}</Label><Input type="file" accept="image/jpeg,image/png,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
-                <div className="space-y-1"><Label>{L('Note (optional)', 'ملاحظة (اختياري)')}</Label><Input value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder={L('e.g. InstaPay reference', 'مثلاً: رقم عملية إنستاباي')} /></div>
+                <div className="space-y-1"><Label>{L('Note (optional)', 'ملاحظة (اختياري)')}</Label><Input value={remarks} onChange={(e) => setRemarks(e.target.value)} maxLength={500} placeholder={L('e.g. InstaPay reference', 'مثلاً: رقم عملية إنستاباي')} /></div>
                 <Button className="h-12 w-full text-base" disabled={!canSend || sendReceipt.isPending} onClick={() => sendReceipt.mutate()} data-testid="pay-send">
                   {sendReceipt.isPending ? L('Sending…', 'بيتبعت…') : L('Send the receipt', 'ابعت الإيصال')}
                 </Button>

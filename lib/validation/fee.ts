@@ -6,6 +6,7 @@
  */
 
 import { z } from 'zod'
+import { noteText } from '@/lib/validation/note'
 import { cairoToday } from '@/lib/dates/cairo'
 import { realDay } from '@/lib/validation/day'
 
@@ -34,7 +35,7 @@ export const generateChallanSchema = z.object({
     .max(20, 'Maximum 20 fee items per challan'),
   discount: z.number().min(0).default(0),
   lateFee: z.number().min(0).max(1_000_000).default(0),
-  notes: z.string().max(500).optional(),
+  notes: noteText().optional(),
 })
 
 /**
@@ -48,7 +49,7 @@ export const updateChallanSchema = z.object({
   items: generateChallanSchema.shape.items.optional(),
   discount: z.number().min(0).optional(),
   lateFee: z.number().min(0).max(1_000_000).optional(),
-  notes: z.string().max(500).nullable().optional(),
+  notes: noteText().nullable().optional(),
   status: z.enum(['ISSUED', 'CANCELLED']).optional(),
 })
 
@@ -58,7 +59,7 @@ export const recordPaymentSchema = z.object({
   paymentMethod: z.string().trim().min(1, 'Choose a payment method').max(50), // checked against Settings > Payments
   transactionId: z.string().optional(),
   paymentDate: realDay('Invalid date format (YYYY-MM-DD)').refine((v) => v <= cairoToday(), 'A payment cannot be dated after today · الدفع مايتسجّلش بتاريخ بعد النهارده').optional(),
-  remarks: z.string().max(500).optional(),
+  remarks: noteText().optional(),
 })
 
 export const feeQuerySchema = z.object({

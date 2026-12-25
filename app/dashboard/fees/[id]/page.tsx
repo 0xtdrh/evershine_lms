@@ -971,7 +971,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
               <Input
                 placeholder={L('Remarks...', 'ملاحظات…')}
                 value={remarks}
-                onChange={(e) => setRemarks(e.target.value)}
+                onChange={(e) => setRemarks(e.target.value)} maxLength={500}
               />
             </div>
 
@@ -1098,7 +1098,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
                 <Input
                   placeholder={verifyAction === 'REJECT' ? L('Reason for rejection (Required)', 'سبب الرفض (لازم)') : L('Optional notes...', 'ملاحظات (اختياري)…')}
                   value={verifyRemarks}
-                  onChange={(e) => setVerifyRemarks(e.target.value)}
+                  onChange={(e) => setVerifyRemarks(e.target.value)} maxLength={500}
                   required={verifyAction === 'REJECT'}
                 />
               </div>

@@ -301,7 +301,7 @@ function IssueInvoiceTab() {
             </div>
             <div className="space-y-1">
               <Label htmlFor="inv-notes">{L('Notes', 'ملاحظات')}</Label>
-              <Textarea id="inv-notes" rows={2} value={notes} onChange={e => setNotes(e.target.value)} placeholder={L('Optional remarks…', 'ملاحظات (اختياري)…')} />
+              <Textarea id="inv-notes" maxLength={500} rows={2} value={notes} onChange={e => setNotes(e.target.value)} placeholder={L('Optional remarks…', 'ملاحظات (اختياري)…')} />
             </div>
           </CardContent>
         </Card>
@@ -834,7 +834,7 @@ function PaymentProofsTab() {
               <Textarea
                 placeholder={actionType === 'REJECT' ? L('Reason for rejection (required)', 'سبب الرفض (لازم)') : L('Optional notes...', 'ملاحظات (اختياري)…')}
                 value={actionRemarks}
-                onChange={(e) => setActionRemarks(e.target.value)}
+                onChange={(e) => setActionRemarks(e.target.value)} maxLength={500}
                 rows={3}
               />
             </div>

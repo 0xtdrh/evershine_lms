@@ -101,7 +101,7 @@ export function StaffAbsenceForm() {
             )}
             <label className="block space-y-1">
               <span className="text-xs text-slate-500">{L('Reason', 'السبب')}</span>
-              <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder={L('e.g. sick, called this morning', 'مثلاً: تعبان، اتصل الصبح')} />
+              <Textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder={L('e.g. sick, called this morning', 'مثلاً: تعبان، اتصل الصبح')} />
             </label>
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} />
