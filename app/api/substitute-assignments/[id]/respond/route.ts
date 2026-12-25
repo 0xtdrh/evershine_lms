@@ -11,6 +11,7 @@ import { prisma } from '@/lib/prisma'
 import { notifySubstitute } from '@/lib/notifications/session-events'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
+import { canSeeGroup } from '@/lib/places/server'
 import { getTeacherByUserId } from '@/lib/academic/teacher-scope'
 import type { Role } from '@prisma/client'
 
@@ -42,6 +43,8 @@ export async function POST(
   } else {
     const denied = requirePermission(role, 'teacher_absences', 'update')
     if (denied) return denied
+    // security night 25/12: a manager answers only for a group of his own places
+    if (!(await canSeeGroup(session.user, assignment.classSectionId))) return errors.forbidden()
   }
 
   let body: unknown

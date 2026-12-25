@@ -1,0 +1,75 @@
+/** S547 — the incident log, pure rules (what may be written, who is told, when it may close). Engine: ./engine.ts. Design: docs/design-incidents.md. */
+import { z } from 'zod'
+
+export const KINDS = ['INJURY', 'BEHAVIOUR', 'BROKEN', 'LATE_PICKUP', 'OTHER'] as const
+export type Kind = (typeof KINDS)[number]
+export const KIND_TEXT: Record<Kind, { en: string; ar: string; icon: string }> = {
+  INJURY: { en: 'Injury', ar: 'إصابة', icon: '🩹' }, BEHAVIOUR: { en: 'Behaviour', ar: 'سلوك', icon: '💬' }, BROKEN: { en: 'Something broken', ar: 'حاجة اتكسرت', icon: '🔧' },
+  LATE_PICKUP: { en: 'Late pick-up', ar: 'استلام متأخر', icon: '⏰' }, OTHER: { en: 'Something else', ar: 'حاجة تانية', icon: '📝' },
+}
+export const SEVERITIES = ['LIGHT', 'MEDIUM', 'SERIOUS'] as const
+export type Severity = (typeof SEVERITIES)[number]
+export const SEVERITY_TEXT: Record<Severity, { en: string; ar: string }> = { LIGHT: { en: 'Light', ar: 'بسيطة' }, MEDIUM: { en: 'Medium', ar: 'متوسطة' }, SERIOUS: { en: 'Serious', ar: 'خطيرة' } }
+export type State = 'OPEN' | 'FOLLOW_UP' | 'CLOSED'
+export const STATE_TEXT: Record<State, { en: string; ar: string }> = { OPEN: { en: 'New', ar: 'جديدة' }, FOLLOW_UP: { en: 'Following up', ar: 'بنتابعها' }, CLOSED: { en: 'Closed', ar: 'اتقفلت' } }
+export const TOLD = ['APP', 'CALL', 'WHATSAPP', 'IN_PERSON'] as const
+export type Told = (typeof TOLD)[number]
+export const TOLD_TEXT: Record<Told, { en: string; ar: string }> = { APP: { en: 'Message in the app', ar: 'رسالة في التطبيق' }, CALL: { en: 'Phone call', ar: 'مكالمة' }, WHATSAPP: { en: 'WhatsApp', ar: 'واتساب' }, IN_PERSON: { en: 'Face to face', ar: 'وش لوش' } }
+
+const day = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/)
+export const reportSchema = z.object({
+  kind: z.enum(KINDS), severity: z.enum(SEVERITIES).default('LIGHT'),
+  classSectionId: z.string().max(40).nullish(), campusId: z.string().max(40).nullish(),
+  date: day, time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  whereText: z.string().trim().max(120).nullish(),
+  text: z.string().trim().min(5, 'Write what happened · اكتب اللي حصل').max(2000),
+  witnesses: z.string().trim().max(300).nullish(), action: z.string().trim().max(1000).nullish(), thing: z.string().trim().max(200).nullish(),
+  studentIds: z.array(z.string().max(40)).max(20).default([]),
+  /** the writer told the families himself, face to face */
+  toldInPerson: z.boolean().default(false),
+  clientKey: z.string().min(8).max(60).nullish(),
+}).superRefine((v, c) => {
+  if (!v.classSectionId && !v.campusId) c.addIssue({ code: 'custom', path: ['campusId'], message: 'Choose the group or the place · اختار الجروب أو المكان' })
+  if (v.kind === 'BROKEN' && !v.thing) c.addIssue({ code: 'custom', path: ['thing'], message: 'What broke? · إيه اللي اتكسر؟' })
+  if (v.toldInPerson && !v.studentIds.length) c.addIssue({ code: 'custom', path: ['studentIds'], message: 'Choose the child · اختار الطفل' })
+})
+export type Report = z.infer<typeof reportSchema>
+
+export const MAX_DAYS_BACK = 30
+/** not in the future (5 minutes for a slow phone clock), not older than a month */
+export function timeProblem(at: Date, now: Date): 'FUTURE' | 'OLD' | null {
+  if (at.getTime() > now.getTime() + 5 * 60_000) return 'FUTURE'
+  return now.getTime() - at.getTime() > MAX_DAYS_BACK * 86_400_000 ? 'OLD' : null
+}
+
+export const actSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('NOTE'), text: z.string().trim().min(2).max(1000) }),
+  z.object({ action: z.literal('TOLD'), studentId: z.string().max(40), how: z.enum(TOLD), text: z.string().trim().max(600).nullish() }),
+  z.object({ action: z.literal('PARTNER'), text: z.string().trim().min(5).max(600) }),
+  z.object({ action: z.literal('FOLLOW'), date: day, ownerId: z.string().max(40).nullish(), text: z.string().trim().max(1000).nullish() }),
+  z.object({ action: z.literal('SEVERITY'), severity: z.enum(SEVERITIES) }),
+  z.object({ action: z.literal('CLOSE'), text: z.string().trim().min(3).max(1000) }),
+  z.object({ action: z.literal('REOPEN'), text: z.string().trim().min(3).max(1000) }),
+])
+export type Act = z.infer<typeof actSchema>
+
+/** letters only, the look-alike Arabic letters joined, so «أحمد» is found in «احمد» */
+const plain = (s: string) => s.toLowerCase().replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+const words = (s: string) => plain(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+/** The first name written in a text that must not be there («وأحمد», «لأحمد» count too). */
+export function nameInside(text: string, names: string[]): string | null {
+  const w = words(text)
+  return names.find((n) => { const x = words(n)[0]; return !!x && x.length > 1 && w.some((t) => t === x || (/^[\u0600-\u06ff]/.test(x) && [`و${x}`, `ل${x}`, `ب${x}`, `ول${x}`, `وب${x}`].includes(t))) }) ?? null
+}
+
+export type CloseProblem = 'TELL_FAMILY'
+/** An injury never closes before the family of every child in it knows. */
+export const closeProblem = (i: { kind: string; students: { toldHow: string | null }[] }): CloseProblem | null => (i.kind === 'INJURY' && i.students.some((s) => !s.toldHow) ? 'TELL_FAMILY' : null)
+
+/** Needs somebody now: the follow-up day came, or a medium / serious one nobody touched for a day (serious: at once). */
+export function needsFollow(i: { status: string; severity: string; followUpAt: string | null; createdAt: Date }, today: string, now: Date): boolean {
+  if (i.status === 'CLOSED') return false
+  if (i.followUpAt) return i.followUpAt <= today
+  if (i.severity === 'SERIOUS') return true
+  return i.severity === 'MEDIUM' ? now.getTime() - i.createdAt.getTime() >= 86_400_000 : now.getTime() - i.createdAt.getTime() >= 3 * 86_400_000
+}

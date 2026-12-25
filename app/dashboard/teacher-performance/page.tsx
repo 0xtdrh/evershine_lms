@@ -108,7 +108,29 @@ export default function TeacherPerformancePage() {
           <CardHeader className="pb-2"><CardTitle className="text-base">{L('Instructors', 'المدربين')}</CardTitle><CardDescription>{L('Click an instructor for the details.', 'اضغط على المدرب للتفاصيل.')}</CardDescription></CardHeader>
           <CardContent className="overflow-x-auto">
             {!data?.rows.length ? <p className="text-sm text-slate-500">{L('No instructors.', 'مفيش مدربين.')}</p> : (
-              <table className="w-full text-sm">
+              <>
+              {/* S2652: on a phone one card per instructor (the table was cut at the side); the details open the same way */}
+              <ul className="divide-y divide-slate-100 md:hidden">
+                {data.rows.map((p) => (
+                  <li key={p.teacher.id} className="py-3">
+                    <button type="button" className="w-full text-start" aria-expanded={open === p.teacher.id} onClick={() => setOpen(open === p.teacher.id ? null : p.teacher.id)}>
+                      <span className="font-medium text-slate-800">{p.teacher.name}</span>
+                      <span className="block text-xs text-slate-500">{p.teacher.campus} · {L(`${p.groups.active} group(s)`, arCount(p.groups.active, AR_NOUN.group))}</span>
+                      <span className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
+                        <span>{L('Attendance', 'الحضور')} <b className={p.attendance.pct != null && p.attendance.pct < 75 ? 'text-rose-600' : 'text-slate-900'}>{show(p.attendance.pct)}</b></span>
+                        <span>{L('Marks ✓', 'العلامات ✓')} <b className="text-slate-900">{show(p.marks?.pct ?? null)}</b></span>
+                        <span>{L('Parents', 'أولياء الأمور')} <b className="text-slate-900">{p.ratings.parentsOnInstructor.average ?? '—'}</b></span>
+                        <span>{L('Renewal', 'التجديد')} <b className={p.renewal.pct != null && p.renewal.pct < 60 ? 'text-rose-600' : 'text-slate-900'}>{show(p.renewal.pct)}</b></span>
+                        {p.complaints.complaints > 0 && <span>{L('Complaints', 'الشكاوى')} <b className="text-rose-600">{p.complaints.complaints}</b></span>}
+                        {p.grading.waiting > 0 && <span>{L('To grade', 'مستني تصحيح')} <b className={p.grading.waiting > 10 ? 'text-amber-700' : 'text-slate-900'}>{p.grading.waiting}</b></span>}
+                        {p.missingAttendance > 0 && <span>{L('No attendance', 'من غير حضور')} <b className="text-rose-600">{p.missingAttendance}</b></span>}
+                      </span>
+                    </button>
+                    {open === p.teacher.id && <div className="mt-2 rounded-lg bg-slate-50 p-3"><Detail p={p} /></div>}
+                  </li>
+                ))}
+              </ul>
+              <table className="hidden w-full text-sm md:table">
                 <thead className="text-xs text-slate-500"><tr>
                   <th className="px-2 py-2 text-start">{L('Instructor', 'المدرب')}</th>
                   <th className="px-2 py-2 text-start">{L('Attendance', 'الحضور')}</th>
@@ -139,6 +161,7 @@ export default function TeacherPerformancePage() {
                   ))}
                 </tbody>
               </table>
+              </>
             )}
           </CardContent>
         </Card>

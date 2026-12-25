@@ -7,6 +7,7 @@ import {
   type PromotionWizardRow,
 } from '@/lib/academic/promotion-suggest'
 import { calculateWeightedPercentage } from '@/lib/academic/engine'
+import { canSeeGroup } from '@/lib/places/server'
 import type { Role } from '@prisma/client'
 
 async function computeOverallPercentage(
@@ -57,6 +58,8 @@ export async function GET(request: NextRequest) {
       errors: [{ path: ['fromClassSectionId'], message: 'fromAcademicYearId and fromClassSectionId required' }],
     } as never)
   }
+
+  if (!(await canSeeGroup(session.user, fromClassSectionId))) return errors.forbidden()
 
   const suggestedSection = await suggestNextClassSection(fromClassSectionId)
   const suggestedLabel = suggestedSection

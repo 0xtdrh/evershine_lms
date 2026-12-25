@@ -10,6 +10,7 @@ import { requireSession } from '@/lib/academic/api-helpers'
 import { checkPermission } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
 import { canSeeGroup } from '@/lib/places/server'
+import { maskPhone, phonesHidden } from '@/lib/sensitive/rules'
 import { groupRulesStatus, rulesForGroup } from '@/lib/rules/group-rules-engine'
 
 export async function GET(_r: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -25,5 +26,7 @@ export async function GET(_r: NextRequest, { params }: { params: Promise<{ id: s
   }
   if (!checkPermission(role, 'class_sections', 'read') || !(await canSeeGroup(session.user, id))) return errors.forbidden()
   const s = await groupRulesStatus(id)
-  return s ? successResponse(s) : errors.notFound('Group')
+  if (!s) return errors.notFound('Group')
+  // step 8: parent numbers stay hidden here too (security night 25/12)
+  return successResponse(phonesHidden(role) ? { ...s, families: s.families.map((f) => ({ ...f, phone: maskPhone(f.phone) })) } : s)
 }

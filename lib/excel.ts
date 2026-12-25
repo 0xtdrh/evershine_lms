@@ -165,7 +165,8 @@ interface TeacherMasterRecord {
   qualification: string
   experience: string
   joiningDate: string
-  salary: number | string
+  /** left out for people who may not read salaries */
+  salary?: number | string
   isActive: boolean
   campus?: { name: string; code: string } | null
   classTeachers?: { class: { name: string } }[] | null
@@ -697,7 +698,7 @@ export function downloadTeachersMasterExcel(teachers: TeacherMasterRecord[]): vo
       t.qualification,
       t.experience,
       t.joiningDate ? new Date(t.joiningDate).toLocaleDateString('en-GB') : 'N/A',
-      Number(t.salary),
+      t.salary == null ? '' : Number(t.salary),
       t.isActive ? 'Active' : 'Suspended',
       t.campus?.name || 'N/A',
       classAssigned,

@@ -92,6 +92,7 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
       amount: amountToPay,
       method: PROOF_METHOD,
       source: 'PROOF',
+      onlyIf: { proofStatus: 'PENDING' }, // security night 25/12: one decision per receipt, even when two people press together
       receivedBy: session.user.id,
       transactionId: 'MANUAL_PROOF',
       remarks: remarks ?? 'Approved from uploaded proof',
@@ -122,18 +123,21 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
 
   // Reject
   const updatedInvoice = await prisma.$transaction(async (tx) => {
-    const res = await tx.feeInvoice.update({
-      where: { id: invoiceId },
+    const took = await tx.feeInvoice.updateMany({
+      where: { id: invoiceId, proofStatus: 'PENDING' },
       data: {
         proofStatus: 'REJECTED',
         proofRemarks: remarks ? `Admin Rejection: ${remarks}` : invoice.proofRemarks,
       },
     })
+    if (took.count !== 1) return null // someone approved it a moment ago: the family must not get «rejected» too
+    const res = await tx.feeInvoice.findUnique({ where: { id: invoiceId } })
     await tx.auditLog.create({
       data: { userId: session.user.id, action: 'UPDATE', entityType: 'FeeInvoice', entityId: invoiceId, changes: { proofStatus: 'REJECTED' } },
     })
     return res
   })
+  if (!updatedInvoice) return errors.conflict('Someone else decided this receipt just now, refresh the page · حد تاني قرر في الإيصال ده دلوقتي، حدّث الصفحة')
   await notifyProofDecision(invoice.studentId, invoice.student.userId, {
     title: 'Fee Payment Rejected',
     message: `Your payment proof for invoice #${invoice.challanNumber || invoiceId} was rejected. ${remarks ? `Reason: ${remarks}` : 'Please contact the accounts office.'}`,

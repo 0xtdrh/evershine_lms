@@ -11,6 +11,8 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { closedMonthMessage } from '@/lib/month-close/guard'
 import { updateInvoiceStatusSchema } from '@/lib/validation/accountant-fee'
+import { catchInvoiceChanged, InvoiceChangedError, lockUnchangedInvoice } from '@/lib/fees/guarded-payment'
+import { retryTx } from '@/lib/db/retry'
 import { withMonthLock } from '@/lib/month-close/with-lock'
 
 async function PATCH_(
@@ -27,7 +29,7 @@ async function PATCH_(
 
   const existing = await prisma.feeInvoice.findUnique({
     where: { id: invoiceId },
-    select: { status: true, totalAmount: true, paidAmount: true, studentId: true, classSectionId: true, createdAt: true, student: { select: { campusId: true, dueAmount: true } } },
+    select: { id: true, status: true, totalAmount: true, paidAmount: true, studentId: true, classSectionId: true, createdAt: true, student: { select: { campusId: true, dueAmount: true } } },
   })
 
   if (!existing) return errors.notFound('Invoice not found')
@@ -66,7 +68,8 @@ async function PATCH_(
   if (data.status === 'ISSUED' && paidNow > 0) return errors.conflict('Part of this invoice is paid: it cannot go back to «issued» · جزء من الفاتورة مدفوع: ماينفعش ترجع «صادرة»')
   if (data.status === 'PARTIALLY_PAID' && !(paidNow > 0 && paidNow < Number(existing.totalAmount))) return errors.conflict('«Partly paid» only when part of the money is paid · «مدفوعة جزئياً» بس لما جزء من الفلوس يتدفع')
 
-  const updated = await prisma.$transaction(async (tx) => {
+  const updated = await catchInvoiceChanged(() => retryTx(async (tx) => {
+    await lockUnchangedInvoice(tx, existing) // paid / changed since the read above = refused
     // If cancelling, deduct from the student's due amount without allowing negative dues.
     if (data.status === 'CANCELLED' && existing.status !== 'CANCELLED') {
       const remainingStudentDue = Math.max(0, Number(existing.student.dueAmount) - Number(existing.totalAmount))
@@ -102,7 +105,8 @@ async function PATCH_(
     })
 
     return inv
-  })
+  }))
+  if (updated instanceof InvoiceChangedError) return errors.conflict(updated.message)
 
   return successResponse(updated, `Invoice marked as ${data.status}`)
 }

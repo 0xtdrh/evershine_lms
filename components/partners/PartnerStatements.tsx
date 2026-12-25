@@ -21,6 +21,8 @@ import type { ManualLine } from '@/lib/partners/statement'
 import type { PartnerDetail } from './types'
 import { PartnerMoneyPanel, ShareLine } from './PartnerMoneyPanel'
 import { CheckCircle2, ChevronDown, ChevronUp, FileSpreadsheet, Loader2, Plus, Trash2, Wallet } from 'lucide-react'
+import { PaymentMethodSelect } from '@/components/fees/PaymentMethodSelect'
+import { methodLabel } from '@/lib/fees/method-label'
 import { DateInput } from '@/components/ui/date-input'
 import { cairoToday } from '@/lib/dates/cairo'
 import { MonthInput } from '@/components/ui/month-input'
@@ -178,7 +180,7 @@ function StatementBody({ s, perms, onChange, partnerId }: { s: Statement; perms:
       {s.payments.length > 0 && (
         <ul className="space-y-1">
           {s.payments.map((x) => (
-            <li key={x.id} className="flex flex-wrap gap-2"><Wallet className="h-3.5 w-3.5 text-slate-400" />{L(shortDay(d10(x.paidAt), false), shortDay(d10(x.paidAt), true))} · {x.direction === 'PARTNER_TO_TECHNOVA' ? L('Partner → TechNova', 'الشريك ← TechNova') : L('TechNova → partner', 'TechNova ← الشريك')} · <b>{money(x.amount)}</b> · {x.method}{x.reference ? ` · ${x.reference}` : ''}
+            <li key={x.id} className="flex flex-wrap gap-2"><Wallet className="h-3.5 w-3.5 text-slate-400" />{L(shortDay(d10(x.paidAt), false), shortDay(d10(x.paidAt), true))} · {x.direction === 'PARTNER_TO_TECHNOVA' ? L('Partner → TechNova', 'الشريك ← TechNova') : L('TechNova → partner', 'TechNova ← الشريك')} · <b>{money(x.amount)}</b> · {L(x.method, methodLabel(x.method, 'ar'))}{x.reference ? ` · ${x.reference}` : ''}
               {/* S2421: the receipt we gave / whether the partner confirmed what we paid */}
               {x.receiptNumber && <a href={`/partner/receipt/${x.id}?staff=1`} target="_blank" rel="noopener" className="text-indigo-700 hover:underline">{x.receiptNumber}</a>}
               {x.direction === 'TECHNOVA_TO_PARTNER' && (x.receivedAt ? <span className="text-emerald-700">{L('· received ✓', '· استلموا ✓')}</span> : <span className="text-amber-700">{L('· not confirmed yet', '· لسه ماأكدوش الاستلام')}</span>)}
@@ -190,7 +192,7 @@ function StatementBody({ s, perms, onChange, partnerId }: { s: Statement; perms:
         <div className="flex flex-wrap items-end gap-2 rounded-md bg-slate-50 p-2">
           <span className="text-xs font-semibold">{s.rest > 0 ? L('The partner paid TechNova', 'الشريك دفع لـ TechNova') : L('TechNova paid the partner', 'TechNova دفعت للشريك')}:</span>
           <Input type="number" min={0} className="h-8 w-28" placeholder={String(Math.abs(s.rest))} value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} />
-          <Input className="h-8 w-32" value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })} />
+          <div className="w-40"><PaymentMethodSelect value={pay.method} onValueChange={(v) => setPay({ ...pay, method: v })} /></div>
           <DateInput className="h-8 w-36" value={pay.paidAt} onChange={(e) => setPay({ ...pay, paidAt: e.target.value })} />
           <Input className="h-8 w-32" placeholder={L('Reference', 'رقم العملية')} value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} />
           <Button size="sm" disabled={addPay.isPending || !Number(pay.amount)} onClick={() => addPay.mutate()}>{L('Record payment', 'سجّل الدفعة')}</Button>

@@ -18,6 +18,8 @@ import { cairoNextMidnight } from '@/lib/dates/cairo'
 import { groupIsOnline } from '@/lib/teachers/online-pay'
 import { checkPermission } from '@/lib/rbac'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
+import { lockInvoice } from '@/lib/fees/guarded-payment'
+import { retryTx } from '@/lib/db/retry'
 import { computeDiscounts, type DiscountCandidate, type DiscountResult, type DiscountValueType } from './calculate'
 
 type Db = Prisma.TransactionClient | typeof prisma
@@ -257,7 +259,8 @@ export type ReapplyOutcome =
  * (that needs a refund, not a discount).
  */
 export async function reapplyDiscountsToInvoice(invoiceId: string, actingUserId: string): Promise<ReapplyOutcome> {
-  return prisma.$transaction(async (tx) => {
+  return retryTx(async (tx) => {
+    await lockInvoice(tx, invoiceId) // a payment at the same moment is seen
     const inv = await tx.feeInvoice.findUnique({ where: { id: invoiceId } })
     if (!inv || !inv.classSectionId) return { ok: false as const, reason: 'Not a group invoice' }
     if (inv.status === 'CANCELLED' || inv.status === 'PAID') return { ok: false as const, reason: 'The invoice is already paid or cancelled' }

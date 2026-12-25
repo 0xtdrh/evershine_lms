@@ -171,6 +171,8 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   // S1 (owner 7/12): the money rules every night; any broken rule → a security alert to every Super Admin
   await step('moneyCheck', async () => (await import('@/lib/health/money-check')).nightlyMoneyCheck())
   // S2433 (owner 24/12): LAST — the notifications set to «the owner gets a summary only» go out as ONE summary
+  // S1731: the weekly summary (once, on the day chosen in the schools board settings)
+  await step('schoolsWeekly', async () => (await import('@/lib/schools/board')).weeklySummary())
   await step('ownerDigest', async () => (await import('@/lib/notifications/recipients')).ownerDigestJob())
   return out
 }

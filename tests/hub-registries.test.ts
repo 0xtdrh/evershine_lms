@@ -57,6 +57,8 @@ describe('settings centre / reports centre / today (5-C)', () => {
       'app/api/guarantee/settings/route.ts': '/dashboard/guarantee',
       'app/api/public/register/settings/route.ts': '/dashboard/register',
       'app/api/student-requests/settings/route.ts': '/dashboard/student-requests',
+      'app/api/schools-board/settings/route.ts': '/dashboard/schools/board',
+      'app/api/albums/settings/route.ts': '/dashboard/session-photos',
       'app/api/schools/settings/route.ts': '/dashboard/schools',
       'app/api/admin/finance-settings/route.ts': '/dashboard/admin/finance-settings',
       'app/api/accountant/salary-slips/settings/route.ts': '/dashboard/accountant/salary-slips',

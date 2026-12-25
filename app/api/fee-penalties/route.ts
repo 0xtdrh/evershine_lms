@@ -3,7 +3,11 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse, createdResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { createFeePolicySchema } from '@/lib/validation/academic'
+import { allowsCampus } from '@/lib/places/rules'
+import { loadPlaces } from '@/lib/places/server'
 import type { Role } from '@prisma/client'
+
+const NOT_YOURS = 'Choose one of your branches (only head office sets the rule of every branch) · اختار فرع من فروعك (قاعدة كل الفروع من الإدارة بس)'
 
 export async function GET(request: NextRequest) {
   const { session, error } = await requireSession()
@@ -30,6 +34,8 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return errors.validation(parsed.error)
 
   const campusId = parsed.data.campusId ?? null
+  // security night 25/12: someone limited to places sets the late fees of those places only (no branch = every branch)
+  if (!allowsCampus(await loadPlaces(session.user), campusId)) return errors.forbidden(NOT_YOURS)
   const batchId = parsed.data.batchId ?? null
   const duplicate = await prisma.feePolicy.findFirst({
     where: { campusId, batchId, isActive: true },

@@ -15,6 +15,7 @@ import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { notify } from '@/lib/notify'
 import { ASK_KINDS, ASK_LABELS, LEAD_KIND_LABELS, LEAD_STATE_LABELS, type LeadKind, type LeadState } from '@/lib/partner-portal/growth-rules'
 import { dayText, Empty, Failed, get, Loading, Num, pctTone, send } from './bits'
+import { PartnerAlbum } from './album'
 
 interface Growth {
   leads: { id: string; kind: LeadKind; child: string; className: string | null; mobile: string; state: LeadState; at: string; fromList: boolean }[]
@@ -227,7 +228,7 @@ function ChildrenLine({ c }: { c?: ChildrenPart | null }) {
   if (!c || (!c.learned.length && c.happyPct == null)) return null
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-3">
-      <h3 className="text-sm font-bold text-slate-900">{L('What the children learned to do alone', 'الأطفال اتعلّموا يعملوا إيه لوحدهم')}</h3>
+      <h3 className="text-sm font-bold text-slate-900">{c.learned.length ? L('What the children learned to do alone', 'الأطفال اتعلّموا يعملوا إيه لوحدهم') : L('What the children said', 'رأي الأطفال')}</h3>
       {c.learned.length > 0 && <ul className="mt-1 space-y-0.5 text-sm text-slate-700">{c.learned.map((m) => <li key={m.en}>✅ {locale === 'ar' ? m.ar : m.en} <span className="text-xs text-slate-500">· {L(`${m.children} child(ren)`, `${m.children} طفل`)}</span></li>)}</ul>}
       {c.happyPct != null && <p className="mt-2 text-sm text-slate-700">😀 {L(`${c.happyPct}% of the children liked the sessions (${c.faces} answers)`, `${c.happyPct}% من الأطفال الحصص عجبتهم (${c.faces} إجابة)`)}</p>}
     </section>
@@ -267,6 +268,7 @@ export function ReportScreen({ as, home }: { as: string | null; home: { today: s
         <h2 className="text-lg font-bold text-slate-900">{kind === 'impact' ? L('Impact report', 'تقرير الأثر') : L('Monthly report', 'التقرير الشهري')}</h2>
         <Button variant="outline" className="pp-no-print h-10" onClick={() => window.print()}><Printer className="me-1 h-4 w-4" />{L('Print / PDF', 'اطبع / PDF')}</Button>
       </div>
+      <PartnerAlbum as={as} />
       <div className="pp-no-print flex flex-wrap gap-2">
         <select value={ym} onChange={(e) => setYm(e.target.value)} className="h-11 rounded-md border border-slate-300 bg-white px-2 text-sm">{months.map((m) => <option key={m} value={m}>{monthText(m, locale)}</option>)}</select>
         <div className="flex overflow-hidden rounded-md border border-slate-300 text-sm">

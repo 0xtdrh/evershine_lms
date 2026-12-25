@@ -11,6 +11,7 @@ import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import { errors, paginatedResponse } from '@/lib/api-response'
 import type { Role } from '@prisma/client'
+import { auditActorIds } from '@/lib/audit/visible'
 import { z } from 'zod'
 
 const querySchema = z.object({
@@ -35,8 +36,10 @@ export async function GET(request: NextRequest) {
 
   const { page, limit, userId, entityType, entityId, action, startDate, endDate } = parsed.data
 
+  // security night 25/12: like /api/audit-log — someone limited to places reads only his places' people
+  const ids = await auditActorIds({ id: session.user.id, role: session.user.role })
   const where = {
-    ...(userId && { userId }),
+    ...(ids ? { userId: userId ? (ids.includes(userId) ? userId : '__none__') : { in: ids } } : userId && { userId }),
     ...(entityType && { entityType }),
     ...(entityId && { entityId }),
     ...(action && { action }),

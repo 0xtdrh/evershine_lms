@@ -3,6 +3,7 @@
  * GET — the list (month, net amount, payment day only; works even when instructors do not see their slips).
  * POST { id } — I received it (once; when, device, IP are kept). The accountants are told.
  */
+import { clientIpFrom } from '@/lib/http/client-ip'
 import type { NextRequest } from 'next/server'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession } from '@/lib/academic/api-helpers'
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
   const slip = await prisma.salarySlip.findFirst({ where: { id, employeeId: session.user.id, isDeleted: false }, select: { id: true, status: true, month: true, netSalary: true, employeeName: true } })
   if (!slip) return errors.notFound('Salary slip')
   if (slip.status !== 'PAID') return errors.conflict('This slip is not paid yet · المرتب ده لسه مااتدفعش')
-  const done = await prisma.salarySlip.updateMany({ where: { id, receivedAt: null }, data: { receivedAt: new Date(), receivedDevice: request.headers.get('user-agent')?.slice(0, 255) ?? null, receivedIp: request.headers.get('x-forwarded-for')?.split(',')[0]?.trim().slice(0, 64) ?? null } })
+  const done = await prisma.salarySlip.updateMany({ where: { id, receivedAt: null }, data: { receivedAt: new Date(), receivedDevice: request.headers.get('user-agent')?.slice(0, 255) ?? null, receivedIp: clientIpFrom(request.headers) } })
   if (!done.count) return errors.conflict('Already confirmed · اتأكد قبل كده')
   try {
     await notifyUsers(await usersWithPermission('salaries', 'update'), 'SALARY_RECEIVED', {

@@ -68,7 +68,8 @@ export async function GET(request: NextRequest) {
     qualification: t.qualification,
     experience: `${t.experienceYears} Years`,
     joiningDate: t.joiningDate,
-    salary: t.monthlySalary ? Number(t.monthlySalary) : 0,
+    // security night 25/12: any instructor / secretary got everybody's salary here — only who may read salaries
+    ...(checkPermission(role, 'salaries', 'read') ? { salary: t.monthlySalary ? Number(t.monthlySalary) : 0 } : {}),
     isActive: t.isActive,
     campus: t.campus,
     classTeachers: t.classes,

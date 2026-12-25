@@ -40,6 +40,8 @@ import { StudentMarketingFlag } from '@/components/students/StudentMarketingFlag
 import { L, useI18n } from '@/lib/i18n/client'
 import { egp } from '@/lib/i18n/money'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { StudentConsentCard } from '@/components/albums/StudentConsentCard'
+import { StudentIncidentsCard } from '@/components/incidents/bits'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { invoiceStatusText } from '@/lib/i18n/labels'
 import { QuickTaskButton } from '@/components/work/QuickTaskButton'
@@ -538,6 +540,8 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
               {/* RL06 + NG25: the signed contract + issued documents, «show to the parent» (hidden without student_papers:read) */}
               <StudentPapersCard studentId={student.id} firstName={student.firstName} />
               <StudentContactLogCard studentId={student.id} />
+              <StudentConsentCard studentId={student.id} />
+              <StudentIncidentsCard studentId={student.id} />
               {(can('account_management', 'update') || can('students', 'update')) && <StudentPortalAccessCard
                 studentId={student.id}
                 studentName={`${student.firstName} ${student.lastName}`}

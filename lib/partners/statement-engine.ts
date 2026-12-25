@@ -201,7 +201,7 @@ export async function addPayment(userId: string, id: string, p: PaymentInput): P
 async function addPaymentOnce(userId: string, id: string, p: PaymentInput): Promise<Outcome<{ status: string; paymentId?: string; receiptNumber?: string | null }>> {
   const s = await prisma.partnerStatement.findUnique({ where: { id }, include: { payments: true } })
   if (!s) return fail('NOT_FOUND', 'Statement not found · الكشف مش موجود')
-  if (!OPEN.includes(s.status)) return fail('CONFLICT', s.status === 'DRAFT' ? 'Approve the statement first' : 'This statement is closed')
+  if (!OPEN.includes(s.status)) return fail('CONFLICT', s.status === 'DRAFT' ? 'Approve the statement first · وافق على الكشف الأول' : 'This statement is closed · الكشف ده مقفول')
   const pays = s.payments.map(toPay)
   const problem = paymentProblem(Number(s.totalDue), pays, { direction: p.direction, amount: p.amount })
   if (problem) return fail('INVALID', problem)

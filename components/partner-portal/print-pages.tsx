@@ -9,9 +9,10 @@ import { useQuery } from '@tanstack/react-query'
 import { Printer } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
+import { methodLabel } from '@/lib/fees/method-label'
 import { dayText, portalUrl } from './bits'
 
-interface Slip { id: string; kind: 'RECEIPT' | 'PAYOUT'; number: string | null; amount: number; method: string; paidOn: string; reference: string | null; statement: string; partner: string; received: { at: string; by: string | null; device: string | null } | null; logo: string | null }
+interface Slip { id: string; kind: 'RECEIPT' | 'PAYOUT'; number: string | null; amount: number; method: string; paidOn: string; reference: string | null; statement: string; left?: number; partner: string; received: { at: string; by: string | null; device: string | null } | null; logo: string | null }
 const egp = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج.م')}`
 const param = (k: string) => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get(k))
 
@@ -40,10 +41,11 @@ export function ReceiptPage({ id }: { id: string }) {
     ...(d.number ? [[L('Receipt number', 'رقم الإيصال'), d.number] as [string, string]] : []),
     [d.kind === 'RECEIPT' ? L('Received from', 'استلمنا من') : L('Paid to', 'اتدفع لـ'), d.partner],
     [L('Amount', 'المبلغ'), egp(d.amount)],
-    [L('How', 'الطريقة'), d.method],
-    [L('Day', 'اليوم'), dayText(d.paidOn, locale)],
+    [L('How', 'الطريقة'), methodLabel(d.method, locale)],
+    [L('Day', 'اليوم'), `${dayText(d.paidOn, locale)} ${d.paidOn.slice(0, 4)}`],
     ...(d.reference ? [[L('Reference', 'رقم العملية'), d.reference] as [string, string]] : []),
     [L('Statement', 'كشف الحساب'), d.statement],
+    ...(d.left != null ? [[L('Left on the statement after it', 'الباقي على الكشف بعدها'), d.left > 0 ? egp(d.left) : L('Nothing — paid in full', 'مفيش — خالص')] as [string, string]] : []),
   ]
   return (
     <main className="keep-light mx-auto max-w-xl space-y-4 bg-white p-6 text-slate-900" data-document-page data-testid="pp-slip">
@@ -85,7 +87,7 @@ export function StatementPrintPage({ id }: { id: string }) {
       {!!s.payments.length && (
         <section>
           <h2 className="mb-1 text-sm font-bold">{L('Payments', 'الدفعات')}</h2>
-          <ul className="divide-y divide-slate-200 text-sm">{s.payments.map((p) => <li key={p.id} className="flex justify-between gap-2 py-1.5"><span>{p.youPaid ? L('You paid', 'دفعت') : L('We paid you', 'دفعنالكم')} · {p.method}{p.paidOn ? ` · ${dayText(p.paidOn, locale)}` : ''}{p.receipt ? ` · ${p.receipt}` : ''}{!p.youPaid ? ` · ${p.receivedAt ? L('received', 'اتستلم') : L('not confirmed yet', 'لسه ماتأكدش')}` : ''}</span><span className="tabular-nums">{egp(p.amount)}</span></li>)}</ul>
+          <ul className="divide-y divide-slate-200 text-sm">{s.payments.map((p) => <li key={p.id} className="flex justify-between gap-2 py-1.5"><span>{p.youPaid ? L('You paid', 'دفعت') : L('We paid you', 'دفعنالكم')} · {methodLabel(p.method, locale)}{p.paidOn ? ` · ${dayText(p.paidOn, locale)}` : ''}{p.receipt ? ` · ${p.receipt}` : ''}{!p.youPaid ? ` · ${p.receivedAt ? L('received', 'اتستلم') : L('not confirmed yet', 'لسه ماتأكدش')}` : ''}</span><span className="tabular-nums">{egp(p.amount)}</span></li>)}</ul>
         </section>
       )}
       <p className="text-sm font-bold">{L('Still open', 'الباقي')}: {side(s.rest)}</p>

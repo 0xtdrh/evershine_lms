@@ -38,6 +38,8 @@ export interface RecordPaymentInput {
   paymentDate?: Date
   /** Extra invoice fields to set in the same update (e.g. proofStatus on approval). */
   invoiceUpdate?: Prisma.FeeInvoiceUpdateManyMutationInput
+  /** The payment is refused when the invoice no longer matches this (e.g. the proof was decided by someone else meanwhile). */
+  onlyIf?: Prisma.FeeInvoiceWhereInput
   /** Audit-log action/entity (proof approvals log as an invoice UPDATE, like before). */
   audit?: { action: 'CREATE' | 'UPDATE'; entityType: 'FeePayment' | 'FeeInvoice'; extra?: Record<string, unknown> }
   /** Skip the group's "no installments" rule (credit moved from another group, docs/design-student-transfer.md). */
@@ -142,7 +144,7 @@ export async function recordPayment(input: RecordPaymentInput): Promise<RecordPa
         paidAmount: newPaid,
         status: invoiceStatus,
         ...input.invoiceUpdate,
-      })
+      }, { totalAmount: invoice.totalAmount, status: { notIn: ['CANCELLED', 'PAID'] }, ...input.onlyIf }) // edited / cancelled in between = refused
 
       // Student fee summary (denormalised), never below zero.
       const remainingStudentDue = Math.max(0, Number(invoice.student.dueAmount) - amount)

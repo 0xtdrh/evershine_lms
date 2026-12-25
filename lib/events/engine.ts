@@ -604,11 +604,17 @@ export async function promoteWaiting(eventId: string, userId: string) {
 
 /** The whole paid rest of an event's invoice goes back to the wallet; the part nobody paid is not owed any more. */
 export async function undoInvoice(invoiceId: string, userId: string, o: { whole: boolean; system: boolean; role?: string }) {
-  const inv = await prisma.feeInvoice.findUnique({ where: { id: invoiceId }, select: { id: true, paidAmount: true, refundedAmount: true, totalAmount: true } })
+  const read = () => prisma.feeInvoice.findUnique({ where: { id: invoiceId }, select: { id: true, paidAmount: true, refundedAmount: true, totalAmount: true } })
+  let inv = await read()
+  // security night 25/12: a payment landing right now must not end on a cancelled ticket — cut it only while the paid amount is what we read
+  for (let i = 0; inv && num(inv.totalAmount) > num(inv.paidAmount) && i < 5; i++) {
+    const paid = num(inv.paidAmount)
+    const cut = await prisma.feeInvoice.updateMany({ where: { id: inv.id, paidAmount: inv.paidAmount }, data: paid > 0 ? { totalAmount: paid, subtotal: paid, status: 'PAID' } : { status: 'CANCELLED' } })
+    if (cut.count) break
+    inv = await read()
+  }
   if (!inv) return { refunded: 0, pending: false }
-  const paid = num(inv.paidAmount)
-  const net = r2(paid - num(inv.refundedAmount))
-  if (num(inv.totalAmount) > paid) await prisma.feeInvoice.update({ where: { id: inv.id }, data: paid > 0 ? { totalAmount: paid, subtotal: paid, status: 'PAID' } : { status: 'CANCELLED' } })
+  const net = r2(num(inv.paidAmount) - num(inv.refundedAmount))
   if (net <= 0) return { refunded: 0, pending: false }
   const { requestRefund, approveRefund } = await import('@/lib/refunds/engine')
   const out = await requestRefund({ invoiceId: inv.id, amount: net, method: 'WALLET', reason: o.whole ? 'The event was cancelled · الفعالية اتلغت' : 'Event booking cancelled · إلغاء حجز فعالية', userId, role: o.role ?? 'SUPER_ADMIN', ignoreRule: o.whole })

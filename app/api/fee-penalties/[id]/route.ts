@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { createFeePolicySchema } from '@/lib/validation/academic'
+import { allowsCampus } from '@/lib/places/rules'
+import { loadPlaces } from '@/lib/places/server'
 import type { Role } from '@prisma/client'
 import { z } from 'zod'
 
@@ -27,6 +29,9 @@ export async function PATCH(
   if (!parsed.success) return errors.validation(parsed.error)
 
   const nextCampusId = parsed.data.campusId !== undefined ? parsed.data.campusId ?? null : existing.campusId
+  const places = await loadPlaces(session.user)
+  // security night 25/12: someone limited to places sets the late fees of those places only (no branch = every branch)
+  if (!allowsCampus(places, existing.campusId) || !allowsCampus(places, nextCampusId)) return errors.forbidden('This rule is not of your branches · القاعدة دي مش لفروعك')
   const nextBatchId = parsed.data.batchId !== undefined ? parsed.data.batchId ?? null : existing.batchId
   const nextIsActive = parsed.data.isActive !== undefined ? parsed.data.isActive : existing.isActive
   if (nextIsActive) {

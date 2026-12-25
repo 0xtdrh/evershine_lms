@@ -6,6 +6,7 @@ import { errors, successResponse, createdResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { createStudentEnrollmentSchema } from '@/lib/validation/academic'
 import { createYearEnrollmentForStudent } from '@/lib/academic/enrollment'
+import { enrollIfRoom } from '@/lib/groups/direct-enroll'
 import { assertAcademicYearEditable } from '@/lib/academic/engine'
 import type { Role } from '@prisma/client'
 import { qFieldEnum } from '@/lib/http/query'
@@ -92,7 +93,9 @@ export async function POST(request: NextRequest) {
     return errors.conflict('Student is already enrolled in this class section for this year')
   }
 
-  const result = await createYearEnrollmentForStudent(enrollmentPayload)
+  const added = await enrollIfRoom(enrollmentPayload.classSectionId, enrollmentPayload.studentId, () => createYearEnrollmentForStudent(enrollmentPayload))
+  if ('response' in added) return added.response
+  const result = added.value
 
   await prisma.auditLog.create({
     data: {

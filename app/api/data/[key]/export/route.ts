@@ -23,7 +23,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const sp = request.nextUrl.searchParams
   const pick = (k: string) => sp.get(k)?.trim() || null
   const filters = {
-    campusId: pick('campusId'), groupId: pick('groupId'), status: pick('status'),
+    lang: pick('lang'), campusId: pick('campusId'), groupId: pick('groupId'), status: pick('status'),
     from: DATE.test(pick('from') ?? '') ? pick('from') : null, to: DATE.test(pick('to') ?? '') ? pick('to') : null,
   }
   const rows = await exportRows(ctx.d.key, ctx.user, filters)
