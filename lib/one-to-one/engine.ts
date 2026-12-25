@@ -145,8 +145,6 @@ export async function pickRooms(campusId: string, slots: SlotInput[], seats: num
 /**
  * Makes the One-to-One: every rule of the group screens first (where offered, allowed ways, rooms, the instructor's hours and clashes),
  * then group + instructor + students + invoices. Nothing is created when a rule refuses. Who may ask is checked by the caller.
- */
-/**
  * The caller holds withInstructor(i.teacherId): the check that he is free and the booking are one step. One booking at a time in a place
  * too (S2628): the free name and the free room are read, then taken; one child booked twice at once ended in an error.
  */
@@ -211,8 +209,8 @@ async function createHere(i: BookInput, actorId: string, opts: CreateOpts) {
   return { groupId: group.id, amountEach: q.amount, sessions: q.sessions, sibling: opts.sibling }
 }
 
-/** Staff book a One-to-One: one student, or two siblings in the same level sharing the same session. */
 const busy = () => { throw new OneToOneError('This instructor is being booked right now, try again · المدرب ده بيتحجز دلوقتي، جرّب تاني', 409, 'BUSY') }
+/** Staff book a One-to-One: one student, or two siblings in the same level sharing the same session. */
 export async function book(user: Who, i: BookInput) {
   const ids = [...new Set(i.studentIds)]
   if (ids.length < 1 || ids.length > 2) throw new OneToOneError('Choose one student, or two siblings for the same session')

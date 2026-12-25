@@ -64,6 +64,7 @@ function opened(sent: string, sealed: string | null): string | null {
   try { const text = unseal(sent, sealed); JSON.parse(text); return text } catch (e) { console.error('[REQUEST_ONCE] answer', e); return null }
 }
 const notFinished = () => over(errorResponse(NOT_FINISHED, 'The first try stopped in the middle, so it may be saved. Look at the list first; if it is not there, press again · المحاولة الأولى وقفت في النص، وممكن تكون اتسجّلت. بص على القايمة الأول، ولو مش موجودة دوس تاني', 409))
+
 /** null = this request is the first: run it. A Response = the answer of a repeat. */
 async function claim(sent: string, key: string, me: { userId: string; route: string; bodyHash: string }, may: (answer: unknown) => Promise<boolean>): Promise<Response | null> {
   const until = Date.now() + WAIT_MS
