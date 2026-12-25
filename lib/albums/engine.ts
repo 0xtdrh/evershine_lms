@@ -46,14 +46,15 @@ async function consents(ids: string[]) {
   const all = [...(await answersOf(ids))]
   return { album: new Set(all.filter(([, a]) => a.album).map(([id]) => id)), marketing: new Set(all.filter(([, a]) => a.marketing).map(([id]) => id)), answered: new Set(all.filter(([, a]) => a.answered).map(([id]) => id)) }
 }
-/** What applies to the child; for a parent also his own answer («mine»), never what the other one said. */
-export async function consentOf(studentId: string, userId?: string) {
+/** What applies to the child, for our own people. */
+export async function consentOf(studentId: string) {
   const a = (await answersOf([studentId])).get(studentId)
-  if (!a) return { ...NO_CONSENT, answered: false, familyNo: NO_CONSENT }
-  const base = { album: a.album, marketing: a.marketing, answered: a.answered }
-  if (!userId) return { ...base, familyNo: a.familyNo }
-  const me = a.rows.find((r) => r.who === userId)
-  return { ...base, mine: { album: !!me?.album, marketing: !!me?.marketing, answered: !!me } }
+  return a ? { album: a.album, marketing: a.marketing, answered: a.answered, familyNo: a.familyNo } : { ...NO_CONSENT, answered: false, familyNo: NO_CONSENT }
+}
+/** The same for a parent: what applies + his own answer («mine»), never what the other one said. */
+export async function consentForParent(studentId: string, userId: string) {
+  const a = (await answersOf([studentId])).get(studentId), me = a?.rows.find((r) => r.who === userId)
+  return { album: !!a?.album, marketing: !!a?.marketing, answered: !!a?.answered, mine: { album: !!me?.album, marketing: !!me?.marketing, answered: !!me } }
 }
 async function putConsent(studentId: string, c: Consent, who: string, byUserId: string) {
   const v = { ...cleanConsent(c), byUserId }, key = { studentId_who: { studentId, who } }
@@ -64,13 +65,13 @@ async function putConsent(studentId: string, c: Consent, who: string, byUserId: 
 /** One parent's own answer (the route already checked the parent, the child and the photos area). */
 export async function familyConsent(userId: string, studentId: string, raw: unknown) {
   await putConsent(studentId, consentSchema.parse(raw) as Consent, userId, userId)
-  return consentOf(studentId, userId)
+  return consentForParent(studentId, userId)
 }
 /** A signed paper, entered by the branch. A parent's «no» in the app is never turned into «yes» here. */
 export async function paperConsent(user: Who, studentId: string, raw: unknown) {
   if (!checkPermission(user.role as never, 'students', 'update') || user.role === 'TEACHER' || !(await canSeeStudent(user, studentId))) no('FORBIDDEN', 'Not your student · مش طالب عندك', 403)
   const want = cleanConsent(consentSchema.parse(raw) as Consent), now = await consentOf(studentId)
-  if ((want.album && now.familyNo?.album) || (want.marketing && now.familyNo?.marketing)) no('FAMILY_SAID_NO', 'A parent said no in the app: only that parent can change it · ولي أمر قال لأ من التطبيق: هو بس اللي يغيّرها', 409)
+  if ((want.album && now.familyNo.album) || (want.marketing && now.familyNo.marketing)) no('FAMILY_SAID_NO', 'A parent said no in the app: only that parent can change it · ولي أمر قال لأ من التطبيق: هو بس اللي يغيّرها', 409)
   await putConsent(studentId, want, PAPER, user.id)
   return consentOf(studentId)
 }
@@ -230,9 +231,9 @@ async function finish(rows: Row[], sees: (r: Row, agreed: Set<string>) => boolea
   const groups = await prisma.classSection.findMany({ where: { id: { in: [...new Set(seen.map((r) => r.classSectionId))] } }, select: { id: true, className: true, sectionName: true } })
   return seen.map((r) => cover(r, groups.find((g) => g.id === r.classSectionId))).filter((r) => r.url)
 }
-export async function familyAlbum(studentId: string, userId?: string) {
+export async function familyAlbum(studentId: string, userId: string) {
   const rows = await prisma.sessionPhoto.findMany({ where: { status: 'APPROVED', children: { some: { studentId } } }, include, orderBy: [{ sessionDate: 'desc' }, { createdAt: 'asc' }], take: 200 })
-  return { consent: await consentOf(studentId, userId), photos: await finish(rows, (r, ok) => familySees(facts(r), ok, studentId)) }
+  return { consent: await consentForParent(studentId, userId), photos: await finish(rows, (r, ok) => familySees(facts(r), ok, studentId)) }
 }
 export async function partnerAlbum(ctx: PortalCtx) {
   if (ctx.demo) return []
