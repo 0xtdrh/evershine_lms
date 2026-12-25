@@ -2,10 +2,12 @@
 
 /** S2402: photos waiting for a manager + what is shown, hidden or picked for our page. Design: docs/design-session-album.md. */
 import { useState } from 'react'
+import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
-import { L } from '@/lib/i18n/client'
+import { L, useI18n } from '@/lib/i18n/client'
+import { shortDay } from '@/lib/dates/session-day'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useUrlFilters } from '@/hooks/use-url-filters'
 import { AccessDenied } from '@/components/AccessDenied'
@@ -45,13 +47,30 @@ export default function SessionPhotosPage() {
             { key: 'APPROVED', label: L('Shown', 'ظاهرة'), value: d.totals.approved, active: f.status === 'APPROVED', onClick: () => setF({ status: 'APPROVED' }) },
             { key: 'HIDDEN', label: L('Hidden', 'مخفية'), value: d.totals.hidden, active: f.status === 'HIDDEN', onClick: () => setF({ status: 'HIDDEN' }) },
           ] : []} />
-          <FilterBar active={0} onReset={reset} quick={[chip('PENDING', L('Waiting', 'مستنية')), chip('APPROVED', L('Shown', 'ظاهرة')), chip('MARKETING', L('For our page', 'لصفحتنا')), chip('HIDDEN', L('Hidden', 'مخفية'))]} />
-          {q.isLoading ? <PageSkeleton variant="list" title={false} /> : d?.rows.length ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{d.rows.map((p) => <PhotoCard key={p.id} p={p} manager showGroup />)}</div>
+          <FilterBar active={0} onReset={reset} quick={[chip('PENDING', L('Waiting', 'مستنية')), chip('APPROVED', L('Shown', 'ظاهرة')), chip('MARKETING', L('For our page', 'لصفحتنا')), chip('HIDDEN', L('Hidden', 'مخفية')), chip('GAPS', L('What is missing', 'إيه الناقص'))]} />
+          {f.status === 'GAPS' ? <Gaps /> : q.isLoading ? <PageSkeleton variant="list" title={false} /> : d?.rows.length ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{d.rows.map((p) => <PhotoCard key={p.id} p={p} manager showGroup />)}</div>
             : <ListEmpty good={f.status === 'PENDING'} title={f.status === 'PENDING' ? L('Nothing waiting for you', 'مفيش صور مستنياك') : L('No photos here', 'مفيش صور هنا')} hint={L('Instructors add photos from the attendance screen of the session.', 'المدربين بيضيفوا الصور من شاشة حضور الحصة.')} />}
         </>
       )}
       {d && settings && <SettingsSheet now={d.settings} onClose={() => setSettings(false)} />}
     </PageFrame>
+  )
+}
+
+interface GapRow { groupId: string; group: string; place: string }
+/** S2494: sessions with no photos, and groups whose families did not answer yet. */
+function Gaps() {
+  const ar = useI18n().locale === 'ar'
+  const q = useQuery({ queryKey: ['album', 'gaps'], queryFn: () => fetchApi<{ sessions: (GapRow & { date: string })[]; answers: (GapRow & { total: number; missing: number })[] }>('/api/albums/gaps') })
+  if (q.isLoading) return <PageSkeleton variant="list" title={false} />
+  if (!q.data) return <ListEmpty failed title={L('It did not load', 'ماحمّلش')} onRetry={() => q.refetch()} />
+  const { sessions, answers } = q.data
+  const line = (key: string, href: string, a: string, b: string, end: string) => <Link key={key} href={href} className="flex min-h-12 items-center justify-between gap-3 border-b border-slate-100 py-2 text-sm last:border-0 hover:bg-slate-50"><span className="min-w-0"><span className="block font-medium text-slate-900">{a}</span><span className="block text-xs text-slate-500">{b}</span></span><span className="shrink-0 text-xs font-semibold text-slate-700">{end}</span></Link>
+  return (
+    <div className="grid items-start gap-3 lg:grid-cols-2" data-testid="album-gaps">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4"><h2 className="text-sm font-bold">{L('Sessions with no photos (last 14 days)', 'حصص من غير صور (آخر 14 يوم)')}</h2>{sessions.length ? sessions.map((s) => line(`${s.groupId}|${s.date}`, `/dashboard/attendance/sections?classSectionId=${s.groupId}&date=${s.date}`, s.group, s.place, shortDay(s.date, ar))) : <ListEmpty compact good title={L('None', 'مفيش')} />}</section>
+      <section className="rounded-2xl border border-slate-200 bg-white p-4"><h2 className="text-sm font-bold">{L('Families who did not answer about photos', 'أهالي ماردّوش على التصوير')}</h2>{answers.length ? answers.map((g) => line(g.groupId, `/dashboard/groups?group=${g.groupId}`, g.group, g.place, L(`${g.missing} of ${g.total}`, `${g.missing} من ${g.total}`))) : <ListEmpty compact good title={L('Everybody answered', 'كلهم ردّوا')} />}</section>
+    </div>
   )
 }
 

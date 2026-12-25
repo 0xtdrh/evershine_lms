@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { albumSettingsSchema, cleanConsent, familySees, marketingOk, outside, partnerSees, photoSchema, tagProblem } from '@/lib/albums/rules'
+import { albumSettingsSchema, answersMissing, cleanConsent, familySees, marketingOk, outside, partnerSees, photoSchema, tagProblem } from '@/lib/albums/rules'
 
 const S = (...x: string[]) => new Set(x)
 const photo = (p: object = {}) => ({ status: 'APPROVED', noFaces: false, studentIds: ['omar', 'sara'], ...p })
@@ -46,6 +46,9 @@ describe('consent and settings', () => {
   it('«our page» without the album is no', () => {
     expect(cleanConsent({ album: false, marketing: true })).toEqual({ album: false, marketing: false })
     expect(cleanConsent({ album: true, marketing: true })).toEqual({ album: true, marketing: true })
+  })
+  it('counts the families who did not answer (a child twice in a list = once)', () => {
+    expect(answersMissing(['a', 'b', 'b', 'c'], S('a'))).toEqual({ total: 3, missing: 2 })
   })
   it('1 to 30 photos', () => {
     expect(albumSettingsSchema.safeParse({ on: true, check: true, perSession: 0 }).success).toBe(false)

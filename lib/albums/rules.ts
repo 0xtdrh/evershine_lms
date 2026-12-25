@@ -54,3 +54,6 @@ export const familySees = (p: PhotoFacts, agreed: Set<string>, childId: string) 
 export const partnerSees = outside
 /** Our page / social media: every child in it agreed to that too. */
 export const marketingOk = (p: PhotoFacts, agreed: Set<string>, marketing: Set<string>) => outside(p, agreed) && p.studentIds.every((id) => marketing.has(id))
+
+/** S2494: families of a group who have not said yes or no yet. */
+export const answersMissing = (ids: string[], answered: Set<string>) => { const all = new Set(ids); return { total: all.size, missing: [...all].filter((id) => !answered.has(id)).length } }

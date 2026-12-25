@@ -84,7 +84,8 @@ export default function SectionAttendancePage() {
     if (fromUrl) setClassSectionId(fromUrl)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const [date, setDate] = useState(cairoToday())
+  // S2494: a link may also choose the day (?date=)
+  const [date, setDate] = useState(() => { const d = searchParams.get('date'); return d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= cairoToday() ? d : cairoToday() })
   const [batchId, setBatchId] = useState('')
   const [shiftId, setShiftId] = useState('')
   const [statusMap, setStatusMap] = useState<Record<string, AttendanceStatus>>({})

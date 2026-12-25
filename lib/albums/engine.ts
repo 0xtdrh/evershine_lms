@@ -3,6 +3,7 @@
  * Upload: the group's instructor + managers. Check: a manager of the place. A family sees only photos of its own child; the partner only
  * sessions at its places; both only while every child in the photo still has consent. The files are private: only signed links.
  */
+import { createHash } from 'crypto'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
@@ -14,7 +15,7 @@ import { canSeeGroup, canSeeStudent, loadPlaces, type Who } from '@/lib/places/s
 import { groupWhere } from '@/lib/places/rules'
 import { nameInside } from '@/lib/incidents/rules'
 import { viewerGroups, type PortalCtx } from '@/lib/partner-portal/server'
-import { ALBUM_DEFAULTS, ALBUM_FORMATS, NO_CONSENT, albumSettingsSchema, cleanConsent, consentSchema, familySees, marketingOk, partnerSees, photoActSchema, photoSchema, tagProblem, type AlbumSettings, type Consent } from './rules'
+import { ALBUM_DEFAULTS, ALBUM_FORMATS, NO_CONSENT, albumSettingsSchema, answersMissing, cleanConsent, consentSchema, familySees, marketingOk, partnerSees, photoActSchema, photoSchema, tagProblem, type AlbumSettings, type Consent } from './rules'
 
 export class AlbumError extends Error { constructor(public code: string, message: string, public status = 400) { super(message) } }
 const no = (code: string, message: string, status = 400): never => { throw new AlbumError(code, message, status) }
@@ -115,17 +116,20 @@ async function roomLeft(groupId: string, date: string) {
   if ((await prisma.sessionPhoto.count({ where: { classSectionId: groupId, sessionDate: day(date), status: { not: 'HIDDEN' } } })) >= s.perSession) no('FULL', `${s.perSession} photos at most in one session · ${s.perSession} صورة بالكتير في الحصة`, 409)
   return s
 }
-export async function signPhoto(user: Who, groupId: string, date: string) {
+async function signFor(groupId: string, date: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) no('DATE', 'Pick a day · اختار يوم')
-  await mayUpload(user, groupId)
   await roomLeft(groupId, date)
   if (!isCloudinaryConfigured()) no('NO_STORAGE', 'Photos storage is not connected yet · مكان حفظ الصور لسه ماتوصّلش', 503)
   return generateAuthenticatedUploadSignature(folderOf(groupId, date), ALBUM_FORMATS)
 }
+export async function signPhoto(user: Who, groupId: string, date: string) { await mayUpload(user, groupId); return signFor(groupId, date) }
 
 export async function addPhoto(user: Who, groupId: string, raw: unknown) {
-  const v = photoSchema.parse(raw)
   await mayUpload(user, groupId)
+  return savePhoto(user.id, groupId, photoSchema.parse(raw), isManager(user.role))
+}
+/** `trusted` = a manager of ours; anybody else's photo waits (a partner's always, whatever the setting says). */
+async function savePhoto(userId: string, groupId: string, v: ReturnType<typeof photoSchema.parse>, trusted: boolean, partner = false) {
   const s = await roomLeft(groupId, v.date)
   if (!v.media.publicId.startsWith(`${folderOf(groupId, v.date)}/`)) no('FILE', 'The file is not in the right place · الملف مش في مكانه')
   if (await prisma.sessionPhoto.count({ where: { classSectionId: groupId, sessionDate: day(v.date), media: { path: '$.publicId', equals: v.media.publicId } } })) no('TWICE', 'This photo is already here · الصورة دي موجودة', 409)
@@ -135,8 +139,8 @@ export async function addPhoto(user: Who, groupId: string, raw: unknown) {
   if (bad) { const n = kids.find((k) => k.id === bad.id)?.firstName ?? ''; no('NO_CONSENT', `${n}'s family did not agree to photos: use a photo without this child · أهل ${n} ماوافقوش على التصوير: استخدم صورة من غير الطفل ده`, 409) }
   const named = v.caption ? nameInside(v.caption, kids.map((k) => k.firstName)) : null
   if (named) no('NAMES', `No child names in the caption: ${named} · من غير أسماء أطفال في الكلام: ${named}`)
-  const direct = isManager(user.role) || !s.check
-  const p = await prisma.sessionPhoto.create({ data: { classSectionId: groupId, sessionDate: day(v.date), media: v.media as Prisma.InputJsonValue, caption: v.caption || null, noFaces: v.noFaces, uploadedById: user.id, status: direct ? 'APPROVED' : 'PENDING', ...(direct && { decidedById: user.id, decidedAt: new Date() }), children: { create: ids.map((studentId) => ({ studentId })) } } })
+  const direct = trusted || (!s.check && !partner)
+  const p = await prisma.sessionPhoto.create({ data: { classSectionId: groupId, sessionDate: day(v.date), media: v.media as Prisma.InputJsonValue, caption: v.caption || null, noFaces: v.noFaces, uploadedById: userId, status: direct ? 'APPROVED' : 'PENDING', ...(direct && { decidedById: userId, decidedAt: new Date() }), children: { create: ids.map((studentId) => ({ studentId })) } } })
   if (direct) await tell(groupId, v.date, ids)
   return { id: p.id, status: p.status }
 }
@@ -220,4 +224,54 @@ export async function partnerAlbum(ctx: PortalCtx) {
   const groups = (await prisma.classSection.findMany({ where: { campusId: { in: places } }, select: { id: true } })).map((g) => g.id).filter((id) => !only || only.includes(id))
   const rows = await prisma.sessionPhoto.findMany({ where: { status: 'APPROVED', classSectionId: { in: groups } }, include, orderBy: [{ sessionDate: 'desc' }, { createdAt: 'asc' }], take: 120 })
   return finish(rows, (r, ok) => partnerSees(facts(r), ok))
+}
+
+// ── S2493: a partner's own people (a class teacher: only the classes given to him) send photos; our manager always checks ──
+
+/** The portal never shows our student ids: a key that means something only for this group. */
+const keyOf = (groupId: string, studentId: string) => createHash('sha256').update(`${groupId}|${studentId}`).digest('hex').slice(0, 20)
+async function portalGroupOf(ctx: PortalCtx, groupId: string) {
+  if (ctx.demo || ctx.preview) no('LOOKING', 'You are only looking · إنت بتتفرج بس', 403)
+  const only = await viewerGroups(ctx)
+  const g = only && !only.includes(groupId) ? null : await prisma.classSection.findFirst({ where: { id: groupId, campus: { partnerId: ctx.partnerId } }, select: { id: true } })
+  if (!g) no('NOT_FOUND', 'Class not found · الفصل مش موجود', 404)
+}
+export async function portalAlbum(ctx: PortalCtx, groupId: string, wanted: string | null) {
+  await portalGroupOf(ctx, groupId)
+  const days = await prisma.enrollmentAttendanceRecord.findMany({ where: { studentEnrollment: { classSectionId: groupId }, attendanceDate: { lte: day(cairoToday()) } }, distinct: ['attendanceDate'], orderBy: { attendanceDate: 'desc' }, take: 6, select: { attendanceDate: true } })
+  const dates = days.map((d) => ymd(d.attendanceDate)), date = wanted && dates.includes(wanted) ? wanted : dates[0] ?? null
+  const s = await albumSettings()
+  const kids = date ? await childrenThere(groupId, date) : []
+  const [ok, rows] = await Promise.all([consents(kids.map((k) => k.id)), date ? prisma.sessionPhoto.findMany({ where: { classSectionId: groupId, sessionDate: day(date), status: { not: 'HIDDEN' } }, select: { status: true } }) : []])
+  return { on: s.on, ready: isCloudinaryConfigured(), dates, date, perSession: s.perSession, left: Math.max(0, s.perSession - rows.length), shown: rows.filter((r) => r.status === 'APPROVED').length, waiting: rows.filter((r) => r.status === 'PENDING').length, children: kids.map((k) => ({ id: keyOf(groupId, k.id), name: k.name, agreed: ok.album.has(k.id) })) }
+}
+export async function portalSign(ctx: PortalCtx, groupId: string, date: string) { await portalGroupOf(ctx, groupId); return signFor(groupId, date) }
+export async function portalAdd(ctx: PortalCtx, groupId: string, raw: unknown) {
+  await portalGroupOf(ctx, groupId)
+  const v = photoSchema.parse(raw), kids = await childrenThere(groupId, v.date)
+  // an unknown key (also a real student id) is refused as «was not in this session»
+  const r = await savePhoto(ctx.userId, groupId, { ...v, studentIds: v.studentIds.map((k) => kids.find((c) => keyOf(groupId, c.id) === k)?.id ?? `?${k}`) }, false, true)
+  return { status: r.status }
+}
+
+// ── S2494: sessions with no photos + groups whose families have not answered ───────────────
+
+export async function albumGaps(user: Who) {
+  if (!isManager(user.role)) no('FORBIDDEN', 'Managers only · للمديرين بس', 403)
+  const p = await loadPlaces(user), today = cairoToday(), from = new Date(day(today).getTime() - 14 * 86_400_000)
+  const groups = await prisma.classSection.findMany({ where: { AND: [groupWhere(p), { status: 'ACTIVE', isActive: true, kind: { not: 'RECORDED' } }] }, select: { id: true, className: true, sectionName: true, campus: { select: { name: true } }, enrollments: { where: { status: 'ACTIVE' }, select: { studentId: true } } } })
+  const ids = groups.map((g) => g.id)
+  const [answers, held, photos] = await Promise.all([
+    prisma.studentPhotoConsent.findMany({ where: { studentId: { in: [...new Set(groups.flatMap((g) => g.enrollments.map((e) => e.studentId)))] } }, select: { studentId: true, album: true } }),
+    prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: { gte: from, lte: day(today) }, status: { in: ['PRESENT', 'LATE'] }, studentEnrollment: { classSectionId: { in: ids } } }, select: { attendanceDate: true, studentEnrollment: { select: { classSectionId: true, studentId: true } } } }),
+    prisma.sessionPhoto.findMany({ where: { classSectionId: { in: ids }, sessionDate: { gte: from }, status: { not: 'HIDDEN' } }, select: { classSectionId: true, sessionDate: true } }),
+  ])
+  const yes = new Set(answers.filter((a) => a.album).map((a) => a.studentId)), has = new Set(photos.map((x) => `${x.classSectionId}|${ymd(x.sessionDate)}`))
+  const name = (id: string) => { const g = groups.find((x) => x.id === id)!; return { groupId: id, group: groupName(g), place: g.campus?.name ?? '' } }
+  // only a session where at least one child may be photographed
+  const could = new Set(held.filter((h) => yes.has(h.studentEnrollment.studentId)).map((h) => `${h.studentEnrollment.classSectionId}|${ymd(h.attendanceDate)}`))
+  return {
+    sessions: [...could].filter((k) => !has.has(k)).map((k) => ({ ...name(k.split('|')[0]), date: k.split('|')[1] })).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 100),
+    answers: groups.map((g) => ({ ...name(g.id), ...answersMissing(g.enrollments.map((e) => e.studentId), new Set(answers.map((a) => a.studentId))) })).filter((g) => g.missing > 0).sort((a, b) => b.missing - a.missing).slice(0, 100),
+  }
 }
