@@ -11,7 +11,7 @@ import { getRoomsSettings } from '@/lib/rooms/engine'
 import { requireSession, requirePermission, campusScope } from '@/lib/academic/api-helpers'
 import { markEnrollmentAttendanceSchema } from '@/lib/validation/academic'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
-import { resolveMarkedByTeacherId } from '@/lib/academic/attendance'
+import { creditFor } from '@/lib/attendance/session-credit'
 import { getTeacherByUserId, getTeacherClassSectionIds, teacherCanAccessClassSection } from '@/lib/academic/teacher-scope'
 import type { Role } from '@prisma/client'
 import { createStudentAbsenceAssessment } from '@/lib/penalties/assessments'
@@ -153,7 +153,7 @@ async function POST_(request: NextRequest) {
       if (notIn.some((e) => !had.has(e.id))) return errors.conflict('A student left the group (or has not paid to join) since this list was opened: refresh the page · فيه طالب خرج من الجروب أو لسه ما دفعش يدخل من ساعة ما الكشف اتفتح: حدّث الصفحة')
     }
 
-    const markedBy = await resolveMarkedByTeacherId(session.user.id)
+    const markedBy = await creditFor(session.user.id, classSectionId, attendanceDate)
     // Phase C: an approved parent excuse turns ABSENT into EXCUSED; remember the
     // old statuses so parents are only notified about real changes.
     const records = await applyExcuses(classSectionId, attendanceDate, submitted as {
@@ -258,7 +258,7 @@ async function POST_(request: NextRequest) {
   const deniedSingle = await assertCanMarkGroup(session, target.classSectionId, activeYearSingle?.id, parsed.data.attendanceDate)
   if (deniedSingle) return deniedSingle
 
-  const markedBy = await resolveMarkedByTeacherId(session.user.id)
+  const markedBy = await creditFor(session.user.id, target.classSectionId, parsed.data.attendanceDate)
   const [single] = await applyExcuses(target.classSectionId, parsed.data.attendanceDate!, [
     { studentEnrollmentId: parsed.data.studentEnrollmentId!, status: parsed.data.status!, remarks: parsed.data.remarks ?? undefined },
   ])

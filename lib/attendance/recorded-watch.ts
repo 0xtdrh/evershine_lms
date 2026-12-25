@@ -9,6 +9,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { creditFor } from '@/lib/attendance/session-credit'
 import { cairoToday } from '@/lib/dates/cairo'
 import { visibleTo } from '@/lib/curriculum/blocks'
 import { sessionsPerCycle } from '@/lib/groups/cycle-rules'
@@ -76,8 +77,7 @@ async function apply(groupId: string, teacherId: string | null, date: string, st
   const action = recordedAttendanceAction({ mode, percent, threshold: settings.attendancePercent, sessionDate: date, today: cairoToday(), maxDays: settings.attendanceDays, existing })
   if (!action) return null
   if (action === 'CREATE') {
-    const markedBy = teacherId ?? (await prisma.teacher.findFirst({ where: { isActive: true }, select: { id: true } }))?.id
-    if (!markedBy) return null
+    const markedBy = teacherId ?? (await creditFor('system', groupId, date)) // S2576: never a stranger's name
     await prisma.enrollmentAttendanceRecord.create({
       data: { studentEnrollmentId: enr.id, attendanceDate: key.studentEnrollmentId_attendanceDate.attendanceDate, status: 'PRESENT', markedByTeacherId: markedBy, remarks: AUTO_REMARK, mode: 'RECORDED', presenceDetail: 'WATCHED' },
     }).catch(() => null) // saved at the same moment by staff: theirs stays

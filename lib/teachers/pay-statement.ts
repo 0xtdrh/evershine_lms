@@ -4,6 +4,7 @@
  */
 
 import { leavingRule, RULE_FIELDS } from '@/lib/teachers/leaving-rule'
+import { groupsHeHad } from '@/lib/attendance/session-credit'
 import { prisma } from '@/lib/prisma'
 import { bodyPeriods } from '@/lib/partners/body-teacher'
 import { bodyPaidRule, paidByTechNovaBetween, paidByTechNovaOn, pickPayRule } from '@/lib/teachers/employment'
@@ -91,13 +92,15 @@ export async function teacherPayStatement(
   const [taughtRows, taughtLogs, subDays] = await Promise.all([
     prisma.enrollmentAttendanceRecord.findMany({
       where: { attendanceDate: { gte: from, lt: to }, OR: [{ taughtByTeacherId: tId }, { taughtByTeacherId: null, markedByTeacherId: tId }] },
-      select: { attendanceDate: true, studentEnrollment: { select: { classSectionId: true } } },
+      select: { attendanceDate: true, taughtByTeacherId: true, studentEnrollment: { select: { classSectionId: true } } },
     }),
     prisma.groupSessionLog.findMany({ where: { status: 'HELD', sessionDate: { gte: from, lt: to }, taughtByTeacherId: tId }, select: { classSectionId: true, sessionDate: true } }),
     prisma.substituteAssignment.findMany({ where: { substituteTeacherId: tId, status: 'CONFIRMED', date: { gte: from, lt: to } }, select: { classSectionId: true, date: true } }),
   ])
+  // S2576: lists the office saved were written in the first instructor's name: without «he taught it», a group he never had is not his
+  const had = await groupsHeHad(tId, [...new Set(taughtRows.map((r) => r.studentEnrollment.classSectionId))].filter((g) => !ownIds.has(g)))
   const formerOf = formerDays(
-    [...taughtRows.map((r) => ({ groupId: r.studentEnrollment.classSectionId, day: ymd(r.attendanceDate) })), ...taughtLogs.map((l) => ({ groupId: l.classSectionId, day: ymd(l.sessionDate) }))],
+    [...taughtRows.filter((r) => r.taughtByTeacherId === tId || had.has(r.studentEnrollment.classSectionId)).map((r) => ({ groupId: r.studentEnrollment.classSectionId, day: ymd(r.attendanceDate) })), ...taughtLogs.map((l) => ({ groupId: l.classSectionId, day: ymd(l.sessionDate) }))],
     ownIds, subDays.map((s) => ({ groupId: s.classSectionId, day: ymd(s.date) })),
   )
   const before = formerOf.size ? await prisma.classSection.findMany({ where: { AND: [{ id: { in: [...formerOf.keys()] } }, ...scopeWhere] }, select: groupSelect }) : []

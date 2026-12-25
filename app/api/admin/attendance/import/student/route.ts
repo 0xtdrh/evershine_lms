@@ -7,7 +7,7 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import type { Role, AttendanceStatus } from '@prisma/client'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
-import { resolveMarkedByTeacherId } from '@/lib/academic/attendance'
+import { creditCache } from '@/lib/attendance/session-credit'
 import { sheetRows } from '@/lib/excel-read'
 import { createStudentAbsenceAssessment } from '@/lib/penalties/assessments'
 
@@ -92,7 +92,8 @@ export async function POST(req: NextRequest) {
       }
     })
 
-    const markedBy = await resolveMarkedByTeacherId(session.user.id)
+    const credit = creditCache(session.user.id)
+    const groupOf = new Map(enrollments.map((e) => [e.id, e.classSectionId]))
 
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i]
@@ -168,9 +169,10 @@ export async function POST(req: NextRequest) {
       } as any)
     }
 
+    const markers = await Promise.all(parsedRecords.map((r) => credit(groupOf.get(r.studentEnrollmentId)!, r.attendanceDate.toISOString().slice(0, 10))))
     // ACID transaction for student attendance upserts
     await prisma.$transaction(async (tx) => {
-      for (const rec of parsedRecords) {
+      for (const [i, rec] of parsedRecords.entries()) {
         const attendanceRecord = await tx.enrollmentAttendanceRecord.upsert({
           where: {
             studentEnrollmentId_attendanceDate: {
@@ -181,14 +183,14 @@ export async function POST(req: NextRequest) {
           update: {
             status: rec.status,
             remarks: rec.remarks,
-            markedByTeacherId: markedBy,
+            markedByTeacherId: markers[i],
           },
           create: {
             studentEnrollmentId: rec.studentEnrollmentId,
             attendanceDate: rec.attendanceDate,
             status: rec.status,
             remarks: rec.remarks,
-            markedByTeacherId: markedBy,
+            markedByTeacherId: markers[i],
           }
         })
         await createStudentAbsenceAssessment(tx, {
