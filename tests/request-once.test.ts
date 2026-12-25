@@ -58,6 +58,11 @@ describe('withOnce', () => {
     expect(() => unseal(K2, s)).toThrow(); expect(() => unseal(rowKey(K), s)).toThrow()
     expect(seal(K, 'x')).not.toBe(seal(K, 'x'))
   })
+  it('a saved answer that cannot be opened: «look at the list first», the press ends, nothing is saved again', async () => {
+    await pay(req(K)); rows.get(rowKey(K))!.answer = 'AAAA'
+    const r = await pay(req(K))
+    expect(r.status).toBe(409); expect(r.headers.get('x-request-ended')).toBe('1'); expect(await code(r)).toBe('REQUEST_NOT_FINISHED'); expect(saved).toBe(1)
+  })
   it('rights are asked again before a saved answer is given; capital letters make another key', async () => {
     await pay(req(K)); expect(may).not.toHaveBeenCalled()
     h.may = false
