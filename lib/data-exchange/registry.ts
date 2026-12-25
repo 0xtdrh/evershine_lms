@@ -34,7 +34,7 @@ export interface FieldDef {
 
 export type DatasetKey =
   | 'students' | 'guardians' | 'groups' | 'instructors' | 'courseStructure'
-  | 'invoices' | 'payments' | 'attendance' | 'waitingList' | 'expenses' | 'movements' | 'partners' | 'partnerStatements' | 'events' | 'eventBookings'
+  | 'invoices' | 'payments' | 'attendance' | 'waitingList' | 'expenses' | 'movements' | 'partners' | 'partnerStatements' | 'schoolsBoard' | 'incidents' | 'events' | 'eventBookings'
   | 'inventoryItems' | 'inventoryUnits' | 'inventoryMoves'
 
 export interface DatasetDef {
@@ -357,7 +357,28 @@ export const EVENT_BOOKINGS_DATASET: DatasetDef = {
     { key: 'source', en: 'Came from', ar: 'جه منين', type: 'text' },
   ],
 }
-DATASETS.push(PARTNERS_DATASET, PARTNER_STATEMENTS_DATASET, EVENTS_DATASET, EVENT_BOOKINGS_DATASET)
+/** S1729: the schools board (money columns are empty for everybody but the management) */
+export const SCHOOLS_BOARD_DATASET: DatasetDef = {
+  key: 'schoolsBoard', en: 'Schools board', ar: 'لوحة المدارس', descEn: 'Each school: its stage, workshops, children who came / booked / paid / stayed, the next step.', descAr: 'كل مدرسة: المرحلة، الورش، ومين حضر وحجز ودفع وكمّل، والخطوة الجاية.',
+  canImport: false, exportPerm: ['crm', 'export'], page: '/dashboard/schools/board', filters: [],
+  fields: [
+    { key: 'name', en: 'School', ar: 'المدرسة', type: 'text' }, { key: 'stage', en: 'Stage', ar: 'المرحلة', type: 'text' }, { key: 'campus', en: 'Branch', ar: 'الفرع', type: 'text' }, { key: 'owner', en: 'In charge', ar: 'المسؤول', type: 'text' },
+    { key: 'workshops', en: 'Workshops', ar: 'الورش', type: 'number' }, { key: 'last', en: 'Last workshop', ar: 'آخر ورشة', type: 'date' }, { key: 'came', en: 'Came', ar: 'حضروا', type: 'number' }, { key: 'usedCode', en: 'Used the code', ar: 'بالكود', type: 'number' },
+    { key: 'booked', en: 'Booked', ar: 'حجزوا', type: 'number' }, { key: 'paid', en: 'Paid', ar: 'دفعوا', type: 'number' }, { key: 'stayed', en: 'Stayed (3 months)', ar: 'كمّلوا (3 شهور)', type: 'number' }, { key: 'next', en: 'Next step', ar: 'الخطوة الجاية', type: 'text' },
+    { key: 'income', en: 'Money in', ar: 'الفلوس اللي جت', type: 'number' }, { key: 'cost', en: 'Workshops cost', ar: 'تكلفة الورش', type: 'number' }, { key: 'net', en: 'Net', ar: 'الصافي', type: 'number' },
+  ],
+}
+/** S547: the incident log (never the children's names: they are on the page, for whoever may open it) */
+export const INCIDENTS_DATASET: DatasetDef = {
+  key: 'incidents', en: 'Incident log', ar: 'سجل الحوادث', descEn: 'Every incident: kind, place, group, what happened, what was done, how it closed. No names of children.', descAr: 'كل حادثة: النوع، المكان، الجروب، اللي حصل، اللي اتعمل، وخلصت على إيه. من غير أسماء الأطفال.',
+  canImport: false, exportPerm: ['incidents', 'export'], page: '/dashboard/incidents', filters: ['campus', 'from', 'to'],
+  fields: [
+    { key: 'number', en: 'Number', ar: 'الرقم', type: 'text' }, { key: 'date', en: 'Day', ar: 'اليوم', type: 'date' }, { key: 'kind', en: 'Kind', ar: 'النوع', type: 'text' }, { key: 'severity', en: 'How bad', ar: 'الدرجة', type: 'text' },
+    { key: 'place', en: 'Place', ar: 'المكان', type: 'text' }, { key: 'group', en: 'Group', ar: 'الجروب', type: 'text' }, { key: 'children', en: 'Children', ar: 'عدد الأطفال', type: 'number' }, { key: 'text', en: 'What happened', ar: 'اللي حصل', type: 'text' },
+    { key: 'action', en: 'Done at once', ar: 'اتعمل إيه ساعتها', type: 'text' }, { key: 'told', en: 'Families told', ar: 'أسر اتبلّغت', type: 'number' }, { key: 'status', en: 'State', ar: 'الحالة', type: 'text' }, { key: 'closed', en: 'How it ended', ar: 'خلصت على إيه', type: 'text' }, { key: 'by', en: 'Reported by', ar: 'اللي بلّغ', type: 'text' },
+  ],
+}
+DATASETS.push(INCIDENTS_DATASET, SCHOOLS_BOARD_DATASET, PARTNERS_DATASET, PARTNER_STATEMENTS_DATASET, EVENTS_DATASET, EVENT_BOOKINGS_DATASET)
 
 // KITS 24/12 (docs/design-kits-inventory.md): register from the biggest thing to the smallest — items, then units with QR
 const INV_FORMS = [{ value: 'UNIT', en: 'Numbered unit', ar: 'وحدة برقم' }, { value: 'SET', en: 'Set (kit / bag)', ar: 'طقم (كيت / شنطة)' }, { value: 'QTY', en: 'Counted pieces', ar: 'كمية بالعدد' }, { value: 'CONSUMABLE', en: 'Consumables', ar: 'مستهلكات' }]

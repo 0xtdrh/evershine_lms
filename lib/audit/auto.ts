@@ -14,7 +14,7 @@ export const AUDITED_MODELS = new Set([
   'FormDef', 'Student', 'Guardian', 'ClassSection', 'StudentEnrollment', 'FeeInvoice', 'FeePayment', 'Teacher', 'Expense', 'Campus',
   'Level', 'AcademicSubject', 'Track', 'User', 'DiscountAssignment', 'DiscountType', 'Refund', 'SalarySlip', 'MoneyAccount',
   'AccountRoute', 'FeeType', 'FeeRule', 'Holiday', 'PaymentMethod', 'PaymentAccount', 'AppSetting', 'RolePermission',
-  'UserPermissionOverride', 'LocationPermissionOverride', 'Partner', 'PartnerDeal',
+  'UserPermissionOverride', 'LocationPermissionOverride', 'SchoolDesk', 'Incident', 'StudentPhotoConsent', 'Partner', 'PartnerDeal',
   // S1124 (owner 18/12): every partner record that changes money or the work
   'PartnerStatement', 'PartnerStatementPayment', 'PartnerContract', 'PartnerProgramme', 'PartnerRequest', 'PartnerCollection', 'PartnerPackage', 'PartnerUserLink', 'CurriculumEdition', 'Agreement',
   'GroupRule', 'WalletTopUp', 'MoneyTransfer', 'CashCount', 'Budget', 'ExpenseCategoryDef', 'JobTitle', 'JobTitlePermission', 'TemporaryGrant', 'StaffFile',

@@ -13,7 +13,7 @@ const FAMILY_SESSIONS = ['ATTENDANCE_ABSENT', 'SESSION_MARKS', 'ATTENDANCE_LATE'
   'MAKEUP_SESSION', 'SESSION_MODE', 'PERFECT_ATTENDANCE', 'SCHEDULE_PERIOD', 'ONE_TO_ONE_SESSION', 'ONE_TO_ONE_BOOKED']
 const FAMILY_LEVEL = ['RESULT_PUBLISHED', 'REPORT_READY', 'ASSIGNMENT_NEW', 'ASSIGNMENT_DUE', 'ASSIGNMENT_GRADED', 'LESSON_OPENED', 'LESSONS_OPEN',
   'PLATFORM_INACTIVE', 'BUILD_PHOTO_REVIEWED']
-const FAMILY_PROFILE = ['PICKUP', 'PICKUP_LATE', 'ID_CARD_FAMILY', 'PROFILE_UPDATE', 'PROFILE_RECAP']
+const FAMILY_PROFILE = ['SESSION_PHOTOS', 'INCIDENT_FAMILY', 'PICKUP', 'PICKUP_LATE', 'ID_CARD_FAMILY', 'PROFILE_UPDATE', 'PROFILE_RECAP']
 const FAMILY_MONEY = ['INVOICE_NEW', 'INSTALLMENT_DUE', 'PAYMENT_VOIDED', 'LOW_BALANCE', 'REFUND_DONE']
 
 /** Where a notification opens for this role; null = it has no page of its own (the bell keeps it). */
@@ -33,6 +33,9 @@ export function notificationHref(type: string, relatedId: string | null | undefi
   if (type === 'GROUP_GATHERING_STAFF') return '/dashboard/incomplete-groups'
   if (type === 'GROUP_LOSS') return id ? `/dashboard/groups?group=${id}` : '/dashboard/profitability#risk'
   if (type === 'BRANCH_EXPENSES') return '/dashboard/accountant/expenses'
+  if (type === 'INCIDENT_NEW') return id ? `/dashboard/incidents?id=${id}` : '/dashboard/incidents'
+  if (type === 'INCIDENT_PARTNER') return '/partner?s=requests'
+  if (type === 'SCHOOLS_WEEKLY') return '/dashboard/schools/board'
   if (type === 'OWNER_DIGEST') return '/dashboard/owner-board'
   if (type === 'GROUP_ATTENDANCE_HELP') return id ? `/dashboard/groups?group=${id}` : '/dashboard/groups'
   if (type === 'LIVE_STARTED') return '/live'

@@ -22,6 +22,7 @@ import { ask } from '@/components/ui/confirm-dialog'
 import { SensitivePhone } from '@/components/students/SensitivePhone'
 import { FacePhoto } from '@/components/ui/face-photo'
 import { AccessDenied } from '@/components/AccessDenied'
+import { ReportIncidentLink } from '@/components/incidents/bits'
 
 interface Who { id: string; name: string; relation: string; phone: string | null; photo?: string | null; limited?: boolean }
 interface Row {
@@ -146,6 +147,7 @@ export default function PickupPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-4 pb-8">
       <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900"><Baby className="h-6 w-6 text-sky-700" aria-hidden />{L('Pickup', 'استلام الأطفال')}</h1>
+      <ReportIncidentLink kind="LATE_PICKUP" />
       <Tabs value={tab ?? 'today'} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="today">{L('Today', 'النهارده')}{waiting.length ? ` (${waiting.length})` : ''}</TabsTrigger>

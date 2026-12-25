@@ -9800,3 +9800,157 @@ model SessionMarkEntry {
   @@index([studentId, sessionDate])
   @@index([curriculumSessionId])
 }
+
+/// S1293 / S1726-S1731 / S1743-S1750 (owner 21/12): the schools board. One row per school = its CRM file (contactId) and / or its
+/// partner (partnerId); a school has no row until somebody sets something here. The numbers are never stored: lib/schools/board.ts
+/// reads them from the events, the codes, the enrolments and the payments.
+model SchoolDesk {
+  id           String    @id @default(cuid())
+  contactId    String?   @unique @db.VarChar(40)
+  partnerId    String?   @unique @db.VarChar(40)
+  /// the same school in the students' schools list (School id)
+  schoolId     String?   @db.VarChar(40)
+  /// its enrolment code batch (EnrolmentCode.batch)
+  codeBatch    String?   @db.VarChar(40)
+  /// workshops tied to it by hand (Event ids), besides the events it hosts or is a partner of
+  eventIds     Json?
+  /// S1745: how many paying children we aim for
+  target       Int?
+  /// S1750: weeks a workshop does not suit [{ from, to, label }] (exams, holidays)
+  badTimes     Json?
+  /// the reminder «no workshop for a long time» is off until this day (YYYY-MM-DD)
+  quietUntil   String?   @db.VarChar(10)
+  createdById  String?   @db.VarChar(40)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([schoolId])
+  @@index([codeBatch])
+}
+
+/// S547 (owner 24/12): the incident log - an injury, behaviour, something broken, a late pickup - from the report until it is closed.
+/// Details: management, the place's branch manager and who reported it; a partner sees counts without names (lib/incidents).
+model Incident {
+  id             String            @id @default(cuid())
+  /// TN-INC-YYYY-NNNNN
+  number         String            @unique @db.VarChar(20)
+  /// INJURY | BEHAVIOUR | BROKEN | LATE_PICKUP | OTHER
+  kind           String            @db.VarChar(12)
+  /// LIGHT | MEDIUM | SERIOUS
+  severity       String            @default("LIGHT") @db.VarChar(8)
+  /// OPEN | FOLLOW_UP | CLOSED
+  status         String            @default("OPEN") @db.VarChar(10)
+  campusId       String            @db.VarChar(40)
+  classSectionId String?           @db.VarChar(40)
+  happenedAt     DateTime
+  whereText      String?           @db.VarChar(120)
+  /// what happened, who saw it, what was done at once
+  text           String            @db.VarChar(2000)
+  witnesses      String?           @db.VarChar(300)
+  action         String?           @db.VarChar(1000)
+  /// a broken thing (free text)
+  thing          String?           @db.VarChar(200)
+  /// next look (YYYY-MM-DD) and who does it
+  followUpAt     String?           @db.VarChar(10)
+  ownerId        String?           @db.VarChar(40)
+  /// the partner was told (summary, no names)
+  partnerToldAt  DateTime?
+  closedAt       DateTime?
+  closedById     String?           @db.VarChar(40)
+  closeNote      String?           @db.VarChar(1000)
+  /// the same tap twice makes one report
+  clientKey      String?           @unique @db.VarChar(60)
+  createdById    String            @db.VarChar(40)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  students       IncidentStudent[]
+  notes          IncidentNote[]
+
+  @@index([campusId, status])
+  @@index([createdById])
+  @@index([happenedAt])
+}
+
+/// A child in an incident + when and how its family was told.
+model IncidentStudent {
+  id           String    @id @default(cuid())
+  incidentId   String
+  studentId    String    @db.VarChar(40)
+  /// APP | CALL | WHATSAPP | IN_PERSON; null = the family does not know yet
+  toldHow      String?   @db.VarChar(10)
+  toldAt       DateTime?
+  toldById     String?   @db.VarChar(40)
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@unique([incidentId, studentId])
+  @@index([studentId])
+}
+
+/// The follow-up of an incident: every step with who and when (never edited).
+model IncidentNote {
+  id         String   @id @default(cuid())
+  incidentId String
+  /// REPORTED | NOTE | FAMILY_TOLD | PARTNER_TOLD | FOLLOW_UP | CLOSED | REOPENED
+  kind       String   @db.VarChar(12)
+  text       String?  @db.VarChar(1000)
+  byUserId   String   @db.VarChar(40)
+  createdAt  DateTime @default(now())
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId, createdAt])
+}
+
+/// S2402 (owner 23/12): a photo or short video of a group's session. Private Cloudinary file, opened only by a signed link after the
+/// check in lib/session-album: every child in it is tagged and has photo consent; a family sees only the ones its own child is in.
+model SessionPhoto {
+  id             String              @id @default(cuid())
+  classSectionId String              @db.VarChar(40)
+  sessionDate    DateTime            @db.Date
+  /// { publicId, resourceType, format, bytes, duration }
+  media          Json
+  caption        String?             @db.VarChar(200)
+  /// PENDING (somebody other than the instructor checks it) | APPROVED | HIDDEN
+  status         String              @default("PENDING") @db.VarChar(8)
+  hiddenWhy      String?             @db.VarChar(200)
+  /// nobody can be recognised in it (robots, the table): no tags needed, everybody of the group sees it
+  noFaces        Boolean             @default(false)
+  /// the team picked it for marketing (only when every child in it agreed to that)
+  marketing      Boolean             @default(false)
+  uploadedById   String              @db.VarChar(40)
+  decidedById    String?             @db.VarChar(40)
+  decidedAt      DateTime?
+  createdAt      DateTime            @default(now())
+  children       SessionPhotoChild[]
+
+  @@index([classSectionId, sessionDate])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model SessionPhotoChild {
+  id        String @id @default(cuid())
+  photoId   String
+  studentId String @db.VarChar(40)
+
+  photo SessionPhoto @relation(fields: [photoId], references: [id], onDelete: Cascade)
+
+  @@unique([photoId, studentId])
+  @@index([studentId])
+}
+
+/// Photo consent of a child for the session albums. No row = NOT agreed (the default). Every change is in the audit log.
+model StudentPhotoConsent {
+  id          String   @id @default(cuid())
+  studentId   String   @unique @db.VarChar(40)
+  /// the group's album inside TechNova: the families of the children in the photo + the partner of the place
+  album       Boolean  @default(false)
+  /// our page / social media
+  marketing   Boolean  @default(false)
+  /// FAMILY (in the app) | PAPER (a signed paper, entered by the branch)
+  source      String   @db.VarChar(6)
+  byUserId    String   @db.VarChar(40)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

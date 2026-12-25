@@ -242,6 +242,10 @@ export async function autoTasksSweep() {
     // S2486 / S2487 (owner 24/12): the child's face — 😕 three sessions in a row → the secretary calls; a session most children disliked → review it
     if (settings.kinds.CHILD_SAD?.on) for (const x of await (await import('@/lib/session-marks/engine')).sadChildren()) await want('CHILD_SAD', x.ref, x.campusId, { title: `${autoKind('CHILD_SAD')!.ar}: ${x.name}`, href: `/dashboard/students/${x.studentId}`, linkType: 'STUDENT', linkId: x.studentId })
     if (settings.kinds.SESSION_DISLIKED?.on) for (const x of await (await import('@/lib/session-marks/engine')).dislikedSessions()) await want('SESSION_DISLIKED', x.ref, null, { title: `${autoKind('SESSION_DISLIKED')!.ar}: ${x.title}`, href: `/dashboard/curriculum/session/${x.sessionId}` })
+    // S547: incidents that need a look → the person given the follow-up, else the branch manager (closes by itself)
+    if (settings.kinds.INCIDENT_FOLLOW?.on) for (const x of await (await import('@/lib/incidents/engine')).incidentsForTasks()) await want('INCIDENT_FOLLOW', x.ref, x.campusId, { title: `${autoKind('INCIDENT_FOLLOW')!.ar}: ${x.title}`, href: `/dashboard/incidents?id=${x.id}`, ...(x.ownerId && { assigneeId: x.ownerId }) })
+    // S1730: schools with no workshop for a long time → one task per school and last workshop
+    if (settings.kinds.SCHOOL_QUIET?.on) for (const x of await (await import('@/lib/schools/board')).schoolsForTasks()) await want('SCHOOL_QUIET', x.ref, x.campusId, { title: `${autoKind('SCHOOL_QUIET')!.ar}: ${x.name}`, href: `/dashboard/schools/board?school=${x.id}` })
     // S2409: a partner going quiet → one task a month for the person in charge of it (closes by itself when it picks up)
     if (settings.kinds.PARTNER_QUIET?.on) for (const q of await (await import('@/lib/partners/quiet')).quietPartners()) await want('PARTNER_QUIET', `${q.id}:${today.slice(0, 7)}`, q.campusId, { title: `${autoKind('PARTNER_QUIET')!.ar}: ${q.name} — ${q.reasons.map((r) => r.ar).join('، ')}`, href: `/dashboard/partners/${q.id}?tab=card`, ...(q.managerId && { assigneeId: q.managerId }) })
 

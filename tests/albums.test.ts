@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest'
+import { albumSettingsSchema, cleanConsent, familySees, marketingOk, outside, partnerSees, photoSchema, tagProblem } from '@/lib/albums/rules'
+
+const S = (...x: string[]) => new Set(x)
+const photo = (p: object = {}) => ({ status: 'APPROVED', noFaces: false, studentIds: ['omar', 'sara'], ...p })
+
+describe('who sees a photo', () => {
+  it('a family sees only photos its own child is in', () => {
+    expect(familySees(photo(), S('omar', 'sara', 'ali'), 'omar')).toBe(true)
+    expect(familySees(photo(), S('omar', 'sara', 'ali'), 'ali')).toBe(false)
+    expect(familySees(photo({ noFaces: true, studentIds: [] }), S('omar'), 'omar')).toBe(false)
+  })
+  it('one family taking its yes back hides it from everybody outside', () => {
+    expect(familySees(photo(), S('omar'), 'omar')).toBe(false)
+    expect(partnerSees(photo(), S('omar'))).toBe(false)
+  })
+  it('waiting and hidden photos never leave the team; a photo with nobody tagged neither', () => {
+    for (const status of ['PENDING', 'HIDDEN']) expect(outside(photo({ status }), S('omar', 'sara'))).toBe(false)
+    expect(outside(photo({ studentIds: [] }), S('omar'))).toBe(false)
+    expect(outside(photo({ noFaces: true, studentIds: [] }), S())).toBe(true)
+  })
+  it('our page needs the second yes from every family', () => {
+    expect(marketingOk(photo(), S('omar', 'sara'), S('omar'))).toBe(false)
+    expect(marketingOk(photo(), S('omar', 'sara'), S('omar', 'sara'))).toBe(true)
+  })
+})
+
+describe('adding a photo', () => {
+  const base = { date: '2027-01-10', media: { publicId: 'x/albums/g/2027-01-10/a', resourceType: 'image' }, studentIds: ['omar'], allTagged: true }
+  it('needs children or «no faces», never both, and the person looked', () => {
+    expect(photoSchema.safeParse(base).success).toBe(true)
+    expect(photoSchema.safeParse({ ...base, studentIds: [] }).success).toBe(false)
+    expect(photoSchema.safeParse({ ...base, studentIds: [], noFaces: true }).success).toBe(true)
+    expect(photoSchema.safeParse({ ...base, noFaces: true }).success).toBe(false)
+    expect(photoSchema.safeParse({ ...base, allTagged: false }).success).toBe(false)
+    expect(photoSchema.safeParse({ ...base, media: { ...base.media, resourceType: 'video' } }).success).toBe(false)
+  })
+  it('only children who were there and agreed', () => {
+    expect(tagProblem(['omar'], S('omar'), S('omar'))).toBeNull()
+    expect(tagProblem(['omar'], S('sara'), S('omar'))).toEqual({ why: 'NOT_THERE', id: 'omar' })
+    expect(tagProblem(['omar', 'sara'], S('omar', 'sara'), S('omar'))).toEqual({ why: 'NO_CONSENT', id: 'sara' })
+  })
+})
+
+describe('consent and settings', () => {
+  it('«our page» without the album is no', () => {
+    expect(cleanConsent({ album: false, marketing: true })).toEqual({ album: false, marketing: false })
+    expect(cleanConsent({ album: true, marketing: true })).toEqual({ album: true, marketing: true })
+  })
+  it('1 to 30 photos', () => {
+    expect(albumSettingsSchema.safeParse({ on: true, check: true, perSession: 0 }).success).toBe(false)
+    expect(albumSettingsSchema.safeParse({ on: true, check: true, perSession: 30 }).success).toBe(true)
+  })
+})

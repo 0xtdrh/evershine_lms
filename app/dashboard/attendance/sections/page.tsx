@@ -14,6 +14,8 @@ import dynamic from 'next/dynamic'
 // S445: the lessons and session-report panels (markdown reader etc.) load after the attendance list, not with it
 const EndSessionButton = dynamic(() => import('@/components/pickup/EndSessionButton').then((m) => m.EndSessionButton), { ssr: false })
 const GroupLessonsPanel = dynamic(() => import('@/components/lms/GroupLessonsPanel').then((m) => m.GroupLessonsPanel), { ssr: false })
+const SessionAlbumPanel = dynamic(() => import('@/components/albums/SessionAlbumPanel').then((m) => m.SessionAlbumPanel), { ssr: false })
+const ReportIncidentLink = dynamic(() => import('@/components/incidents/bits').then((m) => m.ReportIncidentLink), { ssr: false })
 const SessionMarksPanel = dynamic(() => import('@/components/session-marks/SessionMarksPanel').then((m) => m.SessionMarksPanel), { ssr: false })
 const SessionReportPanel = dynamic(() => import('@/components/session-reports/SessionReportPanel').then((m) => m.SessionReportPanel), { ssr: false })
 import { OnlineLinkField } from '@/components/online/OnlineLinkField'
@@ -490,6 +492,8 @@ export default function SectionAttendancePage() {
       {classSectionId && <GroupLessonsPanel groupId={classSectionId} />}
       {classSectionId && <SessionMarksPanel groupId={classSectionId} date={date} />}
       {classSectionId && <SessionReportPanel groupId={classSectionId} date={date} />}
+      {classSectionId && <SessionAlbumPanel groupId={classSectionId} date={date} />}
+      {classSectionId && <ReportIncidentLink groupId={classSectionId} />}
 
       {/* Export Card */}
       {classSectionId && (

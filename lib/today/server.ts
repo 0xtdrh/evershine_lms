@@ -48,6 +48,7 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   // 6-1 forms: new / waiting answers in the forms of my places, and the ones given to me
   crmLate: async (c) => (await (await import('@/lib/crm/engine')).todayCounts(c.user)).late,
   crmMine: async (c) => { await (await import('@/lib/register/funnel')).followUpThrottled(); await (await import('@/lib/register/follow-engine')).followThrottled(); return (await (await import('@/lib/crm/engine')).todayCounts(c.user)).mine },
+  schoolsToMove: async (c) => (await import('@/lib/schools/board')).schoolsToMove(c.user),
   crmTasks: async (c) => (await (await import('@/lib/crm/engine')).todayCounts(c.user)).tasks,
   trialsToFill: async (c) => (await (await import('@/lib/trials/engine')).todayCounts(c.user)).toFill,
   trialsToSend: async (c) => (await (await import('@/lib/trials/engine')).todayCounts(c.user)).toSend,
@@ -92,6 +93,8 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   eventsUnpaid: async (c) => (await import('@/lib/events/engine')).eventsTomorrowUnpaid(c.places.all ? null : c.places.campusIds),
   eventsToClose: async (c) => { const ev = await import('@/lib/events/engine'); await ev.remindDue().catch(() => 0); await (await import('@/lib/events/marketing')).sweepPosts().catch(() => 0); await (await import('@/lib/events/invites')).inviteSweep().catch(() => null); await (await import('@/lib/events/sweep')).crewSweep().catch(() => null); return ev.eventsToClose(c.places.all ? null : c.places.campusIds) },
   eventParties: async (c) => (await import('@/lib/events/private')).partiesToAnswer(c.places.all ? null : c.places.campusIds),
+  incidentsOpen: async (c) => (await import('@/lib/incidents/engine')).incidentsDue(c.user),
+  sessionPhotos: async (c) => (await import('@/lib/albums/engine')).photosToCheck(c.user),
   eventIncidents: async (c) => (await import('@/lib/events/crew')).openIncidents(c.places.all ? null : c.places.campusIds),
   eventBoxes: async (c) => (await import('@/lib/events/booking-extras')).boxesToSend(c.places.all ? null : c.places.campusIds, cairoToday()),
   eventGuestsHot: async (c) => { const g = await import('@/lib/events/guest-staff'); await g.sweepGuests().catch(() => null); return (await g.guestCounts(c.places.all ? null : c.places.campusIds)).hot.length },
