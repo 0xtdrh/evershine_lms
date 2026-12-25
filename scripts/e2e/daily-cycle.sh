@@ -8787,9 +8787,10 @@ check "S2493: a photo from the partner always waits for our manager, even when o
 api PUT /api/albums/settings '{"check":true}' >/dev/null
 check "S2494: «what is missing»: a session with a photo is not in the list, the unanswered families are counted; managers only" "$(api GET /api/albums/gaps | jq_ "(any(s['groupId']=='$G25' and s['date']=='$D25' for s in d['data']['sessions']), [(g['missing'], g['total']) for g in d['data']['answers'] if g['groupId']=='$G25'])")/$(as25 "$TJ25" GET /api/albums/gaps | ec25)" "(False, [(1, 3)])/FORBIDDEN"
 check "S2402: hiding needs a reason; the photo stays in the records" "$(api POST /api/albums/$P25 '{"action":"HIDE","why":""}' | jq_ "d['success']")/$(api POST /api/albums/$P25 '{"action":"HIDE","why":"family changed its mind"}' | jq_ "d['data']['status']")/$(M "SELECT COUNT(*) FROM SessionPhoto WHERE id='$P25'")" "False/HIDDEN/1"
+check "S2528: shown from an old screen after another manager hid it → refused; hidden twice keeps the first reason" "$(api POST /api/albums/$P25 '{"action":"APPROVE","seen":"PENDING"}' | ec25)/$(api POST /api/albums/$P25 '{"action":"HIDE","why":"another reason"}' | jq_ "d['data']['status']")/$(M "SELECT hiddenWhy FROM SessionPhoto WHERE id='$P25'")" "CHANGED/HIDDEN/family changed its mind"
 check "S2402: the check list is for managers; settings for the management only; 31 photos refused" "$(secapi GET /api/albums/check | ec25)/$(as25 "$TJ25" PUT /api/albums/settings '{"on":false}' | ec25)/$(api PUT /api/albums/settings '{"perSession":31}' | jq_ "d['success']")" "FORBIDDEN/FORBIDDEN/False"
 api PUT /api/albums/settings '{"on":false}' >/dev/null
-check "S2402: switched off → nothing can be added and nobody outside sees a photo" "$(add25 "[\"$K25B\"]" | ec25)/$(alb25 "$TJ25" GET "?date=$D25" | jq_ "d['data']['on']")" "OFF/False"
+check "S2402: switched off → nothing can be added and nobody outside sees a photo" "$(add25 "[\"$K25B\"]" | ec25)/$(alb25 "$TJ25" GET "?date=$D25" | jq_ "d['data']['on']")/$(api POST /api/albums/$P25 '{"action":"APPROVE"}' | ec25)" "OFF/False/OFF"
 api PUT /api/albums/settings '{"on":true}' >/dev/null
 check "P25: the new pages open for the management" "$(for u in schools/board incidents session-photos; do curl -s -o /dev/null -w '%{http_code},' -b "$JAR" $B/dashboard/$u; done)" "200,200,200,"
 rm -f "$TJ25" "$FJ25" "$MJ25"
