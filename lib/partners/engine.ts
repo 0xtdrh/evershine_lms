@@ -104,12 +104,13 @@ export async function deletePartner(userId: string, id: string): Promise<Outcome
   const p = await prisma.partner.findUnique({ where: { id }, include: { _count: { select: { places: true, contracts: true } } } })
   if (!p) return fail('NOT_FOUND', 'Partner not found')
   if (p._count.places || p._count.contracts) return fail('CONFLICT', 'This partner has places or contracts — stop it instead of deleting')
+  let codesLeft: string | null = null
   const busy = await withDesks(() => prisma.$transaction(async (tx) => {
-    await giveDeskBack(tx, id)
+    codesLeft = await giveDeskBack(tx, id)
     await tx.partner.delete({ where: { id } })
   })).then(() => false, (e: Error) => { if (e.message === DESKS_BUSY) return true; throw e })
   if (busy) return fail('CONFLICT', DESKS_BUSY)
-  await audit(userId, 'DELETE', 'Partner', id, { name: p.name })
+  await audit(userId, 'DELETE', 'Partner', id, { name: p.name, ...(codesLeft && { codesLeft }) })
   return { ok: true, value: null }
 }
 
