@@ -64,6 +64,11 @@ function pickSide(msg: string, lang: Lang): string | null {
   const isAr = (p: string) => { const bare = p.replace(/«[^»]*»/g, ''); return /[A-Za-z\u0600-\u06FF]/.test(bare) ? ARABIC.test(bare) : ARABIC.test(p) }
   const ar = parts.filter((p) => isAr(p))
   const en = parts.filter((p) => !isAr(p))
+  // show of S2671 (25/12): an Arabic group or child name inside the English half («… at this time: روبوتكس 1, Mon 17:00») made both halves look Arabic
+  if (!en.length && parts.length === 2) {
+    const count = (p: string, re: RegExp) => (p.match(re) ?? []).length, AR = /[\u0600-\u06FF]+/g
+    if (count(parts[0], /\b[a-z]{2,}\b/g) >= 3 && count(parts[1], AR) > count(parts[0], AR)) return parts[lang === 'ar' ? 1 : 0].trim()
+  }
   // a real pair: both languages present and the English side is a sentence, not a label like "Explorer 1 A"
   // final test 12/12 (WK14): a short server pair «Write why · اكتب السبب» (English FIRST, 2–3 plain words, no digits) is a message too
   const shortPair = parts.length === 2 && !ARABIC.test(parts[0]) && /^[A-Za-z][A-Za-z' ,.!?-]*$/.test(parts[0].trim()) && parts[0].trim().split(/\s+/).length >= 2

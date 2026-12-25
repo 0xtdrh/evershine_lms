@@ -29,9 +29,9 @@ export function StudentConsentCard({ studentId }: { studentId: string }) {
     <section className="rounded-2xl border border-slate-200 bg-white p-4" data-testid="student-photo-consent">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-semibold"><Camera className="h-4 w-4 text-sky-700" />{L('Photos of this child', 'تصوير الطفل')}</h3>
-        <StatusPill tone={data.album ? 'good' : data.answered ? 'bad' : 'wait'}>{data.album ? (data.marketing ? L('Album + our page', 'الألبوم وصفحتنا') : L('Album only', 'الألبوم بس')) : data.answered ? L('Not agreed', 'مش موافقين') : L('Not answered (= no)', 'ماردّوش (= لأ)')}</StatusPill>
+        <StatusPill tone={data.album ? 'good' : data.answered ? 'bad' : 'wait'}>{data.album ? (data.marketing ? L('Album + our page', 'الألبوم وصفحتنا') : L('Album only', 'الألبوم بس')) : data.answered ? L('Not agreed', 'مش موافقين') : L('Not agreed yet', 'لسه ماوافقوش')}</StatusPill>
       </div>
-      {edit && <><ConsentSwitches value={data} busy={save.isPending} onChange={(v) => save.mutate(v)} /><p className="text-xs text-slate-500">{L('Comes from the policy the family accepted. Switch it off when a parent asks: the photos are hidden at once and the manager is told to review our pages.', 'جاية من السياسة اللي الأسرة وافقت عليها. لو ولي الأمر طلب يوقف، اقفلها هنا: الصور بتختفي على طول، والمدير بيوصله يراجع صفحاتنا.')}</p></>}
+      {edit && <><ConsentSwitches value={data} busy={save.isPending} onChange={(v) => save.mutate(v)} /><p className="text-xs text-slate-500">{data.answered ? L('Comes from the policy the family accepted. Switch it off when a parent asks: the photos are hidden at once and the manager is told to review our pages.', 'جاية من السياسة اللي الأسرة وافقت عليها. لو ولي الأمر طلب يوقف، اقفلها هنا: الصور بتختفي على طول، والمدير بيوصله يراجع صفحاتنا.') : L('Closed until the family accepts the policy, or you record here that they agreed.', 'مقفول لحد ما الأسرة توافق على السياسة، أو تسجّلوا هنا إنها وافقت.')}</p></>}
     </section>
   )
 }
