@@ -6,9 +6,10 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 
-export async function getSetting<T>(key: string, fallback: T): Promise<T> {
+/** Inside a save pass its `tx` (lib/db/tx-scope.ts): a second connection there can wait for ever, and the default would be used. */
+export async function getSetting<T>(key: string, fallback: T, db: Pick<Prisma.TransactionClient, 'appSetting'> = prisma): Promise<T> {
   try {
-    const row = await prisma.appSetting.findUnique({ where: { key } })
+    const row = await db.appSetting.findUnique({ where: { key } })
     if (!row) return fallback
     // Merge objects so settings added later get their default value.
     if (fallback && typeof fallback === 'object' && !Array.isArray(fallback) && row.value && typeof row.value === 'object') {

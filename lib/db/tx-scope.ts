@@ -9,16 +9,24 @@
  * Imports nothing (it reaches shared bundles through lib/prisma.ts): lib/permission-context.ts plugs in the store. Without it
  * (scripts) everything works as before.
  */
-export interface TxScope { tx: unknown }
+export interface TxScope { tx: unknown; /** only on the connection of a named lock: the names it holds (lib/db/named-lock.ts) */ locks?: Set<string> }
 interface Store { get: () => TxScope | undefined; run: <T>(s: TxScope, fn: () => T) => T }
 let store: Store | null = null
 
 export function setTxStore(s: Store) { store = s }
 export const hasTxStore = () => store !== null
 
-/** The save this code runs in (undefined = none, or it has already ended). */
+/** The save this code runs in (undefined = none, or it has already ended). The connection of a named lock is not a save: its
+ * job writes on other connections, and what this one reads stays as it was at its first read. */
 export function inTx<T = unknown>(): T | undefined {
-  return (store?.get()?.tx ?? undefined) as T | undefined
+  const s = store?.get()
+  return (s?.tx && !s.locks ? s.tx : undefined) as T | undefined
+}
+
+/** The same with its details, while it is open. */
+export function txScope(): TxScope | undefined {
+  const s = store?.get()
+  return s?.tx ? s : undefined
 }
 
 /** True inside a save, also right after its end. */

@@ -13,20 +13,25 @@ import { inTx } from '../db/tx-scope'
 
 const TTL = 15_000
 let cache: { at: number; locks: LockRow[] } | null = null
+/** goes up with every close / reopen: an answer read before it is not kept */
+let turn = 0
 let base: PrismaClient | null = null
 /** Inside a save: the save's own connection, never a second one (lib/db/tx-scope.ts). */
 const db = () => inTx<PrismaClient>() ?? base
 
 /** Call after closing / reopening a month (this server; others see it within 15 s). */
-export function forgetLocks() { cache = null }
+export function forgetLocks() { cache = null; turn++ }
 
 async function locks(): Promise<LockRow[]> {
   if (cache && Date.now() - cache.at < TTL) return cache.locks
-  const reader = db()
+  const save = inTx<PrismaClient>(), reader = save ?? base, asked = turn
   if (!reader) return []
   try {
     const rows = await reader.monthLock.findMany({ where: { status: 'LOCKED' }, select: { ym: true, scopeKey: true } })
-    cache = { at: Date.now(), locks: rows }
+    // a save sees the data as it was when the save began, maybe before a close that has just finished: its answer is for
+    // itself only. The same for an answer asked before the last forgetLocks()
+    if (!save && asked === turn) cache = { at: Date.now(), locks: rows }
+    return rows
   } catch (e) {
     // the table is not there yet (schema push pending) — never block writes because of the guard itself.
     // Any other failure (no free connection…): the last known answer, else the write is refused — never «nothing is closed»

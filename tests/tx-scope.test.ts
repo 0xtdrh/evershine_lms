@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { hasTxStore, inTx, runInTx, setTxStore, txGate, type TxScope } from '@/lib/db/tx-scope'
+import { hasTxStore, inTx, runInTx, setTxStore, txGate, txScope, type TxScope } from '@/lib/db/tx-scope'
 import { poolSize, withPoolLimits } from '@/lib/db-url'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -46,6 +46,14 @@ describe('saves at the same moment never hold every connection (night 25/12: fiv
       await runInTx('t', async () => { expect(inTx()).toBe('t'); late = wait(10).then(() => inTx()) })
       expect(await late).toBeUndefined()
       expect(inTx()).toBeUndefined()
+    })
+
+    it('the connection of a named lock is not a save: old values are not read on it', async () => {
+      await runInTx('lock', async () => {
+        txScope()!.locks = new Set(['a'])
+        expect(inTx()).toBeUndefined()
+        await runInTx('save', async () => expect(inTx()).toBe('save'))
+      })
     })
   })
 
