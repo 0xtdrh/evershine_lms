@@ -1,4 +1,5 @@
 import { oneAtATime } from '@/lib/db/one-at-a-time'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 /**
  * GET  /api/accountant/salary-slips
  *   ?employeeId&month&status&page&limit
@@ -44,7 +45,7 @@ const createSalarySlipSchema = z.object({
   accountNumber: z.string().trim().nullable().optional(),
   paymentSource: z.enum(['Cash', 'Bank Transfer', 'Cheque']).default('Cash'),
   customFields: z.array(customFieldSchema).optional().nullable(),
-  notes: z.string().trim().optional(),
+  notes: z.string().max(SHORT_MAX, SHORT_TOO_LONG).trim().optional(),
 })
 
 export async function GET(req: NextRequest) {

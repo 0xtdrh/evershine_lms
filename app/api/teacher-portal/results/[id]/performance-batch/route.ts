@@ -6,6 +6,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { SHORT_TOO_LONG } from '@/lib/validation/note'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
@@ -20,7 +21,7 @@ const VALID_BATCHES = [
 
 const patchSchema = z.object({
   performanceBatch: z.enum(VALID_BATCHES),
-  reason: z.string().min(1, 'Override reason required').max(500),
+  reason: z.string().min(1, 'Override reason required').max(150, SHORT_TOO_LONG),
 })
 
 export async function PATCH(

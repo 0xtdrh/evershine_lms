@@ -9,6 +9,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
@@ -111,7 +112,7 @@ export async function GET(
 }
 
 const patchSchema = z.object({
-  teacherRemarks: z.string().max(1000).optional(),
+  teacherRemarks: z.string().max(SHORT_MAX, SHORT_TOO_LONG).optional(),
   customFields: z
     .array(z.object({ label: z.string().min(1).max(100), value: z.string().max(500) }))
     .optional(),
@@ -122,11 +123,11 @@ const patchSchema = z.object({
         obtainedMarks: z.number().min(0).nullable(),
         isAbsent: z.boolean().optional(),
         isNotApplicable: z.boolean().optional(),
-        remarks: z.string().max(500).optional(),
+        remarks: z.string().max(SHORT_MAX, SHORT_TOO_LONG).optional(),
       })
     )
     .optional(),
-  reason: z.string().min(1, 'Edit reason is required').max(500),
+  reason: z.string().min(1, 'Edit reason is required').max(SHORT_MAX, SHORT_TOO_LONG),
 })
 
 export async function PATCH(

@@ -1,4 +1,5 @@
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { quietly } from '@/lib/errors/quiet'
 import { cairoToday } from '@/lib/dates/cairo'
 import { attendanceChanges, isOldAttendanceDay } from '@/lib/attendance/old-date'
 import { groupWhere, requestPlaces } from '@/lib/places/server'
@@ -237,10 +238,10 @@ async function POST_(request: NextRequest) {
     await afterAttendanceSaved({ classSectionId, date: attendanceDate, before, after })
     await afterAttendanceForReport(classSectionId, attendanceDate)
     // G1: «نوفا» attendance points (nothing while the module is off; never breaks the save)
-    void import('@/lib/nova/engine').then((m) => m.afterAttendance(classSectionId, attendanceDate)).catch(() => undefined)
+    void import('@/lib/nova/engine').then((m) => m.afterAttendance(classSectionId, attendanceDate)).catch(quietly('attendance → Nova points', undefined))
     // KITS 24/12: the session's consumables come off the place's stock once (nothing while the module is off; never throws)
     await (await import('@/lib/inventory/schedule')).consumeForSession(classSectionId, attendanceDate, session.user.id)
-    void import('@/lib/partner-portal/attendance-send').then((m) => m.afterAttendanceForPartner(classSectionId, attendanceDate)).catch(() => undefined)
+    void import('@/lib/partner-portal/attendance-send').then((m) => m.afterAttendanceForPartner(classSectionId, attendanceDate)).catch(quietly('attendance → partner report', undefined))
     return createdResponse(results, 'Attendance saved')
   }
 

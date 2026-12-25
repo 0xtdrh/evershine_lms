@@ -12,6 +12,7 @@
  */
 
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { quietly } from '@/lib/errors/quiet'
 import { canSeeGroup, groupWhere, requestPlaces } from '@/lib/places/server'
 import { Prisma, type Role } from '@prisma/client'
 import { logContact } from '@/lib/contacts/contact-log'
@@ -178,7 +179,7 @@ export async function sweepSessionReports(force = false) {
     const haveSet = new Set(have.map((h) => `${h.classSectionId}|${ymd(h.sessionDate)}`))
     for (const [k, p] of pairs) {
       if (haveSet.has(k)) continue
-      if (await ensureSessionReport(p.groupId, p.date, s).catch(() => null)) made++
+      if (await ensureSessionReport(p.groupId, p.date, s).catch(quietly('session report', null))) made++
     }
   }
   const due = await prisma.sessionReport.findMany({ where: { status: 'DRAFT', sendAt: { lte: new Date() } }, select: { id: true }, take: 200 })

@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { errors, createdResponse, paginatedResponse } from '@/lib/api-response'
@@ -9,8 +10,8 @@ import { isSchemaOutOfDateError } from '@/lib/db-errors'
 import { z } from 'zod'
 
 const createSchema = z.object({
-  title: z.string().min(2).max(200),
-  description: z.string().optional(),
+  title: z.string().min(2).max(SHORT_MAX, SHORT_TOO_LONG),
+  description: z.string().max(SHORT_MAX, SHORT_TOO_LONG).optional(),
   type: z.enum(['ASSIGNMENT', 'QUIZ', 'CP', 'MID_TERM', 'FINAL_TERM', 'OTHER']),
   dueDate: z.string().nullable().optional(),
   maxMarks: z.coerce.number().min(1).default(100),

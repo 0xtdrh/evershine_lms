@@ -3,6 +3,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
@@ -101,7 +102,7 @@ const resultItemSchema = z.object({
   studentId: z.string().min(1),
   obtainedMarks: z.number().int().min(0),
   totalMarks: z.number().int().min(1),
-  remarks: z.string().max(300).optional(),
+  remarks: z.string().max(SHORT_MAX, SHORT_TOO_LONG).optional(),
 })
 
 const bulkCreateSchema = z.object({

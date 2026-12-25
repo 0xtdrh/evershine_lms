@@ -4,6 +4,7 @@
  */
 
 import { requestPlaces } from '@/lib/places/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -24,8 +25,8 @@ const querySchema = z.object({
 })
 
 const createSchema = z.object({
-  title: z.string().min(2).max(200),
-  description: z.string().optional().nullable(),
+  title: z.string().min(2).max(SHORT_MAX, SHORT_TOO_LONG),
+  description: z.string().max(SHORT_MAX, SHORT_TOO_LONG).optional().nullable(),
   startDate: dateStringSchema,
   endDate: dateStringSchema,
   eventType: z.enum(['Holiday', 'Exam', 'Sports', 'Ceremony', 'Other']),

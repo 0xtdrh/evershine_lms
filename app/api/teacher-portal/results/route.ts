@@ -9,6 +9,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import type { Prisma } from '@prisma/client'
@@ -25,7 +26,7 @@ const subjectResultSchema = z.object({
   obtainedMarks: z.number().min(0).nullable(),
   isAbsent: z.boolean().default(false),
   isNotApplicable: z.boolean().default(false),
-  remarks: z.string().max(500).optional(),
+  remarks: z.string().max(SHORT_MAX, SHORT_TOO_LONG).optional(),
 }).superRefine((value, ctx) => {
   if (value.isAbsent && value.isNotApplicable) {
     ctx.addIssue({
@@ -48,7 +49,7 @@ const createResultSchema = z.object({
   studentId: z.string().min(1),
   classSectionId: z.string().min(1),
   examSessionId: z.string().min(1),
-  teacherRemarks: z.string().max(1000).optional(),
+  teacherRemarks: z.string().max(SHORT_MAX, SHORT_TOO_LONG).optional(),
   subjectResults: z.array(subjectResultSchema).min(1),
 })
 

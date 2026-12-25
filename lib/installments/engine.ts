@@ -5,6 +5,7 @@
  * and by the daily job for any open invoice of such a group that has none yet.
  */
 import { prisma } from '@/lib/prisma'
+import { quietly } from '@/lib/errors/quiet'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { cairoToday, arDay } from '@/lib/dates/cairo'
 import { notifyFamilies } from '@/lib/notifications/events'
@@ -55,7 +56,7 @@ export async function ensureSchedule(invoiceId: string): Promise<boolean> {
 async function syncDueDate(inv: Inv, parts: SchedulePart[]) {
   const st = scheduleStatus(parts, Number(inv.paidAmount), cairoToday(), 3, Number(inv.totalAmount))
   const next = st.next?.dueDate
-  if (next && next !== ymd(inv.dueDate)) await prisma.feeInvoice.update({ where: { id: inv.id }, data: { dueDate: new Date(`${next}T00:00:00Z`) } }).catch(() => {})
+  if (next && next !== ymd(inv.dueDate)) await prisma.feeInvoice.update({ where: { id: inv.id }, data: { dueDate: new Date(`${next}T00:00:00Z`) } }).catch(quietly('instalments → due date', undefined))
 }
 
 const partsOf = (rows: { n: number; amount: unknown; dueDate: Date }[]): SchedulePart[] => rows.map((r) => ({ n: r.n, amount: Number(r.amount), dueDate: ymd(r.dueDate)! }))

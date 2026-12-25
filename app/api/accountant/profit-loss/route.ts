@@ -17,6 +17,7 @@
  */
 
 import { logSensitive } from '@/lib/sensitive/engine'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { plTotals } from '@/lib/finance/pnl-totals'
 import { reserveRunning, splitProfit } from '@/lib/finance/reserve'
 import { onePlace } from '@/lib/places/rules'
@@ -40,7 +41,7 @@ const generateSchema = z.object({
     .min(0, 'profitPercentage must be ≥ 0')
     .max(100, 'profitPercentage must be ≤ 100'),
   reserveContribution: z.coerce.number().min(0).optional(),
-  notes: z.string().max(500).optional(),
+  notes: z.string().max(SHORT_MAX, SHORT_TOO_LONG).optional(),
 })
 
 const querySchema = z.object({

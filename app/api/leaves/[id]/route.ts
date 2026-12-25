@@ -1,4 +1,5 @@
 import { canSeeUser } from '@/lib/places/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
@@ -11,7 +12,7 @@ import { createTeacherLeaveAssessment } from '@/lib/penalties/assessments'
 
 const reviewLeaveSchema = z.object({
   status: z.enum(['APPROVED', 'REJECTED']),
-  remarks: z.string().max(500).optional(),
+  remarks: z.string().max(SHORT_MAX, SHORT_TOO_LONG).optional(),
 })
 
 

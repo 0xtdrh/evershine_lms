@@ -1,4 +1,5 @@
 import { oneAtATime } from '@/lib/db/one-at-a-time'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
@@ -16,7 +17,7 @@ const createSalarySchema = z.object({
   basicSalary: z.coerce.number().positive().max(1_000_000),
   allowances: z.coerce.number().nonnegative().max(1_000_000).default(0),
   deductions: z.coerce.number().nonnegative().max(1_000_000).default(0),
-  notes: z.string().optional(),
+  notes: z.string().max(SHORT_MAX, SHORT_TOO_LONG).optional(),
 })
 
 function salaryPeriodFromMonth(month: string): { start: Date; end: Date } {

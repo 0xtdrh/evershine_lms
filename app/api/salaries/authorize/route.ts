@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
@@ -9,7 +10,7 @@ import { canSeeUser } from '@/lib/places/server'
 // The approver is always the logged-in user; an approverId sent by the client is ignored.
 const schema = z.object({
   salarySlipId: z.string().min(1),
-  reason: z.string().trim().max(500).optional().nullable(),
+  reason: z.string().trim().max(SHORT_MAX, SHORT_TOO_LONG).optional().nullable(),
 })
 
 async function POST_(request: Request) {

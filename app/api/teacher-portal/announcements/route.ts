@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { errors, createdResponse, paginatedResponse } from '@/lib/api-response'
@@ -7,7 +8,7 @@ import { getActiveAcademicYear } from '@/lib/academic/engine'
 import { z } from 'zod'
 
 const createSchema = z.object({
-  title: z.string().min(2).max(200),
+  title: z.string().min(2).max(SHORT_MAX, SHORT_TOO_LONG),
   content: z.string().min(5),
   classId: z.string().min(1, 'Class is required'),
   classSectionId: z.string().nullable().optional(),

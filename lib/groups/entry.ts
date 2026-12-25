@@ -8,6 +8,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { quietly } from '@/lib/errors/quiet'
 import { notifySeatFreed } from '@/lib/groups/capacity'
 import { forChild, notifyFamilies } from '@/lib/notifications/events'
 import { paidEnough, resolvePolicy, type Policy } from './policy'
@@ -71,7 +72,7 @@ export async function releaseAwaiting(groupId: string): Promise<number> {
     }
   }
   if (joined.length) {
-    await (await import('./start')).checkReady(groupId).catch(() => false)
+    await (await import('./start')).checkReady(groupId).catch(quietly('group entry → ready to start', false))
     const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { className: true } })
     await notifyFamilies(joined, 'BOOKING_UPDATE', (s) => ({
       title: `${s.firstName} joined ${g?.className ?? 'the group'}`, message: 'Payment received: the sessions and lessons are open.',
@@ -105,6 +106,6 @@ export async function removeAwaiting(groupId: string, studentId: string) {
   const inv = await currentInvoice(studentId, groupId)
   if (inv && Number(inv.paidAmount) === 0) await prisma.feeInvoice.updateMany({ where: { id: inv.id, paidAmount: 0 }, data: { status: 'CANCELLED', notes: 'Did not pay to join the group · مادفعش علشان يدخل الجروب' } })
   await prisma.courseBooking.updateMany({ where: { studentId, classSectionId: groupId, status: 'HOLD' }, data: { status: 'CANCELLED', reason: 'Removed by TechNova before paying · TechNova شالته قبل الدفع', holdUntil: null } })
-  await notifySeatFreed(groupId).catch(() => null)
+  await notifySeatFreed(groupId).catch(quietly('group entry → seat freed', null))
   return true
 }

@@ -10,6 +10,7 @@
  */
 
 import { teacherWhere } from '@/lib/places/rules'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { canSeeTeacher, requestPlaces } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
@@ -30,11 +31,11 @@ const teacherDocumentTypeSchema = z.enum([
 const createTeacherDocSchema = z.object({
   teacherId: z.string().cuid('Invalid teacher ID'),
   type: teacherDocumentTypeSchema,
-  title: z.string().min(2, 'Title is required').trim(),
+  title: z.string().max(SHORT_MAX, SHORT_TOO_LONG).min(2, 'Title is required').trim(),
   // WHY: pdfUrl is a placeholder in dev; Cloudinary URL in production.
   // Non-blocking: if upload fails the PDF was still delivered to the admin.
   pdfUrl: webUrl.default('https://example.com/documents/placeholder.pdf'),
-  remarks: z.string().trim().optional(),
+  remarks: z.string().max(SHORT_MAX, SHORT_TOO_LONG).trim().optional(),
 })
 
 export async function POST(request: NextRequest) {

@@ -7,6 +7,7 @@
  */
 
 import { canSeeGroup } from '@/lib/places/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import type { Role } from '@prisma/client'
@@ -39,7 +40,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
 const bodySchema = z.object({
   date: realDay(),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-  reason: z.string().trim().max(200).optional().nullable(),
+  reason: z.string().trim().max(SHORT_MAX, SHORT_TOO_LONG).optional().nullable(),
 })
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

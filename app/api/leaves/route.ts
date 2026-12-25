@@ -1,4 +1,5 @@
 import { visibleUserIds } from '@/lib/places/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
@@ -13,7 +14,7 @@ const createLeaveSchema = z.object({
   leaveType: z.enum(['CASUAL', 'SICK', 'MATERNITY', 'EMERGENCY', 'OTHER']),
   startDate: z.string(),
   endDate: z.string(),
-  reason: z.string().min(5).max(1000),
+  reason: z.string().min(5).max(SHORT_MAX, SHORT_TOO_LONG),
 })
 
 const querySchema = z.object({

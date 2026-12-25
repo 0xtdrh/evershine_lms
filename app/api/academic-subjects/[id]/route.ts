@@ -4,6 +4,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
@@ -12,7 +13,7 @@ import type { Role } from '@prisma/client'
 
 const updateSubjectSchema = z.object({
   name: z.string().min(2).optional(),
-  description: z.string().optional().nullable(),
+  description: z.string().max(SHORT_MAX, SHORT_TOO_LONG).optional().nullable(),
   isActive: z.boolean().optional(),
   trackId: z.string().min(1).optional().nullable(),
 })

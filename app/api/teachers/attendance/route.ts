@@ -20,6 +20,7 @@
  */
 
 import { narrow, teacherWhere } from '@/lib/places/rules'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { loadPlaces, requestPlaces } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
@@ -49,7 +50,7 @@ const bulkMarkRecordSchema = z.object({
   shift: sessionShiftSchema,
   status: z.enum(['PRESENT', 'ABSENT', 'LATE', 'EXCUSED']),
   checkInTime: z.string().optional(),  // ISO datetime string
-  remarks: z.string().max(500).optional().nullable(),
+  remarks: z.string().max(SHORT_MAX, SHORT_TOO_LONG).optional().nullable(),
   penaltyAmount: z.number().min(0).max(100_000).optional(),
   isPenaltyApplied: z.boolean().optional(),
 })

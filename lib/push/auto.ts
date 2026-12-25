@@ -4,6 +4,7 @@
  * Wired in lib/prisma.ts — RELATIVE imports only (tsx scripts load it). The sender comes from instrumentation.ts.
  */
 import type { PrismaClient } from '@prisma/client'
+import { failedQuietly } from '../errors/quiet'
 
 type Row = { userId: string; title: string; message: string; titleAr?: string | null; messageAr?: string | null; type: string; relatedId?: string | null }
 
@@ -17,17 +18,22 @@ export function fitNotice<R extends { title: string; message: string; titleAr?: 
   return { ...r, title: cut(r.title), message: cut(r.message), ...(r.titleAr ? { titleAr: cut(r.titleAr) } : {}) }
 }
 
+/** S2662: a notice that could not be written is reported (its writers swallow the error on purpose: it never breaks the action). */
+async function noted<T>(type: string | undefined, write: () => Promise<T>): Promise<T> {
+  try { return await write() } catch (e) { if (type !== 'SYSTEM_ERROR') failedQuietly(`notice ${type ?? ''}`.trim(), e); throw e }
+}
+
 export function withPushOnNotify<T extends PrismaClient>(client: T): T {
   return client.$extends({
     query: {
       notification: {
         async create({ args, query }) {
-          const out = await query({ ...args, data: fitNotice(args.data) })
+          const out = await noted(args.data.type, () => query({ ...args, data: fitNotice(args.data) }))
           send([args.data as unknown as Row])
           return out
         },
         async createMany({ args, query }) {
-          const out = await query({ ...args, data: Array.isArray(args.data) ? args.data.map(fitNotice) : fitNotice(args.data) })
+          const out = await noted((Array.isArray(args.data) ? args.data[0] : args.data)?.type, () => query({ ...args, data: Array.isArray(args.data) ? args.data.map(fitNotice) : fitNotice(args.data) }))
           send((Array.isArray(args.data) ? args.data : [args.data]) as unknown as Row[])
           return out
         },

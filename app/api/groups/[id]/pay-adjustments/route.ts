@@ -12,6 +12,7 @@
  */
 
 import { canSeeGroup, canSeeTeacher } from '@/lib/places/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
@@ -24,7 +25,7 @@ import type { Role } from '@prisma/client'
 
 const bodySchema = z.object({
   amount: z.number().min(-1_000_000).max(1_000_000).refine((n) => n !== 0, 'Amount cannot be zero'),
-  reason: z.string().trim().min(3, 'Give a short reason').max(300),
+  reason: z.string().trim().min(3, 'Give a short reason').max(SHORT_MAX, SHORT_TOO_LONG),
   cycleNumber: z.number().int().min(1).optional().nullable(),
   teacherId: z.string().min(1).optional(),
   substituteAssignmentId: z.string().min(1).optional(),

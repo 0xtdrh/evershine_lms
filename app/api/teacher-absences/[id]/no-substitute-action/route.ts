@@ -8,6 +8,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { z } from 'zod'
 import { cutText } from '@/lib/db/note'
 import { prisma } from '@/lib/prisma'
@@ -20,7 +21,7 @@ import type { Role } from '@prisma/client'
 const bodySchema = z.object({
   classSectionId: z.string().min(1),
   action: z.enum(['CONTINUE', 'CANCEL_SESSION']),
-  reason: z.string().max(500).optional(),
+  reason: z.string().max(SHORT_MAX, SHORT_TOO_LONG).optional(),
 })
 
 export async function POST(
