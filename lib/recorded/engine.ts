@@ -22,7 +22,7 @@ import { parseQuiz } from '@/lib/quizzes/engine'
 import { quizScore } from '@/lib/quizzes/rules'
 import { resolveEdition } from '@/lib/lms/engine'
 import { getVideoSettings, unprotectedVideos } from '@/lib/videos/engine'
-import { accessState, certificateReady, extendAccess, KIND_RECORDED, planOffer, progressPct, SECTION_RECORDED, type AccessPlan, type OpenMode } from './rules'
+import { accessState, certificateReady, extendAccess, KIND_RECORDED, planOffer, progressPct, SECTION_RECORDED, type AccessPlan, moneyStillThere, type OpenMode } from './rules'
 
 type Who = { id: string; role: string; campusId?: string | null }
 export class RecordedError extends Error {
@@ -211,9 +211,9 @@ export async function recordedAccess(groupId: string) {
   if (!g || g.kind !== KIND_RECORDED) return null
   const applied = g.accessApplied ?? 0
   let state = accessState({ plan: g.accessPlan, endsAt: g.accessEndsAt, applied }, new Date())
-  // the money of the current period went back: closed
-  const inv = state === 'OPEN' && applied ? await prisma.feeInvoice.findFirst({ where: { classSectionId: groupId, cycleNumber: applied }, select: { paidAmount: true, refundedAmount: true } }) : null
-  if (inv && Number(inv.paidAmount) > 0 && Number(inv.refundedAmount) >= Number(inv.paidAmount)) state = 'NOT_PAID'
+  // the money of the current period went back, or its receipt was cancelled (night 25/12: the course stayed open for free): closed
+  const bills = state === 'OPEN' && applied ? await prisma.feeInvoice.findMany({ where: { classSectionId: groupId, cycleNumber: applied }, select: { totalAmount: true, paidAmount: true, refundedAmount: true } }) : []
+  if (!moneyStillThere(bills.map((i) => ({ total: Number(i.totalAmount), paid: Number(i.paidAmount), refunded: Number(i.refundedAmount) })))) state = 'NOT_PAID'
   return { state, plan: g.accessPlan, endsAt: g.accessEndsAt, applied }
 }
 

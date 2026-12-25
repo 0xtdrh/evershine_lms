@@ -78,3 +78,9 @@ export function lessonsUsed(i: { opened: number; total: number; plan: string | n
   const over = i.plan === 'SUBSCRIPTION' && ((i.cycle ?? 1) < i.applied || (!!i.endsAt && i.endsAt <= now))
   return over ? i.total : Math.min(i.opened, i.total)
 }
+
+/** The period that is open: is its money still with us? No invoice, or nothing to pay = a free course. */
+export function moneyStillThere(bills: { total: number; paid: number; refunded: number }[]): boolean {
+  const toPay = bills.filter((b) => b.total > 0)
+  return !toPay.length || toPay.some((b) => b.paid > 0 && b.refunded < b.paid)
+}

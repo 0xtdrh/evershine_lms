@@ -266,8 +266,8 @@ function Counts({ ar, canCreate, canApprove, onDone, status }: { ar: boolean; ca
   const [pieces, setPieces] = useState<Record<string, string>>({})
   const reset = () => { setF({ accountId: '', counted: '', note: '' }); setPieces({}); setByNotes(false) }
   const create = useMutation({
-    mutationFn: () => fetchApi<{ status: string; difference: number }>('/api/treasury/counts', { method: 'POST', body: JSON.stringify({ ...f, counted: Number(f.counted) }) }),
-    onSuccess: (r) => { notify.success(r.difference === 0 ? L('Matches — closed', 'مظبوط — اتقفلت') : r.status === 'PENDING' ? L(`Difference ${r.difference} — sent for approval`, `فيه فرق ${r.difference} — اتبعت للموافقة`) : L('Closed', 'اتقفلت')); reset(); onDone() },
+    mutationFn: () => fetchApi<{ status: string; difference: number | null }>('/api/treasury/counts', { method: 'POST', body: JSON.stringify({ ...f, counted: Number(f.counted) }) }),
+    onSuccess: (r) => { notify.success(r.difference === 0 ? L('Matches — closed', 'مظبوط — اتقفلت') : r.status === 'PENDING' && r.difference === null ? L('Saved — the manager reviews it', 'اتسجل — المدير هيراجعه') : r.status === 'PENDING' ? L(`Difference ${r.difference} — sent for approval`, `فيه فرق ${r.difference} — اتبعت للموافقة`) : L('Closed', 'اتقفلت')); reset(); onDone() },
     onError: (e: Error) => notify.error(e.message),
   })
   const act = useMutation({
