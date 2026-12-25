@@ -55,6 +55,15 @@ describe('closed months are never answered from memory (night 25/12, S2525)', ()
     await expect(run('update', { where: { id: 'e1' }, data: { date: expense.date } })).rejects.toThrow(/closed/)
   })
 
+  it('a past row put in a closed branch without a new day is refused; a big update is checked to its last row', async () => {
+    const { c, run } = setup(async () => [{ ym: LAST, scopeKey: 'c2' }], [expense])
+    await expect(run('update', { where: { id: 'e1' }, data: { campusId: 'c2' } })).rejects.toThrow(/closed/)
+    await expect(run('update', { where: { id: 'e1' }, data: { campus: { connect: { id: 'c2' } } } })).rejects.toThrow(/closed/)
+    expect(await run('update', { where: { id: 'e1' }, data: { campusId: 'c3' } })).toBe('saved')
+    c.expense.findMany.mockResolvedValueOnce(Array.from({ length: 500 }, (_, i) => ({ ...expense, id: `x${i}` }))).mockResolvedValueOnce([{ ...expense, id: 'last', campusId: 'c2' }])
+    await expect(run('deleteMany', { where: {} })).rejects.toThrow(/closed/)
+  })
+
   it('a row of today asks nothing; a list of a past month asks once', async () => {
     const { c, add } = setup(async () => [])
     expect(await add({ date: new Date(), campusId: 'c1' })).toBe('saved')

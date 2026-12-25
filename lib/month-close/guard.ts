@@ -135,6 +135,7 @@ export function flatWhere(where: Row | undefined): Row {
   return out
 }
 
+const PAGE = 500
 /** the fields a row's branch is found by */
 const WHERE = ['invoiceId', 'studentId', 'classSectionId', 'campusId', 'fromAccountId', 'toAccountId', 'accountId', 'studentEnrollmentId', 'statementId', 'hostId']
 
@@ -153,12 +154,21 @@ async function guarded({ model, operation, args, query }: Op): Promise<unknown> 
     return query(args)
   }
   const delegate = (db() as unknown as Record<string, { findMany: (x: unknown) => Promise<Row[]> }>)[lowerFirst(model)]
-  // rows of the months that are over (only these can be closed), the newest first
+  /** every row, page by page: a big update / delete is checked to its end */
+  const every = async (where: Row) => {
+    const out: Row[] = []
+    for (;;) {
+      const page = await delegate.findMany({ where, orderBy: { id: 'asc' }, skip: out.length, take: PAGE })
+      out.push(...page)
+      if (page.length < PAGE) return out
+    }
+  }
+  // rows of the months that are over (only these can be closed)
   const oldRows = async (where: Row | undefined) => {
     const flat = flatWhere(where), day = rule.dates.length === 1 ? rowYm(model, flat) : null
     if (day && !canLockYm(day)) return [] // asked for by its day (attendance): a day of this month needs no read
     const end = pastMonthsEnd()
-    return delegate.findMany({ where: { AND: [flat, { OR: rule.dates.map((f) => ({ [f]: { lte: end } })) }] }, orderBy: { [rule.dates[0]]: 'desc' }, take: 500 })
+    return every({ AND: [flat, { OR: rule.dates.map((f) => ({ [f]: { lte: end } })) }] })
   }
 
   switch (operation) {
@@ -173,12 +183,17 @@ async function guarded({ model, operation, args, query }: Op): Promise<unknown> 
       const newOne = operation === 'upsert' && !before.length ? rowYm(model, (a.create ?? {}) as Row) : null
       if (newOne && canLockYm(newOne) && !(await delegate.findMany({ where: flatWhere(a.where), take: 1 })).length) await check(model, (a.create ?? {}) as Row, ask)
       if (rule.createDeleteOnly) break
-      for (const r of before) if (touchesClosedFields(model, data, r)) await check(model, r, ask)
+      const moved = WHERE.filter((f) => idOf(data, f)).map((f) => [f, idOf(data, f)] as const)
+      for (const r of before) if (touchesClosedFields(model, data, r)) {
+        await check(model, r, ask)
+        // the same day in another place: that place may be closed
+        if (moved.length) await check(model, { ...r, ...Object.fromEntries(moved) }, ask)
+      }
       // moving a row INTO a closed month (e.g. changing an expense's date back)
       const newYm = rule.dates.some((f) => data[f] !== undefined) ? rowYm(model, data) : null
       if (newYm && canLockYm(newYm)) {
-        const rows = await delegate.findMany({ where: flatWhere(a.where), take: 500 })
-        for (const r of rows.length ? rows : [{}]) await check(model, { ...r, ...data }, ask)
+        const rows = await every(flatWhere(a.where))
+        for (const r of rows.length ? rows : [{}]) await check(model, { ...r, ...data, ...Object.fromEntries(moved) }, ask)
       }
       break
     }
