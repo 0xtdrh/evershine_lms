@@ -28,7 +28,7 @@ export function RentedTab() {
   })
   if (asks.error) return <ListEmpty title={(asks.error as Error).message} failed onRetry={() => asks.refetch()} />
   if (!asks.data) return <Loader2 className="mx-auto h-6 w-6 animate-spin text-slate-400" />
-  if (!asks.data.length) return <ListEmpty icon={Home} title={L('No requests about rented kits', 'مفيش طلبات على الكيتات المؤجّرة')} hint={L('A parent who rents a kit sees it on the child's page with «keep it longer» and «a part is missing».', 'ولي الأمر اللي مأجّر كيت بيشوفه في صفحة ابنه بزرارين: «عايز أمدّ» و«فيه قطعة ناقصة».')} />
+  if (!asks.data.length) return <ListEmpty icon={Home} title={L('No requests about rented kits', 'مفيش طلبات على الكيتات المؤجّرة')} hint={L('A parent who rents a kit sees it on the child page with «keep it longer» and «a part is missing».', 'ولي الأمر اللي مأجّر كيت بيشوفه في صفحة ابنه بزرارين: «عايز أمدّ» و«فيه قطعة ناقصة».')} />
   const what = (a: Ask) => (a.kind === 'EXTEND' ? L(`Keep it ${a.months} more month(s)${a.price ? `: ${a.price} EGP` : ''}`, `يمدّ ${a.months} شهر${a.price ? `: ${a.price} ج.م` : ''}`) : `${L('Missing', 'ناقص')}: ${[...a.parts.map((p) => `${L(p.nameEn || p.nameAr, p.nameAr)} × ${p.qty}`), a.note].filter(Boolean).join('، ')}`)
   return (
     <>
