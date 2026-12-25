@@ -182,7 +182,7 @@ async function run(p: Places, role: string): Promise<HealthCheck[]> {
     const extra = off.length ? await prisma.extraSession.findMany({ where: { classSectionId: { in: off.map((c) => c.classSectionId) }, reason: { in: ['One-to-One postponed', 'Instructor apology'] } }, select: { classSectionId: true, date: true, time: true, createdAt: true } }) : []
     const hidden = off.flatMap((c) => { const x = extra.find((e) => e.classSectionId === c.classSectionId && +e.date === +c.date && e.createdAt > c.createdAt); return x ? [{ ...c, time: x.time }] : [] }).sort((a, b) => +a.date - +b.date)
     add({ key: 'oneToOneHidden', severity: 'HIGH', en: 'One-to-One sessions that were moved but are not in the timetable', ar: 'حصص One-to-One اتنقلت ومش ظاهرة في الجدول', fixEn: 'Check the day with the family and the instructor. Nothing is changed by itself.', fixAr: 'اتأكد من الميعاد مع الأهل والمدرب. مفيش حاجة بتتغير لوحدها.' }, hidden.length,
-      hidden.slice(0, SAMPLE).map((h) => ({ id: `${h.classSectionId}-${h.date.toISOString().slice(0, 10)}`, label: `${h.classSection.enrollments.map((e) => sName(e.student)).join(' + ') || h.classSection.className} · ${h.date.toLocaleDateString('en-GB', { timeZone: 'UTC' })} ${h.time}`, href: `/dashboard/groups/${h.classSectionId}` })))
+      hidden.slice(0, SAMPLE).map((h) => ({ id: `${h.classSectionId}-${h.date.toISOString().slice(0, 10)}`, label: `${h.classSection.enrollments.map((e) => sName(e.student)).join(' + ') || h.classSection.className} · ${h.date.toLocaleDateString('en-GB', { timeZone: 'UTC' })} ${h.time}`, href: `/dashboard/groups?group=${h.classSectionId}` })))
   }
   {
     // S1125: a partner body's own teacher is never paid by TechNova → never «no pay rule»

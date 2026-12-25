@@ -12,6 +12,7 @@ vi.mock('@/lib/prisma', () => {
 vi.mock('@/lib/settings/app-settings', () => ({ getSetting: async (_k: string, d: unknown) => d, setSetting: async () => undefined }))
 vi.mock('@/lib/places/server', () => ({ loadPlaces: async (u: { role: string }) => ({ all: u.role === 'ADMIN', campusIds: ['A'], groupIds: [], primary: 'A' }), visibleUserIds: async () => null, forgetAllPlaces: () => undefined }))
 vi.mock('@/lib/contacts/contact-log', () => ({ staffNames: async () => new Map() }))
+vi.mock('@/lib/db/named-lock', () => ({ withNamedLock: async (_n: string, fn: () => unknown) => fn() })) // one person at a time: needs a real database
 vi.mock('@/lib/session-marks/engine', () => ({ placeMarks: async () => null }))
 
 import { markTeacherAttendanceSchema } from '@/lib/validation/teacher'
