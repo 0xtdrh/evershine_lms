@@ -9970,7 +9970,7 @@ model RequestOnce {
   /// RUNNING | DONE | STOPPED (an error in the middle: nobody knows what was saved)
   status     String   @default("RUNNING") @db.VarChar(8)
   httpStatus Int?
-  /// the answer without anything secret
+  /// the answer without passwords, locked with the browser's key (the row has only its hash)
   answer     String?  @db.MediumText
   createdAt  DateTime @default(now())
 

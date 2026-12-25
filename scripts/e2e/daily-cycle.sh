@@ -2982,6 +2982,9 @@ check "a booked request cannot be cancelled by the parent" "$(papi DELETE /api/g
 R3=$(papi POST /api/guardian-portal/one-to-one "$(RB $OS1 10:20 ",\"siblingId\":\"$OS2\"")" | jq_ "d['data']['id']")
 check "two siblings in one request; the parent can cancel while it waits" "$(M "SELECT siblingId='$OS2' FROM OneToOneRequest WHERE id='$R3'")/$(papi DELETE /api/guardian-portal/one-to-one/$R3 | jq_ "d['success']")/$(M "SELECT state FROM OneToOneRequest WHERE id='$R3'")" "1/True/CANCELLED"
 check "the parent sees how each request stands" "$(papi GET "/api/guardian-portal/one-to-one?studentId=$OS1" | jq_ "sorted(r['state'] for r in d['data']['requests'])")" "['BOOKED', 'BOOKED', 'CANCELLED']"
+papi POST /api/guardian-portal/one-to-one "$(RB $OS1 10:20)" >/dev/null & O26A=$!; papi POST /api/guardian-portal/one-to-one "$(RB $OS1 07:00)" >/dev/null & O26B=$!; wait $O26A $O26B
+check "two parents ask for the same child and level at the same moment: one request" "$(M "SELECT COUNT(*) FROM OneToOneRequest WHERE studentId='$OS1' AND state IN ('OFFERED','NO_TEACHER')")" "1"
+M "UPDATE OneToOneRequest SET state='CANCELLED', teacherId=NULL, expiresAt=NULL WHERE studentId='$OS1' AND state IN ('OFFERED','NO_TEACHER')"
 check "a secretary cannot change the company settings" "$(secapi PUT /api/one-to-one/settings '{"replyHours":1}' | jq_ "d['success']")" "False"
 api PUT /api/one-to-one/settings '{"portalOpen":false}' >/dev/null
 check "portal closed: the parent cannot ask" "$(papi POST /api/guardian-portal/one-to-one "$(RB $OS1 12:00)" | jq_ "d['error']['code']")" "PORTAL_CLOSED"
@@ -8786,6 +8789,8 @@ key26 e2e-once-0000000000000005 /api/accountant/expenses "$X26" >/dev/null; key2
 T26="{\"studentId\":\"$K26\",\"amount\":300,\"method\":\"Cash\"}"; I26W=$(M "SELECT COUNT(*) FROM WalletTopUp WHERE studentId='$K26' AND source='STAFF'")
 key26 e2e-once-0000000000000007 /api/wallet/topups "$T26" >/dev/null; key26 e2e-once-0000000000000007 /api/wallet/topups "$T26" >/dev/null
 check "an expense and a wallet top-up sent again are saved once; an equal expense on purpose is saved" "$(M "SELECT COUNT(*) FROM Expense WHERE title='E2E once expense' AND isDeleted=0")/$(M "SELECT COUNT(*)-$I26W FROM WalletTopUp WHERE studentId='$K26' AND source='STAFF'")" "2/1"
+I26B=$(inv26 "June 2041"); for k in 09 09 10; do key26 e2e-once-00000000000000$k /api/fees/$I26B/pay-from-wallet '{"amount":20}' >/dev/null; done
+check "part of an invoice from the wallet: sent again = once; an equal part on purpose = another" "$(n26 $I26B)" "2/40"
 hd26() { curl -s -o /dev/null -D - ${3:+-b "$3"} -X POST -H 'Content-Type: application/json' -H "x-request-key: $1" -d "$2" "$B/api/fees/$I26/payments" | tr -d '\r' | tr 'A-Z' 'a-z' | grep -o "^x-request-[a-z]*: 1" | cut -d: -f1; }
 check "what the browser hears: the first answer again = «repeated»; refused by the route = «ended»; signed out = neither (the key stays)" "$(hd26 e2e-once-0000000000000002 "$P26B" "$JAR")/$(hd26 e2e-once-0000000000000008 '{"amount":5000,"paymentMethod":"Cash"}' "$JAR")/$(hd26 e2e-once-0000000000000002 "$P26B")/$(n26 $I26)" "x-request-repeated/x-request-ended//3/150"
 M "UPDATE RequestOnce SET createdAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 3 DAY) WHERE \`key\`=SHA2('e2e-once-0000000000000001',256)"

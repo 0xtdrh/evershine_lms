@@ -9,7 +9,7 @@
  * A request without a key (an old open page, a script) runs as before.
  * No transaction and no named lock is held while the route runs (S2618: held connections froze the system): the row is the mark.
  */
-import { createHash } from 'crypto'
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto'
 import type { Role } from '@prisma/client'
 import type { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
@@ -25,6 +25,21 @@ export const ALIVE_MS = 4 * 60_000
 
 export interface Replay { user: { id: string; role: Role }; params: Record<string, string>; body: any; answer: any } // eslint-disable-line @typescript-eslint/no-explicit-any
 type May = (r: Replay) => boolean | Promise<boolean>
+/**
+ * The saved answer can carry a gift link or an event ticket whose own table keeps only its hash. So it is locked with the browser's
+ * key, which the row does not have (it has its sha256): only the same press can read it again.
+ */
+const lockOf = (sent: string) => createHash('sha256').update(`answer\n${sent}`).digest()
+export function seal(sent: string, text: string): string {
+  const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', lockOf(sent), iv)
+  const body = Buffer.concat([c.update(text, 'utf8'), c.final()])
+  return Buffer.concat([iv, c.getAuthTag(), body]).toString('base64')
+}
+export function unseal(sent: string, sealed: string): string {
+  const b = Buffer.from(sealed, 'base64'), d = createDecipheriv('aes-256-gcm', lockOf(sent), b.subarray(0, 12))
+  d.setAuthTag(b.subarray(12, 28))
+  return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8')
+}
 /** The row's id. A hash and not the key itself: MySQL compares text without looking at capital letters, a hash is compared exactly. */
 export const rowKey = (key: string) => createHash('sha256').update(key).digest('hex')
 
@@ -44,7 +59,7 @@ async function settle(write: () => Promise<unknown>) {
 }
 
 /** null = this request is the first: run it. A Response = the answer of a repeat. */
-async function claim(key: string, me: { userId: string; route: string; bodyHash: string }, may: (answer: unknown) => Promise<boolean>): Promise<Response | null> {
+async function claim(sent: string, key: string, me: { userId: string; route: string; bodyHash: string }, may: (answer: unknown) => Promise<boolean>): Promise<Response | null> {
   const until = Date.now() + WAIT_MS
   for (;;) {
     const row = await prisma.requestOnce.findUnique({ where: { key } })
@@ -52,8 +67,11 @@ async function claim(key: string, me: { userId: string; route: string; bodyHash:
       try { await prisma.requestOnce.create({ data: { key, ...me, status: 'RUNNING', createdAt: new Date() } }); return null } catch (e) { if (dbCode(e) !== 'P2002') throw e }
     } else {
       if (row.userId !== me.userId || row.route !== me.route || row.bodyHash !== me.bodyHash) return over(errorResponse(KEY_MISMATCH, 'The first try was sent by another account, so it may be saved already. Look at the list first; if it is not there, press again · المحاولة الأولى اتبعتت من حساب تاني، وممكن تكون اتسجّلت. بص على القايمة الأول، ولو مش موجودة دوس تاني', 409))
-      if (row.status === 'DONE' && !(await may(row.answer ? JSON.parse(row.answer) : null))) return errors.forbidden()
-      if (row.status === 'DONE') return new Response(row.answer ?? '{"success":true,"data":null}', { status: row.httpStatus ?? 200, headers: { 'content-type': 'application/json', [REPEATED_HEADER]: '1' } })
+      if (row.status === 'DONE') {
+        const answer = row.answer ? unseal(sent, row.answer) : '{"success":true,"data":null}'
+        if (!(await may(JSON.parse(answer)))) return errors.forbidden()
+        return new Response(answer, { status: row.httpStatus ?? 200, headers: { 'content-type': 'application/json', [REPEATED_HEADER]: '1' } })
+      }
       if (row.status !== 'RUNNING' || Date.now() - row.createdAt.getTime() > ALIVE_MS) return over(errorResponse(NOT_FINISHED, 'The first try stopped in the middle, so it may be saved. Look at the list first; if it is not there, press again · المحاولة الأولى وقفت في النص، وممكن تكون اتسجّلت. بص على القايمة الأول، ولو مش موجودة دوس تاني', 409))
     }
     if (Date.now() >= until) return errorResponse(STILL_RUNNING, 'It is still being saved. Look at the list first, then try again in a moment · لسه بيتسجّل. بص على القايمة الأول، وجرّب تاني بعد شوية', 409)
@@ -76,7 +94,7 @@ export function withOnce<A extends [NextRequest, ...unknown[]]>(handler: (...arg
       return may({ user: { id: userId, role: user.role as Role }, params: ((await (args[1] as { params?: unknown } | undefined)?.params) ?? {}) as Record<string, string>, body, answer })
     }
     let first: Response | null
-    try { first = await claim(key, { userId, route, bodyHash }, allowed) } catch (e) {
+    try { first = await claim(sent, key, { userId, route, bodyHash }, allowed) } catch (e) {
       console.error('[REQUEST_ONCE]', e)
       if (dbCode(e) === 'P2021') return handler(...args) // the new code is up a moment before its table: taking money goes on as before
       return errors.internal() // nothing ran
@@ -88,7 +106,7 @@ export function withOnce<A extends [NextRequest, ...unknown[]]>(handler: (...arg
     if (res.status >= 500) await stopped()
     else if (!res.ok) { await settle(() => prisma.requestOnce.deleteMany({ where: { key } })); over(res) }
     else {
-      const answer = await res.clone().json().then((j) => JSON.stringify(withoutSecrets(j)), () => null)
+      const answer = await res.clone().json().then((j) => seal(sent, JSON.stringify(withoutSecrets(j)))).catch(() => null)
       await settle(() => prisma.requestOnce.updateMany({ where: { key }, data: { status: 'DONE', httpStatus: res.status, answer } }))
     }
     return res

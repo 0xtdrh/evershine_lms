@@ -13,6 +13,7 @@ import { paymentErrorResponse } from '@/lib/fees/record-payment'
 import { payFromWallet, walletBalance } from '@/lib/refunds/engine'
 import { MINUTE, rateLimit } from '@/lib/rate-limit-db'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 
 async function POST_(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth()
@@ -37,4 +38,8 @@ async function POST_(_req: NextRequest, { params }: { params: Promise<{ id: stri
 }
 
 // a03: a write into a closed month answers 409 with the reason
-export const POST = withMonthLock(POST_)
+export const POST = withOnce(withMonthLock(POST_), async ({ user, params }) => {
+  if (!['PARENT', 'GUARDIAN'].includes(user.role)) return false
+  const inv = await prisma.feeInvoice.findUnique({ where: { id: params.id }, select: { studentId: true } })
+  return !!inv && (await getChildrenForGuardianUser(user.id, 'MONEY')).some((c) => c.id === inv.studentId)
+})
