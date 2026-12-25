@@ -13,6 +13,7 @@
  * Filtering by branch / track / course / teacher happens in the page.
  */
 
+import { isRealDay } from '@/lib/validation/day'
 import { cairoToday } from '@/lib/dates/cairo'
 import { groupWhere, requestPlaces } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
@@ -28,7 +29,7 @@ import { buildOccurrences, cleanSlots, cleanTravel, findConflicts, toDay, type O
 import { getSetting } from '@/lib/settings/app-settings'
 import { groupExceptions } from '@/lib/groups/calendar-exceptions'
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/
+const DATE = { test: isRealDay }
 
 export async function GET(request: NextRequest) {
   const { session, error } = await requireSession()

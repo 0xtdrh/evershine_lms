@@ -113,7 +113,7 @@ export async function createComplaint(input: {
   }
   if (!created) return { ok: false, code: 500, message: 'Could not save' }
   if (input.recordedById) {
-    await prisma.complaintReply.create({ data: { complaintId: created.id, authorId: input.recordedById, authorRole: 'STAFF', body: 'Recorded by staff from a phone call / visit.', internal: true } })
+    await prisma.complaintReply.create({ data: { complaintId: created.id, authorId: input.recordedById, authorRole: 'STAFF', body: 'Recorded by staff from a phone call / visit. · سجّلها موظف من مكالمة أو زيارة.', internal: true } })
   }
   // S142: the place's secretaries (else every handler) + the type's responsible people (else the branch managers)
   const tell = whoToTell({ handlers: await handlersOf(campusId), supervisorIds: await (await import('@/lib/users/active')).activeUserIds(typeSetting.supervisorIds) /* S1325: stopped supervisors → the branch managers */, managerIds: await managerUserIds(campusId), exclude: input.recordedById })

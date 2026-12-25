@@ -4,8 +4,9 @@
  * Design: docs/design-schools-board.md. Tests: tests/schools-board.test.ts.
  */
 import { z } from 'zod'
+import { realDay } from '@/lib/validation/day'
 
-const YMD = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/)
+const YMD = realDay()
 
 export const STAGES = ['INTERESTED', 'TALKING', 'WORKSHOP', 'BOOKED', 'OFFER', 'AGREED', 'WORKING'] as const
 export type SchoolStage = (typeof STAGES)[number]

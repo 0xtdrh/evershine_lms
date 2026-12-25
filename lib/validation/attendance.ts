@@ -19,9 +19,7 @@ const attendanceRecordSchema = z.object({
 
 export const submitAttendanceSchema = z.object({
   classId: z.string().min(1, 'Invalid class ID'),
-  date: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format'),
+  date: realDay('Date must be in YYYY-MM-DD format'),
   shift: sessionShiftSchema.default('MORNING'),
   records: z
     .array(attendanceRecordSchema)

@@ -68,7 +68,7 @@ function View({ id }: { id: string }) {
       <style>{'@media print { @page { size: A4; margin: 12mm; } body { background: #fff; } }'}</style>
       <div className="mx-auto mb-4 flex max-w-3xl flex-wrap items-center justify-center gap-2 px-4 print:hidden">
         <label className="text-sm" htmlFor="ps-month">{L('Month', 'الشهر')}</label>
-        <MonthInput id="ps-month" className="h-9 w-40" value={month} onChange={setMonth} />
+        <MonthInput id="ps-month" className="h-9 w-40" value={month} max={thisMonth()} onChange={setMonth} />
         <select aria-label={L('Place', 'الفرع')} className="h-9 rounded-md border px-2 text-sm" value={campusId} onChange={(e) => { setCampusId(e.target.value); setGroupId('') }}>
           <option value="">{L('All places', 'كل الفروع')}</option>
           {places.map(([cid, name]) => <option key={cid} value={cid}>{name}</option>)}
@@ -133,7 +133,7 @@ function View({ id }: { id: string }) {
           {st.groups.map((g) => (
             <section key={g.id} className="mb-5 break-inside-avoid">
               <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2 border-b pb-1">
-                <h2 className="text-sm font-bold">{g.label} <span className="font-normal text-gray-500">· {g.place} · {KIND(g.payKind, g.coveredOnly)}</span></h2>
+                <h2 className="text-sm font-bold">{g.label} <span className="font-normal text-gray-500">· {g.place} · {KIND(g.payKind, g.coveredOnly)}{g.former && ` · ${L('before the group went to another instructor', 'قبل ما الجروب يروح لمدرب تاني')}`}</span></h2>
                 <b>{money(g.total)}</b>
               </div>
               {(g.onlineSessions > 0 || g.recordedSessions > 0 || g.online) && (
@@ -143,7 +143,10 @@ function View({ id }: { id: string }) {
                   {g.recordedSessions > 0 && <> · {L('recorded (not paid per session)', 'مسجلة (من غير أجر بالحصة)')} {g.recordedSessions}</>}
                 </p>
               )}
-              {g.payKind === 'NONE' && !g.coveredOnly && (
+              {g.former && g.payKind === 'NONE' && (
+                <p className="mb-1 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800 print:hidden">{L('⚠ These sessions have no per-session price (the pay is a percentage or a fixed amount, and that now goes to the new instructor). If something is owed for them, add it as an adjustment.', '⚠ الحصص دي مالهاش سعر بالحصة (الأجر نسبة أو ثابت، وده بقى للمدرب الجديد). لو ليه حق عنها ضيفه كتسوية.')}</p>
+              )}
+              {g.payKind === 'NONE' && !g.coveredOnly && !g.former && (
                 <p className="mb-1 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800 print:hidden">{L('⚠ No pay is set for this instructor in this group — set it on the group page (instructor pay) or on the instructor page, then open the statement again.', '⚠ مفيش أجر متحدد للمدرب ده في الجروب ده — حدده من صفحة الجروب (أجر المدرب) أو من صفحة المدرب، وافتح الكشف تاني.')}</p>
               )}
               {g.sessions.length > 0 && (

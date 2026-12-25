@@ -3,6 +3,7 @@
  * (like the branch-desk register), new children are added to it, then the normal booking (invoice, wallet, waiting list).
  * Body: { phone, firstName, lastName, children: [{ memberId? | studentId? | firstName, lastName?, dob, gender }], adults?, photoConsent?, note? }
  */
+import { isRealDay } from '@/lib/validation/day'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { createdResponse, errors } from '@/lib/api-response'
@@ -10,15 +11,14 @@ import { book, eventFor } from '@/lib/events/engine'
 import { fail, staff } from '@/lib/events/http'
 import { withMonthLock } from '@/lib/month-close/with-lock'
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/
 const body = z.object({
   phone: z.string().trim().min(8).max(20),
   firstName: z.string().trim().min(2).max(60),
   lastName: z.string().trim().min(1).max(60),
   children: z.array(z.object({
     memberId: z.string().max(40).optional().nullable(), studentId: z.string().max(40).optional().nullable(),
-    firstName: z.string().trim().max(60).optional(), lastName: z.string().trim().max(60).optional(), dob: z.string().regex(DAY).optional(), gender: z.enum(['MALE', 'FEMALE']).optional(),
-    days: z.array(z.string().regex(DAY)).max(60).nullish(),
+    firstName: z.string().trim().max(60).optional(), lastName: z.string().trim().max(60).optional(), dob: z.string().refine(isRealDay).optional(), gender: z.enum(['MALE', 'FEMALE']).optional(),
+    days: z.array(z.string().refine(isRealDay)).max(60).nullish(),
   })).min(1).max(8),
   adults: z.number().int().min(0).max(6).optional(),
   photoConsent: z.boolean().optional().nullable(),

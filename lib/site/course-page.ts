@@ -3,6 +3,7 @@
  * where it shows, from which day, the badge, the button, the order of its sections. Pure, tested in tests/course-page.test.ts.
  */
 
+import { realDay } from '@/lib/validation/day'
 import { z } from 'zod'
 import { SECTION_KEYS, sectionsSchema, type SectionKey } from './courses'
 
@@ -21,7 +22,7 @@ export const controlSchema = z.object({
   /** the website (the families' account follows `show`) */
   website: z.boolean().default(true),
   /** YYYY-MM-DD (Cairo): hidden before this day */
-  showFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null),
+  showFrom: realDay().nullable().default(null),
   badge: z.enum(BADGES).default('NONE'),
   button: z.enum(BUTTONS).default('BOOK'),
   /** the price inside the family account (never on the website) */

@@ -9,6 +9,7 @@ import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
+import { PAY_ENTITIES, hideInChanges } from '@/lib/sensitive/audit-view'
 import { errors, paginatedResponse } from '@/lib/api-response'
 import type { Role } from '@prisma/client'
 import { auditActorIds } from '@/lib/audit/visible'
@@ -38,7 +39,9 @@ export async function GET(request: NextRequest) {
 
   // security night 25/12: like /api/audit-log — someone limited to places reads only his places' people
   const ids = await auditActorIds({ id: session.user.id, role: session.user.role })
+  const seesPay = checkPermission(session.user.role as Role, 'salaries', 'read')
   const where = {
+    ...(seesPay ? {} : { NOT: { entityType: { in: PAY_ENTITIES } } }),
     ...(ids ? { userId: userId ? (ids.includes(userId) ? userId : '__none__') : { in: ids } } : userId && { userId }),
     ...(entityType && { entityType }),
     ...(entityId && { entityId }),
@@ -64,5 +67,5 @@ export async function GET(request: NextRequest) {
     }),
   ])
 
-  return paginatedResponse(logs, { page, limit, total })
+  return paginatedResponse(seesPay ? logs : logs.map((l) => ({ ...l, changes: hideInChanges(l.changes, { medical: false, phones: false, money: false, pay: true }) })), { page, limit, total })
 }

@@ -3,6 +3,7 @@
  * A template is never tied to its events: «make the event» copies its pieces / safety list into the event (Event.plan /
  * Event.safety), so editing the template (version + 1) never changes an event already made.
  */
+import { isRealDay } from '@/lib/validation/day'
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import { checkPermission } from '@/lib/rbac'
@@ -227,7 +228,7 @@ export async function makePreview(user: Who, templateId: string, i: MakeInput) {
   const today = cairoToday()
   const blockers: string[] = []
   const warnings: string[] = []
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(i.date ?? '') || !/^\d{2}:\d{2}$/.test(i.start ?? '')) blockers.push('Pick the day and the time · اختار اليوم والميعاد')
+  if (!isRealDay(i.date ?? '') || !/^\d{2}:\d{2}$/.test(i.start ?? '')) blockers.push('Pick the day and the time · اختار اليوم والميعاد')
   else if (i.date < today) blockers.push('The day has passed · اليوم ده عدّى')
   if ((i.placeKind === 'BRANCH' || i.placeKind === 'PARTNER') && !i.campusId) blockers.push('Choose the place · اختار المكان')
   if (i.placeKind === 'OUTSIDE' && !i.address) blockers.push('Write the address · اكتب العنوان')

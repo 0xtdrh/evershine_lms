@@ -1,4 +1,5 @@
 /** G2: GET ?campusId=&from=&to= — the groups race in a branch (average points per child), gamification:read + the branch in the person's places. */
+import { isRealDay } from '@/lib/validation/day'
 import { NextRequest } from 'next/server'
 import { requireSession } from '@/lib/academic/api-helpers'
 import { errors, successResponse } from '@/lib/api-response'
@@ -18,6 +19,6 @@ export async function GET(req: NextRequest) {
   if (!campusId) return successResponse({ rows: [] })
   if (!p.all && !p.campusIds.includes(campusId)) return errors.forbidden()
   const w = thisWeek(cairoToday())
-  const ok = (d: string | null) => d && /^\d{4}-\d{2}-\d{2}$/.test(d)
+  const ok = (d: string | null) => d && isRealDay(d)
   return successResponse({ rows: await race(campusId, ok(q.get('from')) ? q.get('from')! : w.from, ok(q.get('to')) ? q.get('to')! : w.to), from: w.from, to: w.to })
 }

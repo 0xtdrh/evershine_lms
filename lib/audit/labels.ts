@@ -9,7 +9,7 @@ export const AUDIT_TYPE_AR: Record<string, string> = {
   LocationPermissionOverride: 'صلاحية مكان', SchoolDesk: 'بيانات مدرسة على اللوحة', Incident: 'حادثة', StudentPhotoConsent: 'موافقة على صور طفل', Partner: 'شريك', PartnerDeal: 'اتفاق شريك', PartnerStatementPayment: 'دفعة كشف شريك', PartnerContract: 'عقد شريك', PartnerProgramme: 'برنامج شريك', PartnerRequest: 'طلب شريك', PartnerCollection: 'تحصيل شريك', PartnerPackage: 'باقة شريك', PartnerUserLink: 'حساب بوابة شريك', EventHost: 'صاحب فعالية خاصة', EventHostPayment: 'دفعة فعالية خاصة', EventIncident: 'حادثة في فعالية', CurriculumEdition: 'نسخة منهج', Agreement: 'اتفاقية',
   GroupRule: 'قاعدة جروب', WalletTopUp: 'شحن محفظة', MoneyTransfer: 'تحويل بين الحسابات', CashCount: 'جرد خزنة', InvItem: 'صنف مخزون', InvUnit: 'وحدة مخزون (كيت / جهاز)', InvStock: 'رصيد مخزون', InvNeed: 'احتياج حصة من المخزون', InvCount: 'جرد مخزون', Budget: 'ميزانية', ExpenseCategoryDef: 'بند مصاريف',
   Announcement: 'إعلان',
-  EnrollmentAttendance: 'حضور جروب', UserCredentials: 'بيانات دخول', UserPassword: 'كلمة سر', UserRole: 'دور موظف', SubjectOffering: 'مدرب الجروب',
+  EnrollmentAttendance: 'حضور جروب', UserCredentials: 'بيانات دخول', UserPassword: 'كلمة سر', UserRole: 'دور موظف', SubjectOffering: 'مدرب الجروب', TeacherPlacePay: 'أجر مدرب في مكان', TeacherPayAdjustment: 'زيادة أو خصم لمدرب',
   JobTitle: 'مسمى وظيفي', JobTitlePermission: 'صلاحية مسمى وظيفي', TemporaryGrant: 'صلاحية مؤقتة', StaffFile: 'ملف موظف', StaffDocument: 'ورق موظف', FormDef: 'فورم',
   PartnerStatement: 'كشف حساب شريك', PartnerPaymentProof: 'إيصال تحويل شريك', GroupEntry: 'دخول جروب بعد الدفع', GroupTransfer: 'نقل طالب لجروب',
   SECRETARYProfile: 'بيانات سكرتيرة', ACCOUNTANTProfile: 'بيانات محاسب', AccountantProfile: 'بيانات محاسب', ADMINProfile: 'بيانات أدمن', BRANCH_MANAGERProfile: 'بيانات مدير فرع',
@@ -30,7 +30,7 @@ export const AUDIT_ACTION: Record<string, [en: string, ar: string, tone: string]
   CLOSE: ['Closed', 'قفل', 'bg-amber-50 text-amber-700 border-amber-200'], CONFIRM: ['Confirmed', 'تأكيد', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
   PUBLISH: ['Published', 'نشر', 'bg-emerald-50 text-emerald-700 border-emerald-200'], MOVE: ['Moved', 'نقل', 'bg-indigo-50 text-indigo-700 border-indigo-200'],
   VIEW_AS: ['Viewed as', 'عرض كأنه', 'bg-slate-50 text-slate-700 border-slate-200'], FORCE: ['Forced', 'بالإجبار', 'bg-amber-50 text-amber-700 border-amber-200'],
-  FORCE_TEACHER: ['Instructor forced', 'مدرب بالإجبار', 'bg-amber-50 text-amber-700 border-amber-200'], FORCE_ROOMS: ['Room forced', 'قاعة بالإجبار', 'bg-amber-50 text-amber-700 border-amber-200'],
+  INSTRUCTOR_LEFT_GROUP: ['Instructor left the group', 'مدرب ساب الجروب', 'bg-amber-50 text-amber-700 border-amber-200'], FORCE_TEACHER: ['Instructor forced', 'مدرب بالإجبار', 'bg-amber-50 text-amber-700 border-amber-200'], FORCE_ROOMS: ['Room forced', 'قاعة بالإجبار', 'bg-amber-50 text-amber-700 border-amber-200'],
   START_ANYWAY: ['Started anyway', 'بدأ بالإجبار', 'bg-amber-50 text-amber-700 border-amber-200'],
 }
 

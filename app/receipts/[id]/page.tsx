@@ -30,7 +30,7 @@ interface Receipt {
   receivedBy: string
   student: { id: string; name: string; registrationNumber: string }
   parent: { name: string; phone: string } | null
-  invoice: { id: string; number: string; month: string; subtotal: number; discount: number; total: number; paidSoFar: number; remaining: number; group: string | null; course: string | null; level: string | null }
+  invoice: { id: string; number: string; month: string; subtotal: number; discount: number; total: number; paidSoFar: number; refunded: number; remaining: number; group: string | null; course: string | null; level: string | null }
   company: { companyName: string; companyPhone: string; companyAddress: string; receiptFooter: string; receiptPaper: '80mm' | '58mm' | 'A4' }
   text: string
   whatsappTo: string | null

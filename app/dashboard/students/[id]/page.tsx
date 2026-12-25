@@ -290,6 +290,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
           {canEditStudent && (
             <>
               <StudentAdminToolbar
+                name={`${student.firstName} ${student.lastName}`.trim()}
                 studentId={student.id}
                 registrationNumber={student.registrationNumber}
                 enrollmentStatus={student.enrollmentStatus}

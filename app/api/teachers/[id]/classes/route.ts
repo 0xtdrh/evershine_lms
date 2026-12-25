@@ -11,6 +11,7 @@
  * RBAC: SUPER_ADMIN and ADMIN only for writes; read is open to TEACHER (own).
  */
 
+import { keepLeavingRules } from '@/lib/teachers/leaving-rule'
 import { canSeeTeacher } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
@@ -551,13 +552,10 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
       })
 
       if (offerings.length > 0) {
-        await prisma.subjectOffering.updateMany({
-          where: {
-            teacherId: id,
-            classSectionId,
-            academicYearId: academicYearRecord.id,
-          },
-          data: { teacherId: null },
+        await prisma.$transaction(async (tx) => {
+          const mine = { teacherId: id, classSectionId, academicYearId: academicYearRecord.id }
+          await keepLeavingRules(tx, mine, null, session.user.id)
+          await tx.subjectOffering.updateMany({ where: mine, data: { teacherId: null } })
         })
 
         try {

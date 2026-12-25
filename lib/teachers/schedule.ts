@@ -55,6 +55,9 @@ export async function getTeacherSessionsOnDate(teacherId: string, date: Date): P
     // (so it's not a dead end for marking that first session), but flagged
     // so the UI can make clear it hasn't started and hide "Excuse" for it.
     const hasNotStarted = !cs.startDate && !cs.currentCycleStartDate
+    // S2574: a start day in the future → no weekly session before it (an extra one put by hand still counts)
+    const startDay = cs.currentCycleStartDate ?? cs.startDate
+    const beforeStart = !!startDay && day >= cairoToday() && day < toDay(startDay)
     // 1-ج: inside a temporary period (Ramadan) the period's times apply
     const slots = weeklySlotsOn(cleanSlots(cs.scheduleSlots), ex?.periods, day)
     const holiday = !!ex?.holidays.includes(day)
@@ -62,7 +65,7 @@ export async function getTeacherSessionsOnDate(teacherId: string, date: Date): P
       sessions.push({ classSectionId: cs.id, className: cs.className, sectionName: cs.sectionName, time: extra.time, courseName: cs.level?.subject.name ?? null, levelName: cs.level?.name ?? null, hasNotStarted, isExtra: true })
     }
     for (const slot of slots) {
-      if (!holiday && slot.dayOfWeek === dayOfWeek) {
+      if (!holiday && !beforeStart && slot.dayOfWeek === dayOfWeek) {
         sessions.push({
           classSectionId: cs.id,
           className: cs.className,
@@ -147,7 +150,8 @@ export async function getRemainingCycleSessions(
   const cancelled = await prisma.cancelledSession.findMany({ where: { classSectionId }, select: { date: true } })
   const next = upcomingSessions({
     slots,
-    from: cairoToday(),
+    // S2574: never before the group's start day
+    from: toDay(cycleStart) > cairoToday() ? toDay(cycleStart) : cairoToday(),
     count: remaining,
     holidays,
     extras,

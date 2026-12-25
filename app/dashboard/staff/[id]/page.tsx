@@ -17,7 +17,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { actionName, categoryName, resourceName, roleName } from '@/lib/admin/permission-labels'
-import { SOURCE_LABEL, type Source } from '@/lib/staff/rules'
+import { leftBehind, SOURCE_LABEL, type Source } from '@/lib/staff/rules'
 import { auditLine } from '@/lib/audit/labels'
 import { OnboardingPanel, StaffFilePanel } from '@/components/staff/StaffHrPanels'
 
@@ -35,6 +35,14 @@ type S = { id: string; name: string; role: string; status: string }
 type T = { id: string; nameEn: string; nameAr: string; baseRole: string; isActive: boolean }
 const SRC_TONE: Record<Source, string> = { SUPER_ADMIN: 'bg-slate-900 text-white', TEMPORARY: 'bg-indigo-100 text-indigo-800', PERSON: 'bg-fuchsia-100 text-fuchsia-800', PLACE: 'bg-sky-100 text-sky-800', TITLE: 'bg-violet-100 text-violet-800', ROLE_PAGE: 'bg-amber-100 text-amber-800', CODE: 'bg-slate-100 text-slate-600' }
 const fmt = (d: string) => new Date(d).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+/** «Still with them: 1 running group, 2 tasks» — '' when nothing stays. */
+const leftText = (l: ReturnType<typeof leftBehind>) => {
+  if (!l) return ''
+  const en = [l.groups && `${l.groups} running group(s)`, l.tasks && `${l.tasks} open task(s)`, l.crm && `${l.crm} CRM contact(s)`].filter(Boolean).join(', ')
+  const arabic = [l.groups && `${arCount(l.groups, AR_NOUN.group)} شغّال`, l.tasks && arCount(l.tasks, AR_NOUN.task), l.crm && `${l.crm} من عملاء المتابعة`].filter(Boolean).join('، ')
+  return ` ${L(`Still with them and nobody takes over: ${en}.`, `لسه معاه ومحدش هيستلم: ${arabic}.`)}`
+}
 
 export default function StaffProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -77,6 +85,7 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
   const self = session?.user?.id === p.id
   const fitTitles = (titles ?? []).filter((t) => t.isActive && t.baseRole === p.role)
   const handCandidates = (others ?? []).filter((o) => o.id !== p.id)
+  const left = leftBehind(p.handover, end.handTo ? { tasks: end.moveTasks, crm: end.moveCrm, groups: end.moveGroups } : {})
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-3 sm:p-4">
@@ -102,7 +111,7 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
           <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
             {p.status === 'STOPPED'
               ? <button disabled={act.isPending} type="button" className="flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm" onClick={() => act.mutate('activate')}><Power className="h-4 w-4" />{L('Activate', 'فعّل')}</button>
-              : <button disabled={act.isPending} type="button" className="flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm" onClick={async () => { if (await ask(L('Stop this account? They are signed out at once.', 'توقف الحساب ده؟ هيخرج من السيستم على طول.'))) act.mutate('stop') }}><Power className="h-4 w-4" />{L('Stop', 'وقّف')}</button>}
+              : <button disabled={act.isPending} type="button" className="flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm" onClick={async () => { if (await ask(L(`Stop ${p.name}'s account? They are signed out at once.`, `توقف حساب ${p.name}؟ هيخرج من السيستم على طول.`) + leftText(leftBehind(p.handover)))) act.mutate('stop') }}><Power className="h-4 w-4" />{L('Stop', 'وقّف')}</button>}
             <button disabled={act.isPending} type="button" className="flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm" onClick={async () => { if (await ask(L('Sign this person out on every device?', 'تخرّجه من كل الأجهزة؟'))) act.mutate('signout') }}><LogOut className="h-4 w-4" />{L('Sign out everywhere', 'خروج من كل الأجهزة')}</button>
             <Link href="/dashboard/admin/credential-management" className="flex min-h-10 items-center rounded-xl border border-slate-200 px-3 text-sm">{L('Reset password / move branch', 'تغيير الباسورد / نقل فرع')}</Link>
             {p.teacherId && <Link href={`/dashboard/teachers?teacher=${p.teacherId}`} className="flex min-h-10 items-center rounded-xl border border-slate-200 px-3 text-sm">{L('Instructor file', 'ملف المدرب')}</Link>}
@@ -116,7 +125,7 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
           <p className="font-semibold text-rose-900">{L('End of service — one step', 'إنهاء خدمة — خطوة واحدة')}</p>
           <p className="text-xs text-rose-800">{L('The account stops, is signed out everywhere and loses temporary permissions. Nothing is deleted; the history stays.', 'الحساب بيتوقف، ويخرج من كل الأجهزة، وصلاحياته المؤقتة بتتلغي. مفيش حاجة بتتمسح، والتاريخ بيفضل.')}</p>
           <input className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3" maxLength={300} placeholder={L('Reason (e.g. resigned)', 'السبب (مثلاً استقال)')} value={end.reason} onChange={(e) => setEnd({ ...end, reason: e.target.value })} />
-          <select className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3" value={end.handTo} onChange={(e) => setEnd({ ...end, handTo: e.target.value })}>
+          <select className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3" value={end.handTo} onChange={(e) => setEnd({ ...end, handTo: e.target.value, moveGroups: p.handover.groups > 0 && handCandidates.find((o) => o.id === e.target.value)?.role === 'TEACHER' })}>
             <option value="">{L('Hand over to… (optional)', 'يسلّم لمين… (اختياري)')}</option>
             {handCandidates.map((o) => <option key={o.id} value={o.id}>{o.name} — {roleName(o.role, ar)}</option>)}
           </select>
@@ -127,8 +136,9 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
               {p.teacherId && <label className="flex items-center gap-1"><input type="checkbox" className="h-5 w-5" checked={end.moveGroups} onChange={(e) => setEnd({ ...end, moveGroups: e.target.checked })} />{L(`Active groups (${p.handover.groups}) — the new person must be an instructor`, `الجروبات الشغّالة (${p.handover.groups}) — اللي هيستلم لازم يكون مدرب`)}</label>}
             </div>
           )}
+          {left && <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900" data-testid="staff-left-behind">⚠{leftText(left)}</p>}
           <div className="flex gap-2">
-            <button type="button" disabled={end.reason.trim().length < 3 || endService.isPending} onClick={async () => { if (await ask(L(`End ${p.name}'s service now?`, `تنهي خدمة ${p.name} دلوقتي؟`), { yes: L('End service', 'إنهاء الخدمة') })) endService.mutate() }} className="min-h-11 rounded-xl bg-rose-600 px-4 font-semibold text-white disabled:opacity-50">{L('End service', 'إنهاء الخدمة')}</button>
+            <button type="button" disabled={end.reason.trim().length < 3 || endService.isPending} onClick={async () => { if (await ask(L(`End ${p.name}'s service now?`, `تنهي خدمة ${p.name} دلوقتي؟`) + leftText(left), { yes: L('End service', 'إنهاء الخدمة') })) endService.mutate() }} className="min-h-11 rounded-xl bg-rose-600 px-4 font-semibold text-white disabled:opacity-50">{L('End service', 'إنهاء الخدمة')}</button>
             <button type="button" onClick={() => setEnding(false)} className="min-h-11 rounded-xl border border-slate-200 bg-white px-4">{L('Cancel', 'إلغاء')}</button>
           </div>
         </section>

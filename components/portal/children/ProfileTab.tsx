@@ -63,7 +63,7 @@ export function ProfileTab({ k, kids }: { k: ChildKid; kids: ChildKid[] }) {
       </button>
       {k.areas.requests && (
         <button type="button" onClick={() => setPickup(true)} className={row} data-testid="open-pickup">
-          <span className="flex items-center gap-2 text-slate-700"><Baby className="h-4 w-4 text-sky-700" aria-hidden />{L('Who collects him', 'مين يستلمه')}</span>
+          <span className="flex items-center gap-2 text-slate-700"><Baby className="h-4 w-4 text-sky-700" aria-hidden />{L(k.girl ? 'Who collects her' : 'Who collects him', k.girl ? 'مين يستلمها' : 'مين يستلمه')}</span>
           <span className="text-xs font-semibold text-sky-700">{L('Edit', 'عدّل')}</span>
         </button>
       )}
@@ -103,7 +103,7 @@ export function ProfileTab({ k, kids }: { k: ChildKid; kids: ChildKid[] }) {
         {album && <ChildAlbum studentId={k.id} firstName={k.firstName} />}
       </BottomSheet>
       <BottomSheet open={pickup} onClose={() => setPickup(false)} title={L(`Who collects ${k.firstName}`, `مين يستلم ${k.firstName}`)}>
-        {pickup && <PickupFamily studentId={k.id} firstName={k.firstName} />}
+        {pickup && <PickupFamily studentId={k.id} firstName={k.firstName} girl={k.girl} />}
       </BottomSheet>
       {card && <PhoneCardViewer kids={kids.map((c) => ({ id: c.id, firstName: c.firstName, canAct: c.areas.requests }))} start={k.id} onClose={() => setCard(false)} />}
     </div>

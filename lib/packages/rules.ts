@@ -5,6 +5,7 @@
  * No database here. Engine: lib/packages/engine.ts. Money is rounded to 2 decimals at every step that is shown.
  */
 
+import { isRealDay } from '@/lib/validation/day'
 import { arCount, AR_NOUN, type ArNoun } from '@/lib/i18n/plural'
 
 export const ITEM_KINDS = ['PROGRAMME', 'ADDON', 'SERVICE'] as const
@@ -186,7 +187,7 @@ export function lineSessions(l: PackageLine): number {
 
 // ── payment schedule ─────────────────────────────────────────────────────────
 export interface Instalment { pct: number; dueDate: string; amount: number }
-const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(new Date(`${v}T00:00:00Z`).getTime())
+const isDay = (v: unknown): v is string => typeof v === 'string' && isRealDay(v)
 
 /**
  * The instalments of a total. The percentages must add up to 100; the last one takes the rounding piastres, so the

@@ -8,6 +8,7 @@
  *   managers + the instructor), and on the end day: EXPIRED + a qualification it added is taken off the qualified list.
  * Pure helpers (validUntilOf, staffTitle, dueYears) are tested in tests/certificates-batch6.test.ts.
  */
+import { isRealDay } from '@/lib/validation/day'
 import { randomBytes } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { takeNumber } from '@/lib/ids/counter'
@@ -45,7 +46,7 @@ export function staffTitle(kind: StaffCertKind, o: { scopeName?: string | null; 
 
 /** Full years of service reached on `today` from the hire date (0 before the first anniversary). */
 export function dueYears(hireDate: string, today: string): number {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(hireDate) || hireDate > today) return 0
+  if (!isRealDay(hireDate) || hireDate > today) return 0
   let y = Number(today.slice(0, 4)) - Number(hireDate.slice(0, 4))
   if (today.slice(5) < hireDate.slice(5)) y--
   return Math.max(0, y)
@@ -80,7 +81,7 @@ export async function issueStaffCertificate(byUserId: string, input: StaffIssueI
   }
   const sName = await scopeName(scopeType, scopeId)
   if (scopeType && !sName) throw new CertificateError('NOT_FOUND', 'That track / course / level was not found', 'المسار / الكورس / المستوى مش موجود', 404)
-  const issuedOn = input.issuedOn && /^\d{4}-\d{2}-\d{2}$/.test(input.issuedOn) ? input.issuedOn : cairoToday()
+  const issuedOn = input.issuedOn && isRealDay(input.issuedOn) ? input.issuedOn : cairoToday()
   const months = (await getCertSettings()).staffValidityMonths[input.kind]
   const title = staffTitle(input.kind, { scopeName: sName, custom: input.title, month: input.sourceKey?.startsWith('EXC:') ? input.sourceKey.slice(4) : null, years: input.sourceKey?.startsWith('SRV:') ? Number(input.sourceKey.split(':')[1]) : null })
 

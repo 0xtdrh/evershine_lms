@@ -7,6 +7,7 @@ import { staffNames } from '@/lib/contacts/contact-log'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { checkPermission, normalizeRole } from '@/lib/rbac'
+import { PAY_ENTITIES, hideInChanges } from '@/lib/sensitive/audit-view'
 import { errors, successResponse } from '@/lib/api-response'
 import { prisma } from '@/lib/prisma'
 import { auditActorIds } from '@/lib/audit/visible'
@@ -29,7 +30,10 @@ export async function GET(request: NextRequest) {
   const ids = await auditActorIds({ id: session.user.id, role })
   const from = DATE.test(sp.get('from') ?? '') ? new Date(`${sp.get('from')}T00:00:00.000Z`) : null
   const to = DATE.test(sp.get('to') ?? '') ? new Date(new Date(`${sp.get('to')}T00:00:00.000Z`).getTime() + 86_400_000) : null
+  // security night 25/12: a branch manager may not open the salaries page, but read every slip's amounts here
+  const seesPay = checkPermission(role, 'salaries', 'read')
   const where = {
+    ...(seesPay ? {} : { NOT: { entityType: { in: PAY_ENTITIES } } }),
     ...(sp.get('type') ? { entityType: sp.get('type')! } : {}),
     ...(sp.get('entityId') ? { entityId: sp.get('entityId')! } : {}),
     ...(sp.get('action') ? { action: sp.get('action')! } : {}),
@@ -51,7 +55,7 @@ export async function GET(request: NextRequest) {
     ? await prisma.studentEnrollment.findMany({ where: { id: { in: enrolled } }, select: { id: true, student: { select: { firstName: true, lastName: true, registrationNumber: true } } } })
     : []).map((e) => [e.id, `${e.student.firstName} ${e.student.lastName} (${e.student.registrationNumber})`]))
   return successResponse({
-    rows: rows.slice(0, PAGE).map((r) => ({ id: r.id, at: r.timestamp, action: r.action, entityType: r.entityType, entityId: r.entityId, changes: withPeople(namedChanges(r.changes, students), names), userId: r.userId, who: (r.userId ? names.get(r.userId) : null) || r.user?.displayName || r.user?.email || '—', whoRole: r.user?.role ?? null })),
+    rows: rows.slice(0, PAGE).map((r) => ({ id: r.id, at: r.timestamp, action: r.action, entityType: r.entityType, entityId: r.entityId, changes: hideInChanges(withPeople(namedChanges(r.changes, students), names), { medical: false, phones: false, money: false, pay: !seesPay }) as typeof r.changes, userId: r.userId, who: (r.userId ? names.get(r.userId) : null) || r.user?.displayName || r.user?.email || '—', whoRole: r.user?.role ?? null })),
     next: more ? rows[PAGE - 1].id : null,
     types: [...AUDITED_MODELS].sort(),
   })

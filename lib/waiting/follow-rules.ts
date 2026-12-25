@@ -2,6 +2,7 @@
  * Waiting list, batch 5 «follow-up and numbers» (docs/design-waiting-list.md) — pure: who is due a call, a child who grows out
  * of the course while he waits, the results of a period. Engines: follow.ts, results.ts, workshop.ts.
  */
+import { realDay } from '@/lib/validation/day'
 import { z } from 'zod'
 import { MAX_MISSED, type LeaveReason } from './rules'
 
@@ -47,7 +48,7 @@ export function resultsOf(rows: ResultRow[], from: Date) {
 export const workshopSchema = z.object({
   key: z.string().max(130),
   title: z.string().trim().min(3).max(80),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  date: realDay(),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   minutes: z.number().int().min(30).max(300),
   maxKids: z.number().int().min(1).max(50).nullable().optional(),

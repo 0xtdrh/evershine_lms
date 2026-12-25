@@ -1,5 +1,6 @@
 'use client'
 
+import { relationLabel, RELATIONS } from '@/lib/students/relation-label'
 import { waHref } from '@/lib/ui/whatsapp'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useState } from 'react'
@@ -15,8 +16,8 @@ import { L } from '@/lib/i18n/client'
 import { SensitivePhone } from '@/components/students/SensitivePhone'
 
 // final test X02: the relationship was a free English text box ("Father"); it is a choice now (the stored value stays English)
-const REL_OPTIONS: [string, string, string][] = [['Father', 'Father', 'أب'], ['Mother', 'Mother', 'أم'], ['Guardian', 'Other guardian', 'ولي أمر تاني'], ['Other', 'Other', 'قريب']]
-const relText = (v: string) => { const o = REL_OPTIONS.find((r) => r[0].toLowerCase() === String(v).toLowerCase()); return o ? L(o[1], o[2]) : v }
+const REL_OPTIONS = RELATIONS
+const relText = (v: string) => relationLabel(v, L('en', 'ar') === 'ar')
 
 interface Guardian {
   id: string

@@ -4,6 +4,7 @@
  * - `moveTimes`: «move them all» — +N hours and / or one fixed time, only for sessions inside a time range (owner: both).
  * - `noticeStep`: which family message is due today (N days before, the day before, «back to normal» after the end).
  */
+import { isRealDay } from '@/lib/validation/day'
 import { z } from 'zod'
 import { hasAnyTimes, weeklySlotsOn, type PeriodTimes, type Slot } from '@/lib/groups/schedule-calendar'
 
@@ -12,13 +13,12 @@ export { hasAnyTimes, weeklySlotsOn, type PeriodTimes }
 const DAY_MS = 86_400_000
 const parse = (s: string) => new Date(`${s}T00:00:00.000Z`)
 export const addDays = (s: string, n: number) => new Date(parse(s).getTime() + n * DAY_MS).toISOString().slice(0, 10)
-export const DATE = /^\d{4}-\d{2}-\d{2}$/
 export const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 
 export const periodSchema = z.object({
   name: z.string().trim().min(2).max(80),
-  fromDate: z.string().regex(DATE),
-  toDate: z.string().regex(DATE),
+  fromDate: z.string().refine(isRealDay),
+  toDate: z.string().refine(isRealDay),
   campusId: z.preprocess((v) => (v === '' ? null : v), z.string().min(1).max(40).nullable().optional()),
   noticeDays: z.number().int().min(1).max(30).optional(),
 }).refine((p) => p.toDate >= p.fromDate, { message: 'The end must be on or after the start', path: ['toDate'] })

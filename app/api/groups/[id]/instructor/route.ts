@@ -9,6 +9,7 @@
  * a new one is created.
  */
 
+import { keepLeavingRules } from '@/lib/teachers/leaving-rule'
 import { canSeeGroup } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
@@ -17,6 +18,7 @@ import { errorResponse, errors, successResponse } from '@/lib/api-response'
 import { checkTeacherForGroup } from '@/lib/teachers/availability'
 import { bodyTeacherRefusal } from '@/lib/partners/body-teacher-engine'
 import { requireSession, requirePermission, campusScope } from '@/lib/academic/api-helpers'
+import { tellInstructors } from '@/lib/groups/instructor-changed'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
 import type { Role } from '@prisma/client'
 
@@ -77,9 +79,9 @@ export async function POST(
   })
 
   const offering = existingOffering
-    ? await prisma.subjectOffering.update({
-        where: { id: existingOffering.id },
-        data: { teacherId: parsed.data.teacherId },
+    ? await prisma.$transaction(async (tx) => {
+        await keepLeavingRules(tx, { id: existingOffering.id }, parsed.data.teacherId, session.user.id)
+        return tx.subjectOffering.update({ where: { id: existingOffering.id }, data: { teacherId: parsed.data.teacherId } })
       })
     : await prisma.subjectOffering.create({
         data: {
@@ -99,6 +101,8 @@ export async function POST(
       changes: { teacherId: parsed.data.teacherId, viaGroupInstructorAssign: true },
     },
   })
+
+  await tellInstructors(id, existingOffering?.teacherId ?? null, parsed.data.teacherId, session.user.id)
 
   return successResponse(offering)
 }

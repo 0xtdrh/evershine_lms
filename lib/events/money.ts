@@ -2,6 +2,7 @@
  * Events batch 5 — the account of an event (S1197: what came in, what it cost, the profit, the budget, who joined after it), the
  * expenses tied to it, the owner's report (S1289) and a second date (S1201). Pure rules: ./special-rules.ts.
  */
+import { realDay } from '@/lib/validation/day'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
@@ -147,7 +148,7 @@ export async function eventsTile(places: Pick<Places, 'all' | 'campusIds'>) {
 
 /** A copy on a new day: everything but the bookings. The families who wait for the first date are told before anybody else. */
 export async function secondDate(user: Who, id: string, input: unknown) {
-  const v = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), tell: z.boolean().default(true) }).parse(input)
+  const v = z.object({ date: realDay(), tell: z.boolean().default(true) }).parse(input)
   const e = await eventFor(user, id)
   if (user.role === 'TEACHER') throw new EventsError('FORBIDDEN', 'Not allowed · مش مسموح', 403)
   if (!isPublicEvent(e)) throw new EventsError('PRIVATE', 'A private event has no second date · الفعالية الخاصة مالهاش ميعاد تاني', 409)

@@ -4,6 +4,7 @@
  *   a body (company, school, hotel: S1194) → its own document TN-EVI-YYYY-NNNNN and payments, counted in treasury and the P&L.
  * Never shown in the families' list or on the website, never marketed. Pure rules: ./special-rules.ts.
  */
+import { realDay } from '@/lib/validation/day'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { cairoToday, cairoDateTimeToUtc } from '@/lib/dates/cairo'
@@ -138,7 +139,7 @@ async function billFamily(userId: string, e: Full, h: Host, amount: number) {
 
 export const hostPaymentSchema = z.object({
   direction: z.enum(['IN', 'OUT']).default('IN'), amount: z.number().positive().max(10_000_000), method: z.string().trim().min(1).max(50),
-  paidAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), reference: z.string().trim().max(120).nullish(), note: z.string().trim().max(300).nullish(),
+  paidAt: realDay(), reference: z.string().trim().max(120).nullish(), note: z.string().trim().max(300).nullish(),
 })
 /** Money of a body: what it pays us, or what we give back. Never more than it owes / than it paid. */
 export async function addHostPayment(user: Who, eventId: string, input: unknown) {
@@ -183,7 +184,7 @@ export async function refundHost(eventId: string, userId: string) {
 
 const askSchema = z.object({
   packId: z.string().max(12), memberId: z.string().max(40).nullish(), studentId: z.string().max(40).nullish(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), guests: z.number().int().min(1).max(200), note: z.string().trim().max(400).nullish(),
+  date: realDay(), start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), guests: z.number().int().min(1).max(200), note: z.string().trim().max(400).nullish(),
 })
 const addMinutes = (hm: string, n: number) => { const [h, m] = hm.split(':').map(Number); const x = h * 60 + m + n; return x >= 1440 ? null : `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}` }
 

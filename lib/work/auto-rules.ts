@@ -8,6 +8,7 @@
  *  S165                who to give it to: the qualified person with the fewest open tasks
  * Tests: tests/work-auto.test.ts.
  */
+import { isRealDay } from '@/lib/validation/day'
 
 export type Assignee = { kind: 'ROLE'; role: string } | { kind: 'USER'; userId: string }
 
@@ -107,7 +108,7 @@ export function escalationLevel(deadline: Date, now: Date, after: number): 0 | 1
 /** S173: «postpone it» — a reason and a date within 14 days. */
 export function snoozeProblem(until: string, reason: string, today: string): string | null {
   if (!reason || reason.trim().length < 3) return 'REASON'
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until <= today) return 'DATE'
+  if (!isRealDay(until) || until <= today) return 'DATE'
   const days = (Date.parse(`${until}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000
   return days > 14 ? 'TOO_FAR' : null
 }

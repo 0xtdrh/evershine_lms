@@ -3,6 +3,7 @@
  * child's name. gamification:create; an instructor only in his own groups (or a group he covers that day). Limits from the
  * settings: stars per session (group + day), helpers per child per week. GET ?groupId=&day= → the ones given (to colour the ⭐).
  */
+import { realDay } from '@/lib/validation/day'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { requireSession } from '@/lib/academic/api-helpers'
@@ -34,7 +35,7 @@ export async function GET(req: NextRequest) {
   return successResponse({ on: true, given: rows })
 }
 
-const body = z.object({ groupId: z.string().min(1), studentId: z.string().min(1), kind: z.enum(['STAR', 'HELPER', 'PROJECT']), day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() })
+const body = z.object({ groupId: z.string().min(1), studentId: z.string().min(1), kind: z.enum(['STAR', 'HELPER', 'PROJECT']), day: realDay().optional() })
 
 export async function POST(req: NextRequest) {
   const { session, error } = await requireSession()

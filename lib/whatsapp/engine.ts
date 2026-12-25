@@ -189,7 +189,7 @@ export async function openReplies(user: Who) {
 }
 export async function waOverview(user: Who, now = new Date()) {
   const s = await waSettings()
-  const since = cairoMonthStart(now)
+  const since = cairoMonthStart(cairoToday(now).slice(0, 7))
   const f = await placeFilter(user)
   const [byStatus, used, manual, inbox, optOuts, recent] = await Promise.all([
     prisma.whatsAppMessage.groupBy({ by: ['status'], where: { createdAt: { gte: since } }, _count: { _all: true } }),

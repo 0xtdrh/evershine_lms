@@ -3,6 +3,7 @@
  * «this session cannot be held» (S509), the body's days off (S522), place problems (S796), the instructor's arrival by the
  * QR in the hall (S795), «the session happened» (S497) and the money a body collects from families while it is the collector.
  */
+import { isRealDay } from '@/lib/validation/day'
 
 export interface OpsSettings {
   /** sessions a body may cancel in one calendar month before staff must decide each one */
@@ -37,7 +38,7 @@ export const topicsFor = (side: 'STAFF' | 'PARTNER'): IssueTopic[] => (side === 
 export const isTopic = (v: unknown): v is IssueTopic => (ISSUE_TOPICS as readonly string[]).includes(v as string)
 
 const DAY = 86_400_000
-export const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))
+export const isDay = (v: unknown): v is string => typeof v === 'string' && isRealDay(v)
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY)
 
 /** Hours from now (Cairo wall clock «YYYY-MM-DD», «HH:MM») to the session. */

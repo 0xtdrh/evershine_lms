@@ -102,3 +102,14 @@ describe('a way for every session (a02 batch 2)', () => {
       .toEqual([{ date: '2026-10-18', time: '16:00', mode: 'ONLINE' }, { date: '2026-10-25', time: '16:00', mode: 'ONLINE' }])
   })
 })
+
+describe('S2574: a group whose start day is still ahead', () => {
+  // 2026-12-25 is a Friday; the group starts on Saturday 26/12 and meets on Fridays
+  const g: GroupForCalendar = { id: 'g', slots: [{ dayOfWeek: 5, time: '18:00' }], completed: false, cycleStart: '2026-12-26', sessionsPerCycle: 4, heldDates: [], cancelledDates: [] }
+  it('has no session before that day: the first one is the next Friday, not today', () => {
+    expect(pick(buildOccurrences(g, '2026-12-25', '2027-01-08', '2026-12-25'))).toEqual(['2027-01-01 18:00 SCHEDULED 1', '2027-01-08 18:00 SCHEDULED 2'])
+  })
+  it('an extra session put there by hand is still shown', () => {
+    expect(pick(buildOccurrences({ ...g, extras: [{ date: '2026-12-25', time: '17:00' }] }, '2026-12-25', '2027-01-01', '2026-12-25'))).toEqual(['2026-12-25 17:00 SCHEDULED 1', '2027-01-01 18:00 SCHEDULED 2'])
+  })
+})

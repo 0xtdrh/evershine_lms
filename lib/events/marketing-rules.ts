@@ -4,6 +4,7 @@
  * offer a booking gets, the questions (S1274), and who is told about an event and how often (S1280, S1293).
  * Tests: tests/event-marketing-rules.test.ts. Engines: ./marketing.ts, ./invites.ts. No price is ever written in a text or a design.
  */
+import { realDay } from '@/lib/validation/day'
 import { z } from 'zod'
 
 // ── channels and versions ───────────────────────────────────────────────────
@@ -46,7 +47,7 @@ export const marketingSchema = z.object({
   tags: z.array(t(40)).max(15).optional(),
   reel: t(1500).optional(),
   earlyPct: pct.optional(),
-  earlyUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+  earlyUntil: realDay().nullish(),
   /** null = the company's setting */
   friendPct: pct.nullish(),
   winBackPct: pct.optional(),

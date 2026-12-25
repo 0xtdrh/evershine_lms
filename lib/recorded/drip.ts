@@ -8,6 +8,7 @@
  *   aheadIfDone: a student who finished the previous lesson may open the next one at once
  *   closeAfterDays: a lesson closes N days after it opened · notify: tell the family when a lesson opens
  */
+import { isRealDay } from '@/lib/validation/day'
 import { cairoMidnight } from '../dates/cairo'
 
 export type DripMode = 'NONE' | 'EVERY_DAYS' | 'WEEKDAYS' | 'PER_WEEK' | 'DATES'
@@ -28,7 +29,7 @@ export interface DripConfig {
 }
 
 const DAY = 86_400_000
-const isDay = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s)
+const isDay = (s: unknown): s is string => typeof s === 'string' && isRealDay(s)
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
 const weekday = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay()
 const clampInt = (v: unknown, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : null)

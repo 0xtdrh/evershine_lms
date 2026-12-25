@@ -3,6 +3,7 @@
  * (instructor and managers; not secretaries). Empty = not online / no own link that day (a02 M1 batch 6: SessionMeetingLink).
  */
 
+import { isRealDay } from '@/lib/validation/day'
 import type { Role } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
@@ -18,7 +19,7 @@ async function guard(id: string) {
   return {}
 }
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/
+const DAY = { test: isRealDay }
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
