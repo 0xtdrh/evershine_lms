@@ -45,6 +45,7 @@ import { cairoToday } from '@/lib/dates/cairo'
 import type { GroupApplies } from '@/lib/groups/applies'
 import { TransferStudentDialog } from '@/components/groups/TransferStudentDialog'
 import { GroupCapacityPanel, type Seats, type WaitingRow } from '@/components/groups/GroupCapacityPanel'
+import { GroupPackagePanel } from '@/components/family-packages/GroupPackagePanel'
 import { GroupPricePanel } from '@/components/groups/GroupPricePanel'
 import { GroupLossPanel } from '@/components/groups/GroupLossPanel'
 import { GroupRulesPanel } from '@/components/rules/GroupRulesPanel'
@@ -123,6 +124,7 @@ interface GroupDetail extends Omit<GroupSummary, 'campus' | 'level'> {
   maxStudents: number | null
   // Partners part 1
   priceOverride: number | string | null
+  familyPackageId?: string | null
   effectivePrice: number | null
   unnamedHeadcount: number | null
   seats: Seats
@@ -934,6 +936,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                 </TabsList>
 
                 <TabsContent value="students" className="space-y-4 pt-3">
+                  {detail.level && <GroupPackagePanel key={`pkg-${detail.id}`} groupId={detail.id} value={detail.familyPackageId ?? null} />}
                   {seesProfit && detail.level && detail.status === 'ACTIVE' ? <GroupLossPanel key={`loss-line-${detail.id}`} groupId={detail.id} compact /> : null}
                   {applies?.awaiting && myPerms?.permissions?.group_entry?.includes('read') ? <GroupAwaitingPanel key={`await-${detail.id}`} groupId={detail.id} canApprove={!!myPerms?.permissions?.group_entry?.includes('approve')} /> : null}
               <div>

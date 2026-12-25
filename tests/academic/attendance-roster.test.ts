@@ -34,6 +34,8 @@ vi.mock('@/lib/prisma', () => ({
 }))
 
 vi.mock('@/lib/excuses/engine', () => ({ excusesOn: vi.fn().mockResolvedValue(new Map()) }))
+vi.mock('@/lib/family-packages/engine', () => ({ packageMarks: vi.fn().mockResolvedValue(new Map()) }))
+vi.mock('@/lib/makeup/engine', () => ({ guestsOn: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/lib/online/engine', () => ({ onlineJoinsOn: vi.fn().mockResolvedValue(new Map()) }))
 vi.mock('@/lib/delivery/session-modes', () => ({ sessionModeOn: vi.fn().mockResolvedValue('BRANCH'), studentModesOn: vi.fn().mockResolvedValue(new Map()) }))
 

@@ -82,6 +82,9 @@ export const bookSchema = z.object({
   campusId: z.string().max(40).nullable().optional(),
   plan: z.enum(['SUBSCRIPTION', 'ONE_TIME']).nullable().optional(),
   code: z.string().trim().max(40).nullable().optional(),
+  /** S2735: the package chosen for the group, paid by the month or the whole level at once */
+  packageId: z.string().max(40).nullable().optional(),
+  packagePlan: z.enum(['MONTH', 'LEVEL']).nullable().optional(),
   /** a track: did the child learn this before? BEFORE = TechNova sets the level first (placement) */
   experience: z.enum(['NEW', 'BEFORE']).nullable().optional(),
   /** the group of the booking link / QR the family came from */

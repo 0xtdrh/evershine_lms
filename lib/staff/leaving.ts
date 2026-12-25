@@ -36,6 +36,7 @@ export async function inHands(userId: string, teacherId: string | null): Promise
 
 /** A stopped instructor covers nobody: the sessions show as «no substitute» again (today's tasks), instead of looking covered. */
 export async function releaseCovers(userId: string): Promise<number> {
+  await (await import('@/lib/approvals/engine')).closeDeputiesOf(userId) // S2682
   return (await prisma.substituteAssignment.updateMany({
     where: { substituteTeacher: { userId }, date: { gte: new Date(`${cairoToday()}T00:00:00.000Z`) }, status: { not: 'DECLINED' } }, data: { status: 'DECLINED', respondedAt: new Date() },
   })).count

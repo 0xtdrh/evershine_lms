@@ -1,5 +1,7 @@
 'use client'
 
+import { PackageMark, type Mark } from '@/components/family-packages/PackageMark'
+import { MakeupGuests, type Guest } from '@/components/makeup/MakeupGuests'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { ICONS } from '@/lib/ui/icons'
 import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
@@ -52,6 +54,7 @@ interface RosterRow {
   rollNumber: string
   student: { id: string; firstName: string; lastName: string }
   todayStatus: AttendanceStatus | null
+  package?: Mark | null
   isWithdrawn?: boolean
   excuse?: { status: string; reason: string; kind?: string | null } | null
   onlineJoinedAt?: string | null
@@ -128,7 +131,7 @@ export default function SectionAttendancePage() {
         ...(batchId && { batchId }),
         ...(shiftId && { shiftId }),
       })
-      return fetchApi<{ enrollments: RosterRow[]; stats: any; sessionMode?: string; notice?: AttendanceNoticeData | null }>(`/api/enrollment-attendance/roster?${params}`)
+      return fetchApi<{ enrollments: RosterRow[]; stats: any; sessionMode?: string; notice?: AttendanceNoticeData | null; guests?: Guest[] }>(`/api/enrollment-attendance/roster?${params}`)
     },
     enabled: !!classSectionId,
   })
@@ -410,6 +413,7 @@ export default function SectionAttendancePage() {
             </Button>
           </CardHeader>
           <CardContent className="space-y-2">
+            <MakeupGuests guests={roster?.guests} onDone={() => refetch()} />
             {isLoading ? (
               <PageSkeleton variant="list" rows={6} title={false} />
             ) : roster?.notice ? (
@@ -436,7 +440,7 @@ export default function SectionAttendancePage() {
                           </span>
                         )}
                       </p>
-                      {row.attendsAs === 'ONLINE' && <p className="mt-1 text-xs font-semibold text-indigo-700">💻 {L('Attends this session online', 'بيحضر الحصة دي أونلاين')}</p>}
+                      <PackageMark v={row.package} />{row.attendsAs === 'ONLINE' && <p className="mt-1 text-xs font-semibold text-indigo-700">💻 {L('Attends this session online', 'بيحضر الحصة دي أونلاين')}</p>}
                       {row.recordedWatchPercent != null && <p className="mt-1 text-xs font-semibold text-violet-700">🎬 {L(`Watched ${row.recordedWatchPercent}% of the recorded session`, `اتفرج على ${row.recordedWatchPercent}% من الحصة المسجلة`)}</p>}
                       <PresenceInputs mode={row.attendsAs ?? roster?.sessionMode} present={current === 'PRESENT' || current === 'LATE'}
                         value={presence[row.studentEnrollmentId] ?? { detail: row.todayDetail ?? null, minutes: row.todayMinutes ?? null }}

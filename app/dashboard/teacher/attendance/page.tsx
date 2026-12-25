@@ -1,5 +1,7 @@
 'use client'
 
+import { PackageMark, type Mark } from '@/components/family-packages/PackageMark'
+import { MakeupGuests, type Guest } from '@/components/makeup/MakeupGuests'
 import { StarButtons } from '@/components/nova/StarButtons'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
@@ -44,6 +46,7 @@ interface RosterRow {
   rollNumber: string
   student: { id: string; firstName: string; lastName: string; registrationNumber?: string | null }
   todayStatus: AttStatus | null
+  package?: Mark | null
   excuse?: { status: string; reason: string; kind?: string | null } | null
   onlineJoinedAt?: string | null
   hasMedical?: boolean
@@ -201,7 +204,7 @@ export default function TeacherAttendancePage() {
 
   const { data: roster, isLoading, refetch } = useQuery({
     queryKey: ['enrollment-roster-teacher', classSectionId, date],
-    queryFn:  () => fetchApi<{ enrollments: RosterRow[]; sessionMode?: string; notice?: AttendanceNoticeData | null }>(
+    queryFn:  () => fetchApi<{ enrollments: RosterRow[]; sessionMode?: string; notice?: AttendanceNoticeData | null; guests?: Guest[] }>(
       `/api/enrollment-attendance/roster?classSectionId=${classSectionId}&date=${date}`
     ),
     enabled: !!classSectionId,
@@ -493,6 +496,7 @@ export default function TeacherAttendancePage() {
                     <p className="text-sm text-amber-700">{L('No active enrollments in this section.', 'مفيش طلبة في الجروب ده.')}</p>
                   ) : (
                     <div className="space-y-2">
+                      <MakeupGuests guests={roster?.guests} onDone={() => refetch()} />
                       {enrollments.map(row => {
                         const current = statusMap[row.studentEnrollmentId] ?? 'PRESENT'
                         return (
@@ -509,7 +513,7 @@ export default function TeacherAttendancePage() {
                                 {row.student.firstName} {row.student.lastName}
                               </button>
                               {row.student.registrationNumber && <p className="text-xs text-gray-500" dir="ltr">{row.student.registrationNumber}</p>}
-                              {row.attendsAs === 'ONLINE' && <p className="mt-1 text-xs font-semibold text-indigo-700">💻 {L('Attends this session online', 'بيحضر الحصة دي أونلاين')}</p>}
+                              <PackageMark v={row.package} />{row.attendsAs === 'ONLINE' && <p className="mt-1 text-xs font-semibold text-indigo-700">💻 {L('Attends this session online', 'بيحضر الحصة دي أونلاين')}</p>}
                               {row.recordedWatchPercent != null && <p className="mt-1 text-xs font-semibold text-violet-700">🎬 {L(`Watched ${row.recordedWatchPercent}% of the recorded session`, `اتفرج على ${row.recordedWatchPercent}% من الحصة المسجلة`)}</p>}
                               <PresenceInputs mode={row.attendsAs ?? roster?.sessionMode} present={current === 'PRESENT' || current === 'LATE'}
                                 value={presence[row.studentEnrollmentId] ?? { detail: row.todayDetail ?? null, minutes: row.todayMinutes ?? null }}

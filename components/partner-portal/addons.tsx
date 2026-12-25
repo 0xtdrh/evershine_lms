@@ -12,10 +12,12 @@ import { StatusPill } from '@/components/ui/status-pill'
 import { L, useI18n } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
 import { ADDON_KIND_LABELS, ADDON_STATE_LABELS, ADDON_UNIT_LABELS, addonTotal, type Addon, type AddonKind, type AddonState, type AddonUnit } from '@/lib/partners/addons-rules'
+import { PackagePick } from '@/components/family-packages/PackagePick'
+import type { PackageOffer } from '@/lib/family-packages/engine'
 import { bi, dayText, Empty, Failed, get, Loading, send } from './bits'
 
 interface Order { id: string; campusId: string | null; key: string; kind: AddonKind; name: string; nameAr: string; unit: AddonUnit; quantity: number; price: number; total: number; wantedOn: string | null; note: string | null; answer: string | null; status: AddonState; doneOn: string | null; billed: boolean; at: string }
-interface Data { catalog: Addon[]; orders: Order[]; places: { id: string; name: string }[]; canOrder: boolean; canAccept: boolean }
+interface Data { familyPackages?: PackageOffer[]; catalog: Addon[]; orders: Order[]; places: { id: string; name: string }[]; canOrder: boolean; canAccept: boolean }
 
 const egp = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج.م')}`
 const TONE: Record<AddonState, 'good' | 'bad' | 'wait' | 'new' | 'off'> = { REQUESTED: 'wait', QUOTED: 'new', ACCEPTED: 'new', DONE: 'good', REFUSED: 'bad', DECLINED: 'off', CANCELLED: 'off' }
@@ -38,6 +40,7 @@ export function AddonsScreen({ as }: { as: string | null }) {
   const d = q.data
   return (
     <div className="space-y-4" data-testid="pp-addons">
+      {!!d.familyPackages?.length && <section className="space-y-2"><h2 className="text-lg font-bold text-slate-900">{L('Packages families choose from', 'الباقات اللي الأهالي بتختار منها')}</h2><PackagePick offers={d.familyPackages} /></section>}
       <section className="space-y-2">
         <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900"><Sparkles className="h-5 w-5 text-amber-500" />{L('Add something for your children', 'ضيف حاجة لأطفالكم')}</h2>
         {!d.catalog.length ? <Empty>{L('Nothing is offered right now', 'مفيش إضافات متاحة دلوقتي')}</Empty> : (

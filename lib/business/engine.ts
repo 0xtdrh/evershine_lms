@@ -128,7 +128,7 @@ export async function businessGrowth(user: { id: string; role: string }, places:
     WHERE x.isDeleted = 0 AND x.isApproved = 1 AND x.date >= ${fromDt} ${inPlaces(places, Prisma.sql`x.campusId`)}
     GROUP BY x.campusId, ym, cat`
   const sal = companyMoney ? await prisma.$queryRaw<{ ym: string; amt: number }[]>`
-    SELECT DATE_FORMAT(salaryPeriodStart, '%Y-%m') AS ym, SUM(netSalary) AS amt FROM SalarySlip
+    SELECT DATE_FORMAT(salaryPeriodStart, '%Y-%m') AS ym, SUM(netSalary + advancePart) AS amt FROM SalarySlip
     WHERE isDeleted = 0 AND status <> 'CANCELLED' AND approvalStatus <> 'REJECTED' AND salaryPeriodStart >= ${fromDt}
     GROUP BY ym` : []
 

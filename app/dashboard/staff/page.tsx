@@ -11,6 +11,9 @@ import { FilterBar } from '@/components/ui/filter-bar'
 import { ListEmpty } from '@/components/ui/list-empty'
 import { ICONS } from '@/lib/ui/icons'
 import { Thumb } from '@/components/ui/thumb'
+import { useUrlTab } from '@/hooks/use-url-tab'
+import { Hiring } from '@/components/staff/Hiring'
+import { Structure, WhatStops } from '@/components/staff/TeamViews'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { ScreenNumbers } from '@/components/ui/key-numbers'
@@ -43,6 +46,7 @@ const blank = { firstName: '', lastName: '', email: '', password: '', phoneNumbe
 export default function StaffPage() {
   const ar = useI18n().locale === 'ar'
   const qc = useQueryClient()
+  const [view, setView] = useUrlTab()
   const { data: session, status: sstatus } = useSession()
   const sa = session?.user?.role === 'SUPER_ADMIN'
   const { can, ready } = useMyPermissions()
@@ -83,6 +87,15 @@ export default function StaffPage() {
         primary={{ label: L('New staff', 'موظف جديد'), icon: UserPlus, hidden: !sa, onClick: () => setForm(blank) }}
         more={sa ? [{ label: L('Job titles', 'المسمّيات'), href: '/dashboard/admin/job-titles' }, { label: L('Easy permissions', 'الصلاحيات السهلة'), href: '/dashboard/admin/access' }] : []}
       />
+      <div className="flex flex-wrap gap-2" role="tablist" data-testid="team-views">
+        {([['list', L('Everyone', 'الكل')], ['structure', L('Who manages whom', 'مين مدير مين')], ...(can('staff_applications', 'read') ? [['hiring', L('Candidates', 'المتقدمين')]] : []), ...(can('account_management', 'update') ? [['stops', L('If someone is away', 'لو فلان غاب')]] : [])] as [string, string][]).map(([k, t]) => (
+          <button key={k} type="button" role="tab" aria-selected={(view ?? 'list') === k} onClick={() => setView(k)} className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${(view ?? 'list') === k ? 'border-sky-600 bg-sky-50 text-sky-800' : 'border-slate-200 bg-white text-slate-700'}`}>{t}</button>
+        ))}
+      </div>
+      {view === 'hiring' && can('staff_applications', 'read') && <Hiring />}
+      {view === 'structure' && <Structure />}
+      {view === 'stops' && can('account_management', 'update') && <WhatStops />}
+      {(view ?? 'list') === 'list' && <>
       <ScreenNumbers screen="staff" />
       <AttentionLine screen="staff" />
 
@@ -167,6 +180,7 @@ export default function StaffPage() {
           </Link>
         ))}
       </div>
+      </>}
     </PageFrame>
   )
 }

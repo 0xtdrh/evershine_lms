@@ -12,6 +12,7 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { prisma } from '@/lib/prisma'
+import { cairoToday } from '@/lib/dates/cairo'
 import { setPermissionContextProvider, type PermissionContext } from '@/lib/rbac'
 import { onRightsChanged } from '@/lib/cache/rights-stamp'
 import { setActorProvider } from '@/lib/audit/actor'
@@ -68,6 +69,9 @@ export async function loadPermissionContext(user: { id: string; role: string }):
       const now = new Date()
       const grants = await prisma.temporaryGrant.findMany({ where: { userId: user.id, revokedAt: null, startsAt: { lte: now }, endsAt: { gt: now } }, select: { resource: true, actions: true } })
       for (const g of grants) for (const a of Array.isArray(g.actions) ? (g.actions as string[]) : []) ctx.user.set(`${g.resource}:${a}`, true)
+      // S2683: what he stands in for today (the amount is checked by decisionGate, lib/approvals/engine.ts)
+      const day = cairoToday()
+      for (const d of await prisma.staffDeputy.findMany({ where: { deputyId: user.id, endedAt: null, fromDate: { lte: day }, toDate: { gte: day } }, select: { powers: true } })) for (const p of Array.isArray(d.powers) ? (d.powers as string[]) : []) ctx.user.set(p, true)
     } catch (e) {
       console.error('[TEMP_GRANTS_LOAD_FAILED]', e)
     }

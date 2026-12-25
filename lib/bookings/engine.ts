@@ -21,6 +21,7 @@ import { prisma } from '@/lib/prisma'
 import { bookableGroupPlaces, partnerOnlyFor } from '@/lib/partners/join'
 import { cairoToday } from '@/lib/dates/cairo'
 import { publicCatalog, type PublicCourse } from '@/lib/site/courses-store'
+import { packageOffers, subscribe, type PackageOffer } from '@/lib/family-packages/engine'
 import { cyclePrice } from '@/lib/pricing/group-price'
 import { forgetQuote, heldUntil, priceHoldDays, priceToBill } from './quote'
 import { effectiveModes } from '@/lib/delivery/modes'
@@ -122,7 +123,7 @@ export async function bookingOptions(guardian: Guardian, personKey: string, slug
     return {
       id: g.id, name: [g.className, g.sectionName].filter(Boolean).join(' '), campusId: g.campus.id, campusName: g.campus.name, online: g.campus.kind === 'ONLINE',
       slots, startDate: g.startDate ? g.startDate.toISOString().slice(0, 10) : null, free: seats.free, full: seats.full,
-      price: await cyclePrice(level, g.campus.id, g.priceOverride), installments: g.installmentsAllowed,
+      price: await cyclePrice(level, g.campus.id, g.priceOverride), installments: g.installmentsAllowed, packages: await packageOffers(g.id),
     }
   }))
   const branches = await prisma.campus.findMany({
@@ -180,6 +181,7 @@ async function bookOnce(guardian: Guardian, v: BookInput, extra: { holdHours?: n
   const person = (await familyOf(guardian.id)).find((p) => p.key === v.person)!
   let campusId: string | null = null
   let groupId: string | null = null
+  let pkg: PackageOffer | null = null
   let quotedPrice: number | null = null // S2501: what the family saw
   const placement = v.experience === 'BEFORE' && opts.askExperience
   if (v.mode === 'RECORDED') {
@@ -197,6 +199,12 @@ async function bookOnce(guardian: Guardian, v: BookInput, extra: { holdHours?: n
       groupId = g.id
       campusId = g.campusId
       quotedPrice = g.price
+      if (v.packageId) {
+        pkg = g.packages.find((p) => p.id === v.packageId) ?? null
+        if (!pkg) throw new BookingError('NO_PACKAGE', 'This package is not offered in this group · الباقة دي مش متاحة في الجروب ده')
+        if (v.packagePlan === 'LEVEL' && pkg.level === null) throw new BookingError('NO_PACKAGE', 'The whole level at once is not offered here · الدفع للمستوى كله مش متاح هنا')
+        quotedPrice = pkg.base // S2501: the monthly price he saw
+      } else if (g.packages.length && !g.full) throw new BookingError('PACKAGE_NEEDED', 'Choose a package first · اختار الباقة الأول')
     } else {
       campusId = v.mode === 'ONLINE' ? await onlineCampusId() : opts.branch?.find((b) => b.id === v.campusId)?.id ?? null
       if (!campusId) throw new BookingError('NO_PLACE', 'Choose a branch · اختار الفرع')
@@ -234,7 +242,7 @@ async function bookOnce(guardian: Guardian, v: BookInput, extra: { holdHours?: n
   const row = await prisma.courseBooking.create({
     data: {
       guardianId: guardian.id, memberId: person.memberId, studentId: person.studentId, listingSlug: v.slug, levelId: opts.level.id, mode: v.mode, plan: v.plan ?? null,
-      campusId, classSectionId: groupId, quotedPrice, code, status: placement ? 'PLACEMENT' : rule.confirm === 'STAFF' ? 'REVIEW' : 'HOLD', createdById: guardian.userId,
+      campusId, classSectionId: groupId, quotedPrice, familyPackageId: pkg?.id ?? null, packagePlan: pkg ? v.packagePlan ?? 'MONTH' : null, code, status: placement ? 'PLACEMENT' : rule.confirm === 'STAFF' ? 'REVIEW' : 'HOLD', createdById: guardian.userId,
       ...(phoneCheck && !placement ? { reason: PHONE_CHECK_REASON } : {}),
       source: extra.source ?? (v.link && groupId === v.link ? 'GROUP_LINK' : guardian.partnerId ? 'PARTNER' : null),
       campaign: extra.campaign?.trim().slice(0, 40) || null,
@@ -379,6 +387,8 @@ async function placeUnlocked(bookingId: string, actorId: string, holdHours?: num
     const old = await prisma.studentEnrollment.findFirst({ where: { studentId, classSectionId: groupId }, select: { id: true } })
     if (old) await prisma.studentEnrollment.update({ where: { id: old.id }, data: { status: 'ACTIVE', withdrawalReason: null } })
     else await createYearEnrollmentForStudent({ studentId, academicYearId: year.id, classSectionId: groupId, rollNumber: reg.replace(/\//g, '-'), deliveryMode: b.mode === 'ONLINE' ? 'ONLINE' : 'PHYSICAL' })
+    // S2735: on his package before the first invoice; closed or full meanwhile → the group's normal price, and the desk is told by the log
+    if (b.familyPackageId) await subscribe({ studentId, groupId, packageId: b.familyPackageId, plan: b.packagePlan === 'LEVEL' ? 'LEVEL' : 'MONTH', userId: actorId, monthly: b.quotedPrice === null ? undefined : await bookedPackagePrice(b, b.familyPackageId) }).catch((e) => console.error('[BOOKING] package', e))
     const { generateMissingCycleInvoices } = await import('@/lib/groups/generate-invoices')
     await generateMissingCycleInvoices(groupId, actorId, studentId).catch((e) => console.error('[BOOKING] first invoice', e))
     // six phases E: an "after payment" group keeps the seat but the child joins only when paid (the booking tells the family)
@@ -407,6 +417,11 @@ async function placeUnlocked(bookingId: string, actorId: string, holdHours?: num
 }
 
 const bookedOr = async (b: { quotedPrice: unknown; createdAt: Date }, now: number) => priceToBill(now, b.quotedPrice === null ? null : Number(b.quotedPrice), b.createdAt, await priceHoldDays())
+
+async function bookedPackagePrice(b: { quotedPrice: unknown; createdAt: Date }, packageId: string) {
+  const p = await prisma.familyPackage.findUnique({ where: { id: packageId }, select: { monthly: true } })
+  return p ? bookedOr(b, Number(p.monthly)) : undefined
+}
 
 async function rulesAcceptedAtBooking(guardianId: string | null, studentId: string, groupId: string) {
   if (!guardianId) return

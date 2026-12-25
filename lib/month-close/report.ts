@@ -92,7 +92,7 @@ export async function monthReport(ym: string, campusId: string | null): Promise<
     prisma.expense.findMany({ where: { isDeleted: false, isApproved: true, date: inMonth, ...(campusId ? { campusId } : {}) }, select: { amount: true, category: true, categoryId: true } }),
     (async () => prisma.salarySlip.findMany({
       where: { ...salaryWhereFor(from, end), ...(campusId ? { employeeId: { in: await staffUserIdsOf(campusId) } } : {}) },
-      select: { netSalary: true, status: true },
+      select: { netSalary: true, advancePart: true, status: true },
     }))(),
     prisma.feeInvoice.findMany({ where: { createdAt: inMonth, ...invoicePlace }, select: { totalAmount: true, discount: true, paidAmount: true, refundedAmount: true, status: true } }),
     prisma.feeInvoice.findMany({ where: { status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, dueDate: { lte: end }, ...invoicePlace }, select: { totalAmount: true, paidAmount: true } }),
@@ -127,9 +127,9 @@ export async function monthReport(ym: string, campusId: string | null): Promise<
       .map((x) => { const [en, ar] = x.key.split('\u0000'); return { ...x, key: en, en, ar } }),
     salaries: {
       count: slips.length,
-      total: r2(slips.reduce((s, x) => s + num(x.netSalary), 0)),
-      paid: r2(slips.filter((x) => x.status === 'PAID').reduce((s, x) => s + num(x.netSalary), 0)),
-      unpaid: r2(slips.filter((x) => x.status !== 'PAID').reduce((s, x) => s + num(x.netSalary), 0)),
+      total: r2(slips.reduce((s, x) => s + num(x.netSalary) + num(x.advancePart), 0)),
+      paid: r2(slips.filter((x) => x.status === 'PAID').reduce((s, x) => s + num(x.netSalary) + num(x.advancePart), 0)),
+      unpaid: r2(slips.filter((x) => x.status !== 'PAID').reduce((s, x) => s + num(x.netSalary) + num(x.advancePart), 0)),
     },
     invoices: {
       count: live.length,

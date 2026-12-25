@@ -13,6 +13,8 @@ import { AccessDenied } from '@/components/AccessDenied'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { BellRing, Loader2 } from 'lucide-react'
+import { RhythmCard } from '@/components/notifications/RhythmCard'
+import type { Rhythm } from '@/lib/notifications/rhythm-rules'
 import { QuietHoursCard } from '@/components/notifications/QuietHoursCard'
 import { RecipientsEditor, type Choices, type Rule } from '@/components/notifications/RecipientsEditor'
 import type { QuietSettings } from '@/lib/quiet/rules'
@@ -29,7 +31,7 @@ export default function NotificationSettingsPage() {
   const allowed = can('notification_settings', 'read')
   const canEdit = can('notification_settings', 'update')
   const qc = useQueryClient()
-  const { data } = useQuery({ queryKey: ['notification-settings'], queryFn: () => fetchApi<{ whatsappAuto: boolean; quiet: QuietSettings; events: Event[]; recipients: Record<string, Rule>; choices: Choices }>('/api/notifications/settings'), enabled: allowed })
+  const { data } = useQuery({ queryKey: ['notification-settings'], queryFn: () => fetchApi<{ whatsappAuto: boolean; quiet: QuietSettings; rhythm: Rhythm; events: Event[]; recipients: Record<string, Rule>; choices: Choices }>('/api/notifications/settings'), enabled: allowed })
   const [on, setOn] = useState<Record<string, boolean>>({})
   const [rules, setRules] = useState<Record<string, Rule>>({})
   useEffect(() => { if (data) { setOn(Object.fromEntries(data.events.map((e) => [e.key, e.on]))); setRules(data.recipients ?? {}) } }, [data])
@@ -69,6 +71,7 @@ export default function NotificationSettingsPage() {
       {!data ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : (
         <>
           <QuietHoursCard saved={data.quiet} canEdit={canEdit} />
+          <RhythmCard key={JSON.stringify(data.rhythm)} saved={data.rhythm} events={data.events} canEdit={canEdit} />
           {section('PARENT', L('To parents and students', 'للأهل والطلاب'), L('Shown in the portal bell (and WhatsApp once connected).', 'بتظهر في جرس البوابة (وعلى واتساب لما يتوصل).'))}
           {section('STAFF', L('To staff', 'للموظفين'), L('Shown in the staff bell.', 'بتظهر في جرس الموظفين.'))}
           {canEdit && <Button onClick={() => save.mutate()} disabled={save.isPending}>{save.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />} {L('Save', 'حفظ')}</Button>}

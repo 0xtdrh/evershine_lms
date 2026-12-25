@@ -16,12 +16,12 @@ import { formatDateL } from '@/lib/i18n/money'
 import { ask } from '@/components/ui/confirm-dialog'
 import { CONTRACT_AR, CONTRACT_TYPES, DOC_AR, DOC_KINDS, DOC_MAX_BYTES, DOC_TYPES } from '@/lib/staff/hr-rules'
 
-type FileRow = { hireDate: string | null; contractType: string | null; contractStart: string | null; contractEnd: string | null; probationEnd: string | null; jobDescription: string | null; notes: string | null }
+type FileRow = { hireDate: string | null; contractType: string | null; contractStart: string | null; contractEnd: string | null; probationEnd: string | null; jobDescription: string | null; notes: string | null; leaveDays: string | null }
 type Doc = { id: string; kind: string; fileName: string; mime: string; size: number; createdAt: string }
 type FileData = { file: FileRow | null; documents: Doc[]; alerts: { key: string; kind: string; date: string; days: number }[] }
 type Onboard = { started: string | null; doneAt: string | null; steps: { key: string; en: string; ar: string; done: boolean }[]; done: number; total: number; complete: boolean; tasks: { id: string; title: string; status: string; dueDate: string | null }[] }
 
-const EMPTY: FileRow = { hireDate: null, contractType: null, contractStart: null, contractEnd: null, probationEnd: null, jobDescription: null, notes: null }
+const EMPTY: FileRow = { hireDate: null, contractType: null, contractStart: null, contractEnd: null, probationEnd: null, jobDescription: null, notes: null, leaveDays: null }
 const CONTRACT_EN: Record<string, string> = { PERMANENT: 'Permanent', FIXED: 'Fixed term', PART_TIME: 'Part time', TRAINEE: 'Trainee', FREELANCE: 'Freelance' }
 const DOC_EN: Record<string, string> = { ID_CARD: 'ID card photo', CONTRACT: 'Contract', CERTIFICATE: 'Certificate', OTHER: 'Other' }
 
@@ -117,6 +117,9 @@ export function StaffFilePanel({ userId }: { userId: string }) {
         {date('contractStart', 'Contract start', 'بداية العقد')}
         {date('contractEnd', 'Contract end', 'نهاية العقد')}
         {date('probationEnd', 'Probation ends', 'نهاية فترة الاختبار')}
+        <label className="space-y-1 text-xs text-slate-600">{L('Leave days a year (empty = the company’s number)', 'أيام إجازته في السنة (فاضي = رقم الشركة)')}
+          <input inputMode="numeric" className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" value={f.leaveDays ?? ''} onChange={(e) => setF({ ...f, leaveDays: e.target.value.replace(/\D/g, '').slice(0, 2) || null })} data-testid="file-leaveDays" />
+        </label>
       </div>
       <textarea className="min-h-20 w-full rounded-xl border border-slate-200 p-3" maxLength={2000} placeholder={L('Job description (optional)', 'الوصف الوظيفي (اختياري)')} value={f.jobDescription ?? ''} onChange={(e) => setF({ ...f, jobDescription: e.target.value })} />
       <textarea className="min-h-16 w-full rounded-xl border border-slate-200 p-3" maxLength={2000} placeholder={L('Notes (only managers see them)', 'ملاحظات (المديرين بس يشوفوها)')} value={f.notes ?? ''} onChange={(e) => setF({ ...f, notes: e.target.value })} />

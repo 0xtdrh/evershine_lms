@@ -105,6 +105,14 @@ export async function syncMovements(force = false): Promise<number> {
         n += await write(rows.map((s) => ({ direction: 'OUT', amount: num(s.netSalary), date: s.paymentDate ?? s.issueDate, kind: 'SALARY', method: s.paymentSource || 'Cash', campusId: camp.get(s.employeeId) ?? null, note: `${s.employeeName} · ${s.month}`, salarySlipId: s.id })), r)
       }
 
+      // advances on salaries (S2680): out the day they are approved; the slip that takes them back pays less
+      const adv = await missing(`SELECT a.id FROM StaffAdvance a LEFT JOIN MoneyMovement m ON m.id = CONCAT('adv_', a.id) WHERE m.id IS NULL AND a.status = 'APPROVED' LIMIT ${BATCH}`)
+      if (adv.length) {
+        const rows = await prisma.staffAdvance.findMany({ where: { id: { in: adv } } })
+        const names = await (await import('@/lib/contacts/contact-log')).staffNames(rows.map((a) => a.userId))
+        n += await write(rows.map((a) => ({ id: `adv_${a.id}`, direction: 'OUT', amount: num(a.amount), date: a.approvedAt ?? a.createdAt, kind: 'SALARY', method: a.method, campusId: null, note: `سلفة · Advance: ${names.get(a.userId) ?? ''}` })), r)
+      }
+
       // partner payments (both ways)
       const pp = await missing(`SELECT p.id FROM PartnerStatementPayment p LEFT JOIN MoneyMovement m ON m.partnerPaymentId = p.id WHERE m.id IS NULL LIMIT ${BATCH}`)
       if (pp.length) {

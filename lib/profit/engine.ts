@@ -229,7 +229,7 @@ export async function monthProfit(month: string, lang: 'en' | 'ar' = 'ar'): Prom
   const [expenses, cats, slips] = await Promise.all([
     prisma.expense.findMany({ where: { isDeleted: false, isApproved: true, date: { gte: from, lt: to } }, select: { amount: true, campusId: true, category: true, categoryId: true, workProjectId: true } }),
     prisma.expenseCategoryDef.findMany({ select: { id: true, key: true, nameEn: true, nameAr: true } }),
-    prisma.salarySlip.findMany({ where: salaryWhereFor(from, new Date(to.getTime() - 1)), select: { employeeId: true, netSalary: true } }),
+    prisma.salarySlip.findMany({ where: salaryWhereFor(from, new Date(to.getTime() - 1)), select: { employeeId: true, netSalary: true, advancePart: true } }),
   ])
   const catOf = (e: { category: string; categoryId: string | null }) => {
     const c = (e.categoryId ? cats.find((x) => x.id === e.categoryId) : cats.find((x) => x.key === e.category)) ?? DEFAULT_EXPENSE_CATEGORIES.find((x) => x.key === e.category)
@@ -258,8 +258,8 @@ export async function monthProfit(month: string, lang: 'en' | 'ar' = 'ar'): Prom
       const u = users.find((x) => x.id === s.employeeId)
       if (!u || u.teacher) continue // instructors: their pay is already on their groups
       const place = u.branchManager?.campusId ?? u.secretary?.campusId ?? u.marketingStaff?.campusId ?? u.accountant?.campusId ?? u.admin?.campusId ?? null
-      if (!place || companyPlace.has(place) || u.admin || u.accountant || u.marketingStaff) put(company, label, num(s.netSalary))
-      else put((branchCosts[place] ??= []), label, num(s.netSalary))
+      if (!place || companyPlace.has(place) || u.admin || u.accountant || u.marketingStaff) put(company, label, num(s.netSalary) + num(s.advancePart))
+      else put((branchCosts[place] ??= []), label, num(s.netSalary) + num(s.advancePart))
     }
   }
   // a branch with costs but no unit this month: its costs go to the company pool, so nothing is lost

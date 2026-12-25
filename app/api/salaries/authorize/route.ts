@@ -1,3 +1,4 @@
+import { ApprovalError, decisionGate } from '@/lib/approvals/engine'
 import { NextResponse } from 'next/server'
 import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { prisma } from '@/lib/prisma'
@@ -44,6 +45,8 @@ async function POST_(request: Request) {
       return NextResponse.json({ success: false, error: 'Forbidden · مالكش صلاحية هنا' }, { status: 403 })
     }
 
+    // S2683: within his limit (or the one he stands in for)
+    try { await decisionGate(session.user, { power: 'salaries:approve', kind: 'PAYROLL', amount: Number(slip.netSalary), entityType: 'SalarySlip', entityId: slip.id }) } catch (e) { if (e instanceof ApprovalError) return NextResponse.json({ success: false, error: e.message }, { status: e.status }); throw e }
     const issuer = await prisma.user.findUnique({ where: { id: issuedBy }, select: { role: true } })
 
     const authorization = await prisma.salaryAuthorization.create({

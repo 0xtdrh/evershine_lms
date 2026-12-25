@@ -25,6 +25,7 @@ import { StepHelp } from './StepHelp'
 import { StepHeader } from './StepHeader'
 import type { TextKey } from '@/lib/register/settings'
 import { RegisterFeedback, WelcomeCards } from './WelcomeCards'
+import { packageName, PackagePick, pickedPrice, type Picked } from '@/components/family-packages/PackagePick'
 
 type Mode = 'FAMILY' | 'STAFF'
 type Path = { token: string; titleEn: string; titleAr: string; emoji: string | null; courseSlug: string | null }
@@ -59,6 +60,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
   const [campusId, setCampusId] = useState('')
   const [sug, setSug] = useState<Suggest[]>([])
   const [pick, setPick] = useState<(Card | null)[]>([])
+  const [pkg, setPkg] = useState<Record<number, Picked | null>>({}) // S2744: the package per child (only when his group offers some)
   const [more, setMore] = useState<number | null>(null)
   const [together, setTogether] = useState(true)
   // Registration د1: the family's city has no branch → online first; «show the branches anyway» / «tell me when you open»
@@ -158,7 +160,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
       const body = {
         parent: mode === 'FAMILY' || (mode === 'STAFF' && family) ? undefined : { ...parent, email: parent.email || null, city: parent.city || null },
         children: kids.map((k) => (k.person ? { person: k.person } : { firstName: k.firstName.trim(), lastName: k.lastName.trim() || null, dob: kidDob(k), gender: k.gender, health: k.health?.trim() || null })),
-        choices: pick.map((c, i) => ({ c, i })).filter(({ c, i }) => c && !solo[i]).map(({ c, i }) => ({ child: i, slug: c!.slug, mode: c!.mode, groupId: c!.groupId, campusId: c!.campusId, plan: c!.plan ?? null })),
+        choices: pick.map((c, i) => ({ c, i })).filter(({ c, i }) => c && !solo[i]).map(({ c, i }) => ({ child: i, slug: c!.slug, mode: c!.mode, groupId: c!.groupId, campusId: c!.campusId, plan: c!.plan ?? null, packageId: myPkg(i)?.id ?? null, packagePlan: myPkg(i) ? pkg[i]!.plan : null })),
         ...(mode === 'STAFF' && solo.some(Boolean) ? { oneToOne: solo.map((x, i) => (x ? i : -1)).filter((i) => i >= 0 && i < kids.length) } : {}),
         pay: payNow, code: code.trim() || null, agree: true, sid, referredBy: referredBy.trim() || null,
         source: typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('src') : null,
@@ -177,11 +179,14 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
   const bookedIds = (done?.results ?? []).filter((r) => r.ok && r.bookingId).map((r) => r.bookingId!)
   /** S433 «another child?»: back to «who?» with the family's children fresh (the one just booked is now a sibling there). */
   const anotherChild = async () => {
-    setDone(null); setPick([]); setSug([]); setSolo([]); setKids([{ ...EMPTY_KID }]); setAgree(false); setCode(''); setReferredBy(''); setErr(null)
+    setDone(null); setPick([]); setSug([]); setSolo([]); setPkg({}); setKids([{ ...EMPTY_KID }]); setAgree(false); setCode(''); setReferredBy(''); setErr(null)
     if (mode === 'FAMILY') await fetchApi<{ guardianId: string; people: Person[] }>('/api/register/family').then(setFamily).catch(() => {})
     setStep(1); window.scrollTo({ top: 0, behavior: 'smooth' })
   }
-  const total = pick.reduce((s, c, i) => s + (solo[i] ? 0 : c?.price ?? 0), 0) // S1106: One-to-One children are priced on their own screen
+  const offers = (c: Card | null) => (c && !c.waiting ? c.packages ?? [] : [])
+  const myPkg = (i: number) => offers(pick[i]).find((p) => p.id === pkg[i]?.id && !p.full) ?? null
+  const priceOf = (i: number) => (myPkg(i) ? pickedPrice(offers(pick[i]), pkg[i] ?? null) : pick[i]?.price ?? 0) ?? 0
+  const total = pick.reduce((s, _c, i) => s + (solo[i] ? 0 : priceOf(i)), 0) // S1106: One-to-One children are priced on their own screen
   // training note 6-أ (16/12): the code is checked as it is typed — what it gives and the price after it, or why it does not work
   const [codeInfo, setCodeInfo] = useState<{ ok: boolean; kind?: string; value?: number; text: { en: string; ar: string } } | null>(null)
   const codeSlug = pick.find(Boolean)?.slug ?? null
@@ -366,12 +371,15 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
                   {s.all.length > s.top.length && <button type="button" onClick={() => setMore(more === i ? null : i)} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-indigo-700"><ChevronDown className={`h-4 w-4 transition ${more === i ? 'rotate-180' : ''}`} />{more === i ? L('Fewer choices', 'اختيارات أقل') : L(`Other choices (${s.all.length - s.top.length})`, `اختيارات تانية (${s.all.length - s.top.length})`)}</button>}
                 </>
               )}
+              {!solo[i] && offers(pick[i]).length > 0 && (
+                <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3"><p className="text-sm font-bold text-slate-900">{L('Which package?', 'أنهي باقة؟')}</p><PackagePick offers={offers(pick[i])} value={pkg[i]} onChange={(v) => setPkg({ ...pkg, [i]: v })} /></div>
+              )}
               {mode === 'FAMILY' && kids[i]?.person && s.courses.length > 0 && !s.all.some(hasGroupSeat) && <WishBox person={kids[i].person!} name={kidName(i)} courses={s.courses} campusId={campusId || null} />}
             </div>
           ))}
           <div className="flex gap-2">
             <button type="button" onClick={() => setStep(1)} className="min-h-12 rounded-xl border border-slate-200 px-4 font-semibold text-slate-700">{L('Back', 'رجوع')}</button>
-            <button type="button" disabled={sug.some((_, i) => !pick[i] && !solo[i])} onClick={() => { setStep(3); track(3) }} className="min-h-12 flex-1 rounded-xl bg-indigo-600 text-base font-bold text-white disabled:opacity-40">{L('Next: confirm', 'التالي: التأكيد')}</button>
+            <button type="button" disabled={sug.some((_, i) => !solo[i] && (!pick[i] || (offers(pick[i]).length > 0 && !myPkg(i))))} onClick={() => { setStep(3); track(3) }} className="min-h-12 flex-1 rounded-xl bg-indigo-600 text-base font-bold text-white disabled:opacity-40">{L('Next: confirm', 'التالي: التأكيد')}</button>
           </div>
         </section>
       )}
@@ -384,8 +392,8 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
             ))}
             {pick.map((c, i) => c && !solo[i] && (
               <div key={i} className="flex items-start justify-between gap-3 border-b border-slate-100 pb-2 last:border-0 last:pb-0">
-                <div className="min-w-0 text-sm"><p className="font-bold text-slate-900">{kidName(i)} — {L(c.title.en, c.title.ar)}</p><p className="text-slate-600">{modeText(c)}{c.waiting ? ` · ${L('waiting list', 'قائمة انتظار')}` : ''}</p>{c.installments && !c.waiting && <p className="text-xs font-semibold text-emerald-700">{L('This group can be paid in parts', 'الجروب ده ينفع يتدفع على دفعات')}</p>}</div>
-                <span className="shrink-0 text-sm font-semibold text-slate-800">{money(c.price)}</span>
+                <div className="min-w-0 text-sm"><p className="font-bold text-slate-900">{kidName(i)} — {L(c.title.en, c.title.ar)}</p><p className="text-slate-600">{modeText(c)}{myPkg(i) ? ` · ${packageName(myPkg(i)!)}${pkg[i]!.plan === 'LEVEL' ? ` (${L('whole level', 'المستوى كله')})` : ''}` : ''}{c.waiting ? ` · ${L('waiting list', 'قائمة انتظار')}` : ''}</p>{c.installments && !c.waiting && <p className="text-xs font-semibold text-emerald-700">{L('This group can be paid in parts', 'الجروب ده ينفع يتدفع على دفعات')}</p>}</div>
+                <span className="shrink-0 text-sm font-semibold text-slate-800">{money(priceOf(i))}</span>
               </div>
             ))}
             {pick.length > 1 && <p className="flex justify-between border-t border-slate-200 pt-2 font-bold"><span>{L('Total', 'الإجمالي')}</span><span>{money(total)}</span></p>}

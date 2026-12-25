@@ -2,6 +2,7 @@
  * S2426 (owner 24/12): partner extras — catalog (AppSetting `partners.addons`), orders from the portal (PartnerAddonOrder),
  * TechNova's price, the manager's yes, «done», and one line on the next statement (claimed once, like events).
  */
+import { partnerPackages } from '@/lib/family-packages/engine'
 import { isRealDay } from '@/lib/validation/day'
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
@@ -37,16 +38,17 @@ async function staffOf(partnerId: string) {
 
 // ── the portal ───────────────────────────────────────────────────────────────
 export async function portalAddons(ctx: PortalCtx) {
-  const [catalog, rows, places] = await Promise.all([
+  const [catalog, rows, places, familyPackages] = await Promise.all([
     addonCatalog(),
     ctx.demo ? Promise.resolve([]) : prisma.partnerAddonOrder.findMany({ where: { partnerId: ctx.partnerId, ...placeOrAllWhere(ctx) }, orderBy: { createdAt: 'desc' }, take: 60 }),
     ctx.demo ? Promise.resolve([]) : prisma.campus.findMany({ where: { partnerId: ctx.partnerId, ...(ctx.places?.length && { id: { in: ctx.places } }) }, select: { id: true, name: true } }),
+    ctx.demo ? Promise.resolve([]) : partnerPackages(ctx.partnerId, ctx.places ?? null),
   ])
-  return { catalog: catalogFor(catalog, ctx.kind), orders: rows.map(view), places, canOrder: !ctx.preview && ctx.role !== 'VIEWER', canAccept: !ctx.preview && ctx.role === 'MANAGER' }
+  return { familyPackages, catalog: catalogFor(catalog, ctx.kind), orders: rows.map(view), places, canOrder: !ctx.preview && ctx.role !== 'VIEWER', canAccept: !ctx.preview && ctx.role === 'MANAGER' }
 }
 
 /** Does this partner have anything to ask for (decides the portal screen). */
-export async function hasAddons(ctx: Pick<PortalCtx, 'kind'>) { return catalogFor(await addonCatalog(), ctx.kind).length > 0 }
+export async function hasAddons(ctx: Pick<PortalCtx, 'kind'>) { return (await prisma.familyPackage.count({ where: { status: 'PUBLISHED', scopeType: { in: ['ALL', 'PARTNERS', 'PARTNER', 'CAMPUS'] } } })) > 0 || catalogFor(await addonCatalog(), ctx.kind).length > 0 }
 
 export async function orderAddon(ctx: PortalCtx, b: Record<string, unknown>): Promise<Out<{ id: string }>> {
   if (ctx.preview || ctx.demo || ctx.role === 'VIEWER') return bad('A look only · معاينة بس', 'FORBIDDEN')

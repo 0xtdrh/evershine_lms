@@ -14,6 +14,8 @@ import { NOTIFICATION_EVENTS, getEventSwitches, saveEventSwitches } from '@/lib/
 import { isAutoWhatsAppConfigured } from '@/lib/messaging/whatsapp'
 import { quietSettings, saveQuiet } from '@/lib/quiet/engine'
 import { quietSchema } from '@/lib/quiet/rules'
+import { rhythm, saveRhythm } from '@/lib/notifications/rhythm'
+import { rhythmSchema } from '@/lib/notifications/rhythm-rules'
 import { recipientChoices, recipientRules, saveRecipientRules } from '@/lib/notifications/recipients'
 
 export async function GET() {
@@ -23,7 +25,7 @@ export async function GET() {
   if (denied) return denied
   const s = await getEventSwitches()
   return successResponse({
-    quiet: await quietSettings(),
+    quiet: await quietSettings(), rhythm: await rhythm(),
     whatsappAuto: isAutoWhatsAppConfigured(),
     events: NOTIFICATION_EVENTS.map((e) => ({ ...e, on: s[e.key] !== false })),
     recipients: await recipientRules(),
@@ -39,9 +41,10 @@ export async function PUT(request: NextRequest) {
   let body: unknown
   try { body = await request.json() } catch { return errors.badRequest('Invalid JSON') }
   const rule = z.object({ roles: z.array(z.string().max(20)).max(10), jobTitleIds: z.array(z.string().max(40)).max(50), userIds: z.array(z.string().max(40)).max(50), ownerDigest: z.boolean() })
-  const parsed = z.object({ switches: z.record(z.string(), z.boolean()).optional(), quiet: quietSchema.optional(), recipients: z.record(z.string(), rule).optional() }).safeParse(body)
+  const parsed = z.object({ switches: z.record(z.string(), z.boolean()).optional(), quiet: quietSchema.optional(), rhythm: rhythmSchema.optional(), recipients: z.record(z.string(), rule).optional() }).safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
   if (parsed.data.quiet) await saveQuiet(parsed.data.quiet, session.user.id)
+  if (parsed.data.rhythm) await saveRhythm(parsed.data.rhythm, session.user.id)
   if (parsed.data.switches) await saveEventSwitches(parsed.data.switches, session.user.id)
   if (parsed.data.recipients) await saveRecipientRules(parsed.data.recipients, session.user.id)
   return successResponse({ quiet: await quietSettings(), recipients: await recipientRules() }, 'Saved')

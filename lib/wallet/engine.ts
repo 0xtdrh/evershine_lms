@@ -470,9 +470,11 @@ export async function lowBalanceAlerts(): Promise<{ checked: number; alerted: nu
     const ends = allEnds.get(g.id)!
     if (!ends.cycleEnd || ends.cycleEnd > limit) continue
     if (g.unnamedHeadcount !== null) continue // a class without names has no family wallets
-    const price = await cyclePrice(g.level, g.campusId, g.priceOverride)
-    if (!(price > 0)) continue
+    const groupPrice = await cyclePrice(g.level, g.campusId, g.priceOverride)
+    const { monthPriceFor } = await import('@/lib/family-packages/engine')
     for (const e of g.enrollments) {
+      const price = await monthPriceFor(e.studentId, g.id, groupPrice)
+      if (!(price > 0)) continue
       checked++
       const balance = await walletBalance(e.studentId)
       if (balance + 0.001 >= price) continue

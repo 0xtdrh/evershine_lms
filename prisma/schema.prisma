@@ -2092,6 +2092,8 @@ model SalarySlip {
   totalDeductions   Decimal   @default(0) @db.Decimal(10, 2)
   // netSalary enforced: basicSalary + overtimeAmount - lunchDues - totalDeductions
   netSalary         Decimal   @db.Decimal(10, 2)
+  /// advances taken back inside totalDeductions: not a saving, so the salary COST = netSalary + advancePart
+  advancePart       Decimal   @default(0) @db.Decimal(10, 2)
   bankName          String?
   accountNumber     String?
   paymentSource     String? // "Cash" | "Bank Transfer" | "Cheque"
@@ -2441,6 +2443,8 @@ model ClassSection {
   accessEndsAt              DateTime?
   accessPeriod              Int?
   accessApplied             Int?
+  /// Family packages (S2739): the group is only for this package; null = any package offered here. Plain id, no FK
+  familyPackageId           String?           @db.VarChar(40)
   /// a02 M3 (2026-11-01): GROUP | ONE_TO_ONE. A One-to-One is stored as a group of 1 (or 2 siblings) so attendance, invoices,
   /// lessons and pay are shared, but it never shows on the Groups screens
   kind                      String            @default("GROUP") @db.VarChar(12)
@@ -3807,6 +3811,14 @@ model StaffApplicationRequest {
   // WHY: Links to the User record created on approval for audit trail.
   // Null until status = APPROVED.
   provisionedUserId String?
+
+  /// S2686: the hiring steps (lib/hiring/rules.ts STAGES), what was said at each, the next day to do something, and who follows
+  stage      String? @db.VarChar(10)
+  history    Json?
+  nextDate   String? @db.VarChar(10)
+  ownerId    String? @db.VarChar(40)
+  wantedRole String? @db.VarChar(20)
+  source     String? @db.VarChar(60)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -6609,6 +6621,9 @@ model CourseBooking {
   classSectionId String?   @db.VarChar(40)
   /// S2501 (owner 25/12): the price the family saw when it booked; the first invoice keeps it for N days (register.settings priceHoldDays)
   quotedPrice    Decimal?  @db.Decimal(10, 2)
+  /// Family packages (S2735): the package chosen while booking + MONTH | LEVEL (the whole level paid at once)
+  familyPackageId String?  @db.VarChar(40)
+  packagePlan    String?   @db.VarChar(5)
   code           String?   @db.VarChar(40)
   /// Six phases 1-C: where the booking came from: GROUP_LINK (a group's booking link / QR), PARTNER, null = the account
   source         String?   @db.VarChar(20)
@@ -7652,6 +7667,8 @@ model StaffFile {
   contractStart       String?   @db.VarChar(10)
   contractEnd         String?   @db.VarChar(10)
   probationEnd        String?   @db.VarChar(10)
+  /// S2731: leave days a year for this person (null = the company's number)
+  leaveDays           Int?
   jobDescription      String?   @db.Text
   notes               String?   @db.Text
   alerted             Json?
@@ -10047,4 +10064,275 @@ model DiscountApproval {
   updatedAt   DateTime  @updatedAt
 
   @@index([state, createdAt])
+}
+
+/// Family packages (S2735, owner 25/12): Basic / Plus … — what a family gets for a price. Rules: lib/family-packages/rules.ts
+model FamilyPackage {
+  id          String   @id @default(cuid())
+  name        String   @db.VarChar(60)
+  nameAr      String?  @db.VarChar(60)
+  color       String   @default("sky") @db.VarChar(10)
+  about       String?  @db.VarChar(300)
+  aboutAr     String?  @db.VarChar(300)
+  /// DRAFT | PUBLISHED | CLOSED
+  status      String   @default("DRAFT") @db.VarChar(10)
+  /// ALL | PARTNERS | PARTNER | CAMPUS | COURSE | LEVEL
+  scopeType   String   @default("ALL") @db.VarChar(10)
+  scopeId     String?  @db.VarChar(40)
+  monthly     Decimal  @db.Decimal(10, 2)
+  /// % off when the whole level is paid at once; null = not offered
+  levelPct    Decimal? @db.Decimal(5, 2)
+  /// S2741: one free seat for every N paying children
+  freeEvery   Int?
+  features    Json
+  sortOrder   Int      @default(0)
+  createdById String?  @db.VarChar(40)
+  publishedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status])
+}
+
+/// One child on one package in his group: the price and the features he joined with stay his until the level ends (S2743)
+model PackageSubscription {
+  id             String    @id @default(cuid())
+  studentId      String    @db.VarChar(40)
+  packageId      String    @db.VarChar(40)
+  /// the group he is in now (moves with every month and every transfer)
+  classSectionId String    @db.VarChar(40)
+  levelId        String    @db.VarChar(40)
+  /// MONTH | LEVEL
+  plan           String    @default("MONTH") @db.VarChar(5)
+  monthly        Decimal   @db.Decimal(10, 2)
+  /// LEVEL: what the months left of the level cost at once, and how many months that was
+  levelPrice     Decimal?  @db.Decimal(10, 2)
+  levelMonths    Int?
+  levelInvoiceId String?   @db.VarChar(40)
+  features       Json
+  freeSeat       Boolean   @default(false)
+  /// S2740: the package he moves to from the next month
+  nextPackageId  String?   @db.VarChar(40)
+  /// ACTIVE | ENDED
+  status         String    @default("ACTIVE") @db.VarChar(8)
+  startedAt      DateTime  @default(now())
+  endedAt        DateTime?
+  createdById    String?   @db.VarChar(40)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([classSectionId, status])
+  @@index([studentId, status])
+  @@index([packageId, status])
+}
+
+/// S2738 / S2745: what a package makes somebody do for one child (a report, a call, a free-text feature) with its «done» mark
+model PackageTask {
+  id             String    @id @default(cuid())
+  subscriptionId String    @db.VarChar(40)
+  studentId      String    @db.VarChar(40)
+  classSectionId String    @db.VarChar(40)
+  featureKey     String    @db.VarChar(30)
+  /// O (once) | M:<group> (this month) | L:<level>
+  period         String    @db.VarChar(45)
+  /// TEACHER | SECRETARY | BRANCH_MANAGER
+  role           String    @db.VarChar(16)
+  label          String    @db.VarChar(160)
+  labelAr        String    @db.VarChar(160)
+  dueDate        String    @db.VarChar(10)
+  doneById       String?   @db.VarChar(40)
+  doneAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@unique([subscriptionId, featureKey, period])
+  @@index([classSectionId, doneAt])
+}
+
+/// a05 (S2738): a missed session made up with another group of the same level
+model MakeupBooking {
+  id          String    @id @default(cuid())
+  studentId   String    @db.VarChar(40)
+  fromGroupId String    @db.VarChar(40)
+  /// the session he missed, YYYY-MM-DD
+  missedDate  String    @db.VarChar(10)
+  toGroupId   String    @db.VarChar(40)
+  date        String    @db.VarChar(10)
+  time        String    @db.VarChar(5)
+  /// BOOKED | ATTENDED | MISSED | CANCELLED
+  status      String    @default("BOOKED") @db.VarChar(10)
+  /// FAMILY | STAFF
+  source      String    @db.VarChar(6)
+  note        String?   @db.VarChar(300)
+  createdById String    @db.VarChar(40)
+  markedById  String?   @db.VarChar(40)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([studentId, fromGroupId, missedDate])
+  @@index([toGroupId, date])
+}
+
+/// S2680: the pay deal of a staff member, made of pieces. A change = a new deal; an approved one is only closed (toDate).
+model PayDeal {
+  id           String    @id @default(cuid())
+  userId       String    @db.VarChar(40)
+  /// YYYY-MM-DD
+  fromDate     String    @db.VarChar(10)
+  toDate       String?   @db.VarChar(10)
+  /// Piece[] (lib/payroll/rules.ts)
+  pieces       Json
+  note         String?   @db.VarChar(500)
+  /// PENDING | APPROVED | REJECTED | CANCELLED
+  status       String    @default("PENDING") @db.VarChar(10)
+  createdById  String    @db.VarChar(40)
+  approvedById String?   @db.VarChar(40)
+  approvedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([userId, status])
+  @@index([status])
+}
+
+/// An advance on the salary, taken back in equal parts by the payroll sheet (paid back = the parts inside live PaySheets).
+model StaffAdvance {
+  id           String    @id @default(cuid())
+  userId       String    @db.VarChar(40)
+  amount       Decimal   @db.Decimal(10, 2)
+  months       Int       @default(1)
+  startYm      String    @db.VarChar(7)
+  method       String    @db.VarChar(50)
+  note         String?   @db.VarChar(300)
+  /// PENDING | APPROVED (= handed over) | REJECTED
+  status       String    @default("PENDING") @db.VarChar(10)
+  createdById  String    @db.VarChar(40)
+  approvedById String?   @db.VarChar(40)
+  approvedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([userId, status])
+}
+
+/// A one-time bonus (+) or deduction (−) of a month, with its reason.
+model PayExtra {
+  id          String   @id @default(cuid())
+  userId      String   @db.VarChar(40)
+  ym          String   @db.VarChar(7)
+  amount      Decimal  @db.Decimal(10, 2)
+  reason      String   @db.VarChar(120)
+  createdById String   @db.VarChar(40)
+  createdAt   DateTime @default(now())
+
+  @@index([userId, ym])
+}
+
+/// S2725: what the payroll paid one person for one month (frozen). It counts only while its slip is alive.
+model PaySheet {
+  id        String   @id @default(cuid())
+  userId    String   @db.VarChar(40)
+  ym        String   @db.VarChar(7)
+  slipId    String   @unique @db.VarChar(40)
+  /// what the deal gave that month (without the instructor statement, extras, advances and settlements)
+  dealTotal Decimal  @db.Decimal(10, 2)
+  /// Line[]
+  lines     Json
+  /// [{ ym, amount }] settlements of earlier months paid here
+  settled   Json?
+  /// [{ id, amount }] parts of advances taken back here
+  advances  Json?
+  createdAt DateTime @default(now())
+
+  @@index([userId, ym])
+}
+
+/// A new student whose first course invoice was paid in full: counted once, for the owner of the customer at that moment.
+model NewStudentCredit {
+  id           String    @id @default(cuid())
+  studentId    String    @unique @db.VarChar(40)
+  invoiceId    String    @db.VarChar(40)
+  userId       String?   @db.VarChar(40)
+  paidOn       String    @db.VarChar(10)
+  /// COUNTED | CHECK (a person must look) | REFUSED
+  status       String    @default("COUNTED") @db.VarChar(10)
+  check        String?   @db.VarChar(20)
+  /// the credit is shared with a colleague (his part in %)
+  sharedWithId String?   @db.VarChar(40)
+  sharePct     Int?
+  reason       String?   @db.VarChar(200)
+  decidedById  String?   @db.VarChar(40)
+  decidedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId, paidOn])
+  @@index([status])
+}
+
+/// The part of a salary a partner carries: goes on his next statement (once).
+model PartnerStaffCost {
+  id          String   @id @default(cuid())
+  partnerId   String   @db.VarChar(40)
+  userId      String   @db.VarChar(40)
+  name        String   @db.VarChar(120)
+  ym          String   @db.VarChar(7)
+  amount      Decimal  @db.Decimal(10, 2)
+  slipId      String   @db.VarChar(40)
+  statementId String?  @db.VarChar(40)
+  createdAt   DateTime @default(now())
+
+  @@unique([slipId, partnerId])
+  @@index([partnerId, statementId])
+}
+
+/// S2682 / S2683: somebody stands in for a person between two days; `powers` = decisions he may take in that name, up to maxAmount each
+model StaffDeputy {
+  id          String    @id @default(cuid())
+  userId      String    @db.VarChar(40)
+  deputyId    String    @db.VarChar(40)
+  fromDate    String    @db.VarChar(10)
+  toDate      String    @db.VarChar(10)
+  powers      Json
+  maxAmount   Decimal?  @db.Decimal(12, 2)
+  note        String?   @db.VarChar(300)
+  createdById String    @db.VarChar(40)
+  endedAt     DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+  @@index([deputyId])
+}
+
+/// S2686: somebody of the management visits a session and marks it (lib/quality)
+model QualityVisit {
+  id             String    @id @default(cuid())
+  teacherId      String    @db.VarChar(40)
+  classSectionId String?   @db.VarChar(40)
+  day            String    @db.VarChar(10)
+  visitorId      String    @db.VarChar(40)
+  status         String    @default("PLANNED") @db.VarChar(10)
+  marks          Json?
+  good           String?   @db.Text
+  improve        String?   @db.Text
+  /// the instructor reads it on his own page
+  shared         Boolean   @default(false)
+  taskId         String?   @db.VarChar(40)
+  note           String?   @db.VarChar(300)
+  doneAt         DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([teacherId, day])
+  @@index([visitorId, status])
+}
+
+/// S2685: the hand-over of somebody who leaves — what the system cannot see is ticked by hand, then it is closed
+model StaffExit {
+  id         String    @id @default(cuid())
+  userId     String    @unique @db.VarChar(40)
+  checks     Json?
+  note       String?   @db.VarChar(500)
+  closedAt   DateTime?
+  closedById String?   @db.VarChar(40)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 }

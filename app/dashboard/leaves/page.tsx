@@ -25,6 +25,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { DateInput } from '@/components/ui/date-input'
 import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { cairoToday } from '@/lib/dates/cairo'
+import { LeaveFacts, MyBalance } from '@/components/staff/LeaveBalance'
 
 interface LeaveRequest {
   id: string
@@ -238,9 +239,10 @@ export default function LeavesPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="bg-white border border-amber-200/50 p-4 rounded-xl text-sm space-y-1.5">
-                  <p className="font-bold text-slate-800">{reviewTarget.applicantName} <span className="text-xs font-normal text-slate-500">({reviewTarget.applicantRole})</span></p>
+                  <p className="font-bold text-slate-800">{reviewTarget.applicantName} <span className="text-xs font-normal text-slate-500">({roleName(reviewTarget.applicantRole, L('en', 'ar') === 'ar' ? 'ar' : 'en')})</span></p>
                   <p className="text-xs text-slate-500">{L('Type:', 'النوع:')} <strong>{statusName(reviewTarget.leaveType)}</strong> &nbsp;|&nbsp; {new Date(reviewTarget.startDate).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))} → {new Date(reviewTarget.endDate).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}</p>
                   <p className="text-slate-600 italic text-xs mt-1">&ldquo;{reviewTarget.reason}&rdquo;</p>
+                  <LeaveFacts id={reviewTarget.id} />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">{L('Feedback Remarks (optional)', 'ملاحظات (اختياري)')}</label>
@@ -248,10 +250,10 @@ export default function LeavesPage() {
                 </div>
                 <div className="flex gap-3">
                   <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold" disabled={isReviewing} onClick={() => handleReview('APPROVED')}>
-                    {isReviewing ? <Loader2 className="w-4 h-4 animate-spin" /> : '✅ Approve'}
+                    {isReviewing ? <Loader2 className="w-4 h-4 animate-spin" /> : L('Approve', 'وافق')}
                   </Button>
                   <Button className="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-semibold" disabled={isReviewing} onClick={() => handleReview('REJECTED')}>
-                    {isReviewing ? <Loader2 className="w-4 h-4 animate-spin" /> : '❌ Reject'}
+                    {isReviewing ? <Loader2 className="w-4 h-4 animate-spin" /> : L('Reject', 'ارفض')}
                   </Button>
                   <Button variant="outline" onClick={() => { setReviewId(null); setRemarks('') }}>{L('Cancel', 'إلغاء')}</Button>
                 </div>
@@ -279,6 +281,7 @@ export default function LeavesPage() {
                 <CardDescription className="text-slate-500">{L('Submit a formal absence request to the administration.', 'ابعت طلب إجازة رسمي للإدارة.')}</CardDescription>
               </CardHeader>
               <CardContent>
+                <MyBalance />
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1.5">{L('Leave Type', 'نوع الإجازة')}</label>

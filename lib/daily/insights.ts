@@ -118,6 +118,9 @@ export async function monthlySweep(today = cairoToday()) {
   await setSetting('daily.monthSent', ym)
   const { from, to } = monthRange(ym)
   const ids = [...new Set((await prisma.dailyPlay.findMany({ where: { day: { gte: from, lte: to }, flag: null }, select: { studentId: true }, distinct: ['studentId'] })).map((p) => p.studentId))]
+  // S2764: a child in a group has the brain gym inside the month report of the group: one report a month, not two
+  const inGroup = new Set((await prisma.studentEnrollment.findMany({ where: { studentId: { in: ids }, status: 'ACTIVE', classSection: { status: 'ACTIVE' } }, select: { studentId: true } })).map((e) => e.studentId))
+  for (let i = ids.length - 1; i >= 0; i--) if (inGroup.has(ids[i])) ids.splice(i, 1)
   if (!ids.length) return 0
   const reports = new Map<string, Awaited<ReturnType<typeof monthlyReport>>>()
   for (const id of ids) reports.set(id, await monthlyReport(id, ym))

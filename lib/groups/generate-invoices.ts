@@ -6,6 +6,7 @@ import { createCycleInvoice } from './sync-progress'
 import { sessionsPerCycle } from './cycle-rules'
 import { restOfCycle } from './transfer-calc'
 import { bookedPrice } from '@/lib/bookings/quote'
+import { levelInvoiced, packageBill } from '@/lib/family-packages/engine'
 
 export interface GenerateInvoicesResult {
   generated: number
@@ -45,6 +46,9 @@ export async function heldSessions(classSectionId: string, until?: Date): Promis
   return rows.length
 }
 
+/** « — Plus (paid in advance · مدفوع مقدم)» at the end of an invoice's name */
+export const packageLabel = (b: { name: string; note: { en: string; ar: string } | null } | null) => (b ? ` — ${b.name}${b.note ? ` (${b.note.en} · ${b.note.ar})` : ''}` : '')
+
 async function billGroup(classSectionId: string, actingUserId: string, onlyForStudentId: string | undefined, opts: BillOpts): Promise<GenerateInvoicesResult> {
   const group = await prisma.classSection.findUnique({
     where: { id: classSectionId },
@@ -63,7 +67,6 @@ async function billGroup(classSectionId: string, actingUserId: string, onlyForSt
   const cycleNumber = group.level.pricingType === 'MONTHLY' ? group.currentCycleNumber : null
   // Partners part 1: group price → place price → level price
   const amount = await cyclePrice(group.level, group.campusId, group.priceOverride)
-  if (amount <= 0) return { generated: 0, skipped: 0 }
 
   const activeYear = await getActiveAcademicYear()
   const academicYearName = activeYear?.name ?? new Date().getFullYear().toString()
@@ -88,12 +91,15 @@ async function billGroup(classSectionId: string, actingUserId: string, onlyForSt
     }
     // S2501: the price he saw when he booked. S2506: moved here in the middle of the month = the rest of it only (also when
     // the invoice is made later with «Generate invoices»: as it was on the day he moved)
-    const price = await bookedPrice(e.studentId, classSectionId, amount)
+    // S2735: a child on a package pays the package's price (the promise of his booking is already in it)
+    const pkg = await packageBill(e.studentId, classSectionId, actingUserId)
+    if (!pkg && amount <= 0) continue
+    const price = pkg ? pkg.amount : await bookedPrice(e.studentId, classSectionId, amount)
     const move = opts.moved ? new Date() : (await prisma.groupTransfer.findFirst({ where: { studentId: e.studentId, toClassSectionId: classSectionId }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } }))?.createdAt
     const cycle = sessionsPerCycle(group.level, group.cycleSessions)
-    const rest = move ? restOfCycle(price, cycle, await heldSessions(classSectionId, move)) : { amount: price, sessions: null }
+    const rest = move && !pkg?.levelSessions ? restOfCycle(price, cycle, await heldSessions(classSectionId, move)) : { amount: price, sessions: null }
     if (rest.sessions === 0) { skipped++; continue } // the month is over there: the next one is billed normally
-    await createCycleInvoice({
+    const invoiceId = await createCycleInvoice({
       studentId: e.studentId,
       classSectionId,
       levelId: group.levelId!,
@@ -104,8 +110,9 @@ async function billGroup(classSectionId: string, actingUserId: string, onlyForSt
       issuedBy: actingUserId,
       label: (cycleNumber
         ? `${group.level.subject.name} — ${group.level.name} — Month ${cycleNumber}`
-        : `${group.level.subject.name} — ${group.level.name}`) + (rest.sessions ? ` (${rest.sessions}/${cycle})` : ''),
+        : `${group.level.subject.name} — ${group.level.name}`) + (rest.sessions ? ` (${rest.sessions}/${cycle})` : '') + packageLabel(pkg),
     })
+    await levelInvoiced(pkg, invoiceId)
     generated++
   }
 

@@ -85,7 +85,25 @@ export async function monthlyReport(studentId: string, classSectionId: string) {
     result: await resultFor(studentId, classSectionId),
     lms: await lmsMonthSummary(studentId, classSectionId, (await prisma.classSection.findUnique({ where: { id: classSectionId }, select: { level: { select: { subjectId: true } } } }))?.level?.subjectId),
     events: await eventsBetween(studentId, g.sessions),
+    play: await playBetween(studentId, g.sessions),
   }
+}
+
+/** S2764: Nova and the brain gym in the same report, so a family gets one report a month. */
+async function playBetween(studentId: string, sessions: { date: string }[]) {
+  const days = sessions.map((s) => s.date.slice(0, 10)).sort(), from = days[0], to = days[days.length - 1]
+  if (!from) return null
+  const { childCard } = await import('@/lib/nova/engine')
+  const [plays, xp, card] = await Promise.all([
+    prisma.dailyPlay.findMany({ where: { studentId, flag: null, day: { gte: from, lte: to } }, select: { day: true, correct: true } }),
+    prisma.novaPoint.aggregate({ where: { studentId, voidedAt: null, day: { gte: from, lte: to } }, _sum: { xp: true } }), childCard(studentId, 'PARENT').catch(() => null),
+  ])
+  const gym = plays.length ? { days: new Set(plays.map((p) => p.day)).size, pct: Math.round((plays.filter((p) => p.correct).length / plays.length) * 100) } : null
+  const nova = card && (card.rank || card.xp !== null) ? { points: card.xp === null ? null : xp._sum.xp ?? 0, rankAr: card.rank?.nameAr ?? null, rankEn: card.rank?.nameEn ?? null } : null
+  // what is needed from home: homework still open + the skills the brain gym works on next
+  const open = await import('@/lib/assignments/engine').then((m) => m.studentAssignments(studentId)).then((l) => (l as { items: { status: string }[] }[]).reduce((t, x) => t + x.items.filter((i) => ['TODO', 'DRAFT', 'RETURNED'].includes(i.status)).length, 0)).catch(() => 0)
+  const focus = gym ? await import('@/lib/daily/insights').then((m) => m.monthlyReport(studentId, to.slice(0, 7))).then((r) => r.focusNames).catch(() => []) : []
+  return gym || nova || open ? { gym, nova, needs: { homework: open, focusEn: focus.map((x) => x[0]), focusAr: focus.map((x) => x[1]) } } : null
 }
 
 /** S1294: the events the child came to between the first and the last session of the report. */

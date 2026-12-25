@@ -28,7 +28,10 @@ export async function onLeaveOn(userIds: string[], day: string = cairoToday()): 
 export async function atWork(userIds: string[]): Promise<string[]> {
   const away = await onLeaveOn(userIds)
   const here = userIds.filter((id) => !away.has(id))
-  return here.length ? here : userIds
+  if (here.length) return here
+  // S2682: all away → who stands in for them
+  const deputies = [...new Set((await (await import('@/lib/approvals/engine')).deputiesOf(userIds)).values())]
+  return deputies.length ? deputies : userIds
 }
 
 /** Is this instructor on an approved leave that day? A leave day cancelled by hand (he comes after all) does not count. */

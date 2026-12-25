@@ -9123,6 +9123,258 @@ check "S2610: a note «for the management only» is not shown to who reported it
 [ -n "$OLDR29" ] && api PUT /api/treasury/routes "{\"method\":\"Cash\",\"campusId\":\"$CAMPUS\",\"accountId\":\"$OLDR29\"}" >/dev/null
 api PUT /api/treasury/settings '{"expenseWeeklyFrom":3000}' >/dev/null
 rm -f "$AD29" "$BM29" "$AC29" "$SE29"
+echo "== P30. FAMILY PACKAGES + MAKEUP SESSIONS (S2735-S2746, a05)"
+SE30=$(mktemp); BM30=$(mktemp); TE30=$(mktemp); PA30=$(mktemp); PB30=$(mktemp)
+P30=$(DATABASE_URL="$URL" E2E_CAMPUS="$CAMPUS" npx tsx -e "import('./lib/prisma').then(async ({ prisma }) => { const { hash } = await import('@node-rs/argon2'); const passwordHash = await hash('E2eStaff12345'); const campusId = process.env.E2E_CAMPUS; const u = await prisma.user.create({ data: { email: 'tch30@e2e.local', name: 'Pack Teacher', passwordHash, role: 'TEACHER', isActive: true } }); const t = await prisma.teacher.create({ data: { userId: u.id, campusId, firstName: 'Pack', lastName: 'Teacher', email: 'tch30@e2e.local', phoneNumber: '01066630090', isActive: true, status: 'ACTIVE', joiningDate: new Date() } }); console.log('IDS', u.id, t.id); process.exit(0) }).catch((e) => { console.error(String(e).slice(0, 600)); process.exit(1) })" 2>&1 | grep IDS)
+read -r _ TU30 TT30 <<< "$P30"
+api POST /api/users/create-admin "{\"firstName\":\"Pack\",\"lastName\":\"Desk\",\"email\":\"se30@e2e.local\",\"password\":\"E2eStaff12345\",\"role\":\"SECRETARY\",\"campusId\":\"$CAMPUS\"}" >/dev/null
+api POST /api/users/create-admin "{\"firstName\":\"Pack\",\"lastName\":\"Boss\",\"email\":\"bm30@e2e.local\",\"password\":\"E2eStaff12345\",\"role\":\"BRANCH_MANAGER\",\"campusId\":\"$CAMPUS\"}" >/dev/null
+login_jar se30@e2e.local E2eStaff12345 "$SE30" 10.0.231.1; login_jar bm30@e2e.local E2eStaff12345 "$BM30" 10.0.231.2; login_jar tch30@e2e.local E2eStaff12345 "$TE30" 10.0.231.3
+as30() { if [ -n "${4:-}" ]; then printf '%s' "$4" | curl -s -b "$1" -X "$2" -H 'Content-Type: application/json' --data-binary @- "$B$3"; else curl -s -b "$1" -X "$2" "$B$3"; fi; } # jar method path body
+ok30() { jq_ "d['success']"; }
+grp30() { api POST /api/groups "{\"campusId\":\"$CAMPUS\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E Pack30$1\",\"sectionName\":\"A\",\"levelId\":\"$NLEVEL\"}" | jq_ "d['data']['id']"; }
+GA30=$(grp30 a); GB30=$(grp30 b)
+api PATCH /api/groups/$GA30 "{\"priceOverride\":700,\"scheduleSlots\":$EVERYDAY}" >/dev/null
+api PATCH /api/groups/$GB30 "{\"priceOverride\":700,\"scheduleSlots\":$(echo "$EVERYDAY" | sed 's/16:00/18:00/g')}" >/dev/null
+api POST /api/groups/$GB30/instructor "{\"teacherId\":\"$TT30\"}" >/dev/null
+pk30() { echo "{\"name\":\"$1\",\"nameAr\":\"$1 ع\",\"color\":\"sky\",\"scopeType\":\"LEVEL\",\"scopeId\":\"$NLEVEL\",\"monthly\":$2,\"levelPct\":10,\"features\":[$3]}"; }
+NEW30=$(as30 "$SE30" POST /api/family-packages "$(pk30 Sneak 5 '{"key":"TEAM_FIRST"}')" | ok30)
+PB=$(api POST /api/family-packages "$(pk30 Basic30 900 '{"key":"MAX_GROUP","n":3},{"key":"MAKEUP","n":1,"per":"LEVEL"}')" | jq_ "d['data']['id']")
+PP=$(api POST /api/family-packages "$(pk30 Plus30 1300 '{"key":"MAKEUP","n":2,"per":"LEVEL","cost":77},{"key":"CALL","n":1,"per":"LEVEL"},{"key":"KIT_HOME","on":true},{"key":"FREE","id":"g1","text":"A gift","textAr":"هدية","does":"ONCE","role":"SECRETARY"}')" | jq_ "d['data']['id']")
+check "S2735: the front desk cannot write a package; a draft is offered to nobody" "$NEW30/$(api GET "/api/family-packages?group=$GA30" | jq_ "len(d['data'])")" "False/0"
+check "S2735: a branch manager cannot open it, an empty price cannot be opened, the owner opens both" "$(as30 "$BM30" PATCH /api/family-packages/$PB '{"status":"PUBLISHED"}' | ok30)/$(Z30=$(api POST /api/family-packages "$(pk30 Zero30 0 '{"key":"TEAM_FIRST"}')" | jq_ "d['data']['id']"); api PATCH /api/family-packages/$Z30 '{"status":"PUBLISHED"}' | ok30; api DELETE /api/family-packages/$Z30 >/dev/null)/$(api PATCH /api/family-packages/$PB '{"status":"PUBLISHED"}' | ok30)$(api PATCH /api/family-packages/$PP '{"status":"PUBLISHED"}' | ok30)" "False/False/TrueTrue"
+check "S2744: the group offers both; the desk sees no cost, the owner does" "$(as30 "$SE30" GET "/api/family-packages?group=$GA30" | jq_ "[p['base'] for p in d['data']]")/$(as30 "$SE30" GET /api/family-packages | grep -c '"cost":77')/$(api GET /api/family-packages | grep -c '"cost":77')" "[900, 1300]/0/1"
+check "an instructor does not open the packages (prices)" "$(code_with "$TE30" /api/family-packages)" "403"
+A30=$(mkstu Packone 01066630001 PackMum 01066630011); C30=$(mkstu Packtwo 01066630002 OtherMum 01066630012); F30=$(mkstu Packthree 01066630003 '' ''); H30=$(mkstu Packfour 01066630004 '' '')
+sub30() { as30 "${5:-$SE30}" POST /api/family-packages/subscriptions "{\"studentId\":\"$1\",\"groupId\":\"$2\",\"packageId\":\"$3\",\"plan\":\"${4:-MONTH}\"}"; }
+iv30() { M "SELECT CONCAT(CAST(subtotal AS DOUBLE),'/',status) FROM FeeInvoice WHERE studentId='$1' AND classSectionId='$2' AND status<>'CANCELLED' ORDER BY createdAt DESC LIMIT 1"; }
+M "INSERT INTO AppSetting (\`key\`,value,updatedAt) VALUES ('familyPackages.settings','{\"mix\":true}',NOW(3)) ON DUPLICATE KEY UPDATE value='{\"mix\":true}'"; sleep 1
+add30() { api POST /api/groups/$1/students "{\"studentId\":\"$2\"}" >/dev/null; }
+check "a child who is not in the group cannot be put on its package" "$(sub30 $A30 $GA30 $PB | ok30)" "False"
+add30 $GA30 $A30; IA30=$(iv30 $A30 $GA30)
+SB30=$(sub30 $A30 $GA30 $PB | jq_ "d['success']")
+check "the first invoice was at the normal price and stays; on the package now" "$IA30/$(iv30 $A30 $GA30)/$SB30/$(M "SELECT CONCAT(packageId='$PB','/',CAST(monthly AS DOUBLE),'/',status) FROM PackageSubscription WHERE studentId='$A30'")" "700/ISSUED/700/ISSUED/True/1/900/ACTIVE"
+# booked with a package = billed at it
+bk30() { M "INSERT INTO CourseBooking (id,guardianId,studentId,listingSlug,mode,classSectionId,quotedPrice,familyPackageId,packagePlan,status,createdAt,updatedAt) SELECT '$1',(SELECT id FROM Guardian LIMIT 1),'$2','e2e-course','PHYSICAL','$GA30',$3,'$4','$5','HOLD',NOW(3),NOW(3)"; }
+SBID=$(M "SELECT id FROM PackageSubscription WHERE studentId='$A30' AND status='ACTIVE'")
+UP30=$(as30 "$SE30" PATCH /api/family-packages/subscriptions "{\"action\":\"CHANGE\",\"id\":\"$SBID\",\"packageId\":\"$PP\",\"when\":\"NEXT\"}" | ok30)
+check "S2740: from next month Plus — today he is still on Basic; «today» shows the move" "$UP30/$(api GET "/api/family-packages?student=$A30" | jq_ "[(s['name'], s['next']['name']) for s in d['data'] if s['status']=='ACTIVE']")/$(as30 "$SE30" GET /api/today | jq_ "any(t['key']=='packageMoves' for t in d['data']['tasks'])")" "True/[('Basic30', 'Plus30')]/True"
+check "S2741: a free seat is the owner's decision, not the front desk's or the branch manager's" "$(as30 "$SE30" PATCH /api/family-packages/subscriptions "{\"action\":\"FREE\",\"id\":\"$SBID\",\"on\":true}" | ok30)/$(as30 "$BM30" PATCH /api/family-packages/subscriptions "{\"action\":\"FREE\",\"id\":\"$SBID\",\"on\":true}" | ok30)" "False/False"
+check "S2738: Basic says 3 children at most → the group page says so" "$(api GET /api/groups/$GA30 | jq_ "d['data']['seats']['max']")" "3"
+# S2743: a new price is for new children only
+api PUT /api/family-packages/$PB "$(pk30 Basic30 950 '{"key":"MAX_GROUP","n":3},{"key":"MAKEUP","n":1,"per":"LEVEL"}')" >/dev/null
+check "S2743: the price goes up → who is on it keeps 900, a new one sees 950" "$(M "SELECT CAST(monthly AS DOUBLE) FROM PackageSubscription WHERE id='$SBID'")/$(api GET "/api/family-packages?group=$GA30" | jq_ "[p['base'] for p in d['data']]")" "900/[950, 1300]"
+check "a package with children on it cannot be deleted or go back to a draft" "$(api DELETE /api/family-packages/$PB | ok30)/$(api PATCH /api/family-packages/$PB '{"status":"DRAFT"}' | ok30)" "False/False"
+# advance: the next month is billed at the new package
+EA30=$(M "SELECT id FROM StudentEnrollment WHERE studentId='$A30' AND classSectionId='$GA30'")
+sess $GA30 $(D -3) "$(rec $EA30 ABSENT)" >/dev/null; sess $GA30 $(D -2) "$(rec $EA30 ABSENT)" >/dev/null; sess $GA30 $(D -1) "$(rec $EA30 PRESENT)" >/dev/null
+# a05
+api POST /api/students/$A30/portal-password "{\"target\":\"guardian\",\"guardianId\":\"$(M "SELECT id FROM Guardian WHERE phoneNumber='01066630011'")\"}" > /tmp/pw30a; api POST /api/students/$C30/portal-password "{\"target\":\"guardian\",\"guardianId\":\"$(M "SELECT id FROM Guardian WHERE phoneNumber='01066630012'")\"}" > /tmp/pw30b
+login_jar "$(jq_ "d['data']['loginId']" < /tmp/pw30a)" "$(jq_ "d['data']['password']" < /tmp/pw30a)" "$PA30" 10.0.231.5; login_jar "$(jq_ "d['data']['loginId']" < /tmp/pw30b)" "$(jq_ "d['data']['password']" < /tmp/pw30b)" "$PB30" 10.0.231.6; rm -f /tmp/pw30a /tmp/pw30b
+MK=/api/guardian-portal/makeup
+check "a05: the family sees the two sessions he missed, his package gives one makeup in the level" "$(as30 "$PA30" GET "$MK?student=$A30" | jq_ "(len([s for s in d['data']['sessions'] if s['no'] is None]), d['data']['sessions'][0]['allowance']['left'], d['data']['sessions'][0]['allowance']['per'])")" "(2, 1, 'LEVEL')"
+check "a05: another family cannot look or book for him; a student account neither" "$(code_with "$PB30" "$MK?student=$A30")/$(as30 "$PB30" POST $MK "{\"studentId\":\"$A30\",\"fromGroupId\":\"$GA30\",\"missedDate\":\"$(D -3)\",\"toGroupId\":\"$GB30\",\"date\":\"$(D 1)\"}" | ok30)" "403/False"
+OP30=$(as30 "$PA30" GET "$MK?student=$A30&from=$GA30&date=$(D -3)")
+check "a05: the other group of the level is offered, never his own, never a time that passed" "$(echo "$OP30" | jq_ "(any(o['groupId']=='$GB30' for o in d['data']), any(o['groupId']=='$GA30' for o in d['data']), all(o['date']>='$(D 0)' for o in d['data']))")" "(True, False, True)"
+bm30() { as30 "$1" POST "${4:-$MK}" "{\"studentId\":\"$A30\",\"fromGroupId\":\"$GA30\",\"missedDate\":\"$2\",\"toGroupId\":\"$GB30\",\"date\":\"$3\"}"; }
+check "a05: a session he attended cannot be made up; a day with no session cannot be booked" "$(bm30 "$PA30" $(D -1) $(D 1) | jq_ "d['error']['code']")/$(bm30 "$PA30" $(D -3) $(D 60) | jq_ "d['error']['code']")" "NOT_MISSED/NO_SEAT"
+bm30 "$PA30" $(D -3) $(D 1) > /tmp/mk30a & bm30 "$PA30" $(D -2) $(D 2) > /tmp/mk30b & wait
+check "a05: two bookings pressed together with one makeup left → one goes through" "$(M "SELECT COUNT(*) FROM MakeupBooking WHERE studentId='$A30' AND status='BOOKED'")" "1"
+MB30=$(M "SELECT id FROM MakeupBooking WHERE studentId='$A30' AND status='BOOKED'")
+check "a05: the family and the instructor of the other group are told" "$(M "SELECT COUNT(*) FROM Notification n JOIN Guardian g ON g.userId=n.userId WHERE g.phoneNumber='01066630011' AND n.type='MAKEUP_SESSION'")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$TU30' AND type='MAKEUP_GUEST'")" "1/1"
+check "a05: the family cancels it before the day and it comes back" "$(as30 "$PB30" DELETE "$MK?id=$MB30" | ok30)/$(as30 "$PA30" DELETE "$MK?id=$MB30" | ok30)/$(as30 "$PA30" GET "$MK?student=$A30" | jq_ "d['data']['sessions'][0]['allowance']['left']")" "False/True/1"
+check "a05: the front desk books it again (the same missed session)" "$(bm30 "$SE30" $(D -3) $(D 1) /api/makeup | ok30)/$(bm30 "$SE30" $(D -2) $(D 2) /api/makeup | jq_ "d['error']['code']")" "True/NONE_LEFT"
+MB30=$(M "SELECT id FROM MakeupBooking WHERE studentId='$A30' AND status='BOOKED'")
+check "a05: it cannot be marked before its day; another instructor cannot mark it" "$(as30 "$TE30" PATCH /api/makeup/$MB30 '{"status":"ATTENDED"}' | ok30)/$(as30 "$PA30" PATCH /api/makeup/$MB30 '{"status":"ATTENDED"}' | ok30)" "False/False"
+M "UPDATE MakeupBooking SET date='$(D 0)' WHERE id='$MB30'"
+check "a05: today he is a guest on the attendance screen of the other group, and «came» is saved" "$(as30 "$TE30" GET "/api/enrollment-attendance/roster?classSectionId=$GB30&date=$(D 0)" | jq_ "[(g['name'][:7], g['status']) for g in d['data']['guests']]")/$(as30 "$TE30" PATCH /api/makeup/$MB30 '{"status":"ATTENDED"}' | ok30)/$(M "SELECT status FROM MakeupBooking WHERE id='$MB30'")" "[('Packone', 'BOOKED')]/True/ATTENDED"
+check "a05: the settings are the management's; switched off → nothing can be booked" "$(as30 "$SE30" PUT /api/makeup '{"on":false}' | ok30)/$(api PUT /api/makeup '{"on":false}' | ok30)/$(bm30 "$SE30" $(D -2) $(D 2) /api/makeup | jq_ "d['error']['code']")/$(api PUT /api/makeup '{"on":true}' | ok30)" "False/True/OFF/True"
+# whole level at once
+add30 $GB30 $C30; sub30 $C30 $GB30 $PP LEVEL >/dev/null
+AD30=$(api POST /api/groups/$GB30/advance-cycle "{\"continuingStudentIds\":[\"$C30\"]}" | jq_ "d['data']['newGroupId']")
+MO30=$(M "SELECT GREATEST(1, numberOfMonths-1) FROM Level WHERE id='$NLEVEL'")
+AE30=$(api POST /api/groups/$GA30/advance-cycle "{\"continuingStudentIds\":[\"$A30\"]}" | jq_ "d['data']['newGroupId']")
+check "S2740: next month he is on Plus and billed 1,300" "$(iv30 $A30 $AE30)/$(M "SELECT CONCAT(packageId='$PP','/',status) FROM PackageSubscription WHERE studentId='$A30' AND classSectionId='$AE30'")" "1300/ISSUED/1/ACTIVE"
+echo "   whole level: months left $MO30, invoice $(iv30 $C30 $AD30), sub $(M "SELECT CONCAT(plan,'/',CAST(levelPrice AS DOUBLE),'/',IFNULL(levelInvoiceId,'-')) FROM PackageSubscription WHERE studentId='$C30' AND status='ACTIVE'")"
+check "S2737: the whole level at once is billed one time with its 10% less" "$(python -c "print($(iv30 $C30 $AD30 | cut -d/ -f1) == float($(M "SELECT CAST(levelPrice AS DOUBLE) FROM PackageSubscription WHERE studentId='$C30' AND status='ACTIVE'")))")" "True"
+# tasks
+curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null; curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
+check "S2738 / S2745: Plus promises a call and a gift → two tasks each, never twice" "$(M "SELECT GROUP_CONCAT(CONCAT(role,':',featureKey) ORDER BY featureKey) FROM PackageTask WHERE studentId='$A30'")" "TEACHER:CALL1,SECRETARY:FREE:g1"
+TK30=$(as30 "$SE30" GET /api/family-packages/tasks | jq_ "[t['id'] for t in d['data'] if t['studentId']=='$A30' and t['role']=='SECRETARY'][0]")
+check "the front desk marks the gift as done; the instructor of another group sees nothing of it" "$(as30 "$SE30" PATCH /api/family-packages/tasks "{\"id\":\"$TK30\",\"done\":true}" | ok30)/$(as30 "$TE30" PATCH /api/family-packages/tasks "{\"id\":\"$TK30\",\"done\":false}" | ok30)/$(M "SELECT doneAt IS NOT NULL FROM PackageTask WHERE id='$TK30'")" "True/False/1"
+check "S2744: the report counts the children; what is left after the cost only for the owner" "$(api GET "/api/family-packages/report?from=$(D -30)&to=$(D 0)" | jq_ "[(p['name'], p['active'], 'after' in p) for p in d['data'] if p['id']=='$PP']")/$(as30 "$SE30" GET "/api/family-packages/report?from=$(D -30)&to=$(D 0)" | jq_ "any('after' in p for p in d['data'])")" "[('Plus30', 2, True)]/False"
+api PATCH /api/family-packages/$PB '{"status":"CLOSED"}' >/dev/null; api PATCH /api/family-packages/$PP '{"status":"CLOSED"}' >/dev/null
+check "closed → offered to nobody new, the children stay on it" "$(api GET "/api/family-packages?group=$AE30" | jq_ "len(d['data'])")/$(M "SELECT COUNT(*) FROM PackageSubscription WHERE packageId='$PP' AND status='ACTIVE'")" "0/2"
+rm -f "$SE30" "$BM30" "$TE30" "$PA30" "$PB30" /tmp/mk30a /tmp/mk30b
+echo "== P31. PAYROLL FROM PIECES (S2680, S2725, S2729)"
+SE31=$(mktemp); AC31=$(mktemp); AD31=$(mktemp)
+for r in "Pay Desk se31 SECRETARY" "Pay Acc ac31 ACCOUNTANT" "Pay Admin ad31 ADMIN"; do read -r f l e ro <<< "$r"; api POST /api/users/create-admin "{\"firstName\":\"$f\",\"lastName\":\"$l\",\"email\":\"$e@e2e.local\",\"password\":\"E2eStaff12345\",\"role\":\"$ro\",\"campusId\":\"$CAMPUS\"}" >/dev/null; done
+login_jar se31@e2e.local E2eStaff12345 "$SE31" 10.0.232.1; login_jar ac31@e2e.local E2eStaff12345 "$AC31" 10.0.232.2; login_jar ad31@e2e.local E2eStaff12345 "$AD31" 10.0.232.3
+as31() { if [ -n "${4:-}" ]; then printf '%s' "$4" | curl -s -b "$1" -X "$2" -H 'Content-Type: application/json' --data-binary @- "$B$3"; else curl -s -b "$1" -X "$2" "$B$3"; fi; } # jar method path body
+ok31() { jq_ "d['success']"; }; er31() { jq_ "d['error']['code']"; }
+US31=$(M "SELECT id FROM User WHERE email='se31@e2e.local'"); UA31=$(M "SELECT id FROM User WHERE email='ac31@e2e.local'")
+LM31=$(python -c "import sys;y,m=map(int,'$(D 0)'[:7].split('-'));m-=1;print(f'{y-(m==0)}-{(m or 12):02d}')"); PM31=$(python -c "y,m=map(int,'$LM31'.split('-'));m-=1;print(f'{y-(m==0)}-{(m or 12):02d}')")
+fx31() { echo "{\"userId\":\"$1\",\"fromDate\":\"$2\",\"pieces\":[{\"id\":\"a\",\"type\":\"FIXED\",\"amount\":$3}${4:-}]}"; }
+row31() { as31 "$1" GET "/api/payroll?month=$2" | jq_ "[$4 for r in d['data']['rows'] if r['userId']=='$3'][0]"; }
+check "the front desk opens nothing of the payroll; the accountant reads but does not pay" "$(code_with "$SE31" "/api/payroll?month=$LM31")/$(code_with "$SE31" /api/payroll/deals)/$(code_with "$AC31" "/api/payroll?month=$LM31")/$(as31 "$AC31" POST /api/payroll "{\"month\":\"$LM31\",\"method\":\"Cash\",\"people\":[{\"userId\":\"$US31\",\"net\":1}]}" | ok31)/$(code_with "$AC31" /api/payroll/calc)" "403/403/200/False/403"
+check "S2725: somebody with no deal is shown first as «no deal», never with a made-up number" "$(row31 "$AC31" $LM31 $US31 "(r['state'], r['net'])")" "('NO_DEAL', 0)"
+check "nobody writes the deal of himself" "$(as31 "$AC31" POST /api/payroll/deals "$(fx31 $UA31 $PM31-01 9000)" | er31)" "SELF"
+DE31=$(as31 "$AC31" POST /api/payroll/deals "$(fx31 $US31 $PM31-01 3000 ',{"id":"b","type":"STUDENT","amount":200},{"id":"c","type":"ALLOWANCE","amount":300,"label":"Bus"}')" | jq_ "(d['data']['status'], d['data']['id'])"); DI31=$(M "SELECT id FROM PayDeal WHERE userId='$US31'")
+check "S2680: the accountant writes it and it waits; he cannot approve; the sheet does not count it yet" "$(echo "$DE31" | cut -d"'" -f2)/$(as31 "$AC31" PATCH /api/payroll/deals/$DI31 '{"action":"APPROVE"}' | ok31)/$(row31 "$AC31" $LM31 $US31 "r['state']")" "PENDING/False/NO_DEAL"
+check "the approvers are told and «today» shows it" "$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='PAYROLL' AND relatedId='$DI31'")/$(as31 "$AD31" GET /api/today | jq_ "any(t['key']=='payrollToDecide' for t in d['data']['tasks'])")" "1/True"
+as31 "$AD31" PATCH /api/payroll/deals/$DI31 '{"action":"APPROVE"}' > /tmp/pr31a & as31 "$AD31" PATCH /api/payroll/deals/$DI31 '{"action":"APPROVE"}' > /tmp/pr31b & wait
+check "S2680: two approvals pressed together are one; the month counts itself: 3,000 + 300" "$(cat /tmp/pr31a /tmp/pr31b | grep -o '"success":true' | wc -l)/$(row31 "$AD31" $LM31 $US31 "(r['state'], r['net'], len(r['lines']))")" "1/('READY', 3300, 2)"
+# a new student of last month: his customer file belongs to the secretary
+N31=$(mkstu Newkid 01066631001 NewMum 01066631011); X31=$(mkstu Twinkid 01066631002 OtherMum 01066631012)
+G31=$(api POST /api/groups "{\"campusId\":\"$CAMPUS\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E Pay31\",\"sectionName\":\"A\",\"levelId\":\"$NLEVEL\"}" | jq_ "d['data']['id']"); api PATCH /api/groups/$G31 '{"priceOverride":500}' >/dev/null
+for s in $N31 $X31; do api POST /api/groups/$G31/students "{\"studentId\":\"$s\"}" >/dev/null; I31=$(M "SELECT id FROM FeeInvoice WHERE studentId='$s' AND classSectionId='$G31' LIMIT 1"); pay $I31 500 >/dev/null; M "UPDATE FeePayment SET paymentDate='$LM31-15 12:00:00' WHERE invoiceId='$I31'"; done
+for p in 01066631011 01066631012; do M "INSERT INTO CrmContact (id,name,phone,ownerId,createdAt,updatedAt) VALUES (UUID(),'c31','$p','$US31',NOW(3),NOW(3)) ON DUPLICATE KEY UPDATE ownerId='$US31'"; done
+M "UPDATE Student SET firstName=(SELECT * FROM (SELECT firstName FROM Student WHERE id='$N31') a), lastName='Same', dateOfBirth='2015-05-05' WHERE id='$X31'"; M "UPDATE Student SET lastName='Same', dateOfBirth='2015-05-05' WHERE id='$N31'"
+check "S2680: a child who looks like another one (same name and birth date) waits for a person, he is not counted" "$(row31 "$AD31" $LM31 $US31 "r['net']")/$(M "SELECT GROUP_CONCAT(DISTINCT CONCAT(status,':',IFNULL(\`check\`,'-'))) FROM NewStudentCredit WHERE studentId IN ('$N31','$X31')")" "3300/CHECK:SAME_CHILD"
+CR31=$(M "SELECT id FROM NewStudentCredit WHERE studentId='$N31'")
+check "the accountant cannot decide; the management counts him with a reason → +200" "$(as31 "$AC31" PATCH /api/payroll/students "{\"id\":\"$CR31\",\"status\":\"COUNTED\",\"reason\":\"really new\"}" | ok31)/$(as31 "$AD31" PATCH /api/payroll/students "{\"id\":\"$CR31\",\"status\":\"COUNTED\",\"reason\":\"really new\"}" | ok31)/$(row31 "$AD31" $LM31 $US31 "r['net']")" "False/True/3500"
+# bonus, advance
+check "a bonus with its reason joins the sheet; nobody writes one for himself" "$(as31 "$AC31" POST /api/payroll/extras "{\"userId\":\"$US31\",\"ym\":\"$LM31\",\"amount\":100,\"reason\":\"Open day\"}" | ok31)/$(as31 "$AC31" POST /api/payroll/extras "{\"userId\":\"$UA31\",\"ym\":\"$LM31\",\"amount\":100,\"reason\":\"for me\"}" | er31)/$(row31 "$AD31" $LM31 $US31 "r['net']")" "True/SELF/3600"
+as31 "$AC31" POST /api/payroll/advances "{\"userId\":\"$US31\",\"amount\":900,\"months\":3,\"startYm\":\"$(D 0 | cut -c1-7)\",\"method\":\"Cash\"}" >/dev/null; AV31=$(M "SELECT id FROM StaffAdvance WHERE userId='$US31'")
+check "an advance waits for a second person, then it leaves the cash box; it starts this month, not last month" "$(M "SELECT status FROM StaffAdvance WHERE id='$AV31'")/$(as31 "$AD31" PATCH /api/payroll/advances "{\"id\":\"$AV31\",\"ok\":true}" | ok31)/$(api GET /api/treasury/movements >/dev/null; sleep 1; curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null; M "SELECT CONCAT(direction,CAST(amount AS DOUBLE)) FROM MoneyMovement WHERE id='adv_$AV31'")/$(row31 "$AD31" $LM31 $US31 "r['net']")/$(row31 "$AD31" $(D 0 | cut -c1-7) $US31 "[l['amount'] for l in r['lines'] if l['key'].startswith('ADVANCE')]")" "PENDING/True/OUT900/3600/[-300]"
+# pay
+pp31() { as31 "$1" POST /api/payroll "{\"month\":\"$2\",\"method\":\"Cash\",\"people\":[{\"userId\":\"$3\",\"net\":$4}]}"; }
+check "S2725: a number that moved since he looked is not paid; this month cannot be paid before it ends" "$(pp31 "$AD31" $LM31 $US31 3500 | jq_ "(len(d['data']['done']), len(d['data']['left']))")/$(pp31 "$AD31" $(D 0 | cut -c1-7) $US31 3000 | jq_ "len(d['data']['done'])")" "(0, 1)/0"
+pp31 "$AD31" $LM31 $US31 3600 > /tmp/pr31a & pp31 "$AD31" $LM31 $US31 3600 > /tmp/pr31b & wait
+check "S2725: one press pays it: one slip, paid and approved, even when two people press together" "$(M "SELECT CONCAT(COUNT(*),'/',MAX(status),'/',MAX(approvalStatus),'/',CAST(MAX(netSalary) AS DOUBLE)) FROM SalarySlip WHERE employeeId='$US31'")/$(row31 "$AD31" $LM31 $US31 "r['state']")" "1/PAID/APPROVED/3600/PAID"
+check "the employee is told and sees it in «my salary»; a paid month takes no more bonuses" "$(M "SELECT COUNT(*) FROM Notification WHERE userId='$US31' AND type='SALARY_SLIP_ISSUED'")/$(as31 "$SE31" GET "/api/accountant/salary-slips?mine=1" | jq_ "len(d['data'])")/$(as31 "$AC31" POST /api/payroll/extras "{\"userId\":\"$US31\",\"ym\":\"$LM31\",\"amount\":50,\"reason\":\"late one\"}" | er31)" "1/1/PAID"
+# the student takes his money back → a difference line next month, once
+RI31=$(M "SELECT invoiceId FROM NewStudentCredit WHERE id='$CR31'")
+M "INSERT INTO Refund (id,invoiceId,studentId,suggestedAmount,amount,method,status,requestedById,approvedAt,createdAt,updatedAt) VALUES (UUID(),'$RI31','$N31',500,500,'CASH','APPROVED','e2e','$LM31-20 12:00:00',NOW(3),NOW(3))"
+check "the student took his money back: the paid month stays 3,600, this month shows −200 as its difference" "$(row31 "$AD31" $LM31 $US31 "r['net']")/$(row31 "$AD31" $(D 0 | cut -c1-7) $US31 "[l['amount'] for l in r['lines'] if l['key']=='SETTLE:$LM31']")" "3600/[-200]"
+# a new deal closes the old one
+check "a change is a new deal: the old one ends the day before and keeps its pieces; an older start is refused" "$(as31 "$AC31" POST /api/payroll/deals "$(fx31 $US31 $(D 5) 5000)" >/dev/null; ND31=$(M "SELECT id FROM PayDeal WHERE userId='$US31' AND status='PENDING'"); as31 "$AD31" PATCH /api/payroll/deals/$ND31 '{"action":"APPROVE"}' | ok31)/$(M "SELECT CONCAT(toDate='$(D 4)','/',JSON_LENGTH(pieces)) FROM PayDeal WHERE id='$DI31'")/$(as31 "$AC31" POST /api/payroll/deals "$(fx31 $US31 $(D 1) 100)" | er31)" "True/1/3/LATER_DEAL"
+# a partner carries a part
+PT31=$(M "SELECT id FROM Partner LIMIT 1")
+if [ -n "$PT31" ]; then
+  api POST /api/payroll/deals "$(fx31 $UA31 $PM31-01 2000 ",{\"id\":\"p\",\"type\":\"ALLOWANCE\",\"label\":\"Site\",\"amount\":700,\"partnerId\":\"$PT31\"}")" >/dev/null
+  check "a piece the partner carries: the employee gets all of it, the partner's next statement asks for his part once" "$(row31 "$AD31" $LM31 $UA31 "(r['net'], r['partner'])")/$(pp31 "$AD31" $LM31 $UA31 2700 | jq_ "len(d['data']['done'])")/$(M "SELECT CONCAT(COUNT(*),':',CAST(SUM(amount) AS DOUBLE)) FROM PartnerStaffCost WHERE partnerId='$PT31'")" "(2700, 700)/1/1:700"
+fi
+check "S2729: the calculator's number is for the management; the settings too" "$(code_with "$AD31" /api/payroll/calc)/$(as31 "$AC31" PUT /api/payroll/settings '{"refundDays":10,"settleMonths":1}' | ok31)/$(as31 "$AD31" PUT /api/payroll/settings '{"refundDays":30,"settleMonths":3}' | ok31)" "200/False/True"
+check "the page and the Excel open" "$(code_with "$AD31" /dashboard/payroll)/$(code_with "$AD31" "/api/payroll?month=$LM31&format=xlsx")" "200/200"
+rm -f "$SE31" "$AC31" "$AD31" /tmp/pr31a /tmp/pr31b
+echo "== P32. THE TEAM: LIMITS, STAND-INS, LEAVE BALANCE, WHO WORKS TODAY (S2681-S2683, S2730, S2731)"
+SE32=$(mktemp); AC32=$(mktemp); AD32=$(mktemp)
+for r in "Team Desk se32 SECRETARY" "Team Acc ac32 ACCOUNTANT" "Team Admin ad32 ADMIN"; do read -r f l e ro <<< "$r"; api POST /api/users/create-admin "{\"firstName\":\"$f\",\"lastName\":\"$l\",\"email\":\"$e@e2e.local\",\"password\":\"E2eStaff12345\",\"role\":\"$ro\",\"campusId\":\"$CAMPUS\"}" >/dev/null; done
+login_jar se32@e2e.local E2eStaff12345 "$SE32" 10.0.233.1; login_jar ac32@e2e.local E2eStaff12345 "$AC32" 10.0.233.2; login_jar ad32@e2e.local E2eStaff12345 "$AD32" 10.0.233.3
+as32() { if [ -n "${4:-}" ]; then printf '%s' "$4" | curl -s -b "$1" -X "$2" -H 'Content-Type: application/json' --data-binary @- "$B$3"; else curl -s -b "$1" -X "$2" "$B$3"; fi; } # jar method path body
+ok32() { jq_ "d['success']"; }; er32() { jq_ "d['error']['code']"; }
+US32=$(M "SELECT id FROM User WHERE email='se32@e2e.local'"); UD32=$(M "SELECT id FROM User WHERE email='ad32@e2e.local'"); UA32=$(M "SELECT id FROM User WHERE email='ac32@e2e.local'")
+ex32() { local id; id=$(api POST /api/accountant/expenses "{\"title\":\"E2E 32 $1\",\"amount\":$1,\"category\":\"UTILITIES\",\"date\":\"$(D 0)\",\"campusId\":\"$CAMPUS\"}" | jq_ "d['data']['id']"); M "UPDATE Expense SET isApproved=0 WHERE id='$id'" >/dev/null; echo "$id"; }
+yes32() { as32 "$1" POST "/api/accountant/expenses/$2/decision" '{"approve":true}'; }
+check "S2683: only the owner writes the limits; the front desk does not see them" "$(as32 "$AD32" PUT /api/staff/limits '{"ADMIN":{"EXPENSE":9999}}' | ok32)/$(code_with "$SE32" /api/staff/limits)/$(api PUT /api/staff/limits '{"ADMIN":{"EXPENSE":500,"REFUND":100}}' | ok32)" "False/403/True"
+E1=$(ex32 400); E2=$(ex32 800); E3=$(ex32 200); E4=$(ex32 350); E5=$(ex32 210)
+check "within his limit the manager approves alone; above it he is refused and nothing is approved" "$(yes32 "$AD32" $E1 | ok32)/$(yes32 "$AD32" $E2 | er32)/$(M "SELECT isApproved+0 FROM Expense WHERE id='$E2'")" "True/OVER_LIMIT/0"
+yes32 "$AD32" $E2 >/dev/null
+check "…the owner is told once, however often he presses; the owner approves it" "$(M "SELECT COUNT(*)=COUNT(DISTINCT userId) AND COUNT(*)>0 FROM Notification WHERE type='APPROVAL_ABOVE' AND relatedId='Expense:$E2'")/$(api POST /api/accountant/expenses/$E2/decision '{"approve":true}' | ok32)" "1/True"
+dep32() { echo "{\"userId\":\"$1\",\"deputyId\":\"$2\",\"fromDate\":\"$3\",\"toDate\":\"$4\",\"powers\":[$5],\"maxAmount\":${6:-null}}"; }
+check "S2683: nobody hands over what he does not have, or more than his own limit, and nobody names a stand-in for his manager" "$(as32 "$SE32" POST /api/staff/deputies "$(dep32 $US32 $UA32 $(D 0) $(D 2) '"expenses:approve"' 100)" | er32)/$(as32 "$AD32" POST /api/staff/deputies "$(dep32 $UD32 $US32 $(D 0) $(D 2) '"expenses:approve"' 900)" | er32)/$(as32 "$SE32" POST /api/staff/deputies "$(dep32 $UD32 $US32 $(D 0) $(D 2) '' )" | er32)" "NOT_HIS/TOO_MUCH/FORBIDDEN"
+check "before the stand-in the front desk approves no expense" "$(yes32 "$SE32" $E3 | ok32)" "False"
+as32 "$AD32" POST /api/staff/deputies "$(dep32 $UD32 $US32 $(D 0) $(D 2) '"expenses:approve"' 300)" > /tmp/dp32; DP32=$(jq_ "d['data']['id']" < /tmp/dp32)
+check "S2682: the stand-in is told; a second one for the same days is refused" "$(M "SELECT COUNT(*) FROM Notification WHERE userId='$US32' AND type='STAFF_DEPUTY'")/$(as32 "$AD32" POST /api/staff/deputies "$(dep32 $UD32 $UA32 $(D 1) $(D 3) '')" | er32)" "1/OVERLAP"
+check "she approves in his name up to the amount he wrote, and the log says for whom; more is refused" "$(yes32 "$SE32" $E3 | ok32)/$(M "SELECT COUNT(*) FROM AuditLog WHERE action='ON_BEHALF' AND entityId='$E3' AND userId='$US32' AND changes LIKE '%$UD32%'")/$(yes32 "$SE32" $E4 | er32)" "True/1/OVER_LIMIT"
+check "…only that: no refund rules, no accounts, no limits" "$(code_with "$SE32" /api/staff/limits)/$(as32 "$SE32" PUT /api/payment-voids/settings '{"enabled":true}' | ok32)" "403/False"
+check "the stand-in shows on his page and in «who works today»" "$(api GET /api/staff/$UD32/part/time | jq_ "len(d['data']['deputies'])")/$(api GET "/api/staff/today?from=$(D 0)&to=$(D 0)" | jq_ "any(x['userId']=='$UD32' for x in d['data']['deputies'])")" "1/True"
+as32 "$AD32" DELETE "/api/staff/deputies?id=$DP32" >/dev/null
+check "ended: the power is gone at once" "$(yes32 "$SE32" $E5 | ok32)" "False"
+# leave balance
+Y32=$(D 40 | cut -c1-4); WD32=$(python -c "import datetime as t;a=t.date.fromisoformat('$(D 40)');print(sum((a+t.timedelta(i)).weekday()!=4 for i in range(7)))")
+LV32=$(as32 "$SE32" POST /api/leaves "{\"leaveType\":\"CASUAL\",\"startDate\":\"$(D 40)\",\"endDate\":\"$(D 46)\",\"reason\":\"e2e 32 family trip\"}" | jq_ "d['data']['id']")
+check "S2731: the request shows what it takes (Friday is free) and what is left; the front desk does not open it" "$(api GET /api/leaves/$LV32/facts | jq_ "(d['data']['days'], d['data']['balance']['allowance'], d['data']['balance']['left'])")/$(code_with "$SE32" /api/leaves/$LV32/facts)" "($WD32, 21, $((21 - WD32)))/403"
+api PUT /api/staff/$US32/file '{"leaveDays":30}' >/dev/null
+check "her own number in her papers wins over the company's" "$(api GET /api/leaves/$LV32/facts | jq_ "d['data']['balance']['allowance']")" "30"
+check "the leave rules: the management changes them, the front desk does not; she reads her own balance" "$(as32 "$SE32" PUT /api/leaves/settings '{"yearDays":90,"offDays":[5],"counted":["CASUAL"]}' | ok32)/$(api PUT /api/leaves/settings '{"yearDays":21,"offDays":[5],"counted":["CASUAL","EMERGENCY","OTHER"]}' | ok32)/$(as32 "$SE32" GET "/api/leaves/settings?me=1" | jq_ "d['data']['me']['allowance']")" "False/True/30"
+api PUT /api/leaves/$LV32 '{"status":"APPROVED","remarks":""}' >/dev/null
+check "approved: she shows as away on those days only" "$(api GET "/api/staff/today?from=$(D 41)&to=$(D 41)" | jq_ "[a['kind'] for a in d['data']['away'] if a['userId']=='$US32']")/$(api GET "/api/staff/today?from=$(D 50)&to=$(D 50)" | jq_ "len([a for a in d['data']['away'] if a['userId']=='$US32'])")" "['LEAVE']/0"
+check "a stand-in who is on leave himself is refused" "$(as32 "$AD32" POST /api/staff/deputies "$(dep32 $UD32 $US32 $(D 41) $(D 43) '')" | er32)" "DEPUTY_AWAY"
+# my file and other people's
+check "S2681: my file opens in its three parts; the pay of a colleague does not" "$(code_with "$SE32" /api/staff/me/part/pay)/$(code_with "$SE32" /api/staff/me/part/time)/$(code_with "$SE32" /api/staff/me/part/work)/$(code_with "$SE32" /api/staff/$UA32/part/pay)" "200/200/200/403"
+check "S2730: «if someone is away» is for the management; a family opens none of it" "$(code_with "$AD32" /api/staff/only-one)/$(code_with "$SE32" /api/staff/only-one)" "200/403"
+check "the pages open" "$(code_with "$AD32" /dashboard/staff)/$(code_with "$AD32" "/dashboard/staff/$US32?tab=time")/$(code_with "$AD32" /dashboard/staff/today)/$(code_with "$AD32" /dashboard/staff/settings)/$(code_with "$SE32" /dashboard/my-file)" "200/200/200/200/200"
+api POST /api/staff/deputies "$(dep32 $UD32 $UA32 $(D 0) $(D 5) '')" >/dev/null; api POST /api/staff/$UA32/end-service '{"reason":"e2e 32 left","handTo":null,"moveTasks":true,"moveCrm":true,"moveGroups":false}' >/dev/null
+check "somebody who leaves stands in for nobody any more" "$(M "SELECT COUNT(*) FROM StaffDeputy WHERE deputyId='$UA32' AND endedAt IS NULL")" "0"
+api PUT /api/staff/limits '{}' >/dev/null
+rm -f "$SE32" "$AC32" "$AD32" /tmp/dp32
+echo "== P33. THE TEAM: HIRING, SESSION VISITS, GOALS, WHO LEAVES, «WE NEED AN INSTRUCTOR» (S2684-S2686, S2733, S849)"
+AD33=$(mktemp); SE33=$(mktemp); BM33=$(mktemp); TE33=$(mktemp)
+for r in "Hire Admin ad33 ADMIN" "Hire Desk se33 SECRETARY" "Hire Boss bm33 BRANCH_MANAGER"; do read -r f l e ro <<< "$r"; api POST /api/users/create-admin "{\"firstName\":\"$f\",\"lastName\":\"$l\",\"email\":\"$e@e2e.local\",\"password\":\"E2eStaff12345\",\"role\":\"$ro\",\"campusId\":\"$CAMPUS\"}" >/dev/null; done
+login_jar ad33@e2e.local E2eStaff12345 "$AD33" 10.0.234.1; login_jar se33@e2e.local E2eStaff12345 "$SE33" 10.0.234.2; login_jar bm33@e2e.local E2eStaff12345 "$BM33" 10.0.234.3
+as33() { if [ -n "${4:-}" ]; then printf '%s' "$4" | curl -s -b "$1" -X "$2" -H 'Content-Type: application/json' --data-binary @- "$B$3"; else curl -s -b "$1" -X "$2" "$B$3"; fi; } # jar method path body
+ok33() { jq_ "d['success']"; }; er33() { jq_ "d['error']['code']"; }
+cand33() { api POST /api/hiring "{\"fullName\":\"$1\",\"phone\":\"$2\",\"wantedRole\":\"TEACHER\",\"specialization\":\"Robotics\",\"experienceYears\":2}"; }
+C1=$(cand33 "Omar Leaver" 01033330001 | jq_ "d['data']['id']"); C2=$(cand33 "Sara Free" 01033330002 | jq_ "d['data']['id']"); C3=$(cand33 "Ali Busy" 01033330003 | jq_ "d['data']['id']"); C4=$(cand33 "Refused One" 01033330004 | jq_ "d['data']['id']")
+check "S2686: the same number twice is refused; the front desk and the branch manager do not open the list" "$(cand33 "Omar Again" 01033330001 | er33)/$(code_with "$SE33" /api/hiring)/$(code_with "$BM33" /api/hiring)" "ALREADY/403/403"
+mv33() { api PATCH /api/hiring/$1 "{\"action\":\"MOVE\",\"stage\":\"$2\",\"note\":\"${3:-}\",\"nextDate\":${4:-null}}"; }
+check "a trial session needs what was seen; a day that passed is refused" "$(mv33 $C1 TRIAL | er33)/$(mv33 $C1 CALL ok "\"$(D -1)\"" | er33)" "NEEDS_NOTE/PAST"
+mv33 $C1 CALL "spoke well" "\"$(D 0)\"" >/dev/null
+check "today's work shows who has a day today" "$(api GET /api/today | jq_ "[t['count'] for t in d['data']['tasks'] if t['key']=='candidatesDue'][0]>=1")" "True"
+mv33 $C1 TRIAL "good with children" >/dev/null; mv33 $C4 REFUSED "came late twice" >/dev/null
+N4=$(cand33 "Refused One" 01033330004 | jq_ "d['data']['id']")
+check "refused before: the reason is on the new file; every step is kept in one file" "$(api GET /api/hiring | jq_ "([r['refusedBefore']['why'] for r in d['data'] if r['id']=='$N4'][0], [len(r['history']) for r in d['data'] if r['id']=='$C1'][0])")" "('came late twice', 3)"
+hire33() { as33 "$1" PATCH /api/hiring/$2 "{\"action\":\"HIRE\",\"role\":\"TEACHER\",\"campusId\":\"$CAMPUS\",\"email\":\"$3@e2e.local\",\"nationalId\":\"$4\"}"; }
+check "an admin follows candidates and does not open accounts" "$(hire33 "$AD33" $C1 omar33 29901011230331 | er33)" "FORBIDDEN"
+hire33 "$JAR" $C1 omar33 29901011230331 > /tmp/h33; P33=$(jq_ "d['data']['password']" < /tmp/h33); U1=$(jq_ "d['data']['userId']" < /tmp/h33)
+hire33 "$JAR" $C2 sara33 29901011230332 >/dev/null; hire33 "$JAR" $C3 ali33 29901011230333 >/dev/null
+check "hired: the account opens with the same file, the first day is written, a second press opens nothing" "$(M "SELECT role FROM User WHERE id='$U1'")/$(M "SELECT hireDate='$(D 0)' FROM StaffFile WHERE userId='$U1'")/$(hire33 "$JAR" $C1 omar33 29901011230331 | er33)/$(M "SELECT COUNT(*) FROM Teacher WHERE cnic='29901011230331'")" "TEACHER/1/BAD_STEP/1"
+T1=$(M "SELECT id FROM Teacher WHERE userId='$U1'"); T2=$(M "SELECT id FROM Teacher WHERE cnic='29901011230332'"); T3=$(M "SELECT id FROM Teacher WHERE cnic='29901011230333'")
+login_jar omar33@e2e.local "$P33" "$TE33" 10.0.234.4
+# three groups: two of his, one of Ali at the same hour as his first
+G1=$(mkgroup "E2E 33 One" "$NLEVEL"); G2=$(mkgroup "E2E 33 Two" "$NLEVEL"); G3=$(mkgroup "E2E 33 Three" "$NLEVEL"); SB33=$(M "SELECT subjectId FROM Level WHERE id='$NLEVEL'")
+AY33=$(M "SELECT id FROM AcademicYear WHERE isActive=1 LIMIT 1"); n33=0
+for x in "$G1 $T1 16:00" "$G2 $T1 19:00" "$G3 $T3 16:30"; do read -r g t h <<< "$x"; n33=$((n33+1)); M "UPDATE ClassSection SET scheduleSlots='[{\"dayOfWeek\":2,\"time\":\"$h\"}]', sessionMinutes=60 WHERE id='$g'"; M "INSERT IGNORE INTO SubjectOffering (id,academicYearId,classSectionId,subjectId,teacherId) VALUES ('e2e-33-o$n33','$AY33','$g','$SB33',NULL)"; M "UPDATE SubjectOffering SET teacherId='$t' WHERE classSectionId='$g'"; done
+for t in $T2 $T3; do M "INSERT INTO TeacherQualifiedSubject (id,teacherId,levelId,createdAt) VALUES ('q33-$t','$t','$NLEVEL',NOW())"; done
+api GET /api/staff/$U1/handover > /tmp/ho33
+check "S849: every group of his with who can take it: Sara is free, Ali clashes and the reason is written" "$(jq_ "(len(d['data']), [[c['why'] is None for c in g['candidates'] if c['teacherId']=='$T2'][0] for g in d['data']], [bool(c['why']) for g in d['data'] if g['id']=='$G1' for c in g['candidates'] if c['teacherId']=='$T3'])" < /tmp/ho33)" "(2, [True, True], [True])"
+end33() { api POST /api/staff/$U1/end-service "{\"reason\":\"e2e 33 left\",\"handTo\":null,\"groups\":[$1],\"goAhead\":${2:-false}${3:-}}"; }
+g33() { echo "{\"groupId\":\"$1\",\"teacherId\":\"$2\"}"; }
+check "S2523: the clash stops the step before anything changes; a group that is not his is refused" "$(end33 "$(g33 $G1 $T3)" | er33)/$(M "SELECT isActive+0 FROM User WHERE id='$U1'")/$(end33 "$(g33 $G3 $T2)" | er33)" "CLASH_ASK/1/BAD_GROUP"
+# we need an instructor
+end33 "$(g33 $G1 $T2)" false ",\"lastDay\":\"$(D 3)\"" >/dev/null
+check "S2733: his last day is written, so his groups are in «we need an instructor» with who is free; the front desk does not open it" "$(as33 "$BM33" GET /api/staff/needed | jq_ "sorted([(g['leaving'] is not None, g['free']>=1) for g in d['data']['groups'] if g['id'] in ('$G1','$G2')])")/$(code_with "$SE33" /api/staff/needed)" "[(True, True), (True, True)]/403"
+api DELETE /api/staff/$U1/end-service >/dev/null
+# visits
+v33() { as33 "$BM33" POST /api/quality-visits "{\"teacherId\":\"$1\",\"classSectionId\":$2,\"day\":\"$3\"}"; }
+V1=$(v33 $T1 "\"$G1\"" "$(D 0)" | jq_ "d['data']['id']"); V2=$(v33 $T1 null "$(D 2)" | jq_ "d['data']['id']")
+w33() { as33 "$1" PATCH /api/quality-visits/$2 "{\"marks\":{\"TIME\":5,\"CLEAR\":4,\"HANDS\":4,\"GROUP\":4,\"SAFETY\":3,\"WARMTH\":4},\"good\":\"calm voice\",\"improve\":\"check the tools first\",\"share\":true,\"taskBy\":\"$(D 5)\"}"; }
+check "S2686: a visit of a group that is not his, or a day that passed, is refused; the instructor opens no visits" "$(v33 $T1 "\"$G3\"" "$(D 0)" | er33)/$(v33 $T1 null "$(D -1)" | er33)/$(code_with "$TE33" /api/quality-visits)" "BAD_GROUP/PAST/403"
+check "only who visited writes it, after the day comes, once" "$(w33 "$AD33" $V1 | er33)/$(w33 "$BM33" $V2 | er33)/$(w33 "$BM33" $V1 | ok33)/$(w33 "$BM33" $V1 | er33)" "NOT_YOURS/EARLY/True/DONE"
+check "he reads it in his file, hears about it once, and «to improve» is a task on him" "$(as33 "$TE33" GET /api/staff/me/part/work | jq_ "(d['data']['visits'][0]['score'], len(d['data']['visits']), 'check the tools first' in [t['title'] for t in d['data']['tasks']])")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$U1' AND type='QUALITY_VISIT'")" "(4, 1, True)/1"
+# goals
+check "S2684: the management writes the goals; a branch manager reads and does not write" "$(as33 "$BM33" PUT /api/staff/goals '{"TEACHER":{"attendance":10}}' | ok33)/$(api PUT /api/staff/goals "{\"TEACHER\":{\"attendance\":80},\"U:$U1\":{\"attendance\":70}}" | ok33)" "False/True"
+check "his own goal wins over the goal of the job; no number yet is not a zero" "$(as33 "$TE33" GET /api/staff/me/part/work | jq_ "[(g['goal'], g['state']) for g in d['data']['goals']]")" "[(70, 'NO_NUMBER')]"
+# leaves for real
+check "S849: one step: each group with its own substitute" "$(end33 "$(g33 $G1 $T2),$(g33 $G2 $T3)" true | jq_ "d['data']['groups']")/$(M "SELECT GROUP_CONCAT(teacherId=IF(classSectionId='$G1','$T2','$T3')) FROM SubjectOffering WHERE classSectionId IN ('$G1','$G2') AND teacherId IS NOT NULL")" "2/1,1"
+check "the two who took them were told" "$(M "SELECT COUNT(*) FROM Notification WHERE type='GROUP_INSTRUCTOR' AND relatedId IN ('$G1','$G2')")" "2"
+ex33() { api PATCH /api/staff/$U1/exit "$1"; }
+check "S2685: the hand-over sheet: no groups left, his task is still open, it does not close in silence" "$(api GET /api/staff/$U1/exit | jq_ "([i['left'] for i in d['data']['items'] if i['key']=='groups'][0], [i['left'] for i in d['data']['items'] if i['key']=='tasks'][0]>=1)")/$(ex33 '{"close":true}' | er33)/$(as33 "$SE33" PATCH /api/staff/$U1/exit '{"close":true}' | ok33)" "(0, True)/OPEN_ITEMS/False"
+ex33 '{"check":"KEYS","on":true}' >/dev/null
+check "ticked with who ticked it; closed with a reason; closed stays closed" "$(ex33 '{"note":"the task goes to nobody","close":true}' | jq_ "(d['data']['checks'][0]['done'], d['data']['closed'] is not None)")/$(ex33 '{"check":"CHATS","on":true}' | er33)" "(True, True)/CLOSED"
+check "the pages open; the front desk does not open the needs page's data" "$(code_with "$BM33" /dashboard/staff/goals)/$(code_with "$JAR" "/dashboard/staff?tab=hiring")/$(code_with "$JAR" "/dashboard/staff/$U1")/$(code_with "$SE33" /api/quality-visits)" "200/200/200/403"
+api PUT /api/staff/goals '{}' >/dev/null
+rm -f "$AD33" "$SE33" "$BM33" "$TE33" /tmp/h33 /tmp/ho33
+echo "== P34. ONE MESSAGE A WEEK, ONE REPORT A MONTH (S2764)"
+PA34=$(mktemp); G34=$(mkgroup "E2E 34 Week" "$NLEVEL"); A34=$(mkstu Weekone 01066634001 WeekMum 01066634011)
+api POST /api/groups/$G34/students "{\"studentId\":\"$A34\"}" >/dev/null; E34=$(M "SELECT id FROM StudentEnrollment WHERE studentId='$A34' AND classSectionId='$G34'")
+api POST /api/students/$A34/portal-password "{\"target\":\"guardian\",\"guardianId\":\"$(M "SELECT id FROM Guardian WHERE phoneNumber='01066634011'")\"}" > /tmp/pw34
+login_jar "$(jq_ "d['data']['loginId']" < /tmp/pw34)" "$(jq_ "d['data']['password']" < /tmp/pw34)" "$PA34" 10.0.234.11; rm -f /tmp/pw34
+wk34() { curl -s -b "$PA34" "$B/api/guardian-portal/week"; }; U34=$(M "SELECT userId FROM Guardian WHERE phoneNumber='01066634011'"); F34=$(wk34 | jq_ "d['data']['to']")
+sess $G34 "$F34" "$(rec $E34 PRESENT)" >/dev/null
+for x in "a 1" "b 0"; do read -r k c <<< "$x"; M "INSERT INTO DailyPlay (id,studentId,gameId,day,seed,skill,correct,createdAt) VALUES ('p34$k','$A34','g34$k','$F34','s','LOGIC',$c,NOW(3))"; done
+M "INSERT INTO Notification (id,userId,title,titleAr,message,messageAr,type,isRead,createdAt) VALUES ('n34a','$U34','New homework','واجب جديد','x','واجب الروبوت','ASSIGNMENT_NEW',0,'$F34 10:00:00'),('n34b','$U34','Absent','غاب','x','غاب','ATTENDANCE_ABSENT',0,'$F34 10:00:00')"
+check "S2764: the week of a child: the brain gym is in it; what waited in the bell is under it, an absence is not (it rang at once)" "$(wk34 | jq_ "(d['data']['children'][0]['gym'], [m['type'] for m in d['data']['more']], d['data']['children'][0]['photo'])")" "({'days': 1, 'pct': 50}, ['ASSIGNMENT_NEW'], None)"
+R34="{\"rhythm\":{\"on\":true,\"week\":[\"SESSION_MARKS\"]}}"
+check "S2764: the management chooses what waits; an absence cannot be chosen; the front desk does not change it" "$(api PUT /api/notifications/settings "$R34" | jq_ "d['success']")/$(api GET /api/notifications/settings | jq_ "d['data']['rhythm']['week']")/$(api PUT /api/notifications/settings '{"rhythm":{"on":true,"week":["ATTENDANCE_ABSENT"]}}' | jq_ "d['success']")/$(secapi PUT /api/notifications/settings "$R34" | jq_ "d['success']")" "True/['SESSION_MARKS']/False/False"
+M "DELETE FROM AppSetting WHERE \`key\`='notifications.rhythm'"
+check "S2764: the month report of the group has the brain gym in it, for the family too" "$(curl -s -b "$PA34" "$B/api/students/$A34/reports?kind=MONTHLY&group=$G34" | jq_ "(d['data']['play']['gym'], 'needs' in d['data']['play'])")" "({'days': 1, 'pct': 50}, True)"
+M "DELETE FROM AppSetting WHERE \`key\`='rhythm.month'"; for i in 1 2; do curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null; done
+check "S2764: the month message goes once a month, however many times the daily job runs" "$(M "SELECT COUNT(*)=0 FROM (SELECT userId, COUNT(*) c FROM Notification WHERE type IN ('TEAM_MONTH','STUDENT_MONTH') GROUP BY userId HAVING c>1) x")" "1"
+check "S2764: the week page opens for the family" "$(code_with "$PA34" /dashboard/week)" "200"
+rm -f "$PA34"
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"

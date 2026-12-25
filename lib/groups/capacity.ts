@@ -48,7 +48,10 @@ export async function groupSeats(classSectionId: string, db: Db = prisma): Promi
   const awaiting = byStatus.find((r) => r.status === 'AWAITING_PAYMENT')?._count._all ?? 0
   const count = byStatus.reduce((n, r) => n + r._count._all, 0) + offers + joiners
   // a02 batch 3: never more students than the smallest room the group uses
-  const max = seatLimit(g?.maxStudents ?? null, g ? await groupRoomCapacities(g.scheduleSlots) : [])
+  // S2738: a package may promise a smaller group
+  const promised = await (await import('@/lib/family-packages/engine')).packageCap(classSectionId, db)
+  const own = g?.maxStudents ?? null
+  const max = seatLimit(promised === null ? own : Math.min(promised, own ?? promised), g ? await groupRoomCapacities(g.scheduleSlots) : [])
   const free = max == null ? null : Math.max(0, max - count)
   return { max, count, free, full: max != null && count >= max, waiting, awaiting, offers }
 }

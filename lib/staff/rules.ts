@@ -75,6 +75,10 @@ export const endServiceSchema = z.object({
   moveTasks: z.boolean().default(true),
   moveCrm: z.boolean().default(true),
   moveGroups: z.boolean().default(false),
+  /** S849: a substitute per group (null = nobody yet); wins over moveGroups */
+  groups: z.array(z.object({ groupId: z.string().min(1).max(40), teacherId: z.string().min(1).max(40).nullable() })).max(100).nullish(),
+  /** S2523: the clashes were shown and accepted */
+  goAhead: z.boolean().optional(),
   /** S2678: the last working day (YYYY-MM-DD); today or later = the account stops by itself the morning after. null = now */
   lastDay: z.string().refine((d) => d.length === 10 && isRealDay(d), 'Not a real date · التاريخ ده مش موجود').nullish(),
 })

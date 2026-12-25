@@ -16,8 +16,10 @@ import { fetchApi } from '@/lib/api-client'
 import { L, useI18n, dayName } from '@/lib/i18n/client'
 import { useEscape } from '@/hooks/use-escape'
 import { browserZone, slotInZone } from '@/lib/dates/zones'
+import { packageName, PackagePick, pickedPrice, type Picked } from '@/components/family-packages/PackagePick'
+import type { PackageOffer } from '@/lib/family-packages/engine'
 
-type Group = { id: string; name: string; campusId: string; campusName: string; online: boolean; slots: { dayOfWeek: number; time: string }[]; startDate: string | null; free: number | null; full: boolean; price: number; installments: boolean }
+type Group = { id: string; name: string; campusId: string; campusName: string; online: boolean; slots: { dayOfWeek: number; time: string }[]; startDate: string | null; free: number | null; full: boolean; price: number; installments: boolean; packages?: PackageOffer[] }
 type Options = {
   person: { key: string; firstName: string; age: number | null }
   course: { slug: string; title: { en: string; ar: string }; refType: string }
@@ -50,6 +52,7 @@ export function BookCourseDialog({ person, slug, link, onClose }: { person: stri
   const [campus, setCampus] = useState<string | null>(null)
   const [group, setGroup] = useState<string | null | 'NONE'>(null)
   const [plan, setPlan] = useState<'ONE_TIME' | 'SUBSCRIPTION' | null>(null)
+  const [pkg, setPkg] = useState<Picked | null>(null)
   const [agree, setAgree] = useState(false)
   const [experience, setExperience] = useState<'NEW' | 'BEFORE' | null>(null)
   const [busy, setBusy] = useState(false)
@@ -79,16 +82,18 @@ export function BookCourseDialog({ person, slug, link, onClose }: { person: stri
   }).join(' · ') || g.name
   const groups: Group[] = mode === 'ONLINE' ? o?.online ?? [] : mode === 'BRANCH' ? o?.branch?.find((b) => b.id === campus)?.groups ?? [] : []
   const chosen = groups.find((g) => g.id === group) ?? null
-  const price = mode === 'RECORDED' ? o?.recorded?.plans.find((p) => p.plan === plan)?.price ?? null : chosen?.price ?? null
+  // S2744: the group offers packages → one is chosen (a full group = the waiting list, nothing to choose yet)
+  const packs = chosen && !chosen.full ? chosen.packages ?? [] : [], myPack = packs.find((p) => p.id === pkg?.id && !p.full) ?? null
+  const price = myPack ? pickedPrice(packs, pkg) : mode === 'RECORDED' ? o?.recorded?.plans.find((p) => p.plan === plan)?.price ?? null : chosen?.price ?? null
   const placing = experience === 'BEFORE'
-  const ready = !!mode && (!o?.askExperience || !!experience) && (placing ? mode !== 'BRANCH' || !!campus : mode === 'RECORDED' ? !!plan : mode === 'BRANCH' ? !!campus && group !== null : group !== null) && agree
+  const ready = !!mode && (!o?.askExperience || !!experience) && (placing ? mode !== 'BRANCH' || !!campus : mode === 'RECORDED' ? !!plan : mode === 'BRANCH' ? !!campus && group !== null : group !== null) && (placing || !packs.length || !!myPack) && agree
 
   const send = async () => {
     setBusy(true); setErr(null)
     try {
       const r = await fetchApi<Booking>('/api/guardian-portal/family/book', {
         method: 'POST',
-        body: JSON.stringify({ person, slug, mode, groupId: !placing && group && group !== 'NONE' ? group : null, campusId: campus, plan: placing ? null : plan, code: o?.code?.code ?? null, experience, link: link ?? null, agree: true }),
+        body: JSON.stringify({ person, slug, mode, groupId: !placing && group && group !== 'NONE' ? group : null, campusId: campus, plan: placing ? null : plan, packageId: placing ? null : myPack?.id ?? null, packagePlan: myPack ? pkg!.plan : null, code: o?.code?.code ?? null, experience, link: link ?? null, agree: true }),
       })
       setDone(r)
       void qc.invalidateQueries({ queryKey: ['family-bookings'] })
@@ -198,6 +203,13 @@ export function BookCourseDialog({ person, slug, link, onClose }: { person: stri
               </fieldset>
             ) : null}
 
+            {!placing && packs.length ? (
+              <fieldset>
+                <legend className="mb-2 text-sm font-semibold text-slate-900">{mode === 'BRANCH' ? 4 : 3}. {L('Which package?', 'أنهي باقة؟')}</legend>
+                <PackagePick offers={packs} value={pkg} onChange={setPkg} />
+              </fieldset>
+            ) : null}
+
             {mode === 'RECORDED' && !placing ? (
               <fieldset>
                 <legend className="mb-2 text-sm font-semibold text-slate-900">2. {L('Which plan?', 'أنهي نظام؟')}</legend>
@@ -222,7 +234,7 @@ export function BookCourseDialog({ person, slug, link, onClose }: { person: stri
             {mode ? (
               <div className="space-y-2 rounded-xl bg-slate-50 p-3 text-sm">
                 <p><b>{o.person.firstName}</b> · {t(o.course.title)} · {mode === 'ONLINE' ? L('live online', 'لايف أونلاين') : mode === 'RECORDED' ? L('recorded', 'مسجل') : o.branch?.find((b) => b.id === campus)?.name ?? L('branch', 'فرع')}</p>
-                {chosen ? <p>{when(chosen)}</p> : group === 'NONE' ? <p>{L('Waiting list', 'قايمة الانتظار')}</p> : null}
+                {chosen ? <p>{when(chosen)}{myPack ? ` · ${packageName(myPack)}${pkg!.plan === 'LEVEL' ? ` (${L('whole level', 'المستوى كله')})` : ''}` : ''}</p> : group === 'NONE' ? <p>{L('Waiting list', 'قايمة الانتظار')}</p> : null}
                 {/* S844 (owner 15/12): the siblings discount is shown before confirming (the invoice takes it off by itself) */}
                 {o.sibling && mode !== 'RECORDED' ? <p className="font-semibold text-emerald-700" data-testid="sibling-preview">🎁 {L(`Siblings discount: ${o.sibling.kind === 'PERCENT' ? `${o.sibling.value}%` : `${o.sibling.value} EGP`} off`, `خصم الإخوات: ${o.sibling.kind === 'PERCENT' ? `${o.sibling.value}%` : `${o.sibling.value} ج.م`} بيتخصم من الفاتورة`)}{price != null && o.sibling.kind === 'PERCENT' ? ` — ${L('about', 'حوالي')} ${Math.round(price * (1 - Math.min(o.sibling.value, 100) / 100)).toLocaleString('en-US')} ${L('EGP', 'ج.م')}` : ''}</p> : null}
                 {price != null ? <p>{L('Price', 'السعر')}: <span dir="ltr">{price.toLocaleString('en-US')}</span> {L('EGP', 'ج.م')}{o.code ? ` — ${L('the code is taken off the invoice', 'الكود بيتخصم من الفاتورة')}` : ''}</p> : null}

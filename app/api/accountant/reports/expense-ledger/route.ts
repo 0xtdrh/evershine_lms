@@ -126,7 +126,7 @@ export async function GET(req: NextRequest) {
         payee: slip.employeeName,
         method: slip.paymentSource ?? 'Cash',
         reference: slip.accountNumber ?? '',
-        amount: Number(slip.netSalary),
+        amount: Number(slip.netSalary) + Number(slip.advancePart ?? 0),
       })
     }
 

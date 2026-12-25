@@ -20,7 +20,7 @@ const PROFILE = ['campusId', 'isActive', 'partnerId']
 const RIGHTS: Record<string, string[] | true> = {
   User: ['isActive', 'role', 'sessionsRevokedAt', 'jobTitleId', 'allLocations', 'partnerId', 'partnerRole', 'admin', 'secretary', 'branchManager', 'accountant', 'marketingStaff', 'teacher'],
   Admin: PROFILE, Secretary: PROFILE, BranchManager: PROFILE, Accountant: PROFILE, MarketingStaff: PROFILE, Teacher: PROFILE,
-  RolePermission: true, UserPermissionOverride: true, LocationPermissionOverride: true, TemporaryGrant: true, JobTitle: true, JobTitlePermission: true,
+  RolePermission: true, UserPermissionOverride: true, LocationPermissionOverride: true, TemporaryGrant: true, StaffDeputy: true, JobTitle: true, JobTitlePermission: true,
   UserPlaceAccess: true, UserGroupAccess: true,
   SubjectOffering: ['teacherId', 'teacher'], SubstituteAssignment: true,
   ClassSection: ['status', 'completedAt'], // a finished group leaves its instructor's list

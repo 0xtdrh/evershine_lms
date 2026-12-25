@@ -37,6 +37,8 @@ export type Card = {
   ageUnknown?: boolean
   /** S432: the group takes the fee in parts (ClassSection.installmentsAllowed) */
   installments?: boolean
+  /** S2744: the packages offered in this group (empty = none) */
+  packages?: import('@/lib/family-packages/engine').PackageOffer[]
 }
 
 /** The first session on or after today (YYYY-MM-DD), from the weekly slots and the group's start day. */
@@ -128,6 +130,9 @@ export const choiceSchema = z.object({
   campusId: z.string().max(40).nullish(),
   plan: z.enum(['SUBSCRIPTION', 'ONE_TIME']).nullish(),
   experience: z.enum(['NEW', 'BEFORE']).nullish(),
+  /** S2744: the package he chose in this group, by the month or the whole level at once */
+  packageId: z.string().max(40).nullish(),
+  packagePlan: z.enum(['MONTH', 'LEVEL']).nullish(),
 })
 
 export const registerSchema = z.object({

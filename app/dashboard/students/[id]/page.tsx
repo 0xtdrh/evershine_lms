@@ -30,6 +30,8 @@ import { MedicalNoteCard } from '@/components/students/MedicalNoteCard'
 import { StudentPortalAccessCard } from '@/components/students/StudentPortalAccessCard'
 import { StudentDiscountsCard } from '@/components/students/StudentDiscountsCard'
 import { StudentWalletCard } from '@/components/students/StudentWalletCard'
+import { MakeupCard } from '@/components/makeup/MakeupCard'
+import { StudentPackageCard } from '@/components/family-packages/StudentPackageCard'
 import { StudentFeesCard } from '@/components/students/StudentFeesCard'
 import { StudentTransferCard } from '@/components/students/StudentTransferCard'
 import { StudentContactLogCard } from '@/components/students/StudentContactLogCard'
@@ -438,6 +440,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
             </TabsList>
 
             <TabsContent value="groups" className="space-y-4 pt-3">
+              <MakeupCard studentId={student.id} />
               <Card>
                 <CardHeader className="pb-2 flex flex-row items-center justify-between">
                   <CardTitle className="text-sm flex items-center gap-2"><GraduationCap className="w-4 h-4 text-indigo-600" />{L('Groups', 'الجروبات')}</CardTitle>
@@ -499,6 +502,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
 
             <TabsContent value="money" className="space-y-4 pt-3">
               <StudentWalletCard studentId={student.id} />
+              <StudentPackageCard studentId={student.id} groups={activeGroups} />
               <StudentFeesCard studentId={student.id} />
               <StudentDiscountsCard
                 studentId={student.id}

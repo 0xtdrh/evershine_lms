@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest'
 
 const OWN_AREA_PREFIXES = ['guardian-portal/', 'guardian/', 'student-portal/', 'teacher-portal/', 'admin/', 'security/']
 const ALLOWED: Record<string, string> = {
+  'staff/limits': 'account_management:update; writing the limits themselves stays the owner\'s decision (S2683)',
   'users/[id]/role': 'account_management:update first; then a RANK gate — nobody but the Super Admin hands out a role above his own or touches management accounts (hunt 8/12)',
   'students/[id]/phones': 'family accounts are refused (staff tool); the real check is students:read',
   'accountant/salary-slips/settings': 'instructor reads his own slip setting; saving = salaries:approve',

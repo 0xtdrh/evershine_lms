@@ -6,6 +6,7 @@
  * page. Notifies the requesting teacher either way.
  */
 
+import { decisionGate } from '@/lib/approvals/engine'
 import { NextRequest } from 'next/server'
 import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { z } from 'zod'
@@ -47,6 +48,7 @@ export async function POST(
   const parsed = bodySchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
 
+  await decisionGate(session.user, { power: 'teacher_absences:approve', kind: null, amount: null, entityType: 'TeacherAbsence', entityId: id }) // S2683: «on behalf of»
   const took = await prisma.teacherAbsence.updateMany({
     where: { id, status: 'PENDING' },
     data: {

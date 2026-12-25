@@ -45,6 +45,7 @@ export async function saveStaffFile(viewer: Who, userId: string, v: StaffFileInp
   const data = {
     hireDate: v.hireDate ?? null, contractType: v.contractType ?? null, contractStart: v.contractStart ?? null, contractEnd: v.contractEnd ?? null,
     probationEnd: v.probationEnd ?? null, jobDescription: v.jobDescription ?? null, notes: v.notes ?? null,
+    ...(v.leaveDays !== undefined && { leaveDays: v.leaveDays }),
   }
   return prisma.staffFile.upsert({ where: { userId }, create: { userId, ...data }, update: data })
 }

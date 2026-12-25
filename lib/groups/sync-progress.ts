@@ -61,6 +61,8 @@ async function isPaidEnough(
   if (invoice.paidAtPartner) return true
   // hunt 18/12: money given back does not count (a refunded invoice keeps status PAID)
   const net = Number(invoice.paidAmount) - Number(invoice.refundedAmount ?? 0)
+  // a month that costs nothing (a full discount, a package paid in advance, a free seat) is paid
+  if (Number(invoice.totalAmount) <= 0) return true
   if (partialCounts) return net > 0
   return invoice.status === 'PAID' && net + 0.005 >= Number(invoice.totalAmount)
 }

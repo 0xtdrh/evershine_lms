@@ -20,6 +20,11 @@ import { actionName, categoryName, resourceName, roleName } from '@/lib/admin/pe
 import { leftBehind, SOURCE_LABEL, type Source } from '@/lib/staff/rules'
 import { auditLine } from '@/lib/audit/labels'
 import { cairoToday } from '@/lib/dates/cairo'
+import { ExitSheet, GroupPicker } from '@/components/staff/Leaving'
+import type { GroupTo } from '@/lib/staff/handover'
+import { useUrlTab } from '@/hooks/use-url-tab'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { PayPart, TimePart, WorkPart } from '@/components/staff/PartPanels'
 import { OnboardingPanel, StaffFilePanel } from '@/components/staff/StaffHrPanels'
 
 type Perm = { resource: string; category: string; actions: { action: string; allowed: boolean; from: Source }[] }
@@ -65,7 +70,8 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
   const canAct = sa || can('account_management', 'update')
   const [onlyFrom, setOnlyFrom] = useState<'ALL' | 'SPECIAL'>('SPECIAL')
   const [ending, setEnding] = useState(false)
-  const [end, setEnd] = useState({ reason: '', handTo: '', moveTasks: true, moveCrm: true, moveGroups: false, lastDay: '' })
+  const [tab, setTab] = useUrlTab()
+  const [end, setEnd] = useState({ reason: '', handTo: '', moveTasks: true, moveCrm: true, moveGroups: false, lastDay: '', groups: [] as GroupTo[], goAhead: false })
 
   const { data: p, error } = useQuery({ queryKey: ['staff-one', id], queryFn: () => fetchApi<P>(`/api/staff/${id}`) })
   const { data: others } = useQuery({ queryKey: ['staff', 'status=ACTIVE'], queryFn: () => fetchApi<S[]>('/api/staff?status=ACTIVE'), enabled: canAct })
@@ -77,9 +83,12 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
   const title = useMutation({ mutationFn: (titleId: string | null) => fetchApi(`/api/users/${id}/job-title`, { method: 'PUT', body: JSON.stringify({ titleId }) }), onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); refresh() }, onError: err })
   const stay = useMutation({ mutationFn: () => fetchApi(`/api/staff/${id}/end-service`, { method: 'DELETE' }), onSuccess: () => { notify.success(L('Done', 'تمام')); refresh() }, onError: err })
   const endService = useMutation({
-    mutationFn: () => fetchApi<{ planned?: string; tasks: number; crm: number; crmTasks: number; groups: number; grants: number }>(`/api/staff/${id}/end-service`, { method: 'POST', body: JSON.stringify({ ...end, handTo: end.handTo || null, lastDay: end.lastDay || null }) }),
+    mutationFn: () => fetchApi<{ planned?: string; tasks: number; crm: number; crmTasks: number; groups: number; grants: number }>(`/api/staff/${id}/end-service`, { method: 'POST', body: JSON.stringify({ ...end, groups: p?.teacherId && end.groups.length ? end.groups : null, handTo: end.handTo || null, lastDay: end.lastDay || null }) }),
     onSuccess: (r) => { notify.success(r.planned ? L(`Saved. The account stops by itself after ${r.planned}.`, `اتحفظ. الحساب هيقف لوحده بعد يوم ${r.planned}.`) : L(`Service ended. Moved: ${r.tasks} tasks, ${r.crm + r.crmTasks} CRM, ${r.groups} groups.`, `الخدمة اتنهت. اتنقل: ${arCount(r.tasks, AR_NOUN.task)}، ${r.crm + r.crmTasks} CRM، ${arCount(r.groups, AR_NOUN.group)}.`)); setEnding(false); refresh() },
-    onError: err,
+    onError: async (e: Error) => { // S2523: the clashes, then «go ahead» is his decision and it is written
+      if ((e as { code?: string }).code !== 'CLASH_ASK') return err(e)
+      if (await ask(e.message.split(' · ')[ar ? 1 : 0]?.split(' | ').join('\n') ?? e.message, { yes: L('Go ahead anyway', 'كمّل برضه') })) { setEnd({ ...end, goAhead: true }); setTimeout(() => endService.mutate(), 0) }
+    },
   })
 
   const groups = useMemo(() => {
@@ -98,7 +107,7 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
   const held = heldLines(p.inHands)
   const fitTitles = (titles ?? []).filter((t) => t.isActive && t.baseRole === p.role)
   const handCandidates = (others ?? []).filter((o) => o.id !== p.id)
-  const left = leftBehind(p.handover, end.handTo ? { tasks: end.moveTasks, crm: end.moveCrm, groups: end.moveGroups } : {})
+  const left = leftBehind(p.handover, end.handTo ? { tasks: end.moveTasks, crm: end.moveCrm, groups: end.groups.filter((g) => g.teacherId).length >= p.handover.groups } : { groups: p.handover.groups > 0 && end.groups.filter((g) => g.teacherId).length >= p.handover.groups })
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-3 sm:p-4">
@@ -145,7 +154,7 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
           <p className="font-semibold text-rose-900">{L('End of service — one step', 'إنهاء خدمة — خطوة واحدة')}</p>
           <p className="text-xs text-rose-800">{L('The account stops, is signed out everywhere and loses temporary permissions. Nothing is deleted; the history stays.', 'الحساب بيتوقف، ويخرج من كل الأجهزة، وصلاحياته المؤقتة بتتلغي. مفيش حاجة بتتمسح، والتاريخ بيفضل.')}</p>
           <input className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3" maxLength={300} placeholder={L('Reason (e.g. resigned)', 'السبب (مثلاً استقال)')} value={end.reason} onChange={(e) => setEnd({ ...end, reason: e.target.value })} />
-          <select className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3" value={end.handTo} onChange={(e) => setEnd({ ...end, handTo: e.target.value, moveGroups: p.handover.groups > 0 && handCandidates.find((o) => o.id === e.target.value)?.role === 'TEACHER' })}>
+          <select className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3" value={end.handTo} onChange={(e) => setEnd({ ...end, handTo: e.target.value })}>
             <option value="">{L('Hand over to… (optional)', 'يسلّم لمين… (اختياري)')}</option>
             {handCandidates.map((o) => <option key={o.id} value={o.id}>{o.name} — {roleName(o.role, ar)}</option>)}
           </select>
@@ -153,9 +162,9 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
             <div className="flex flex-wrap gap-3">
               <label className="flex items-center gap-1"><input type="checkbox" className="h-5 w-5" checked={end.moveTasks} onChange={(e) => setEnd({ ...end, moveTasks: e.target.checked })} />{L(`Open tasks (${p.handover.openTasks})`, `المهام المفتوحة (${p.handover.openTasks})`)}</label>
               <label className="flex items-center gap-1"><input type="checkbox" className="h-5 w-5" checked={end.moveCrm} onChange={(e) => setEnd({ ...end, moveCrm: e.target.checked })} />{L(`CRM contacts (${p.handover.crmOwned})`, `عملاء الـ CRM (${p.handover.crmOwned})`)}</label>
-              {p.teacherId && <label className="flex items-center gap-1"><input type="checkbox" className="h-5 w-5" checked={end.moveGroups} onChange={(e) => setEnd({ ...end, moveGroups: e.target.checked })} />{L(`Active groups (${p.handover.groups}) — the new person must be an instructor`, `الجروبات الشغّالة (${p.handover.groups}) — اللي هيستلم لازم يكون مدرب`)}</label>}
             </div>
           )}
+          {p.teacherId && p.handover.groups > 0 && <GroupPicker id={id} value={end.groups} onChange={(groups) => setEnd({ ...end, groups, goAhead: false })} />}
           <label className="block text-xs text-rose-800">{L('Last working day (empty = stop now)', 'آخر يوم شغل (سيبه فاضي = يقف دلوقتي)')}
             <input type="date" className="mt-1 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm" value={end.lastDay} min={cairoToday()} onChange={(e) => setEnd({ ...end, lastDay: e.target.value })} />
           </label>
@@ -168,6 +177,21 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
         </section>
       )}
 
+      {canAct && !self && (p.status === 'STOPPED' || p.lastDay) && <ExitSheet id={id} />}
+
+      <Tabs value={tab ?? 'summary'} onValueChange={setTab}>
+        <TabsList className="flex h-auto w-full flex-wrap justify-start" data-testid="staff-tabs">
+          <TabsTrigger value="summary">{L('Summary', 'ملخص')}</TabsTrigger>
+          {can('salaries', 'read') && <TabsTrigger value="pay">{L('Pay', 'أجره')}</TabsTrigger>}
+          <TabsTrigger value="time">{L('Times and leaves', 'مواعيده وإجازاته')}</TabsTrigger>
+          <TabsTrigger value="work">{L('Work', 'مهامه')}</TabsTrigger>
+          {canAct && p.role !== 'SUPER_ADMIN' && <TabsTrigger value="papers">{L('Papers', 'ورقه')}</TabsTrigger>}
+          {p.permissions && <TabsTrigger value="access">{L('Permissions', 'صلاحياته')}</TabsTrigger>}
+        </TabsList>
+        {can('salaries', 'read') && <TabsContent value="pay" className="pt-3"><PayPart id={p.id} /></TabsContent>}
+        <TabsContent value="time" className="pt-3"><TimePart id={p.id} name={p.name} /></TabsContent>
+        <TabsContent value="work" className="pt-3"><WorkPart id={p.id} /></TabsContent>
+        <TabsContent value="summary" className="space-y-4 pt-3">
       <div className="grid gap-4 md:grid-cols-2">
         <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4 text-sm">
           <p className="font-semibold text-slate-800">{L('Job title', 'المسمّى الوظيفي')}</p>
@@ -198,11 +222,11 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
       </div>
 
       {canAct && p.role !== 'SUPER_ADMIN' && (
-        <div className="grid gap-4 md:grid-cols-2">
-          <OnboardingPanel userId={p.id} self={self} />
-          <StaffFilePanel userId={p.id} />
-        </div>
+        <OnboardingPanel userId={p.id} self={self} />
       )}
+        </TabsContent>
+        {canAct && p.role !== 'SUPER_ADMIN' && <TabsContent value="papers" className="pt-3"><StaffFilePanel userId={p.id} /></TabsContent>}
+        <TabsContent value="access" className="pt-3">
 
       <section className="space-y-2" data-testid="staff-perms">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -232,6 +256,8 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
           </div>
         ))}
       </section>
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

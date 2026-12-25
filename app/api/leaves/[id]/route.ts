@@ -10,6 +10,7 @@ import { z, ZodError, ZodIssueCode } from 'zod'
 import type { Role } from '@prisma/client'
 import { createTeacherLeaveAssessment } from '@/lib/penalties/assessments'
 import { closeLeaveAbsences, openLeaveAbsences } from '@/lib/leaves/engine'
+import { decisionGate } from '@/lib/approvals/engine'
 import { monthOfLeave } from '@/lib/leaves/rules'
 
 const reviewLeaveSchema = z.object({
@@ -92,6 +93,8 @@ export async function PUT(
   const isApproved = status === 'APPROVED'
   // EMERGENCY/SICK leaves bypass penalty logic per admin configuration
   const isExemptLeaveType = leave.leaveType === 'EMERGENCY' || leave.leaveType === 'SICK'
+
+  await decisionGate({ id: userId, role: userRole }, { power: 'leaves:approve', kind: null, amount: null, entityType: 'LeaveRequest', entityId: leaveId }) // S2683: «on behalf of» is written when he stands in
 
   class AlreadyReviewed extends Error {}
   let decided

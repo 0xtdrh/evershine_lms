@@ -42,6 +42,8 @@ async function assigneeFor(s: AutoSetting, campusId: string | null): Promise<str
     const u = await prisma.user.findUnique({ where: { id: s.assignee.userId }, select: { isActive: true } })
     // S2675: on leave today → somebody of the place's managers, not a task nobody opens for a week
     if (u?.isActive && !(await onLeaveOn([s.assignee.userId])).size) return s.assignee.userId
+    const deputy = u?.isActive ? (await (await import('@/lib/approvals/engine')).deputiesOf([s.assignee.userId])).get(s.assignee.userId) : null // S2682
+    if (deputy) return deputy
   }
   const role = s.assignee.kind === 'ROLE' ? s.assignee.role : 'BRANCH_MANAGER'
   const rel = PROFILE_CAMPUS(role)

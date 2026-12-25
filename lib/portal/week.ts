@@ -9,6 +9,7 @@
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { cairoToday } from '@/lib/dates/cairo'
+import { moreLine } from '@/lib/notifications/rhythm-rules'
 import { dueFriday, weekLine, weekOf, worthSending, type ChildWeekLite } from './week-calc'
 
 export interface ChildWeek extends ChildWeekLite {
@@ -16,6 +17,11 @@ export interface ChildWeek extends ChildWeekLite {
   media: boolean
   report: { id: string; date: string } | null
   next: { date: string; time: string; group: string } | null
+  /** S2764: the average mark of the homework graded this week, Nova points + new badges, brain-gym days, one photo */
+  mark: number | null
+  nova: { points: number; badges: string[] } | null
+  gym: { days: number; pct: number } | null
+  photo: { url: string; caption: string | null } | null
 }
 
 const dayStart = (d: string) => new Date(`${d}T00:00:00Z`)
@@ -31,7 +37,7 @@ export async function childWeek(studentId: string, firstName: string, friday: st
     prisma.studentEnrollment.findMany({ where: { studentId }, select: { classSectionId: true } }),
   ])
   const base = { studentId, firstName, sessions: records.length, attended: records.filter((r) => r.status === 'PRESENT' || r.status === 'LATE').length, media: areas.media, next }
-  if (!areas.learning) return { ...base, attended: 0, homeworkDone: 0, homeworkOpen: 0, learning: false, report: null }
+  if (!areas.learning) return { ...base, attended: 0, homeworkDone: 0, homeworkOpen: 0, learning: false, report: null, mark: null, nova: null, gym: null, photo: areas.media ? await photoOf(studentId, from, to) : null }
   const [done, hw, rep] = await Promise.all([
     prisma.assignmentSubmission.count({ where: { studentId, status: { not: 'DRAFT' }, submittedAt: { gte: dayStart(from), lt: dayAfter(to) } } }),
     import('@/lib/assignments/engine').then((m) => m.studentAssignments(studentId)).catch(() => []),
@@ -41,7 +47,33 @@ export async function childWeek(studentId: string, firstName: string, friday: st
     }),
   ])
   const open = (hw as { items: { status: string }[] }[]).reduce((s, g) => s + g.items.filter((i) => i.status === 'TODO' || i.status === 'DRAFT' || i.status === 'RETURNED').length, 0)
-  return { ...base, homeworkDone: done, homeworkOpen: open, learning: true, report: rep ? { id: rep.id, date: rep.sessionDate.toISOString().slice(0, 10) } : null }
+  const [graded, points, wins, plays, photo] = await Promise.all([
+    prisma.assignmentSubmission.findMany({ where: { studentId, status: 'GRADED', gradedAt: { gte: dayStart(from), lt: dayAfter(to) }, maxScore: { gt: 0 }, score: { not: null } }, select: { score: true, maxScore: true } }),
+    prisma.novaPoint.aggregate({ where: { studentId, voidedAt: null, day: { gte: from, lte: to } }, _sum: { xp: true } }),
+    prisma.novaBadgeWin.findMany({ where: { studentId, createdAt: { gte: dayStart(from), lt: dayAfter(to) } }, select: { badgeId: true } }),
+    prisma.dailyPlay.findMany({ where: { studentId, flag: null, day: { gte: from, lte: to } }, select: { day: true, correct: true } }),
+    areas.media ? photoOf(studentId, from, to) : null,
+  ])
+  const { childCard, novaOn } = await import('@/lib/nova/engine'), on = await novaOn(), badges = on && wins.length ? await prisma.novaBadge.findMany({ where: { id: { in: wins.map((w) => w.badgeId) } }, select: { nameAr: true } }) : []
+  // what the owner lets a family see of Nova (points / badges) is decided in one place
+  const card = on && ((points._sum.xp ?? 0) > 0 || badges.length) ? await childCard(studentId, 'PARENT').catch(() => null) : null
+  const nova = card ? { points: card.xp === null ? 0 : points._sum.xp ?? 0, badges: card.badges.length ? badges.map((b) => b.nameAr) : [] } : null
+  const mark = graded.length ? Math.round(graded.reduce((t, g) => t + Math.min(1, (g.score ?? 0) / (g.maxScore ?? 1)), 0) / graded.length * 100) : null
+  const gym = plays.length ? { days: new Set(plays.map((p) => p.day)).size, pct: Math.round((plays.filter((p) => p.correct).length / plays.length) * 100) } : null
+  return { ...base, mark, nova: nova && (nova.points || nova.badges.length) ? nova : null, gym, photo, homeworkDone: done, homeworkOpen: open, learning: true, report: rep ? { id: rep.id, date: rep.sessionDate.toISOString().slice(0, 10) } : null }
+}
+
+/** The newest approved photo of the week the family may see (consent + tags checked by the album). */
+async function photoOf(studentId: string, from: string, to: string) {
+  const a = await import('@/lib/albums/engine').then((m) => m.familyAlbum(studentId)).catch(() => null)
+  const p = a?.photos.find((x) => x.date >= from && x.date <= to && !x.video)
+  return p?.url ? { url: p.url, caption: p.caption } : null
+}
+/** S2764: what waited in the bell this week instead of ringing. */
+export async function gatheredOf(userId: string, friday: string) {
+  const { rhythm } = await import('@/lib/notifications/rhythm'), r = await rhythm(), { from, to } = weekOf(friday)
+  if (!r.on || !r.week.length) return []
+  return prisma.notification.findMany({ where: { userId, type: { in: r.week }, createdAt: { gte: dayStart(from), lt: dayAfter(to) } }, orderBy: { createdAt: 'desc' }, take: 40, select: { id: true, title: true, titleAr: true, message: true, messageAr: true, type: true, relatedId: true } })
 }
 
 /** Every child of this parent / guardian (X13 areas applied). */
@@ -85,6 +117,8 @@ export async function sendWeekly(opts: { batch?: number; force?: { today: string
       const kids = await familyWeek(u.id, friday)
       if (!worthSending(kids)) continue
       const lines = kids.filter((k) => k.sessions > 0).map(weekLine)
+      const more = moreLine((await gatheredOf(u.id, friday)).length)
+      if (more) lines.push(more)
       const names = kids.filter((k) => k.sessions > 0).map((k) => k.firstName).join(' و')
       sent += await notifyUsers([u.id], 'WEEKLY_DIGEST', {
         title: `The week of ${names.replace(/ و/g, ' & ')}`, message: lines.map((l) => l.en).join(' '),

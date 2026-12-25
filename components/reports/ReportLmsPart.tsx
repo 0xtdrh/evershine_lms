@@ -8,6 +8,7 @@
 import { useState } from 'react'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 
 export interface SkillScore { id: string; nameEn: string; nameAr: string; percent: number | null; items: number }
 export interface LmsPart {
@@ -58,6 +59,27 @@ function EventsPart({ events, ar }: { events?: ReportEvent[]; ar: boolean }) {
       <ul className="my-1 space-y-1">
         {events.map((e) => <li key={e.id}>🎉 <strong>{ar ? e.titleAr : e.titleEn}</strong>{e.skills.length > 0 && <> — {L('practised', 'اتدرّب على')}: {e.skills.map((s) => (ar ? s.ar : s.en)).join('، ')}</>}</li>)}
       </ul>
+    </>
+  )
+}
+
+export interface ReportPlay { gym: { days: number; pct: number } | null; nova: { points: number | null; rankAr: string | null; rankEn: string | null } | null; needs: { homework: number; focusEn: string[]; focusAr: string[] } }
+export function PlayPart({ play, ar }: { play?: ReportPlay | null; ar: boolean }) {
+  if (!play) return null
+  return (
+    <>
+      {(play.nova || play.gym) && <h3 className="mt-4 border-b border-gray-400 font-bold">{L('Nova and the brain gym', 'نوفا وجيم المخ')}</h3>}
+      <ul className="my-1 space-y-1">
+        {play.nova && <li>⭐ {play.nova.rankAr && <>{L('Rank', 'رتبته')}: <strong>{ar ? play.nova.rankAr : play.nova.rankEn}</strong></>}{play.nova.points !== null && <> · {L(`${play.nova.points} points this month`, `${play.nova.points} نقطة الشهر ده`)}</>}</li>}
+        {play.gym && <li>🧠 {L(`Played on ${play.gym.days} days, ${play.gym.pct}% right`, `لعب ${arCount(play.gym.days, AR_NOUN.day)}، و${play.gym.pct}% صح`)}</li>}
+      </ul>
+      {(play.needs.homework > 0 || play.needs.focusAr.length > 0) && <>
+        <h3 className="mt-4 border-b border-gray-400 font-bold">{L('What helps at home', 'المطلوب من البيت')}</h3>
+        <ul className="my-1 space-y-1">
+          {play.needs.homework > 0 && <li>📝 {L(`${play.needs.homework} homework not handed in yet`, `${arCount(play.needs.homework, AR_NOUN.homework)} لسه ماتسلمش`)}</li>}
+          {play.needs.focusAr.length > 0 && <li>🧠 {L('Practise in the brain gym: ', 'تدريب في جيم المخ على: ')}{(ar ? play.needs.focusAr : play.needs.focusEn).join('، ')}</li>}
+        </ul>
+      </>}
     </>
   )
 }

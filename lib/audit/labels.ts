@@ -1,6 +1,8 @@
 // Plain names for the change log (shared by /dashboard/audit and the staff page «Last activity»). Pure, client-safe.
 
 export const AUDIT_TYPE_AR: Record<string, string> = {
+  StaffDeputy: 'نايب موظف', QualityVisit: 'زيارة جودة', StaffExit: 'تسليم موظف ساب الشغل', StaffApplicationRequest: 'متقدم للشغل', PayDeal: 'اتفاق أجر', StaffAdvance: 'سلفة موظف', PayExtra: 'مكافأة أو خصم', NewStudentCredit: 'طالب جديد لموظف',
+  FamilyPackage: 'باقة عائلات', PackageSubscription: 'باقة طفل', MakeupBooking: 'حصة تعويض',
   Student: 'طالب', Guardian: 'ولي أمر', ClassSection: 'جروب', StudentEnrollment: 'تسجيل طالب في جروب', FeeInvoice: 'فاتورة', FeePayment: 'دفعة',
   Teacher: 'مدرب', Expense: 'مصروف', Campus: 'فرع', Level: 'مستوى', AcademicSubject: 'كورس', Track: 'تراك', User: 'حساب',
   DiscountAssignment: 'خصم لطالب / جروب', DiscountType: 'نوع خصم', Refund: 'استرداد', SalarySlip: 'قسيمة مرتب', MoneyAccount: 'خزنة / حساب',
@@ -25,6 +27,7 @@ export const AUDIT_ACTION: Record<string, [en: string, ar: string, tone: string]
   DELETE: ['Deleted', 'مسح', 'bg-rose-50 text-rose-700 border-rose-200'], UPDATE_MANY: ['Changed many', 'تعديل جماعي', 'bg-indigo-50 text-indigo-700 border-indigo-200'],
   DELETE_MANY: ['Deleted many', 'مسح جماعي', 'bg-rose-50 text-rose-700 border-rose-200'], CREATE_MANY: ['Added many', 'إضافة جماعية', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
   // ZG08 test (18/12): the hand-written actions showed in English on the Arabic screen («APPROVE»)
+  ON_BEHALF: ['Decided on behalf of a colleague', 'قرار نيابة عن زميل', 'bg-indigo-50 text-indigo-700 border-indigo-200'],
   APPROVE: ['Approved', 'اعتماد', 'bg-emerald-50 text-emerald-700 border-emerald-200'], REJECT: ['Rejected', 'رفض', 'bg-rose-50 text-rose-700 border-rose-200'],
   READ: ['Opened', 'فتح', 'bg-slate-50 text-slate-700 border-slate-200'], DOWNLOAD: ['Downloaded', 'تنزيل', 'bg-slate-50 text-slate-700 border-slate-200'],
   PAYMENT: ['Payment', 'دفع', 'bg-emerald-50 text-emerald-700 border-emerald-200'], ACCEPT_TERMS: ['Accepted the terms', 'موافقة على الشروط', 'bg-slate-50 text-slate-700 border-slate-200'],

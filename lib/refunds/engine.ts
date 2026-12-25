@@ -205,7 +205,10 @@ export async function suggestRefund(invoiceId: string, db: Db = prisma): Promise
       })
     }
   }
-  const calc = computeRefundSuggestion({ netPaid, invoiceTotal: Number(inv.totalAmount), sessionsInCycle, sessionsCounted, rule })
+  // S2742: the whole level was paid at once → what he took counts at the full monthly price, in every month of the level
+  const level = await (await import('@/lib/family-packages/engine')).levelInvoiceUse(invoiceId, db)
+  if (level) sessionsCounted = level.taken
+  const calc = computeRefundSuggestion({ netPaid, invoiceTotal: level ? level.fullPrice : Number(inv.totalAmount), sessionsInCycle: level ? level.sessions : sessionsInCycle, sessionsCounted, rule })
   return {
     ...calc,
     invoiceId: inv.id,
@@ -213,7 +216,7 @@ export async function suggestRefund(invoiceId: string, db: Db = prisma): Promise
     allowed: rule.allowed && refundWindowOpen({ until: rule.untilDaysBeforeFirst, started: !!inv.classSection?.startDate, slots: inv.classSection?.scheduleSlots, today: cairoToday() }),
     rule,
     basis: recorded ? 'OPENED' : rule.deductBasis,
-    sessionsInCycle,
+    sessionsInCycle: level ? level.sessions : sessionsInCycle,
     pending,
     maxRefundable: round2(Math.max(0, netPaid - pending)),
   }
@@ -278,7 +281,7 @@ export async function requestRefund(input: {
   })
   // Someone who can approve does not need to ask anyone.
   // S2615 (owner 25/12): … unless it is a big one in cash, which a second person approves (Super Admin excepted)
-  if (canApproveRefunds(input.role) && (input.role === 'SUPER_ADMIN' || !refundNeedsTwo({ method: input.method, amount }, await getTreasurySettings()))) return approveRefund(refund.id, input.userId)
+  if (canApproveRefunds(input.role) && (input.role === 'SUPER_ADMIN' || (!refundNeedsTwo({ method: input.method, amount }, await getTreasurySettings()) && (await (await import('@/lib/approvals/engine')).mayAlone({ id: input.userId, role: input.role }, 'refunds:approve', 'REFUND', amount))))) return approveRefund(refund.id, input.userId) // S2683: within his own limit
   await notifyRefundApprovers(refund.id, amount, input.userId)
   return { ok: true, refundId: refund.id, status: 'PENDING', refundNumber: null }
 }

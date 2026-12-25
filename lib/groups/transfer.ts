@@ -164,9 +164,16 @@ export async function previewTransfer(studentId: string, fromId: string, toId: s
     return { ok: false, status: 409, message: 'The student is already in the new group' }
   }
 
+  // S2739: the other group may be for another package, or hold more children than his package promises
+  const packages = await import('@/lib/family-packages/engine')
+  const problem = await packages.movePackageProblem(studentId, fromId, toId, db)
+  if (problem) return { ok: false, status: 409, message: problem }
+
   // ── money (old invoice) ──
   let invoice: TransferPreview['invoice'] = null
-  const inv = await oldInvoiceOf(db, studentId, fromId)
+  // the whole level is already paid: the new group costs nothing and the old invoice stays as it is
+  const paidLevel = await packages.levelPaidMove(studentId, fromId, to.level.id, db)
+  const inv = paidLevel ? null : await oldInvoiceOf(db, studentId, fromId)
   if (inv) {
     const pendingRefund = await db.refund.count({ where: { invoiceId: inv.id, status: 'PENDING' } })
     if (pendingRefund) return { ok: false, status: 409, message: 'A refund on the old invoice is waiting for approval. Approve or reject it first.' }
@@ -229,7 +236,7 @@ export async function previewTransfer(studentId: string, fromId: string, toId: s
       fromEnrollmentId: fromEnr.id,
       invoice,
       newGroupInvoice: existingNew ? { id: existingNew.id, challanNumber: existingNew.challanNumber, totalAmount: Number(existingNew.totalAmount), paidAmount: Number(existingNew.paidAmount) } : null,
-      newBill: existingNew ? null : { ...restOfCycle(to.price, cycleTo, await heldSessions(toId)), cycle: cycleTo },
+      newBill: existingNew ? null : { ...restOfCycle(await packages.moveMonthPrice(studentId, fromId, toId, to.price, db), cycleTo, await heldSessions(toId)), cycle: cycleTo },
       discounts,
       toSeats: await groupSeats(toId, db),
     },
@@ -405,6 +412,8 @@ async function executeTransferUnlocked(input: ExecuteTransferInput): Promise<Exe
         }
         toEnrollmentId = created.id
       }
+
+      await (await import('@/lib/family-packages/engine')).movePackage(input.studentId, input.fromClassSectionId, input.toClassSectionId, tx)
 
       // ── discounts ──
       const decisionLog: { assignmentId: string; typeName: string; action: DiscountAction }[] = []

@@ -11,6 +11,7 @@ import { inTx } from '../db/tx-scope'
 
 /** Tables whose changes are kept (Prisma model names). */
 export const AUDITED_MODELS = new Set([
+  'StaffDeputy', 'QualityVisit', 'StaffExit', 'StaffApplicationRequest', 'PayDeal', 'StaffAdvance', 'PayExtra', 'NewStudentCredit', 'FamilyPackage', 'PackageSubscription', 'MakeupBooking',
   'InvItem', 'InvUnit', 'InvStock', 'InvNeed', 'InvCount',
   'FormDef', 'Student', 'Guardian', 'ClassSection', 'StudentEnrollment', 'FeeInvoice', 'FeePayment', 'Teacher', 'Expense', 'Campus',
   'Level', 'AcademicSubject', 'Track', 'User', 'DiscountAssignment', 'DiscountType', 'Refund', 'SalarySlip', 'MoneyAccount',

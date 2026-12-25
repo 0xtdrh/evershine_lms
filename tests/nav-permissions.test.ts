@@ -15,7 +15,7 @@ const ROLE_ONLY: Record<string, string> = {
   // everyone gets their own part inside (the page itself limits what each person sees)
   'Tasks & Projects': 'own tasks for every staff member', 'Brain Gym': 'the student\'s own Nova Daily page (N1)', 'Brain Gym (family)': 'the parent\'s own children: trial, plans, play with a young child (N3)', 'Community': 'own scope for every role', 'Complaints': 'own complaints for families',
   'Events': 'families see the events of their children (no events permission); staff screens check events:* inside',
-  'Team Rankings': 'own place for every staff member', 'My Salary': 'own payslips for every staff member (S2677)',
+  'Team Rankings': 'own place for every staff member', 'My File': 'own pay, times and work for every staff member (S2681)', 'My Salary': 'own payslips for every staff member (S2677)',
   // old template screens (Super Admin only in middleware) / old academic pages
   'Class Attendance (Legacy)': 'legacy', 'Classes (Legacy)': 'legacy', 'Academic Queries': 'old template page', 'Timetable': 'old timetable system',
   // personal pages of one role

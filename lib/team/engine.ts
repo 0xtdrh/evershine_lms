@@ -22,23 +22,8 @@ import { best, lastFinishedMonth, ownView, rankTeam, type Metric, type Ranked, t
 
 type Who = { id: string; role: string }
 
-export const TEACHER_METRICS: Metric[] = [
-  { key: 'attendance', dir: 'HIGH', en: 'Attendance of his groups', ar: 'حضور جروباته', unit: '%' },
-  { key: 'continuing', dir: 'HIGH', en: 'Students continuing', ar: 'استمرار طلابه', unit: '%' },
-  { key: 'parents', dir: 'HIGH', en: 'Parents rating', ar: 'تقييم الأهالي', unit: '/5' },
-  { key: 'events', dir: 'HIGH', en: 'Events rating', ar: 'تقييم الفعاليات', unit: '/5' },
-  { key: 'faces', dir: 'HIGH', en: 'Session faces', ar: 'وشوش الحصة', unit: '' },
-  { key: 'gradeHours', dir: 'LOW', en: 'Hours to grade', ar: 'ساعات التصحيح', unit: 'h' },
-  { key: 'reportNotes', dir: 'HIGH', en: 'Reports with a personal note', ar: 'تقارير فيها ملاحظة شخصية', unit: '%' },
-  { key: 'studentLevel', dir: 'HIGH', en: 'Level of his students', ar: 'مستوى طلابه', unit: '' },
-]
-export const STAFF_METRICS: Metric[] = [
-  { key: 'firstOnTime', dir: 'HIGH', en: 'First call on time', ar: 'أول اتصال في معاده', unit: '%' },
-  { key: 'firstHours', dir: 'LOW', en: 'Hours to the first call', ar: 'ساعات لأول اتصال', unit: 'h' },
-  { key: 'bookings', dir: 'HIGH', en: 'Bookings made', ar: 'حجوزات سجّلها', unit: '' },
-  { key: 'collected', dir: 'HIGH', en: 'Money collected', ar: 'التحصيل', unit: '' },
-  { key: 'tasksOnTime', dir: 'HIGH', en: 'Tasks on time', ar: 'المهام في معادها', unit: '%' },
-]
+import { STAFF_METRICS, TEACHER_METRICS } from './metrics'
+export { STAFF_METRICS, TEACHER_METRICS }
 export const BRANCH_METRICS: Metric[] = [
   { key: 'continuing', dir: 'HIGH', en: 'Students continuing', ar: 'الاستمرار', unit: '%' },
   { key: 'growth', dir: 'HIGH', en: 'Income growth', ar: 'النمو', unit: '%' },
@@ -115,6 +100,12 @@ async function staff(from: Date, to: Date) {
     byRole.set(u.role, list)
   }
   return [...byRole.entries()].map(([role, rows]) => ({ role, rows: rankTeam(rows, STAFF_METRICS) }))
+}
+
+/** The raw numbers of a month per account (S2684 goals): instructors and office staff together. */
+export async function teamNumbers(ym: string): Promise<Map<string, Record<string, number | null | undefined>>> {
+  const { from, to } = monthRange(ym), [t, s] = await Promise.all([instructors(from, to), staff(from, to)])
+  return new Map([...t.filter((r) => r.userId).map((r) => [r.userId!, r.values] as const), ...s.flatMap((x) => x.rows.map((r) => [r.id, r.values] as const))])
 }
 
 async function branches() {

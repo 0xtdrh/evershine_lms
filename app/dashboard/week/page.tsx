@@ -11,6 +11,8 @@ import { useQuery } from '@tanstack/react-query'
 import { CalendarDays, ChevronLeft, ChevronRight, ClipboardCheck, FileText, PencilLine } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { notificationHref } from '@/lib/notifications/links'
 import { useSession } from 'next-auth/react'
 import { AccessDenied } from '@/components/AccessDenied'
 import { HomeActivityFamily } from '@/components/portal/HomeActivityFamily'
@@ -21,8 +23,9 @@ interface Kid {
   sessions: number; attended: number; homeworkDone: number; homeworkOpen: number
   report: { id: string; date: string } | null
   next: { date: string; time: string; group: string } | null
+  mark: number | null; nova: { points: number; badges: string[] } | null; gym: { days: number; pct: number } | null; photo: { url: string; caption: string | null } | null
 }
-interface Week { friday: string; from: string; to: string; children: Kid[] }
+interface Week { friday: string; from: string; to: string; children: Kid[]; more: { id: string; title: string; titleAr: string | null; message: string; messageAr: string | null; type: string; relatedId: string | null }[] }
 
 const shift = (d: string, n: number) => new Date(new Date(`${d}T00:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10)
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' })
@@ -30,7 +33,7 @@ const wday = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(L('en-
 const hm = (t: string) => { const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? L('am', 'ص') : L('pm', 'م')}` }
 
 export default function WeekPage() {
-  useI18n()
+  const ar = useI18n().locale === 'ar'
   const { data: session } = useSession()
   const router = useRouter()
   const w = useSearchParams().get('w')
@@ -65,6 +68,12 @@ export default function WeekPage() {
               </div>
               {/* night 25/12: it said «no sessions this week» on Friday morning, with today's session written right under it */}
               {!k.sessions && <p className="text-sm text-slate-500">{k.next && data && k.next.date <= data.to ? L('No session held yet this week.', 'لسه مفيش حصص اتعملت الأسبوع ده.') : L('No sessions this week.', 'مفيش حصص الأسبوع ده.')}</p>}
+              {(k.mark !== null || k.nova || k.gym) && <ul className="space-y-1 text-sm text-slate-700" data-testid="week-extras">
+                {k.mark !== null && <li>{L('Homework mark', 'درجة الواجب')}: <b>{k.mark}%</b></li>}
+                {k.nova && <li>{L('Nova', 'نوفا')}: {k.nova.points > 0 && <b>+{k.nova.points} {L('points', 'نقطة')}</b>}{k.nova.badges.length > 0 && <> {L('new badge', 'شارة جديدة')}: <b>{k.nova.badges.join('، ')}</b></>}</li>}
+                {k.gym && <li>{L('Brain gym', 'جيم المخ')}: <b>{L(`${k.gym.days} day(s)`, arCount(k.gym.days, AR_NOUN.day))}</b> · {k.gym.pct}% {L('right', 'صح')}</li>}
+              </ul>}
+              {k.photo && <figure><img src={k.photo.url} alt={k.photo.caption ?? k.firstName} loading="lazy" className="max-h-64 w-full rounded-xl object-cover" />{k.photo.caption && <figcaption className="mt-1 text-xs text-slate-600">{k.photo.caption}</figcaption>}</figure>}
               <div className="flex flex-wrap gap-2">
                 {k.report && <Link href={`/reports/session/${k.report.id}?student=${k.studentId}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-sky-700"><FileText className="h-4 w-4" aria-hidden />{L('Session report', 'تقرير الحصة')}</Link>}
                 {k.homeworkOpen > 0 && <Link href={`/dashboard/my-children?child=${k.studentId}&tab=level`} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-sky-700"><PencilLine className="h-4 w-4" aria-hidden />{L('Homework', 'الواجبات')}</Link>}
@@ -76,6 +85,7 @@ export default function WeekPage() {
           {k.next && <p className="text-sm text-slate-700">{L('Next session: ', 'الحصة الجاية: ')}<b>{wday(k.next.date)} · {hm(k.next.time)}</b> <span className="text-slate-500">· {k.next.group}</span></p>}
         </section>
       ))}</div>
+      {!!data?.more.length && <section className="rounded-2xl border border-slate-200 bg-white p-4 text-sm" data-testid="week-more"><h2 className="mb-1 font-bold text-slate-900">{L('Also this week', 'كمان الأسبوع ده')}</h2><ul className="divide-y divide-slate-100">{data.more.map((m) => { const href = notificationHref(m.type, m.relatedId, session?.user?.role), text = <><span className="block font-semibold text-slate-800">{ar ? m.titleAr ?? m.title : m.title}</span><span className="block text-xs text-slate-600">{ar ? m.messageAr ?? m.message : m.message}</span></>; return <li key={m.id}>{href ? <Link href={href} className="block min-h-11 py-2">{text}</Link> : <div className="min-h-11 py-2">{text}</div>}</li> })}</ul></section>}
     </div>
   )
 }

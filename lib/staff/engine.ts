@@ -199,8 +199,10 @@ export async function endService(viewer: Who, userId: string, v: EndService) {
   }
   const me = await prisma.user.findUnique({ where: { id: userId }, select: { teacher: { select: { id: true } } } })
   const now = new Date()
-  const moved = v.handTo && v.moveGroups && me?.teacher && handTeacherId
+  const picked = me?.teacher ? (v.groups ?? []).filter((x): x is { groupId: string; teacherId: string } => !!x.teacherId) : []
+  const moved = !v.groups && v.handTo && v.moveGroups && me?.teacher && handTeacherId
     ? (await prisma.subjectOffering.findMany({ where: { teacherId: me.teacher.id, classSection: { status: 'ACTIVE' } }, select: { classSectionId: true }, distinct: ['classSectionId'] })).map((o) => o.classSectionId) : []
+  if (me?.teacher) await reviewHandover(viewer, userId, me.teacher.id, picked.length ? picked : moved.map((groupId) => ({ groupId, teacherId: handTeacherId! })), !!v.goAhead)
   const out = await prisma.$transaction(async (tx) => {
     await tx.user.update({ where: { id: userId }, data: { isActive: false, sessionsRevokedAt: now } })
     await tx.teacher.updateMany({ where: { userId }, data: { isActive: false } }) // S2560
@@ -212,11 +214,16 @@ export async function endService(viewer: Who, userId: string, v: EndService) {
         crm = (await tx.crmContact.updateMany({ where: { ownerId: userId }, data: { ownerId: v.handTo } })).count
         crmTasks = (await tx.crmTask.updateMany({ where: { assignedToId: userId, doneAt: null }, data: { assignedToId: v.handTo } })).count
       }
-      if (v.moveGroups && me?.teacher && handTeacherId) {
+      if (!v.groups && v.moveGroups && me?.teacher && handTeacherId) {
         const his = { teacherId: me.teacher.id, classSection: { status: 'ACTIVE' as const } }
         await keepLeavingRules(tx, his, handTeacherId, viewer.id)
         groups = (await tx.subjectOffering.updateMany({ where: his, data: { teacherId: handTeacherId } })).count
       }
+    }
+    for (const x of picked) {
+      const one = { teacherId: me!.teacher!.id, classSectionId: x.groupId, classSection: { status: 'ACTIVE' as const } }
+      await keepLeavingRules(tx, one, x.teacherId, viewer.id)
+      if ((await tx.subjectOffering.updateMany({ where: one, data: { teacherId: x.teacherId } })).count) groups++
     }
     // people who reported to him now report to his own manager (or nobody)
     const mine = await tx.user.findUnique({ where: { id: userId }, select: { managerUserId: true } })
@@ -225,11 +232,23 @@ export async function endService(viewer: Who, userId: string, v: EndService) {
   })
   await prisma.auditLog.create({ data: { userId: viewer.id, action: 'END_OF_SERVICE', entityType: 'User', entityId: userId, changes: { reason: v.reason, handTo: v.handTo, ...out } } }).catch(() => undefined)
   forgetPermissionContext(userId)
+  for (const x of picked) await tellInstructors(x.groupId, null, x.teacherId, viewer.id)
   for (const g of moved) await tellInstructors(g, null, handTeacherId, viewer.id) // S2582: the one who takes the groups hears which and when
   const covers = await releaseCovers(userId)
   await savePlannedEnd(userId, null, viewer.id)
+  const { endDealsOf } = await import('@/lib/payroll/engine')
+  await endDealsOf(userId, v.lastDay ?? cairoToday()) // S2680: his pay stops on the last day
   const held = await inHands(userId, me?.teacher?.id ?? null)
   return { userId, ...out, covers, held: { kits: held.kits.length, slips: held.slips.length } } // counts only: whoever stops accounts may not see salaries
+}
+
+/** S2523: every clash is shown first; pressing again with «go ahead» is written in the log. */
+async function reviewHandover(viewer: Who, userId: string, teacherId: string, list: { groupId?: string; teacherId?: string | null }[], goAhead: boolean) {
+  if (!list.some((x) => x.teacherId)) return
+  const problems = await (await import('./handover')).checkHandover(viewer, teacherId, list as { groupId: string; teacherId: string | null }[])
+  if (!problems.length) return
+  if (!goAhead) throw new StaffError('CLASH_ASK', `${problems.map((x) => x.en).join(' | ')} · ${problems.map((x) => x.ar).join(' | ')}`, 409)
+  await prisma.auditLog.create({ data: { userId: viewer.id, action: 'CLASH_ACCEPTED', entityType: 'User', entityId: userId, changes: { handover: problems.map((x) => x.en) } } }).catch(() => undefined)
 }
 
 /** S2678: the last working day is known in advance — write it; everything else happens by itself the morning after. */
@@ -240,7 +259,9 @@ async function planEnd(viewer: Who, userId: string, v: EndService) {
     const h = await prisma.user.findUnique({ where: { id: v.handTo }, select: { isActive: true, role: true } })
     if (v.handTo === userId || !h?.isActive || !(STAFF_ROLES as readonly string[]).includes(h.role) || !(await canSeeUser(viewer, v.handTo))) throw new StaffError('BAD_HANDOVER', 'Hand over to an active staff member · سلّم لموظف شغّال')
   }
-  await savePlannedEnd(userId, { reason: v.reason, handTo: v.handTo, moveTasks: v.moveTasks, moveCrm: v.moveCrm, moveGroups: v.moveGroups, lastDay, byId: viewer.id, at: new Date().toISOString() }, viewer.id)
+  const t = await prisma.teacher.findUnique({ where: { userId }, select: { id: true } })
+  if (t && v.groups?.length) await reviewHandover(viewer, userId, t.id, v.groups, !!v.goAhead)
+  await savePlannedEnd(userId, { reason: v.reason, handTo: v.handTo, moveTasks: v.moveTasks, moveCrm: v.moveCrm, moveGroups: v.moveGroups, groups: v.groups ?? null, lastDay, byId: viewer.id, at: new Date().toISOString() }, viewer.id)
   await prisma.auditLog.create({ data: { userId: viewer.id, action: 'LAST_DAY_SET', entityType: 'User', entityId: userId, changes: { lastDay, reason: v.reason, handTo: v.handTo } } }).catch(() => undefined)
   return { userId, planned: lastDay, tasks: 0, crm: 0, crmTasks: 0, groups: 0, grants: 0, covers: 0 }
 }
@@ -254,6 +275,15 @@ export async function cancelPlannedEnd(viewer: Who, userId: string) {
   return { userId, planned: null }
 }
 
+/** The day came: a group that closed, moved, or whose new instructor stopped meanwhile is left for «we need an instructor». */
+async function stillHis(userId: string, list: { groupId?: string; teacherId?: string | null }[]): Promise<EndService['groups']> {
+  const [mine, ok] = await Promise.all([
+    prisma.subjectOffering.findMany({ where: { teacher: { userId }, classSection: { status: 'ACTIVE' }, classSectionId: { in: list.map((x) => x.groupId) } }, select: { classSectionId: true } }),
+    prisma.teacher.findMany({ where: { id: { in: list.map((x) => x.teacherId ?? '') }, isActive: true }, select: { id: true } }),
+  ])
+  return list.filter((x) => x.teacherId && mine.some((m) => m.classSectionId === x.groupId) && ok.some((t) => t.id === x.teacherId)) as { groupId: string; teacherId: string }[]
+}
+
 /** Daily: end the service of everybody whose last day is over, and tell the management what is still in their hands. */
 export async function lastDaysDailyJob() {
   const bosses = (await prisma.user.findMany({ where: { isActive: true, role: { in: ['SUPER_ADMIN', 'ADMIN'] } }, select: { id: true } })).map((u) => u.id)
@@ -264,9 +294,10 @@ export async function lastDaysDailyJob() {
     const who = accountName(u)
     // allowed when it was written; the receiver may have left since → nothing is moved, the management is told
     const receiver = plan.handTo ? await prisma.user.findUnique({ where: { id: plan.handTo }, select: { isActive: true } }) : null
-    const v: EndService = { reason: plan.reason, handTo: receiver?.isActive ? plan.handTo : null, moveTasks: plan.moveTasks, moveCrm: plan.moveCrm, moveGroups: plan.moveGroups }
+    const v: EndService = { reason: plan.reason, handTo: receiver?.isActive ? plan.handTo : null, moveTasks: plan.moveTasks, moveCrm: plan.moveCrm, moveGroups: plan.moveGroups, groups: plan.groups ? await stillHis(userId, plan.groups) : null, goAhead: true }
     try {
       const r = await endService({ id: plan.byId, role: 'SUPER_ADMIN' } as Who, userId, v)
+      await (await import('@/lib/payroll/engine')).endDealsOf(userId, plan.lastDay)
       ended++
       const h = 'held' in r ? r.held : null
       const lost = !!plan.handTo && !receiver?.isActive
@@ -285,6 +316,8 @@ export async function lastDaysDailyJob() {
 }
 
 /** A target must be a staff account inside the viewer's places; only a Super Admin acts on a Super Admin; never yourself. */
+/** For the other staff engines: the same rule. */
+export const staffTarget = (viewer: Who, userId: string) => guardTarget(viewer, userId)
 async function guardTarget(viewer: Who, userId: string) {
   if (userId === viewer.id) throw new StaffError('SELF', 'Not on your own account · مش على حسابك انت')
   const u = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } })

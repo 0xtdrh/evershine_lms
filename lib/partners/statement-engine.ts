@@ -68,13 +68,15 @@ async function calculate(partnerId: string, campusId: string | null, from: Date,
   const ev0 = await (await import('@/lib/events/partners')).statementEvents(partnerId, to.toISOString().slice(0, 10), eventsOf)
   // S2426: the extras the partner asked for and we did, once, like the events
   const ao = await (await import('./addons')).statementAddons(partnerId, campusId, to.toISOString().slice(0, 10), eventsOf)
-  const ev = { ids: ev0.ids, lines: [...ev0.lines, ...ao.lines], balance: r2(ev0.balance + ao.balance) }
+  // S2680: the part of a salary this partner carries, once (the first statement made takes it)
+  const sf = await (await import('@/lib/payroll/engine')).statementStaff(partnerId, to.toISOString().slice(0, 10), eventsOf)
+  const ev = { ids: ev0.ids, lines: [...ev0.lines, ...ao.lines, ...sf.lines], balance: r2(ev0.balance + ao.balance + sf.balance) }
   const main = await findDeal(partnerId, campusId, from, to)
   const places = await scopePlaces(partnerId, campusId, from, to)
   // schools part هـ (17/12): the place deal + every programme deal on the groups of these places
   // (no places = every place has its own deal and its own statement)
   const sc = places.length ? await scopeOutcome(partnerId, main, places, from, to) : null
-  if (!sc && !ev.ids.length && !ao.ids.length) return null
+  if (!sc && !ev.ids.length && !ao.ids.length && !sf.ids.length) return null
   const { facts } = sc ?? NO_DEAL, parts = sc?.parts ?? [], base = sc?.result ?? NO_DEAL.result
   const result = { ...base, lines: [...base.lines, ...ev.lines], balanceForTechNova: r2(base.balanceForTechNova + ev.balance) }
   const dealId = sc ? main?.id ?? parts[0].deal.id : null
@@ -86,7 +88,7 @@ async function calculate(partnerId: string, campusId: string | null, from: Date,
   const manualOnly = r2(pb - result.balanceForTechNova)
   const adjustment = parts.reduce((s, p, i) => s + dealAdjustment(p.deal.collector, p.result.balanceForTechNova + (i === 0 ? manualOnly : 0), p.facts), 0) + ev.balance + (parts.length ? 0 : manualOnly)
   const factsOut = { ...facts, adjustment: r2(adjustment) }
-  return { dealId, events: ev.ids, addons: ao.ids, facts: factsOut, result, previous, periodBalance: pb, totalDue: r2(pb + previous) }
+  return { dealId, events: ev.ids, addons: ao.ids, staff: sf.ids, facts: factsOut, result, previous, periodBalance: pb, totalDue: r2(pb + previous) }
 }
 
 /**
@@ -128,8 +130,9 @@ async function makeStatementOnce(userId: string, partnerId: string, campusId: st
   // events batch 4: an event is in one statement only; one taken by another statement this very moment → count again
   const { claimEvents } = await import('@/lib/events/partners')
   const { claimAddons } = await import('./addons')
-  const [evOwn, aoOwn] = [await claimEvents(c.events, row.id), await claimAddons(c.addons, row.id)]
-  if (evOwn !== c.events.length || aoOwn !== c.addons.length) await recalculateOnce(userId, row.id)
+  const { claimStaff } = await import('@/lib/payroll/engine')
+  const [evOwn, aoOwn, sfOwn] = [await claimEvents(c.events, row.id), await claimAddons(c.addons, row.id), await claimStaff(c.staff, row.id)]
+  if (evOwn !== c.events.length || aoOwn !== c.addons.length || sfOwn !== c.staff.length) await recalculateOnce(userId, row.id)
   await audit(userId, 'CREATE', row.id, { period: [from, to], totalDue: c.totalDue })
   try {
     const partner = await prisma.partner.findUnique({ where: { id: partnerId }, select: { name: true } })
@@ -162,6 +165,8 @@ async function recalculateOnce(userId: string, id: string, manual?: ManualLine[]
   await ev.claimEvents((await ev.statementEvents(s.partnerId, s.periodTo.toISOString().slice(0, 10), id)).ids, id)
   const ao = await import('./addons')
   await ao.claimAddons((await ao.statementAddons(s.partnerId, s.campusId, s.periodTo.toISOString().slice(0, 10), id)).ids, id)
+  const pr = await import('@/lib/payroll/engine')
+  await pr.claimStaff((await pr.statementStaff(s.partnerId, s.periodTo.toISOString().slice(0, 10), id)).ids, id)
   const c = await calculate(s.partnerId, s.campusId, s.periodFrom, s.periodTo, lines, id)
   if (!c) return fail('INVALID', 'There is no active deal for this period · مفيش اتفاق شغال في الفترة دي')
   // S1318: written only while it is STILL a draft — an approval that finished while this was being calculated is never changed
@@ -208,7 +213,7 @@ async function deleteDraftOnce(userId: string, id: string): Promise<Outcome> {
   const s = await prisma.partnerStatement.findUnique({ where: { id } })
   if (!s) return fail('NOT_FOUND', 'Statement not found · الكشف مش موجود')
   if (s.status !== 'DRAFT') return fail('CONFLICT', 'Only a draft can be deleted · المسودة بس اللي تتمسح')
-  await prisma.$transaction([prisma.eventPartner.updateMany({ where: { statementId: id }, data: { statementId: null } }), prisma.partnerAddonOrder.updateMany({ where: { statementId: id }, data: { statementId: null } }), prisma.partnerStatement.delete({ where: { id } })])
+  await prisma.$transaction([prisma.partnerStaffCost.updateMany({ where: { statementId: id }, data: { statementId: null } }), prisma.eventPartner.updateMany({ where: { statementId: id }, data: { statementId: null } }), prisma.partnerAddonOrder.updateMany({ where: { statementId: id }, data: { statementId: null } }), prisma.partnerStatement.delete({ where: { id } })])
   await audit(userId, 'DELETE', id, { number: s.number })
   return { ok: true, value: null }
 }

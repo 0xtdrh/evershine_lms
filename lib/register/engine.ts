@@ -11,6 +11,7 @@
 import { prisma } from '@/lib/prisma'
 import { bookableGroupPlaces, partnerOnlyFor } from '@/lib/partners/join'
 import { cairoToday } from '@/lib/dates/cairo'
+import { packageOffers } from '@/lib/family-packages/engine'
 import { publicCatalog, type PublicCourse } from '@/lib/site/courses-store'
 import { cyclePrice } from '@/lib/pricing/group-price'
 import { effectiveModes } from '@/lib/delivery/modes'
@@ -60,7 +61,7 @@ async function cardsForCourse(c: PublicCourse, partnerId: string | null, today: 
       out.push({
         ...base, key: `${c.slug}:${g.id}`, mode: online ? 'ONLINE' : 'BRANCH', groupId: g.id, groupName: [g.className, g.sectionName].filter(Boolean).join(' '),
         campusId: g.campus.id, campusName: g.campus.name, ...(g.campus.kind === 'PARTNER' ? { partnerPlace: true } : {}), slots, startDate, nextSession: nextSessionOf(slots, startDate, today, new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())),
-        free: seats.free, full: seats.full, price: await cyclePrice(level, g.campus.id, g.priceOverride), installments: g.installmentsAllowed,
+        free: seats.free, full: seats.full, price: await cyclePrice(level, g.campus.id, g.priceOverride), installments: g.installmentsAllowed, packages: await packageOffers(g.id),
       })
     }
   }
@@ -247,7 +248,7 @@ export async function register(actor: Actor, v: RegisterInput) {
   const results: { child: number; ok: boolean; bookingId?: string; studentId?: string | null; status?: string; error?: string }[] = []
   for (const ch of v.choices) {
     try {
-      const b = await book(g, { person: keys[ch.child], slug: ch.slug, mode: ch.mode, groupId: ch.groupId ?? null, campusId: ch.campusId ?? null, plan: ch.plan ?? null, code: v.code ?? null, experience: ch.experience ?? null, link: null, agree: true }, { holdHours, source, campaign: v.source ?? null })
+      const b = await book(g, { person: keys[ch.child], slug: ch.slug, mode: ch.mode, groupId: ch.groupId ?? null, campusId: ch.campusId ?? null, plan: ch.plan ?? null, packageId: ch.packageId ?? null, packagePlan: ch.packagePlan ?? null, code: v.code ?? null, experience: ch.experience ?? null, link: null, agree: true }, { holdHours, source, campaign: v.source ?? null })
       let row = b as unknown as { id?: string; status?: string; studentId?: string | null }
       // training note 2 (16/12): the front desk is WITH the family — a desk booking that would wait for «TechNova confirms»
       // is approved at once when the person at the desk may approve bookings (no second trip to Family accounts → Bookings)

@@ -127,6 +127,8 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   await step('registerFollow', async () => (await import('@/lib/register/follow-engine')).followDaily())
   // 1-ج: temporary times — tell families N days before, the day before, and «back to normal» after the period
   await step('inventory', async () => (await import('@/lib/inventory/overview')).inventoryDailyJob())
+  // S2738: what the packages promise becomes tasks; a05: makeup sessions nobody marked
+  await step('familyPackages', async () => (await import('@/lib/family-packages/engine')).packagesDailyJob())
   await step('schedulePeriods', async () => (await import('@/lib/periods/engine')).periodsDailyJob())
   // events (owner 18/12): the 24 h reminders of tomorrow's events (the 3 h one runs from the badge poll)
   await step('eventReminders', async () => (await import('@/lib/events/engine')).remindDue(new Date(), true))
@@ -177,6 +179,11 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   // S2433 (owner 24/12): LAST — the notifications set to «the owner gets a summary only» go out as ONE summary
   // S1731: the weekly summary (once, on the day chosen in the schools board settings)
   await step('schoolsWeekly', async () => (await import('@/lib/schools/board')).weeklySummary())
+  // S2764: one message for the team — the instructor's week (Saturday) and everybody's month (the 2nd)
+  await step('teamWeek', async () => (await import('@/lib/notifications/team-rhythm')).instructorWeek())
+  await step('teamMonth', async () => (await import('@/lib/notifications/team-rhythm')).monthMessages())
+  await step('newStudentCredits', async () => (await import('@/lib/payroll/engine')).syncCredits())
+  await step('makeups', async () => (await import('@/lib/makeup/engine')).makeupDailyJob())
   await step('ownerDigest', async () => (await import('@/lib/notifications/recipients')).ownerDigestJob())
   return out
 }

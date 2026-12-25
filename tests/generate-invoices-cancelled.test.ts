@@ -12,6 +12,7 @@ vi.mock('@/lib/prisma', () => ({
   },
 }))
 vi.mock('@/lib/db/named-lock', () => ({ withNamedLock: (_k: string, fn: () => unknown) => fn() }))
+vi.mock('@/lib/family-packages/engine', () => ({ packageBill: vi.fn(async () => null), levelInvoiced: vi.fn(async () => undefined) }))
 vi.mock('@/lib/bookings/quote', () => ({ bookedPrice: vi.fn(async (_s: string, _g: string, now: number) => now) }))
 vi.mock('@/lib/pricing/group-price', () => ({ cyclePrice: vi.fn(async () => 850) }))
 vi.mock('@/lib/academic/engine', () => ({ getActiveAcademicYear: vi.fn(async () => ({ id: 'y1', name: '2025-2026' })) }))

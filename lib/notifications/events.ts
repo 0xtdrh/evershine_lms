@@ -13,6 +13,7 @@
 
 import { PICKUP_EVENTS } from '@/lib/pickup/blocked-rules'
 import { prisma } from '@/lib/prisma'
+import { cairoToday } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { isAutoWhatsAppConfigured, sendWhatsAppText } from '@/lib/messaging/whatsapp'
 import { QUIET_EXEMPT } from '@/lib/quiet/rules'
@@ -70,6 +71,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'ONE_TO_ONE_SESSION', label: 'One-to-One session changed', description: 'Parent: a session moved, the instructor cannot come, or the fixed time was released', audience: 'PARENT' },
   { key: 'ONE_TO_ONE_OFFER', label: 'One-to-One request for you', description: 'Instructor: a parent asks for a One-to-One, please accept or decline', audience: 'STAFF' },
   { key: 'ONE_TO_ONE_REQUEST', label: 'One-to-One needs an instructor', description: 'Staff: no instructor took a parent request, please place it', audience: 'STAFF' },
+  { key: 'MAKEUP_GUEST', label: 'A guest in your session', description: 'Instructor: a child of another group makes up a missed session with yours', audience: 'STAFF' },
   { key: 'EXCUSE_AHEAD', label: 'A student will be absent', description: 'Instructor: a parent said the child will miss a coming session (excuse accepted at once)', audience: 'STAFF' },
   { key: 'EXCUSE_PENDING', label: 'Excuse to review', description: 'Staff: a parent sent an excuse that needs approval', audience: 'STAFF' },
   { key: 'NEXT_LEVEL_WISH', label: 'Next level wanted', description: 'Renewals staff: a parent pressed "book the next level" in the level report', audience: 'STAFF' },
@@ -86,6 +88,13 @@ export const NOTIFICATION_EVENTS = [
   { key: 'COMPLAINT_ESCALATED', label: 'Complaint escalated', description: 'Managers: no reply before the deadline, or the sender says it is not solved', audience: 'STAFF' },
   { key: 'CURRICULUM_REVIEW', label: 'Curriculum to review', description: 'Approvers: a curriculum version was sent for review', audience: 'STAFF' },
   { key: 'FAMILY_INVITE_HELD', label: 'School list: link to approve', description: 'Managers: a family used a school-list code with a mobile different from the list; the link waits for approval (schools pack B)', audience: 'STAFF' },
+  { key: 'APPROVAL_ABOVE', label: 'Needs your approval', description: 'A decision above the limit of someone you manage', audience: 'STAFF' },
+  { key: 'TEACHER_WEEK', label: 'Instructor: the week', description: 'S2764: instructor, on Saturday — which students need him and the homework to grade (nothing waits = no message)', audience: 'STAFF' },
+  { key: 'TEAM_MONTH', label: 'Your month', description: 'S2764: on the 2nd — an instructor: his own numbers; a branch manager: the numbers of the branch are ready', audience: 'STAFF' },
+  { key: 'STUDENT_MONTH', label: 'My month', description: 'S2764: on the 2nd — a student who has a sign-in: the points of the month and the journey', audience: 'PARENT' },
+  { key: 'QUALITY_VISIT', label: 'Notes on your session', description: 'Instructor: somebody of the management visited a session and shared the notes', audience: 'STAFF' },
+  { key: 'STAFF_DEPUTY', label: 'Stand-in', description: 'You stand in for a colleague, or somebody stands in for you', audience: 'STAFF' },
+  { key: 'PAYROLL', label: 'Payroll waits for you', description: 'Who approves salaries: a pay deal or an advance waits for a second person', audience: 'STAFF' },
   { key: 'STAFF_FILE', label: 'Staff file & onboarding', description: 'Managers: a staff contract or probation is about to end (S310); a new staff member: welcome + first-week tasks (S306)', audience: 'STAFF' },
   { key: 'PARTNER_CONTRACT_ENDING', label: 'Partner contract ending', description: 'People with partner access: a partner contract is about to end, or has ended (M1)', audience: 'STAFF' },
   { key: 'PARTNER_PORTAL_ASLEEP', label: 'Partner portal asleep', description: 'Whoever looks after a partner: nobody from the partner opened the portal for 14 days (S803)', audience: 'STAFF' },
@@ -239,7 +248,7 @@ export async function notifyGuardian(guardianId: string, key: EventKey, c: Notif
     if (!g?.userId || g.isActive === false) return false
     if (await (await import('@/lib/students/stop')).familyMuted(guardianId, key)) return false
     await prisma.notification.create({ data: { userId: g.userId, title: clip(c.title), message: clip(c.message), ...arabic(c), type: key, relatedId: c.relatedId ?? null } })
-    if (g.phoneNumber && isAutoWhatsAppConfigured()) await sendWhatsAppText(g.phoneNumber, c.titleAr ? daysInWords(`${c.titleAr}\n${c.messageAr ?? ''}`) : `${c.title}\n${c.message}`, { now: QUIET_EXEMPT.has(key), kind: MARKETING_EVENTS.has(key) ? 'MARKETING' : 'SERVICE', guardianId })
+    if (g.phoneNumber && isAutoWhatsAppConfigured() && !(await (await import('./rhythm')).familyWaits(key))) await sendWhatsAppText(g.phoneNumber, c.titleAr ? daysInWords(`${c.titleAr}\n${c.messageAr ?? ''}`) : `${c.title}\n${c.message}`, { now: QUIET_EXEMPT.has(key), kind: MARKETING_EVENTS.has(key) ? 'MARKETING' : 'SERVICE', guardianId })
     return true
   } catch (err) {
     console.error('[NOTIFY_GUARDIAN]', key, err)
@@ -285,7 +294,7 @@ export async function notifyFamilies(
       for (const userId of users) rows.push({ userId, title: clip(c.title), message: clip(c.message), ...arabic(c), type: key, relatedId: c.relatedId ?? null })
     }
     if (rows.length) await prisma.notification.createMany({ data: rows })
-    if (whatsapp.length && isAutoWhatsAppConfigured()) {
+    if (whatsapp.length && isAutoWhatsAppConfigured() && !(await (await import('./rhythm')).familyWaits(key))) {
       for (const w of whatsapp) await sendWhatsAppText(w.phone, w.text, { now: QUIET_EXEMPT.has(key), kind: MARKETING_EVENTS.has(key) ? 'MARKETING' : 'SERVICE', bulk: opts.bulk || whatsapp.length > BULK_FROM })
     }
     return rows.length
@@ -332,7 +341,10 @@ const ALL_STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 
 /** Staff (of that branch) whose role has this permission — e.g. complaint handlers. */
 export async function usersWithPermission(resource: Parameters<typeof checkPermission>[1], action: Parameters<typeof checkPermission>[2], campusId?: string | null): Promise<string[]> {
   const roles = ALL_STAFF_ROLES.filter((r) => checkPermission(r, resource, action))
-  return roles.length ? staffUserIds([...roles], campusId) : []
+  const ids = roles.length ? await staffUserIds([...roles], campusId) : []
+  // S2682: whoever stands in today with this very power hears it too
+  const stand = action === 'approve' ? await prisma.staffDeputy.findMany({ where: { userId: { in: ids }, endedAt: null, fromDate: { lte: cairoToday() }, toDate: { gte: cairoToday() } }, select: { deputyId: true, powers: true } }).catch(() => []) : []
+  return [...new Set([...ids, ...stand.filter((d) => Array.isArray(d.powers) && (d.powers as unknown[]).includes(`${resource}:${action}`)).map((d) => d.deputyId)])]
 }
 const BRANCH_STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'] as const
 
