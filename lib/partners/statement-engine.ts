@@ -89,7 +89,22 @@ async function calculate(partnerId: string, campusId: string | null, from: Date,
   return { dealId, events: ev.ids, addons: ao.ids, facts: factsOut, result, previous, periodBalance: pb, totalDue: r2(pb + previous) }
 }
 
+/**
+ * One change at a time for all the statements of ONE partner, not per statement (night 25/12): approving a statement carries
+ * the rest of the earlier ones into it, so a payment on an earlier one at that moment was asked for a second time in the new.
+ */
+const onePerPartner = <T>(partnerId: string, fn: () => Promise<Outcome<T>>) => withNamedLock(`tn-pst:${partnerId}`, fn,
+  () => fail('CONFLICT', 'The statements of this partner are being changed right now, try again · كشوف الشريك ده بتتعدّل دلوقتي، جرّب تاني'))
+async function onStatement<T>(id: string, fn: () => Promise<Outcome<T>>): Promise<Outcome<T>> {
+  const s = await prisma.partnerStatement.findUnique({ where: { id }, select: { partnerId: true } })
+  return s ? onePerPartner(s.partnerId, fn) : fail('NOT_FOUND', 'Statement not found · الكشف مش موجود')
+}
+
 export async function makeStatement(userId: string, partnerId: string, campusId: string | null, from: Date, to: Date): Promise<Outcome<{ id: string }>> {
+  return onePerPartner(partnerId, () => makeStatementOnce(userId, partnerId, campusId, from, to))
+}
+
+async function makeStatementOnce(userId: string, partnerId: string, campusId: string | null, from: Date, to: Date): Promise<Outcome<{ id: string }>> {
   if (!(await prisma.partner.count({ where: { id: partnerId } }))) return fail('NOT_FOUND', 'Partner not found · الشريك مش موجود')
   if (campusId && !(await prisma.campus.count({ where: { id: campusId, partnerId } }))) return fail('INVALID', 'This place is not one of the partner places · المكان ده مش من أماكن الشريك')
   if (to < from) return fail('INVALID', 'Check the period · راجع الفترة')
@@ -101,13 +116,15 @@ export async function makeStatement(userId: string, partnerId: string, campusId:
   if (!c) return fail('INVALID', campusId
     ? 'مفيش اتفاق شغال للمكان ده في الفترة دي — ضيفه من تاب «الاتفاق» · No active deal for this place in this period — add one in the Deal tab'
     : 'مفيش اتفاق للشريك كله في الفترة دي — اختار المكان من القايمة · No deal for all the partner places in this period — choose the place')
-  const row = await prisma.partnerStatement.create({
+  // two partners at the same moment get the same number: the later one takes the next
+  const row = await withNamedLock('tn-pst-number', async () => prisma.partnerStatement.create({
     data: {
       number: await nextNumber(), partnerId, campusId, dealId: c.dealId, periodFrom: from, periodTo: to, status: 'DRAFT',
       facts: c.facts as unknown as Prisma.InputJsonValue, lines: c.result.lines as unknown as Prisma.InputJsonValue, manualLines: [],
       periodBalance: c.periodBalance, previousBalance: c.previous, totalDue: c.totalDue, createdById: userId,
     },
-  })
+  }), () => null)
+  if (!row) return fail('CONFLICT', 'Another statement is being made right now, try again · فيه كشف تاني بيتعمل دلوقتي، جرّب تاني')
   // events batch 4: an event is in one statement only; one taken by another statement this very moment → count again
   const { claimEvents } = await import('@/lib/events/partners')
   const { claimAddons } = await import('./addons')
@@ -129,9 +146,9 @@ export async function makeStatement(userId: string, partnerId: string, campusId:
   return { ok: true, value: { id: row.id } }
 }
 
-/** Draft only: recalculate from the current numbers (and save the manual lines, if given). S1318: one change at a time per statement. */
+/** Draft only: recalculate from the current numbers (and save the manual lines, if given). S1318: one change at a time. */
 export async function recalculate(userId: string, id: string, manual?: ManualLine[], notes?: string | null): Promise<Outcome> {
-  return withNamedLock(`tn-pst:${id}`, () => recalculateOnce(userId, id, manual, notes), () => fail('CONFLICT', 'This statement is being changed right now, try again · الكشف بيتعدّل دلوقتي، جرّب تاني'))
+  return onStatement(id, () => recalculateOnce(userId, id, manual, notes))
 }
 
 async function recalculateOnce(userId: string, id: string, manual?: ManualLine[], notes?: string | null): Promise<Outcome> {
@@ -167,11 +184,11 @@ async function recalculateOnce(userId: string, id: string, manual?: ManualLine[]
 
 /** Approve: recalculate one last time, freeze, and move the rest of earlier open statements into this one. */
 export async function approveStatement(userId: string, id: string): Promise<Outcome> {
-  return withNamedLock(`tn-pst:${id}`, () => approveStatementOnce(userId, id), () => fail('CONFLICT', 'This statement is being changed right now, try again · الكشف بيتعدّل دلوقتي، جرّب تاني'))
+  return onStatement(id, () => approveStatementOnce(userId, id))
 }
 
 async function approveStatementOnce(userId: string, id: string): Promise<Outcome> {
-  const re = await recalculateOnce(userId, id) // (already inside this statement's lock)
+  const re = await recalculateOnce(userId, id) // (already inside the lock)
   if (!re.ok) return re
   const s = await prisma.partnerStatement.findUniqueOrThrow({ where: { id } })
   const rests = await openRests(s.partnerId, s.campusId, s.periodFrom)
@@ -184,6 +201,10 @@ async function approveStatementOnce(userId: string, id: string): Promise<Outcome
 }
 
 export async function deleteDraft(userId: string, id: string): Promise<Outcome> {
+  return onStatement(id, () => deleteDraftOnce(userId, id)) // an approval at the same moment: the approved statement is never deleted
+}
+
+async function deleteDraftOnce(userId: string, id: string): Promise<Outcome> {
   const s = await prisma.partnerStatement.findUnique({ where: { id } })
   if (!s) return fail('NOT_FOUND', 'Statement not found · الكشف مش موجود')
   if (s.status !== 'DRAFT') return fail('CONFLICT', 'Only a draft can be deleted · المسودة بس اللي تتمسح')
@@ -195,7 +216,7 @@ export async function deleteDraft(userId: string, id: string): Promise<Outcome> 
 export interface PaymentInput { direction: StatementPayment['direction']; amount: number; method: string; paidAt: string; reference?: string | null; note?: string | null }
 
 export async function addPayment(userId: string, id: string, p: PaymentInput): Promise<Outcome<{ status: string; paymentId?: string; receiptNumber?: string | null }>> {
-  return withNamedLock(`tn-pst:${id}`, () => addPaymentOnce(userId, id, p), () => fail('CONFLICT', 'This statement is being changed right now, try again · الكشف بيتعدّل دلوقتي، جرّب تاني'))
+  return onStatement(id, () => addPaymentOnce(userId, id, p))
 }
 
 async function addPaymentOnce(userId: string, id: string, p: PaymentInput): Promise<Outcome<{ status: string; paymentId?: string; receiptNumber?: string | null }>> {

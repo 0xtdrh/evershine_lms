@@ -40,7 +40,7 @@ async function cardsForCourse(c: PublicCourse, partnerId: string | null, today: 
   const level = (await courseLevels(c))[0]
   if (!level) return []
   const modes = effectiveModes({ level: level.allowedModes, course: level.subject?.allowedModes, track: level.subject?.track?.allowedModes }).modes
-  const base = { slug: c.slug, title: c.title, levelId: level.id, levelName: level.name, course: level.subject?.name ?? '', perMonth: level.pricingType === 'MONTHLY' }
+  const base = { slug: c.slug, title: c.title, levelId: level.id, levelName: level.name, course: level.subject?.name ?? '', perMonth: level.pricingType === 'MONTHLY', ...(c.minAge == null && c.maxAge == null && { ageUnknown: true }) }
   const out: Card[] = []
   if (modes.includes('BRANCH') || modes.includes('ONLINE')) {
     const groups = await prisma.classSection.findMany({

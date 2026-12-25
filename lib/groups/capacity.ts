@@ -12,6 +12,7 @@
 
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { withNamedLock } from '@/lib/db/named-lock'
 import { seatLimit } from '@/lib/rooms/rules'
 import { groupRoomCapacities } from '@/lib/rooms/engine'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
@@ -59,16 +60,7 @@ export async function groupSeats(classSectionId: string, db: Db = prisma): Promi
  * job; the job itself may use any connection). A different group never waits for this one.
  */
 export async function withSeatLock<T>(classSectionId: string, fn: () => Promise<T>): Promise<T> {
-  const name = `tn-seat:${classSectionId}`.slice(0, 64)
-  return prisma.$transaction(async (tx) => {
-    const got = await tx.$queryRaw<{ ok: number | bigint | null }[]>`SELECT GET_LOCK(${name}, 20) AS ok`
-    if (Number(got[0]?.ok) !== 1) throw new Error('This group is busy right now, please try again · الجروب مشغول دلوقتي، جرّب تاني')
-    try {
-      return await fn()
-    } finally {
-      await tx.$queryRaw`SELECT RELEASE_LOCK(${name})`.catch(() => undefined)
-    }
-  }, { timeout: 90_000, maxWait: 30_000 })
+  return withNamedLock(`tn-seat:${classSectionId}`, fn, () => { throw new Error('This group is busy right now, please try again · الجروب مشغول دلوقتي، جرّب تاني') }, 20)
 }
 
 /** Puts a student on a full group's waiting list (no duplicates). */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { branchHoldHours, commonGroup, dobFrom, nextSessionOf, rankCards, registerSchema, topCards, type Card } from '@/lib/register/rules'
+import { branchHoldHours, commonGroup, dobFrom, nextSessionOf, rankCards, readyPick, registerSchema, topCards, type Card } from '@/lib/register/rules'
 
 const card = (p: Partial<Card>): Card => ({
   key: p.key ?? Math.random().toString(36), slug: 'robots', title: { en: 'Robots', ar: 'روبوت' }, levelId: 'L1', levelName: 'L1', course: 'C', perMonth: true,
@@ -38,6 +38,16 @@ describe('6-1-ب registration rules', () => {
     const f1 = card({ key: 'f1', full: true, free: 0 }), f2 = card({ key: 'f2', slug: 'b', full: true, free: 0 })
     expect(topCards([f1, f2, { ...f1, key: 'fw', waiting: true }]).map((c) => c.key)).toEqual(['fw'])
     expect(topCards([f1, b1]).map((c) => c.key)).toEqual(['b1'])
+  })
+
+  it('S2549: a course with no ages written comes last and is never picked for the family (a girl of 6 got her brother’s group of 15)', () => {
+    const career = card({ key: 'career', slug: 'career', ageUnknown: true, nextSession: '2026-12-02' }), kids = card({ key: 'kids', slug: 'kids' })
+    expect(topCards([career, kids]).map((c) => c.key)).toEqual(['kids', 'career'])
+    expect(readyPick([kids, career])?.key).toBe('kids')
+    expect(readyPick([career])).toBeNull()
+    expect(readyPick([career], true)?.key).toBe('career') // the family opened this course itself
+    expect(readyPick([])).toBeNull()
+    expect(commonGroup([[career], [career]])).toBeNull()
   })
 
   it('brothers and sisters: the same group only when it has seats for all', () => {
