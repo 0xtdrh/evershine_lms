@@ -13,6 +13,7 @@ import { allowsCampus, canSeeGroup, canSeeStudent, groupWhere, loadPlaces, reque
 import { sessionsPerCycle } from '@/lib/groups/cycle-rules'
 import { teacherFreeFor } from '@/lib/teachers/availability'
 import { checkTeacherForGroup } from '@/lib/teachers/availability'
+import { withInstructor } from '@/lib/teachers/instructor-lock'
 import { checkGroupSlots } from '@/lib/rooms/engine'
 import { isLevelOfferedIn, levelModes } from '@/lib/delivery/catalog'
 import { firstNotAllowed } from '@/lib/delivery/templates'
@@ -144,6 +145,7 @@ export async function pickRooms(campusId: string, slots: SlotInput[], seats: num
  * Makes the One-to-One: every rule of the group screens first (where offered, allowed ways, rooms, the instructor's hours and clashes),
  * then group + instructor + students + invoices. Nothing is created when a rule refuses. Who may ask is checked by the caller.
  */
+/** The caller holds withInstructor(i.teacherId): the check that he is free and the booking are one step. */
 export async function createOneToOne(i: BookInput, actorId: string, opts: { sibling: boolean; force: boolean; noStudents?: boolean }) {
   const students = await prisma.student.findMany({ where: { id: { in: i.studentIds } }, select: { id: true, firstName: true, lastName: true } })
   const ordered = i.studentIds.map((id) => students.find((s) => s.id === id)).filter((s): s is (typeof students)[number] => !!s)
@@ -202,6 +204,7 @@ export async function createOneToOne(i: BookInput, actorId: string, opts: { sibl
 }
 
 /** Staff book a One-to-One: one student, or two siblings in the same level sharing the same session. */
+const busy = () => { throw new OneToOneError('This instructor is being booked right now, try again · المدرب ده بيتحجز دلوقتي، جرّب تاني', 409, 'BUSY') }
 export async function book(user: Who, i: BookInput) {
   const ids = [...new Set(i.studentIds)]
   if (ids.length < 1 || ids.length > 2) throw new OneToOneError('Choose one student, or two siblings for the same session')
@@ -214,10 +217,11 @@ export async function book(user: Who, i: BookInput) {
   const sibling = ids.length === 2
   if (sibling && !(await areSiblings(ids[0], ids[1]))) throw new OneToOneError('These two students are not siblings. Book them separately. · الاتنين مش إخوات، احجز لكل واحد لوحده', 409, 'NOT_SIBLINGS')
   const force = !!i.force && user.role === 'SUPER_ADMIN'
-  if (!i.fromGroupId) return createOneToOne({ ...i, studentIds: ids }, user.id, { sibling, force })
+  const create = (o: { sibling: boolean; noStudents?: boolean }) => withInstructor(i.teacherId, () => createOneToOne({ ...i, studentIds: ids }, user.id, { ...o, force }), busy)
+  if (!i.fromGroupId) return create({ sibling })
   // from a group: same move as between groups (locks, credit, old invoice, discounts as suggested)
   if (sibling) throw new OneToOneError('Move one student at a time')
-  const made = await createOneToOne({ ...i, studentIds: ids }, user.id, { sibling: false, force, noStudents: true })
+  const made = await create({ sibling: false, noStudents: true })
   const pre = await previewTransfer(ids[0], i.fromGroupId, made.groupId)
   const moved = 'message' in pre ? pre : await executeTransfer({
     studentId: ids[0], fromClassSectionId: i.fromGroupId, toClassSectionId: made.groupId, creditTo: 'NEW_INVOICE', userId: user.id, reason: 'One-to-One',
@@ -328,6 +332,10 @@ export interface ChangeInput { slots?: SlotInput[]; teacherId?: string; teacherR
 /** Staff change the fixed time, the instructor or the length: the same rules as booking. A new time closes a "released" note. */
 export async function changeOneToOne(user: Who, groupId: string, i: ChangeInput) {
   await assertOneToOne(user, groupId)
+  const teacherId = i.teacherId ?? (await prisma.subjectOffering.findFirst({ where: { classSectionId: groupId }, select: { teacherId: true } }))?.teacherId
+  return teacherId ? withInstructor(teacherId, () => changeOnce(user, groupId, i), busy) : changeOnce(user, groupId, i)
+}
+async function changeOnce(user: Who, groupId: string, i: ChangeInput) {
   const g = await prisma.classSection.findUniqueOrThrow({ where: { id: groupId }, select: { id: true, campusId: true, className: true, sectionName: true, levelId: true, maxStudents: true, scheduleSlots: true, sessionMinutes: true, subjectOfferings: { where: { teacherId: { not: null } }, orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, teacherId: true } } } })
   const force = !!i.force && user.role === 'SUPER_ADMIN'
   const slots = i.slots ? toSlots(i.slots) : g.scheduleSlots
