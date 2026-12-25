@@ -82,7 +82,7 @@ async function claim(sent: string, key: string, me: { userId: string; route: str
       }
       if (row.status !== 'RUNNING' || Date.now() - row.createdAt.getTime() > ALIVE_MS) return notFinished()
     }
-    if (Date.now() >= until) return errorResponse(STILL_RUNNING, 'It is still being saved. Look at the list first, then try again in a moment · لسه بيتسجّل. بص على القايمة الأول، وجرّب تاني بعد شوية', 409)
+    if (Date.now() >= until) return errorResponse(STILL_RUNNING, 'It is still being saved. Wait a moment and press again: it will not be saved twice · لسه بيتسجّل. استنى شوية ودوس تاني: مش هتتسجّل مرتين', 409)
     await sleep(row ? STEP_MS : 20)
   }
 }

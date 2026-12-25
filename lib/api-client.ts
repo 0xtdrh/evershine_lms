@@ -16,7 +16,7 @@
 import { hasUnsavedTyping, installTypedGuard, SESSION_HOLD_EVENT } from './ui/typed-guard'
 import { browserLang, localizeFieldMessage, localizeMessage, networkMessage, validationSummary } from './i18n/api-messages'
 import { DB_DOWN_EVENT, checkDatabaseAfterError, noteRequestWorked } from './db/health-client'
-import { ENDED_HEADER, KEY_LIFE_MS, newRequestKey, ONCE_HEADER, pressEnded, REPEATED_HEADER } from './http/once-rules'
+import { ENDED_HEADER, KEY_LIFE_MS, MAYBE_SAVED, newRequestKey, ONCE_HEADER, OTHER_TRY, pressEnded, REPEATED_HEADER, savesOnce } from './http/once-rules'
 import { notify } from './notify'
 import { noteServerTime } from './ui/phone-clock'
 import { announceFieldErrors } from './ui/field-errors'
@@ -122,7 +122,7 @@ export function signOutToLogin() {
  */
 const inFlight = new Map<string, Promise<any>>()
 /** Night 25/12: a POST whose answer never came keeps its key, so sending it again never saves twice (lib/http/once-rules.ts). */
-const unanswered = new Map<string, { key: string; at: number }>()
+const unanswered = new Map<string, { key: string; at: number; told?: boolean }>()
 
 /** S861: fired after any saved change (POST / PUT / PATCH / DELETE that worked). */
 export const DATA_WROTE_EVENT = 'tn-data-wrote'
@@ -138,17 +138,29 @@ function baseRequest(endpoint: string, options: RequestInit = {}): Promise<any> 
   const old = unanswered.get(key), kept = old && Date.now() - old.at <= KEY_LIFE_MS ? old : undefined
   const press = kept ?? { key: newRequestKey(), at: Date.now() }, said: Said = {}
   return track(key, sendRequest(endpoint, { ...options, headers: { ...(options.headers as Record<string, string>), [ONCE_HEADER]: press.key } }, said)
-    .then((r) => { unanswered.delete(key); if (kept && said.repeated) sayRepeated(kept.at); return r }, (e) => {
+    .then((r) => { unanswered.delete(key); if (kept && said.repeated) sayRepeated(kept.at); else if (savesOnce(endpoint)) sayOtherTry(endpoint); return r }, (e) => {
       if (e instanceof ApiError && pressEnded({ status: e.status, code: e.code, ended: !!said.ended }, !!kept)) unanswered.delete(key); else unanswered.set(key, press)
-      throw e
+      throw maybeSaved(endpoint, e) ? new ApiError(MAYBE_SAVED[browserLang()], e.status, e.code) : e
     }))
+}
+/** «Try again» is not enough on a payment: the first question is «was it saved?». A reason the server knows (a closed month…) stays. */
+const maybeSaved = (endpoint: string, e: unknown): e is ApiError => e instanceof ApiError && savesOnce(endpoint)
+  && (e.code === 'NETWORK' || (e.status >= 500 && ['INTERNAL_ERROR', 'UNKNOWN_ERROR'].includes(e.code)))
+const at = (t: number) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
+/** Saved now, while an earlier try to the same place with other details never got its answer: said once. */
+function sayOtherTry(endpoint: string) {
+  const others = [...unanswered].filter(([k, v]) => k.startsWith(`POST ${endpoint} `) && Date.now() - v.at <= KEY_LIFE_MS && !v.told)
+  if (!others.length) return
+  others.forEach(([, v]) => { v.told = true })
+  const [title, text] = OTHER_TRY[browserLang()]
+  notify.warning(title, { id: 'request-other-try', duration: 20_000, description: text(at(Math.max(...others.map(([, v]) => v.at)))) })
 }
 /** What the server said about the press beside its answer. */
 interface Said { ended?: boolean; repeated?: boolean }
 /** The person may have meant a second, equal one (the first is in the list already): say that nothing new was recorded. */
-function sayRepeated(at: number) {
-  const ar = browserLang() === 'ar', when = new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
-  notify.warning(ar ? 'دي كانت متسجّلة من المرة الأولى' : 'This was already saved the first time', { id: 'request-repeated', duration: 20_000, description: ar ? `اتسجّلت ${when}، وماتسجّلش حاجة جديدة دلوقتي. لو عايز تسجّل واحدة كمان زيها، دوس تاني.` : `Saved ${when}. Nothing new was recorded now. To record another one like it, press again.` })
+function sayRepeated(first: number) {
+  const ar = browserLang() === 'ar', when = at(first)
+  notify.warning(ar ? 'دي كانت متسجّلة من المرة الأولى' : 'This was already saved the first time', { id: 'request-repeated', duration: 20_000, description: ar ? `اتسجّلت ${when}، وماتسجّلش حاجة جديدة دلوقتي. لو عايز تسجّل واحدة كمان زيها، سجّلها من جديد.` : `Saved ${when}. Nothing new was recorded now. To record another one like it, enter it again.` })
 }
 function track(key: string, sent: Promise<any>): Promise<any> {
   const p = sent.finally(() => inFlight.delete(key))

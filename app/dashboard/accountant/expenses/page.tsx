@@ -323,7 +323,7 @@ export default function AccountantExpensesPage() {
     },
     onError: (error: unknown) => {
       const message = error instanceof Error ? error.message : L('Please check what you typed and try again.', 'راجع اللي كتبته وجرّب تاني.')
-      notify.error(L('Unable to record expense', 'المصروف ماتسجلش'), { description: message })
+      notify.error(message) // no «not recorded» title: after a cut nobody knows yet
     },
   })
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchApi } from '@/lib/api-client'
-import { ENDED_HEADER, ONCE_HEADER, REPEATED_HEADER } from '@/lib/http/once-rules'
+import { ENDED_HEADER, MAYBE_SAVED, ONCE_HEADER, REPEATED_HEADER } from '@/lib/http/once-rules'
 import { notify } from '@/lib/notify'
 
 const ok = () => new Response(JSON.stringify({ success: true, data: { id: 'x' } }), { status: 200, headers: { 'content-type': 'application/json' } })
@@ -65,6 +65,28 @@ describe('fetchApi double click (night hunt 7/12, S477)', () => {
     next = () => { const r = ok(); r.headers.set(REPEATED_HEADER, '1'); return r }
     await pay(); expect(warn).toHaveBeenCalledTimes(1)
     next = ok; await pay(); expect(warn).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
+  })
+
+  it('night 25/12: a cut or an unexpected error on a payment says «press again, not twice»; a known reason and other addresses keep their own words', async () => {
+    let next: () => Response = () => { throw new TypeError('Failed to fetch') }
+    vi.stubGlobal('fetch', vi.fn(async () => next()))
+    const send = (to: string, amount: number) => fetchApi(to, { method: 'POST', body: JSON.stringify({ amount }) }).catch((e) => e.message)
+    const say = (status: number, code: string) => () => new Response(JSON.stringify({ success: false, error: { code, message: 'own words' } }), { status })
+    expect(await send('/api/fees/i7/pay', 1)).toBe(MAYBE_SAVED.en)
+    next = say(500, 'INTERNAL_ERROR'); expect(await send('/api/fees/i7/pay', 1)).toBe(MAYBE_SAVED.en)
+    next = say(409, 'MONTH_LOCKED'); expect(await send('/api/fees/i7/pay', 2)).toBe('own words')
+    next = say(500, 'INTERNAL_ERROR'); expect(await send('/api/students', 1)).toBe('own words')
+  })
+
+  it('night 25/12: she corrects the amount after a cut: told once that the first one may be saved too', async () => {
+    const warn = vi.spyOn(notify, 'warning').mockReturnValue('x')
+    let next: () => Response = () => { throw new TypeError('Failed to fetch') }
+    vi.stubGlobal('fetch', vi.fn(async () => next()))
+    const pay = (amount: number, to = 'i8') => fetchApi(`/api/fees/${to}/pay`, { method: 'POST', body: JSON.stringify({ amount }) }).catch((e) => e.code)
+    await pay(50); next = ok
+    await pay(60, 'i9'); expect(warn).not.toHaveBeenCalled()
+    await pay(60); await pay(70); expect(warn).toHaveBeenCalledTimes(1)
     warn.mockRestore()
   })
 
