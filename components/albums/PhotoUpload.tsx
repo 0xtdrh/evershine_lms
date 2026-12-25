@@ -8,10 +8,16 @@ import { notify } from '@/lib/notify'
 import { L } from '@/lib/i18n/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { MAX_MB } from '@/lib/albums/rules'
+import { MAX_MB, VIDEO_MB, VIDEO_SECONDS } from '@/lib/albums/rules'
 import { Camera } from 'lucide-react'
 
 interface Sign { timestamp: number; signature: string; cloudName: string; apiKey: string; folder: string; allowedFormats: string; type: string }
+/** the length of a video before it is sent (0 when the phone cannot tell: the server checks again) */
+const secondsOf = (f: File) => new Promise<number>((done) => {
+  const u = URL.createObjectURL(f), v = document.createElement('video'), end = (n: number) => { URL.revokeObjectURL(u); done(n) }
+  v.preload = 'metadata'; v.onloadedmetadata = () => end(Number.isFinite(v.duration) ? v.duration : 0); v.onerror = () => end(0); v.src = u
+})
+
 export interface UploadState { ready: boolean; perSession: number; left: number; children: { id: string; name: string; agreed: boolean }[] }
 
 export function PhotoUpload({ base, date, d, onSent }: { base: string; date: string; d: UploadState; onSent: () => void }) {
@@ -29,15 +35,22 @@ export function PhotoUpload({ base, date, d, onSent }: { base: string; date: str
       const s = await fetchApi<Sign>(base, { method: 'POST', body: JSON.stringify({ action: 'sign', date }) })
       const fd = new FormData()
       fd.append('file', file!); fd.append('api_key', s.apiKey); fd.append('timestamp', String(s.timestamp)); fd.append('signature', s.signature); fd.append('folder', s.folder); fd.append('allowed_formats', s.allowedFormats); fd.append('type', s.type)
-      const res = await fetch(`https://api.cloudinary.com/v1_1/${s.cloudName}/image/upload`, { method: 'POST', body: fd }).catch(() => null)
+      const res = await fetch(`https://api.cloudinary.com/v1_1/${s.cloudName}/auto/upload`, { method: 'POST', body: fd }).catch(() => null)
       const j = await res?.json().catch(() => null)
-      if (!res?.ok || !j?.public_id) throw new Error(L('The photo was not uploaded. Try again.', 'الصورة ماترفعتش. جرّب تاني.'))
-      return fetchApi<{ status: string }>(base, { method: 'POST', body: JSON.stringify({ date, media: { publicId: j.public_id, resourceType: 'image', format: j.format, bytes: j.bytes }, caption: caption || null, studentIds: ids, noFaces, allTagged: true }) })
+      if (!res?.ok || !j?.public_id) throw new Error(L('It was not uploaded. Try again.', 'ماترفعتش. جرّب تاني.'))
+      return fetchApi<{ status: string }>(base, { method: 'POST', body: JSON.stringify({ date, media: { publicId: j.public_id, resourceType: j.resource_type, format: j.format, bytes: j.bytes, duration: j.duration }, caption: caption || null, studentIds: ids, noFaces, allTagged: true }) })
     },
     onSuccess: (r) => { notify.success(r.status === 'APPROVED' ? L('It is in the album', 'نزلت في الألبوم') : L('Sent to the manager to check', 'راحت للمدير يراجعها')); clear(); onSent() },
     onError: (e: Error) => notify.error(e.message),
   })
-  const pick = (f: File | undefined) => { if (!f) return; if (!f.type.startsWith('image/') || f.size > MAX_MB * 1024 * 1024) { notify.error(L(`A photo of ${MAX_MB} MB at most`, `صورة ${MAX_MB} ميجا بالكتير`)); return } clear(); setFile(f) }
+  const video = !!file?.type.startsWith('video/')
+  const pick = async (f: File | undefined) => {
+    if (!f) return
+    const v = f.type.startsWith('video/')
+    if ((!v && !f.type.startsWith('image/')) || f.size > (v ? VIDEO_MB : MAX_MB) * 1024 * 1024) { notify.error(L(`A photo of ${MAX_MB} MB or a video of ${VIDEO_MB} MB at most`, `صورة ${MAX_MB} ميجا أو فيديو ${VIDEO_MB} ميجا بالكتير`)); return }
+    if (v && (await secondsOf(f)) > VIDEO_SECONDS) { notify.error(L(`A video of ${VIDEO_SECONDS} seconds at most`, `فيديو ${VIDEO_SECONDS} ثانية بالكتير`)); return }
+    clear(); setFile(f)
+  }
   const chip = (on: boolean) => `min-h-11 rounded-xl border px-3 text-sm font-medium disabled:opacity-60 ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700'}`
   const refused = d.children.filter((c) => !c.agreed)
   if (!d.ready) return <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{L('Photos storage is not connected yet: tell the TechNova management.', 'مكان حفظ الصور لسه ماتوصّلش: بلّغ إدارة TechNova.')}</p>
@@ -46,10 +59,11 @@ export function PhotoUpload({ base, date, d, onSent }: { base: string; date: str
     <div className="space-y-3" data-testid="photo-upload">
       {refused.length > 0 && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-900"><b>{L('Do not photograph: ', 'ماتصوّرش: ')}</b>{refused.map((c) => c.name).join(L(', ', '، '))}</p>}
       {!d.left ? <p className="text-sm text-slate-500">{L(`${d.perSession} photos: the most for one session.`, `${d.perSession} صورة: ده أقصى عدد في الحصة.`)}</p>
-        : !file && <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-sky-300 bg-sky-50 text-sm font-semibold text-sky-900 focus-within:ring-2"><Camera className="h-5 w-5" />{L('Add a photo', 'ضيف صورة')}<input type="file" accept="image/*" className="sr-only" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} /></label>}
+        : !file && <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-sky-300 bg-sky-50 text-sm font-semibold text-sky-900 focus-within:ring-2"><Camera className="h-5 w-5" />{L('Add a photo or a short video', 'ضيف صورة أو فيديو قصير')}<input type="file" accept="image/*,video/*" className="sr-only" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} /></label>}
       {file && (
         <div className="space-y-3 rounded-2xl border border-slate-200 p-3">
-          {look && <img src={look} alt={L('The photo you chose', 'الصورة اللي اخترتها')} className="mx-auto max-h-64 rounded-xl object-contain" />}
+          {look && video && <video src={look} controls playsInline className="mx-auto max-h-64 rounded-xl" />}
+          {look && !video && <img src={look} alt={L('The photo you chose', 'الصورة اللي اخترتها')} className="mx-auto max-h-64 rounded-xl object-contain" />}
           <p className="text-sm font-semibold">{L('Who is in it?', 'مين فيها؟')}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" aria-pressed={noFaces} onClick={() => { setNoFaces(!noFaces); setIds([]) }} className={chip(noFaces)}>{L('No faces', 'مفيش وشوش')}</button>

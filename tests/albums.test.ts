@@ -33,7 +33,11 @@ describe('adding a photo', () => {
     expect(photoSchema.safeParse({ ...base, studentIds: [], noFaces: true }).success).toBe(true)
     expect(photoSchema.safeParse({ ...base, noFaces: true }).success).toBe(false)
     expect(photoSchema.safeParse({ ...base, allTagged: false }).success).toBe(false)
-    expect(photoSchema.safeParse({ ...base, media: { ...base.media, resourceType: 'video' } }).success).toBe(false)
+    // a video needs its length: 60 seconds at most (a second of slack)
+    const video = (duration?: number) => photoSchema.safeParse({ ...base, media: { ...base.media, resourceType: 'video', duration } }).success
+    expect([video(), video(60.8), video(62)]).toEqual([false, true, false])
+    expect(photoSchema.safeParse({ ...base, media: { ...base.media, bytes: 16 * 1024 * 1024 } }).success).toBe(false)
+    expect(photoSchema.safeParse({ ...base, media: { ...base.media, resourceType: 'raw' } }).success).toBe(false)
   })
   it('only children who were there and agreed', () => {
     expect(tagProblem(['omar'], S('omar'), S('omar'))).toBeNull()

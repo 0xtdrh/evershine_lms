@@ -69,9 +69,12 @@ async function childrenThere(groupId: string, date: string) {
   return [...seen.values()].map((s) => ({ id: s.id, firstName: s.firstName, name: `${s.firstName} ${s.lastName}`.trim() })).sort((a, b) => a.name.localeCompare(b.name))
 }
 
+const isVideo = (m: unknown) => (m as { resourceType?: string } | null)?.resourceType === 'video'
 const url = (m: unknown) => {
-  const x = m as { publicId?: string; format?: string } | null
+  const x = m as { publicId?: string; format?: string; resourceType?: string } | null
   if (!x?.publicId || !isCloudinaryConfigured()) return null
+  // formats a browser cannot open are delivered as jpg / mp4
+  if (isVideo(m)) try { return curriculumMediaUrl(x.publicId, 'video', 'mp4') } catch { return null }
   try { return curriculumMediaUrl(x.publicId, 'image', x.format === 'heic' ? 'jpg' : x.format) } catch { return null }
 }
 const include = { children: { select: { studentId: true } } }
@@ -88,7 +91,7 @@ async function dress(rows: Row[]) {
   return rows.map((r) => {
     const f = facts(r)
     return {
-      id: r.id, groupId: r.classSectionId, group: groupName(groups.find((g) => g.id === r.classSectionId)), date: ymd(r.sessionDate), url: url(r.media), caption: r.caption, status: r.status, hiddenWhy: r.hiddenWhy, noFaces: r.noFaces, marketing: r.marketing && marketingOk(f, ok.album, ok.marketing), marketingOk: marketingOk(f, ok.album, ok.marketing),
+      id: r.id, groupId: r.classSectionId, group: groupName(groups.find((g) => g.id === r.classSectionId)), date: ymd(r.sessionDate), url: url(r.media), video: isVideo(r.media), caption: r.caption, status: r.status, hiddenWhy: r.hiddenWhy, noFaces: r.noFaces, marketing: r.marketing && marketingOk(f, ok.album, ok.marketing), marketingOk: marketingOk(f, ok.album, ok.marketing),
       by: names.get(r.uploadedById) ?? '', at: r.createdAt,
       children: r.children.map((c) => { const s = students.find((x) => x.id === c.studentId); return { id: c.studentId, name: s ? `${s.firstName} ${s.lastName}`.trim() : '—', agreed: ok.album.has(c.studentId) } }),
     }
@@ -205,7 +208,7 @@ export async function checkList(user: Who, status: string) {
 
 // ── the family and the partner ─────────────────────────────────────────────
 
-const cover = (r: Row, g?: { className: string; sectionName: string }) => ({ id: r.id, date: ymd(r.sessionDate), group: groupName(g), caption: r.caption, url: url(r.media) })
+const cover = (r: Row, g?: { className: string; sectionName: string }) => ({ id: r.id, date: ymd(r.sessionDate), group: groupName(g), caption: r.caption, url: url(r.media), video: isVideo(r.media) })
 async function finish(rows: Row[], sees: (r: Row, agreed: Set<string>) => boolean) {
   if (!(await albumSettings()).on) return []
   const ok = await consents(rows.flatMap((r) => r.children.map((c) => c.studentId)))

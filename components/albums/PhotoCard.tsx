@@ -13,7 +13,7 @@ import { StatusPill } from '@/components/ui/status-pill'
 import { ImageOff } from 'lucide-react'
 import { captionOf } from './AlbumGrid'
 
-export interface TeamPhoto { id: string; groupId: string; group: string; date: string; url: string | null; caption: string | null; status: 'PENDING' | 'APPROVED' | 'HIDDEN'; hiddenWhy: string | null; noFaces: boolean; marketing: boolean; marketingOk: boolean; by: string; children: { id: string; name: string; agreed: boolean }[] }
+export interface TeamPhoto { id: string; groupId: string; group: string; date: string; url: string | null; video: boolean; caption: string | null; status: 'PENDING' | 'APPROVED' | 'HIDDEN'; hiddenWhy: string | null; noFaces: boolean; marketing: boolean; marketingOk: boolean; by: string; children: { id: string; name: string; agreed: boolean }[] }
 
 export function PhotoCard({ p, manager, showGroup, mayHide }: { p: TeamPhoto; manager: boolean; showGroup?: boolean; mayHide?: boolean }) {
   const ar = useI18n().locale === 'ar', qc = useQueryClient()
@@ -22,7 +22,7 @@ export function PhotoCard({ p, manager, showGroup, mayHide }: { p: TeamPhoto; ma
   const refused = p.children.some((c) => !c.agreed)
   return (
     <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white" data-testid="team-photo">
-      {p.url ? <img src={p.url} alt={captionOf(p)} loading="lazy" className="aspect-[4/3] w-full bg-slate-100 object-contain" /> : <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-1 bg-slate-100 text-xs text-slate-500"><ImageOff className="h-6 w-6" />{L('The photo cannot be shown', 'الصورة مش بتظهر')}</div>}
+      {p.url && p.video ? <video src={p.url} controls playsInline preload="metadata" className="aspect-[4/3] w-full bg-black" /> : p.url ? <img src={p.url} alt={captionOf(p)} loading="lazy" className="aspect-[4/3] w-full bg-slate-100 object-contain" /> : <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-1 bg-slate-100 text-xs text-slate-500"><ImageOff className="h-6 w-6" />{L('The photo cannot be shown', 'الصورة مش بتظهر')}</div>}
       <div className="space-y-2 p-3 text-sm">
         {showGroup && <p className="text-xs text-slate-500">{shortDay(p.date, ar)} · {p.group} · {p.by}</p>}
         <div className="flex flex-wrap gap-1.5"><StatusPill tone={p.status === 'APPROVED' ? 'good' : p.status === 'PENDING' ? 'wait' : 'off'}>{p.status === 'APPROVED' ? L('Shown', 'ظاهرة') : p.status === 'PENDING' ? L('Waiting for a manager', 'مستنية المدير') : L('Hidden', 'مخفية')}</StatusPill>{p.marketing && <StatusPill tone="new">{L('For our page', 'لصفحتنا')}</StatusPill>}</div>

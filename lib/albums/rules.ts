@@ -11,12 +11,16 @@ export const albumSettingsSchema = z.object({
 export type AlbumSettings = z.infer<typeof albumSettingsSchema>
 export const ALBUM_DEFAULTS: AlbumSettings = { on: true, perSession: 12, check: true }
 
-export const ALBUM_FORMATS = 'jpg,jpeg,png,webp,heic'
+export const ALBUM_FORMATS = 'jpg,jpeg,png,webp,heic,mp4,mov,webm'
 export const MAX_MB = 15
+/** S2496: a short video (the same limits as the child's own projects) */
+export const VIDEO_MB = 50
+export const VIDEO_SECONDS = 60
 
 export const photoSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  media: z.object({ publicId: z.string().min(3).max(300), resourceType: z.literal('image'), format: z.string().max(10).optional(), bytes: z.number().max(MAX_MB * 1024 * 1024).optional() }),
+  media: z.object({ publicId: z.string().min(3).max(300), resourceType: z.enum(['image', 'video']), format: z.string().max(10).optional(), bytes: z.number().max(VIDEO_MB * 1024 * 1024).optional(), duration: z.number().optional() })
+    .refine((m) => (m.resourceType === 'video' ? typeof m.duration === 'number' && m.duration <= VIDEO_SECONDS + 1 : (m.bytes ?? 0) <= MAX_MB * 1024 * 1024), { message: `A photo of ${MAX_MB} MB or a video of ${VIDEO_SECONDS} seconds at most · صورة ${MAX_MB} ميجا أو فيديو ${VIDEO_SECONDS} ثانية بالكتير` }),
   caption: z.string().trim().max(200).nullish(),
   studentIds: z.array(z.string().max(40)).max(40).default([]),
   noFaces: z.boolean().default(false),
