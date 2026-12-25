@@ -16,7 +16,6 @@ import { checkPermission } from '@/lib/rbac'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { allowsCampus, loadPlaces } from '@/lib/places/server'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
-import { forgetLocks } from './guard'
 import { monthReport, type MonthReport, hidePay } from './report'
 import {
   ALL_SCOPE, addMonths, autoLockDue, canLockYm, cleanSettings, currentYm, DEFAULT_MONTH_CLOSE_SETTINGS, monthName, monthRange,
@@ -131,13 +130,11 @@ async function lockMonthOnce(user: Who | null, ym: string, campusId: string | nu
   const row = existing
     ? await prisma.monthLock.update({ where: { id: existing.id }, data: { ...data, snapshot: Prisma.DbNull } })
     : await prisma.monthLock.create({ data: { ym, scopeKey, ...data } })
-  forgetLocks()
   try {
     await prisma.monthLock.update({ where: { id: row.id }, data: { snapshot: (await monthReport(ym, campusId)) as unknown as Prisma.InputJsonValue } })
   } catch (e) {
     // no report = not closed: as it was before
     await (existing ? prisma.monthLock.update({ where: { id: row.id }, data: { status: existing.status, auto: existing.auto, lockedAt: existing.lockedAt, lockedById: existing.lockedById, reopenedAt: existing.reopenedAt, reopenedById: existing.reopenedById, reopenReason: existing.reopenReason, snapshot: existing.snapshot ?? Prisma.DbNull } }) : prisma.monthLock.delete({ where: { id: row.id } }))
-    forgetLocks()
     throw e
   }
   await prisma.monthLockEvent.create({ data: { ym, scopeKey, action: opts.auto ? 'AUTO_LOCK' : 'LOCK', byId: user?.id ?? null } })
@@ -162,7 +159,6 @@ async function reopenMonthOnce(user: Who, ym: string, campusId: string | null, r
   if (!row || row.status !== 'LOCKED') throw new MonthCloseError('This month is not closed · الشهر ده مش مقفول', 409)
   const out = await prisma.monthLock.update({ where: { id: row.id }, data: { status: 'OPEN', reopenedAt: new Date(), reopenedById: user.id, reopenReason: reason.trim() } })
   await prisma.monthLockEvent.create({ data: { ym, scopeKey, action: 'REOPEN', reason: reason.trim(), byId: user.id } })
-  forgetLocks()
   await tellFinance(campusId, `${monthName(ym, 'en')} reopened`, reason.trim(), `اتفتح شهر ${monthName(ym, 'ar')} تاني`, reason.trim(), row.id)
   return out
 }

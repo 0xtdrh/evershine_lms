@@ -1,68 +1,58 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { PrismaClient } from '@prisma/client'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { runInTx, setTxStore, type TxScope } from '@/lib/db/tx-scope'
-import { closedMonthMessage, forgetLocks, withMonthGuard } from '@/lib/month-close/guard'
+import { closedMonthMessage, withMonthGuard } from '@/lib/month-close/guard'
+import { addMonths, currentYm } from '@/lib/month-close/rules'
 
 const als = new AsyncLocalStorage<TxScope>()
 setTxStore({ get: () => als.getStore(), run: (s, fn) => als.run(s, fn) })
 
-/** a client whose closed months are what `answer` says */
-const client = (answer: () => Promise<{ ym: string; scopeKey: string }[]>) => ({ monthLock: { findMany: vi.fn(answer) }, $extends: () => ({}) })
-const CLOSED = [{ ym: '2026-11', scopeKey: 'ALL' }]
-const expense = { date: new Date('2026-11-10'), campusId: 'c1' }
-
-describe('closed months: an old answer never stays in the cache (night 25/12)', () => {
-  let shared: ReturnType<typeof client>
-  beforeEach(() => { forgetLocks(); shared = client(async () => CLOSED); withMonthGuard(shared as unknown as PrismaClient) })
-
-  it('a save that began before the close uses its answer for itself only', async () => {
-    const save = client(async () => []) // its view of the data is from before the close
-    await runInTx(save, async () => expect(await closedMonthMessage('Expense', expense)).toBeNull())
-    expect(shared.monthLock.findMany).not.toHaveBeenCalled()
-    expect(await closedMonthMessage('Expense', expense)).toContain('November 2026')
-  })
-
-  it('an answer asked before the close and arriving after it is not kept', async () => {
-    let arrive: (v: typeof CLOSED) => void = () => {}
-    shared.monthLock.findMany.mockImplementationOnce(() => new Promise((r) => { arrive = r }))
-    const early = closedMonthMessage('Expense', expense)
-    forgetLocks() // the month is closed now
-    arrive([])
-    expect(await early).toBeNull()
-    expect(await closedMonthMessage('Expense', expense)).toContain('November 2026')
-  })
-
-  it('a normal answer is kept, also for a save', async () => {
-    await closedMonthMessage('Expense', expense)
-    const save = client(async () => [])
-    await runInTx(save, async () => expect(await closedMonthMessage('Expense', expense)).toContain('November 2026'))
-    expect(save.monthLock.findMany).not.toHaveBeenCalled()
-    expect(shared.monthLock.findMany).toHaveBeenCalledTimes(1)
-  })
-
-  it('no answer from the database and nothing known yet: refused, never «nothing is closed»', async () => {
-    shared.monthLock.findMany.mockRejectedValueOnce(Object.assign(new Error('no connection'), { code: 'P2024' }))
-    await expect(closedMonthMessage('Expense', expense)).rejects.toThrow('no connection')
-  })
-})
-
+type Locks = { ym: string; scopeKey: string }[]
 type Op = { model: string; operation: string; args: unknown; query: (a: unknown) => Promise<unknown> }
-describe('a new row of a past month asks the database at that moment (night 25/12)', () => {
-  const setup = (answer: () => Promise<{ ym: string; scopeKey: string }[]>) => {
-    let write: (o: Op) => Promise<unknown> = async () => null
-    const c = { monthLock: { findMany: vi.fn(answer) }, $extends: (x: { query: { $allModels: { $allOperations: typeof write } } }) => { write = x.query.$allModels.$allOperations; return {} } }
-    forgetLocks()
-    withMonthGuard(c as unknown as PrismaClient)
-    return { c, add: (data: unknown, operation = 'create') => write({ model: 'Expense', operation, args: { data }, query: async () => 'saved' }) }
-  }
+const LAST = addMonths(currentYm(), -1)
+const CLOSED: Locks = [{ ym: LAST, scopeKey: 'ALL' }]
+const expense = { id: 'e1', date: new Date(`${LAST}-10`), amount: 100, campusId: 'c1' }
 
-  it('closed by another server a second ago: refused, although the cache still says open', async () => {
-    let now: typeof CLOSED = []
-    const { add } = setup(async () => now)
-    await closedMonthMessage('Expense', expense) // the cache: nothing is closed
+/** the guard with `answer` = the closed months now, `rows` = what the changed table holds in past months */
+function setup(answer: () => Promise<Locks>, rows: Record<string, unknown>[] = []) {
+  let write: (o: Op) => Promise<unknown> = async () => null
+  const c = {
+    monthLock: { findMany: vi.fn(answer) },
+    expense: { findMany: vi.fn(async () => rows) },
+    enrollmentAttendanceRecord: { findMany: vi.fn(async () => rows) },
+    $extends: (x: { query: { $allModels: { $allOperations: typeof write } } }) => { write = x.query.$allModels.$allOperations; return {} },
+  }
+  withMonthGuard(c as unknown as PrismaClient)
+  const run = (operation: string, args: unknown, model = 'Expense') => write({ model, operation, args, query: async () => 'saved' })
+  return { c, run, add: (data: unknown, operation = 'create') => run(operation, { data }) }
+}
+
+describe('closed months are never answered from memory (night 25/12, S2525)', () => {
+  it('closed by another server a second ago: a new row, a change and a delete are all refused', async () => {
+    let now: Locks = []
+    const { run, add } = setup(async () => now, [expense])
+    expect(await closedMonthMessage('Expense', expense)).toBeNull()
+    expect(await run('update', { where: { id: 'e1' }, data: { amount: 90 } })).toBe('saved')
     now = CLOSED
+    expect(await closedMonthMessage('Expense', expense)).toContain('closed')
     await expect(add(expense)).rejects.toThrow(/closed/)
+    await expect(run('update', { where: { id: 'e1' }, data: { amount: 90 } })).rejects.toThrow(/closed/)
+    await expect(run('delete', { where: { id: 'e1' } })).rejects.toThrow(/closed/)
+    now = [] // reopened there: open here at once
+    expect(await run('delete', { where: { id: 'e1' } })).toBe('saved')
+  })
+
+  it('no answer from the database: refused, never «nothing is closed»', async () => {
+    const { run } = setup(async () => { throw Object.assign(new Error('no connection'), { code: 'P2024' }) }, [expense])
+    await expect(closedMonthMessage('Expense', expense)).rejects.toThrow('no connection')
+    await expect(run('delete', { where: { id: 'e1' } })).rejects.toThrow('no connection')
+  })
+
+  it('a row of this month moved into a closed month is refused', async () => {
+    const { c, run } = setup(async () => CLOSED)
+    c.expense.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ ...expense, date: new Date() }])
+    await expect(run('update', { where: { id: 'e1' }, data: { date: expense.date } })).rejects.toThrow(/closed/)
   })
 
   it('a row of today asks nothing; a list of a past month asks once', async () => {
@@ -71,6 +61,14 @@ describe('a new row of a past month asks the database at that moment (night 25/1
     expect(c.monthLock.findMany).not.toHaveBeenCalled()
     expect(await add([1, 2, 3].map((n) => ({ ...expense, campusId: `c${n}` })), 'createMany')).toBe('saved')
     expect(c.monthLock.findMany).toHaveBeenCalledTimes(1)
+  })
+
+  it('attendance of today is saved without one extra read', async () => {
+    const { c, run } = setup(async () => CLOSED)
+    const day = { studentEnrollmentId: 's1', attendanceDate: new Date() }
+    expect(await run('upsert', { where: { studentEnrollmentId_attendanceDate: day }, create: { ...day, status: 'PRESENT' }, update: { status: 'PRESENT' } }, 'EnrollmentAttendanceRecord')).toBe('saved')
+    expect(c.enrollmentAttendanceRecord.findMany).not.toHaveBeenCalled()
+    expect(c.monthLock.findMany).not.toHaveBeenCalled()
   })
 
   it('inside a save the answer is read with a lock, on the save itself: a close waits for it', async () => {
