@@ -8,7 +8,6 @@
 import { movementNote } from './salary-note'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { repeatedSince } from '@/lib/http/repeat'
 import { withNamedLock } from '@/lib/db/named-lock'
 import { checkPermission } from '@/lib/rbac'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
@@ -44,7 +43,7 @@ export async function visibleAccountWhere(user: Who) {
   return places.all ? {} : { campusId: { in: places.campusIds.length ? places.campusIds : ['__none__'] } }
 }
 
-async function assertAccount(user: Who, id: string) {
+export async function assertAccount(user: Who, id: string) {
   const acc = await prisma.moneyAccount.findFirst({ where: { id, ...(await visibleAccountWhere(user)) } })
   if (!acc) throw new TreasuryError('Account not found in your places')
   return acc
@@ -207,10 +206,6 @@ async function createTransferOnce(user: Who, input: { fromAccountId: string; toA
   if (!(input.amount > 0)) throw new TreasuryError('The amount must be more than 0')
   const from = await assertAccount(user, input.fromAccountId)
   const { cross } = await crossesToCompany(user, input.toAccountId)
-  // S2562: sent again after the internet was cut: the transfer saved the first time is the answer (never the money moved twice)
-  const since = await repeatedSince()
-  const saved = since && (await prisma.moneyTransfer.findFirst({ where: { fromAccountId: from.id, toAccountId: input.toAccountId, amount: input.amount, createdById: user.id, createdAt: { gte: since } } }))
-  if (saved) return saved
   await syncMovements(true)
   if (from.kind === 'CASH' && (await accountBalance(from.id)) + 0.001 < input.amount) throw new TreasuryError('There is not that much in this cash box')
   const settings = await getTreasurySettings()
@@ -301,7 +296,9 @@ async function createCountOnce(user: Who, input: { accountId: string; counted: n
     const approvers = (await usersWithPermission('treasury', 'approve', acc.campusId)).filter((x) => x !== user.id)
     await notifyUsers(approvers, 'TREASURY_APPROVAL', { title: `Cash count difference: ${acc.name}`, message: `${difference} EGP`, titleAr: `فرق في جرد ${acc.name}`, messageAr: `${difference} ج.م`, relatedId: c.id })
   }
-  return { ...c, expected, difference }
+  // J01: a blind count — who may not see balances is not told the expected amount in the answer either (night 25/12)
+  const sees = checkPermission(user.role, 'treasury', 'read')
+  return { ...c, expected: sees ? expected : null, difference: sees ? difference : null }
 }
 
 /** The difference as one movement — always in the SAME transaction as the approval, so an approved count is never left without it. */

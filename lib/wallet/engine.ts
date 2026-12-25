@@ -24,7 +24,6 @@ import { payFromWallet, walletBalance } from '@/lib/refunds/engine'
 import { logSystemContact } from '@/lib/contacts/contact-log'
 import { createApprovedTopUp, nextWithdrawalNumber } from './numbers'
 import { cairoToday } from '@/lib/dates/cairo'
-import { repeatedSince } from '@/lib/http/repeat'
 import { retryTx } from '@/lib/db/retry' // money deep check 28/11: a conflict at the same moment runs again instead of a 500
 import { REWARD_IN_NOTE, isRewardIn, rewardLeft, rewardPartOf, withdrawable } from './reward'
 
@@ -228,10 +227,6 @@ export async function staffTopUp(input: { studentId: string; amount: number; met
   if (amount + 0.001 < min) return { ok: false, status: 400, message: `The minimum top-up for this student is ${min} EGP` }
   const student = await prisma.student.findUnique({ where: { id: input.studentId }, select: { id: true } })
   if (!student) return { ok: false, status: 404, message: 'Student not found' }
-  // sent again after the internet was cut: the top-up saved the first time is the answer
-  const since = await repeatedSince()
-  const saved = since ? await prisma.walletTopUp.findFirst({ where: { studentId: input.studentId, amount, method: input.method, source: 'STAFF', status: 'APPROVED', createdById: input.userId, createdAt: { gte: since } }, select: { id: true, topUpNumber: true } }) : null
-  if (saved) return { ok: true, topUpId: saved.id, topUpNumber: saved.topUpNumber, bonus: null, payments: [], balance: await walletBalance(input.studentId) }
   const row = await retryTx((tx) => createApprovedTopUp(tx, { studentId: input.studentId, amount, method: input.method, source: 'STAFF', transactionId: input.transactionId, remarks: input.remarks, userId: input.userId }))
   const after = await afterTopUp(input.studentId, row.id, amount, input.userId, { promo: true })
   return { ok: true, topUpId: row.id, topUpNumber: row.topUpNumber, ...after }

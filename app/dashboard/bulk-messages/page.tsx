@@ -34,7 +34,7 @@ export default function BulkMessagesPage() {
   const [text, setText] = useState('')
   const [rows, setRows] = useState<Row[] | null>(null)
   const [off, setOff] = useState<Set<string>>(new Set())
-  const [result, setResult] = useState<{ families: number; delivered: number } | null>(null)
+  const [result, setResult] = useState<{ families: number; delivered: number; already?: number } | null>(null)
   const { data: groups } = useQuery({ queryKey: ['bulk-groups'], queryFn: () => fetchApi<{ id: string; label: string }[] | { data: { id: string; label: string }[] }>('/api/groups?status=ACTIVE&kind=ALL&limit=300'), enabled: ready && can('bulk_messages', 'read') })
   const { data: campuses } = useQuery({ queryKey: ['bulk-campuses'], queryFn: () => fetchApi<{ id: string; name: string }[] | { data: { id: string; name: string }[] }>('/api/campuses'), enabled: ready && can('bulk_messages', 'read') })
   type Tpl = { id: string; nameAr: string; nameEn: string; bodyAr: string; bodyEn: string; channels: string[]; isActive: boolean }
@@ -47,8 +47,8 @@ export default function BulkMessagesPage() {
     onError: (e: Error) => notify.error(e.message),
   })
   const send = useMutation({
-    mutationFn: (studentIds: string[]) => fetchApi<{ families: number; delivered: number }>('/api/bulk-messages', { method: 'POST', body: JSON.stringify({ kind, groupId: groupId || undefined, campusId: campusId || undefined, ...(kind === 'CHOSEN' ? { ids: chosen } : {}), text, studentIds }) }),
-    onSuccess: (r) => { setResult(r); notify.success(L(`Sent to ${r.families} families`, `اتبعتت لـ ${r.families} عيلة`)) },
+    mutationFn: (studentIds: string[]) => fetchApi<{ families: number; delivered: number; already?: number }>('/api/bulk-messages', { method: 'POST', body: JSON.stringify({ kind, groupId: groupId || undefined, campusId: campusId || undefined, ...(kind === 'CHOSEN' ? { ids: chosen } : {}), text, studentIds }) }),
+    onSuccess: (r) => { setResult(r); notify.success(L(`Sent to ${r.families - (r.already ?? 0)} families`, `اتبعتت لـ ${r.families - (r.already ?? 0)} عيلة`)) },
     onError: (e: Error) => notify.error(e.message),
   })
   if (ready && !can('bulk_messages', 'read')) return <AccessDenied title={L('Bulk WhatsApp', 'رسائل واتساب جماعية')} message={L('You do not have access.', 'مالكش صلاحية.')} />
@@ -110,7 +110,7 @@ export default function BulkMessagesPage() {
             <button type="button" className="text-xs text-indigo-700" onClick={() => setOff(off.size ? new Set() : new Set(rows.map((r) => r.studentId)))}>{off.size ? L('Tick all', 'علّم الكل') : L('Untick all', 'شيل الكل')}</button>
             {can('bulk_messages', 'create') && <button type="button" data-testid="bulk-send" disabled={!picked.length || send.isPending || !!result} onClick={doSend} className="ms-auto inline-flex min-h-10 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white disabled:opacity-50"><Send className="h-4 w-4" /> {L('Send', 'ابعت')}</button>}
           </div>
-          {result && <p className="rounded-xl bg-emerald-50 p-2 text-sm text-emerald-900" data-testid="bulk-result">{L(`Sent in the app to ${result.delivered} of ${result.families}. To send on WhatsApp now, tap the green button on each row.`, `اتبعتت في التطبيق لـ ${result.delivered} من ${result.families}. عشان تبعتها واتساب دلوقتي دوس الزرار الأخضر في كل سطر.`)}</p>}
+          {result && <p className="rounded-xl bg-emerald-50 p-2 text-sm text-emerald-900" data-testid="bulk-result">{L(`Sent in the app to ${result.delivered} of ${result.families}. To send on WhatsApp now, tap the green button on each row.`, `اتبعتت في التطبيق لـ ${result.delivered} من ${result.families}. عشان تبعتها واتساب دلوقتي دوس الزرار الأخضر في كل سطر.`)}{!!result.already && <span className="block font-semibold">{L(`${result.already} already got this same message in the last hour — not sent again.`, `${result.already} وصلتهم نفس الرسالة في آخر ساعة، فمااتبعتتش تاني.`)}</span>}</p>}
           {rows.length > 300 && <p className="text-xs text-rose-600">{L('More than 300 — untick some (at most 300 at a time).', 'أكتر من 300 — شيل شوية (300 بالكتير في المرة).')}</p>}
           {!rows.length ? <p className="py-4 text-center text-sm text-slate-500">{L('Nobody in this list.', 'مفيش حد في القايمة دي.')}</p> : rows.map((r) => (
             <div key={r.studentId} className="flex items-start gap-2 rounded-xl border border-slate-100 p-2 text-sm">

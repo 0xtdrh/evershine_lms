@@ -2271,6 +2271,9 @@ TCAT=$(api POST /api/expense-categories '{"nameEn":"E2E Rent","nameAr":"إيجا
 TEX=$(api POST /api/accountant/expenses "{\"title\":\"E2E rent October\",\"amount\":200,\"categoryId\":\"$TCAT\",\"date\":\"$(D 0)\",\"campusId\":\"$CAMPUS\",\"paymentSource\":\"Cash\"}" | jq_ "d['data']['id']")
 check "a new expense category is used, the old column is filled (Other), the expense filter finds it" "$(M "SELECT CONCAT(category,'/',categoryId='$TCAT') FROM Expense WHERE id='$TEX'")/$(api GET "/api/accountant/expenses?categoryId=$TCAT&limit=5" | jq_ "len(d['data'])")" "MISCELLANEOUS/1/1"
 check "the expense left the box (money out)" "$(api GET /api/treasury >/dev/null; M "SELECT CONCAT(direction,'/',CAST(amount AS DECIMAL(10,0)),'/',accountId='$TBOX') FROM MoneyMovement WHERE expenseId='$TEX'")" "OUT/200/1"
+# night 25/12: «paid from» changed → the money leaves the right account (nothing counted after it yet)
+api PATCH /api/accountant/expenses/$TEX '{"paymentSource":"Bank Transfer"}' >/dev/null; api GET /api/treasury >/dev/null
+check "«paid from» changed on an expense: the money leaves the bank, not the box" "$(M "SELECT CONCAT(method,'/',accountId='$TBANK') FROM MoneyMovement WHERE expenseId='$TEX'")" "Bank Transfer/1"
 api DELETE /api/accountant/expenses/$TEX >/dev/null
 check "a deleted expense is taken back out of the box" "$(api GET /api/treasury >/dev/null; M "SELECT COUNT(*) FROM MoneyMovement WHERE expenseId='$TEX'")" "0"
 TT=$(api POST /api/treasury/transfers "{\"fromAccountId\":\"$TBOX\",\"toAccountId\":\"$TBANK\",\"amount\":100,\"note\":\"deposit\"}")
@@ -2281,7 +2284,7 @@ check "approved (Super Admin may approve own) → out of the box, into the bank"
 B1=$(api GET /api/treasury | jq_ "[a['balance'] for a in d['data']['accounts'] if a['id']=='$TBOX'][0]")
 CNT=$(secapi POST /api/treasury/counts "{\"accountId\":\"$TBOX\",\"counted\":$(python -c "print($B1-50)"),\"note\":\"short\"}")
 CID=$(echo "$CNT" | jq_ "d['data']['id']")
-check "end-of-day count by the secretary: 50 short → waits for approval" "$(echo "$CNT" | jq_ "(d['data']['status'], float(d['data']['difference']))")" "('PENDING', -50.0)"
+check "end-of-day count by the secretary: 50 short → waits for approval; the answer does not tell her what was expected (night 25/12)" "$(echo "$CNT" | jq_ "(d['data']['status'], d['data']['expected'], d['data']['difference'])")/$(M "SELECT CAST(difference AS DECIMAL(10,0)) FROM CashCount WHERE id='$CID'")" "('PENDING', None, None)/-50"
 check "'your work today' shows the count difference to the manager" "$(api GET /api/today | jq_ "any(t['key']=='cashCountsToApprove' for t in d['data']['tasks'])")" "True"
 # J01 (owner 14/11): a secretary counts her box but sees no balances / movements / transfers
 check "J01: a secretary cannot open the balances" "$(secapi GET /api/treasury | jq_ "d['success']")" "False"
@@ -2293,6 +2296,10 @@ check "approved → the difference is booked (box − 50)" "$(api GET /api/treas
 # night 25/12: counted twice before anybody decided = one difference, never two
 CN1=$(secapi POST /api/treasury/counts "{\"accountId\":\"$TBOX\",\"counted\":$(python -c "print($B1-40)")}" | jq_ "d['data']['id']"); CN2=$(secapi POST /api/treasury/counts "{\"accountId\":\"$TBOX\",\"counted\":$(python -c "print($B1-40)")}" | jq_ "d['data']['id']")
 check "the older of two waiting counts cannot be approved (its difference is inside the newer one)" "$(api PATCH /api/treasury/counts/$CN1 '{"action":"approve"}' | jq_ "d['success']")/$(api PATCH /api/treasury/counts/$CN2 '{"action":"approve"}' | jq_ "d['success']")/$(api PATCH /api/treasury/counts/$CN1 '{"action":"reject"}' | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM MoneyMovement WHERE cashCountId IN ('$CN1','$CN2')")" "False/True/True/1"
+TEX2=$(api POST /api/accountant/expenses "{\"title\":\"E2E counted expense\",\"amount\":30,\"categoryId\":\"$TCAT\",\"date\":\"$(D 0)\",\"campusId\":\"$CAMPUS\",\"paymentSource\":\"Cash\"}" | jq_ "d['data']['id']"); api GET /api/treasury >/dev/null
+api PATCH /api/accountant/expenses/$TEX2 '{"paymentSource":"Bank Transfer"}' >/dev/null; api GET /api/treasury >/dev/null
+check "…but a box counted that day is never changed in silence: the money stays and data health lists it with both boxes" "$(M "SELECT CONCAT(method,'/',accountId='$TBOX') FROM MoneyMovement WHERE expenseId='$TEX2'")/$(api GET /api/data-health | jq_ "[('E2E main cash box' in i['label'], 'E2E bank' in i['label']) for c in d['data']['checks'] if c['key']=='paidFromDiffers' for i in c['items'] if 'E2E counted expense' in i['label']]")" "Cash/1/[(True, True)]"
+api DELETE /api/accountant/expenses/$TEX2 >/dev/null; api GET /api/treasury >/dev/null
 # 2026-10-24 (owner): a branch accountant deposits the branch cash in the company bank; someone who sees every place approves
 ACJ=$(mktemp); login_jar $ACCE E2eAcc12345 "$ACJ" 10.0.2.31
 check "branch accountant: the company bank is offered as a destination" "$(accapi GET /api/treasury/transfers/destinations | jq_ "any(a['id']=='$TBANK' and a['company'] for a in d['data'])")" "True"
@@ -2975,6 +2982,9 @@ check "a booked request cannot be cancelled by the parent" "$(papi DELETE /api/g
 R3=$(papi POST /api/guardian-portal/one-to-one "$(RB $OS1 10:20 ",\"siblingId\":\"$OS2\"")" | jq_ "d['data']['id']")
 check "two siblings in one request; the parent can cancel while it waits" "$(M "SELECT siblingId='$OS2' FROM OneToOneRequest WHERE id='$R3'")/$(papi DELETE /api/guardian-portal/one-to-one/$R3 | jq_ "d['success']")/$(M "SELECT state FROM OneToOneRequest WHERE id='$R3'")" "1/True/CANCELLED"
 check "the parent sees how each request stands" "$(papi GET "/api/guardian-portal/one-to-one?studentId=$OS1" | jq_ "sorted(r['state'] for r in d['data']['requests'])")" "['BOOKED', 'BOOKED', 'CANCELLED']"
+papi POST /api/guardian-portal/one-to-one "$(RB $OS1 10:20)" >/dev/null & O26A=$!; papi POST /api/guardian-portal/one-to-one "$(RB $OS1 07:00)" >/dev/null & O26B=$!; wait $O26A $O26B
+check "two parents ask for the same child and level at the same moment: one request" "$(M "SELECT COUNT(*) FROM OneToOneRequest WHERE studentId='$OS1' AND state IN ('OFFERED','NO_TEACHER')")" "1"
+M "UPDATE OneToOneRequest SET state='CANCELLED', teacherId=NULL, expiresAt=NULL WHERE studentId='$OS1' AND state IN ('OFFERED','NO_TEACHER')"
 check "a secretary cannot change the company settings" "$(secapi PUT /api/one-to-one/settings '{"replyHours":1}' | jq_ "d['success']")" "False"
 api PUT /api/one-to-one/settings '{"portalOpen":false}' >/dev/null
 check "portal closed: the parent cannot ask" "$(papi POST /api/guardian-portal/one-to-one "$(RB $OS1 12:00)" | jq_ "d['error']['code']")" "PORTAL_CLOSED"
@@ -3561,6 +3571,10 @@ VID2=$(M "SELECT id FROM PaymentVoid WHERE paymentId='$VP2' AND status='PENDING'
 check "refused: the payment stays, the person who asked is told" "$(vadm PATCH /api/payment-voids/$VID2 '{"action":"reject","note":"the money is in the box"}' | jq_ "d['data']['state']")/$(M "SELECT status FROM FeePayment WHERE id='$VP2'")/$(M "SELECT status FROM FeeInvoice WHERE id='$VI'")/$(M "SELECT COUNT(*) FROM Notification n JOIN User u ON u.id=n.userId WHERE u.role='SUPER_ADMIN' AND n.type='PAYMENT_VOID_REQUEST' AND n.relatedId='$VID2'")" "REJECTED/COMPLETED/PAID/1"
 VR3=$(api POST /api/payment-voids "{\"paymentId\":\"$VP2\",\"reason\":\"asked again by mistake\"}" | jq_ "d['data']['id']")
 check "the person who asked can withdraw a request" "$(api PATCH /api/payment-voids/$VR3 '{"action":"reject"}' | jq_ "d['data']['state']")/$(M "SELECT status FROM FeePayment WHERE id='$VP2'")" "REJECTED/COMPLETED"
+# night 25/12: the receipt of a recorded course cancelled = the course closes (it stayed open for free); paid again = open
+RVP=$(M "SELECT id FROM FeePayment WHERE invoiceId='$(invid $RK2 $RG2)' AND status='COMPLETED' ORDER BY createdAt DESC LIMIT 1")
+RVV=$(api POST /api/payment-voids "{\"paymentId\":\"$RVP\",\"reason\":\"e2e the money never came\"}" | jq_ "d['data']['id']")
+check "a recorded course closes when its receipt is cancelled, and opens again when it is paid" "$(RSTATE $RG2)/$(vadm PATCH /api/payment-voids/$RVV '{"action":"approve"}' | jq_ "d['data']['state']")/$(RSTATE $RG2)/$(pay "$(invid $RK2 $RG2)" 500 | jq_ "d['success']")/$(RSTATE $RG2)" "OPEN/APPROVED/NOT_PAID/True/OPEN"
 api PUT /api/payment-voids/settings '{"maxDays":7}' >/dev/null
 M "UPDATE FeePayment SET createdAt=UTC_TIMESTAMP() WHERE id='$VP2'"
 rm -f "$VAJ"
@@ -3969,6 +3983,12 @@ BV1=$(api POST /api/payment-voids "{\"paymentId\":\"$BP1\",\"reason\":\"C05 save
 VAJ=$(mktemp); login_jar secadmin@e2e.local Another2026Pass "$VAJ" 10.0.8.82
 check "C05: the receipt of a confirmed booking is cancelled → the booking is held again with a new deadline, the family and the office are told" "$(vadm PATCH /api/payment-voids/$BV1 '{"action":"approve"}' | jq_ "d['data']['state']")/$(M "SELECT CONCAT(status, '/', holdUntil > UTC_TIMESTAMP(), '/', remindersSent) FROM CourseBooking WHERE id='$BK1ID'")/$(M "SELECT COUNT(*) > 0 FROM Notification WHERE relatedId='$BK1ID' AND titleAr LIKE 'الحجز رجع محجوز%'")" "APPROVED/HOLD/1/0/1"
 check "C05: the void list shows the person's name, not the e-mail" "$(api GET '/api/payment-voids?status=ALL' | jq_ "[('@' in (r['requestedBy'] or '')) for r in d['data'] if r['id']=='$BV1'][0]")" "False"
+# night 25/12: a group that takes instalments: one pound does not confirm the seat, the first instalment does
+IOLD=$(M "SELECT installmentsAllowed FROM ClassSection WHERE id='$JG'"); IHALF=$(M "SELECT FLOOR(totalAmount/2) FROM FeeInvoice WHERE id='$BI1'")
+M "UPDATE ClassSection SET installmentsAllowed=1 WHERE id='$JG'; DELETE FROM InvoiceInstallment WHERE invoiceId='$BI1'; INSERT INTO InvoiceInstallment (id,invoiceId,n,amount,dueDate) SELECT 'e2e-in-1',id,1,$IHALF,'$(D 1)' FROM FeeInvoice WHERE id='$BI1'; INSERT INTO InvoiceInstallment (id,invoiceId,n,amount,dueDate) SELECT 'e2e-in-2',id,2,totalAmount-$IHALF,'$(D 20)' FROM FeeInvoice WHERE id='$BI1'"
+IST() { f3 GET /api/guardian-portal/family/bookings | jq_ "[b['status'] for b in d['data'] if b['id']=='$BK1ID'][0]"; }
+check "instalments: 1 EGP keeps the booking waiting, the rest of the first instalment confirms it" "$(pay $BI1 1 | jq_ "d['success']")/$(IST)/$(pay $BI1 $((IHALF-1)) | jq_ "d['success']")/$(IST)" "True/HOLD/True/CONFIRMED"
+M "UPDATE ClassSection SET installmentsAllowed=$IOLD WHERE id='$JG'; DELETE FROM InvoiceInstallment WHERE invoiceId='$BI1'"
 pay $BI1 $(M "SELECT CAST(totalAmount - paidAmount AS DECIMAL(10,0)) FROM FeeInvoice WHERE id='$BI1'") >/dev/null
 check "C05: paid again → confirmed again" "$(f3 GET /api/guardian-portal/family/bookings | jq_ "[b['status'] for b in d['data'] if b['id']=='$BK1ID']")" "['CONFIRMED']"
 check "د5: paid again after a cancelled receipt → still ONE welcome card (never twice)" "$(M "SELECT COUNT(*) FROM Notification WHERE relatedId='$BK1ID' AND message LIKE '%TechNova%' AND titleAr LIKE '%أهلاً%'")" "1"
@@ -5534,6 +5554,7 @@ BB1=$(echo "$BBL" | jq_ "d['data'][0]['studentId']")
 check "bulk WhatsApp: a password in the message or an unknown placeholder is refused" "$(api POST /api/bulk-messages "{\"kind\":\"GROUP\",\"groupId\":\"$BGRP\",\"text\":\"your password is 1234\",\"studentIds\":[\"$BB1\"]}" | jq_ "d['error']['code']")/$(api POST /api/bulk-messages "{\"kind\":\"GROUP\",\"groupId\":\"$BGRP\",\"text\":\"Hello {name} there\",\"studentIds\":[\"$BB1\"]}" | jq_ "d['error']['code']")" "BAD_TEXT/BAD_TEXT"
 BBS=$(api POST /api/bulk-messages "{\"kind\":\"GROUP\",\"groupId\":\"$BGRP\",\"text\":\"e2e bulk hello {child}\",\"studentIds\":[\"$BB1\",\"not-in-the-list\"]}")
 check "bulk WhatsApp: only the ticked families of the list get it — in the app + a contact-log line each" "$(echo "$BBS" | jq_ "d['data']['families']")/$(M "SELECT COUNT(*) FROM ContactLog WHERE studentId='$BB1' AND summary LIKE 'Bulk message (GROUP)%e2e bulk hello%'")/$(if [ "$(echo "$BBS" | jq_ "d['data']['delivered']")" -gt 0 ]; then M "SELECT COUNT(*)>0 FROM Notification WHERE type='BULK_MESSAGE' AND message LIKE 'e2e bulk hello%'"; else echo 1; fi)" "1/1/1"
+check "S2516: the same message pressed again within the hour is not sent twice (still one log line)" "$(api POST /api/bulk-messages "{\"kind\":\"GROUP\",\"groupId\":\"$BGRP\",\"text\":\"e2e bulk hello {child}\",\"studentIds\":[\"$BB1\"]}" | jq_ "(d['data']['already'], d['data']['delivered'])")/$(M "SELECT COUNT(*) FROM ContactLog WHERE studentId='$BB1' AND summary LIKE 'Bulk message (GROUP)%e2e bulk hello%'")" "$([ "$(echo "$BBS" | jq_ "d['data']['delivered']")" -gt 0 ] && echo "(1, 0)/1" || echo "(0, 0)/1")"
 check "SB07: every group in the picker has a name (it was empty)" "$(api GET '/api/groups?status=ACTIVE&kind=ALL&limit=300' | jq_ "all((g.get('label') or '').strip() for g in (d['data'] if isinstance(d['data'],list) else d['data']['data']))")" "True"
 check "bulk WhatsApp: late invoices + absent today + waiting list lists open; a parent / an instructor cannot" "$(api GET '/api/bulk-messages?kind=LATE_INVOICES' | jq_ "any(r['studentId']=='$BSTU' or True for r in d['data']) and d['success']")/$(api GET '/api/bulk-messages?kind=ABSENT_TODAY' | jq_ "d['success']")/$(api GET '/api/bulk-messages?kind=WAITING_LIST' | jq_ "d['success']")/$(bpapi GET "/api/bulk-messages?kind=GROUP&groupId=$BGRP" | jq_ "d['success']")/$(curl -s -b "$BTJ" "$B/api/bulk-messages?kind=LATE_INVOICES" | jq_ "d['success']")" "True/True/True/False/False"
 # S347 (fix batch 22/12): the students ticked on the students list -> one list; nothing chosen = refused; another branch's student is left out
@@ -8195,6 +8216,11 @@ NXK=$(nxbook $EPA $EVS3 $NXPI); NXKB=$(echo "$NXK" | jq_ "d['data']['id']")
 NXP3=$(echo "$NXK" | jq_ "d['data']['total']")/$(M "SELECT CONCAT(passUses,'-',invoiceId IS NULL) FROM EventBooking WHERE id='$NXKB'")/$(M "SELECT used FROM EventPass WHERE id='$NXPI'")/$(api GET /api/events/$EPA/money | jq_ "d['data']['income']")
 NXP4=$(evf POST /api/guardian-portal/events/bookings/$NXKB/cancel | jq_ "d['success']")/$(M "SELECT used FROM EventPass WHERE id='$NXPI'")
 check "NX08: the events pass: not sold at price 0, a manager sets it, the family buys it (an invoice), it works once paid, a booking takes one (worth 75 to the event), cancelling gives it back (S1402)" "$NXP0/$NXP1/$NXP2/$NXP3/$NXP4" "0/False/True/ok/('ACTIVE', 2)/0/1-1/1/75/True/0"
+# night 25/12: its receipt cancelled (the invoice is due again) → the pass waits for the money, it books nothing
+NXPA=$(M "SELECT paidAmount FROM FeeInvoice WHERE id='$NXPV'"); NXPQ() { evf GET /api/guardian-portal/events/passes | jq_ "[p['status'] for p in d['data']['passes'] if p['id']=='$NXPI'][0]"; }
+M "UPDATE FeeInvoice SET status='ISSUED', paidAmount=0 WHERE id='$NXPV'"; NXPC=$(NXPQ)/$(nxbook $EPA $EVS3 $NXPI | jq_ "d['success']")
+M "UPDATE FeeInvoice SET status='PAID', paidAmount=$NXPA WHERE id='$NXPV'"
+check "an events pass whose payment was cancelled stops working, and works again once it is paid" "$NXPC/$(NXPQ)" "WAITING/False/ACTIVE"
 NXG=$(evf POST /api/guardian-portal/events/passes "{\"action\":\"GIFT\",\"eventId\":\"$EPA\",\"forName\":\"Ziad\",\"message\":\"E2E happy birthday\"}"); NXGT=$(echo "$NXG" | jq_ "d['data']['link'].split('/e/gift/')[1]"); NXGI=$(echo "$NXG" | jq_ "d['data']['id']")
 gift() { curl -s -X "$1" -b "${2:-/dev/null}" -H 'X-Forwarded-For: 10.0.182.1' "$B/api/public/event-gift/$NXGT"; }
 NXGS0=$(gift GET | jq_ "d['data']['state']"); [ "$NXGS0" = WAITING ] && pay $(M "SELECT invoiceId FROM EventPass WHERE id='$NXGI'") 100 >/dev/null
@@ -8628,7 +8654,7 @@ echo "== P27. SECURITY NIGHT 25/12: money at the same moment, another branch, sa
 SGC=$(M "SELECT id FROM Campus WHERE id<>'$CAMPUS' AND isActive=1 ORDER BY (kind='BRANCH') DESC LIMIT 1")
 SGK=$(mkstu Secu 01055577801 Dad 01055577802); SGK2=$(mkstu Secub 01055577803 Dad 01055577804); SGK3=$(mkstu Secuc 01055577805 Dad 01055577806)
 mkgroup "E2E Security G" "$NLEVEL"; SGG=$(M "SELECT id FROM ClassSection WHERE className='E2E Security G' LIMIT 1")
-M "UPDATE ClassSection SET maxStudents=1 WHERE id='$SGG'"; M "UPDATE Student SET medicalNotes='E2E-asthma' WHERE id='$SGK'"
+M "UPDATE ClassSection SET maxStudents=1 WHERE id='$SGG'"; api PATCH /api/students/$SGK '{"medicalNotes":"E2E-asthma"}' >/dev/null
 AYS=$(M "SELECT id FROM AcademicYear WHERE isActive=1 LIMIT 1")
 sgenr() { curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -X POST -H 'Content-Type: application/json' -d "{\"studentId\":\"$1\",\"classSectionId\":\"$SGG\",\"academicYearId\":\"$AYS\",\"rollNumber\":\"$2\"}" $B/api/student-enrollments; }
 sgenr $SGK 71 >/dev/null & SGA=$!; sgenr $SGK2 72 >/dev/null & SGB=$!; sgenr $SGK3 73 >/dev/null & SGD=$!; wait $SGA $SGB $SGD
@@ -8654,11 +8680,21 @@ SGX=""; for i in 7 8 9; do
   SGX="$SGX$(M "SELECT ((SELECT status='APPROVED' FROM Refund WHERE id='$RF') + (SELECT status='APPROVED' FROM PaymentVoid WHERE id='$VD'))=1 AND (SELECT refundedAmount<=paidAmount FROM FeeInvoice WHERE id='$I')")"
 done
 check "security: a refund and a cancel of the same payment approved at once → the money goes back once (3 rounds)" "$SGX" "111"
+# S2618: five payments at the same moment took every database connection: 20 s of waiting and all of them refused (one curl
+# sends them together: five separate ones start too far apart). Prints the answers' codes, sorted.
+paynow() { local u=() x; for x in $2; do u+=(-o /dev/null "$B/api/fees/$x/payments"); done; curl -s -Z --parallel-immediate --max-time 60 -w '%{http_code}\n' -b "$JAR" -X POST -H 'Content-Type: application/json' -d "{\"amount\":$1,\"paymentMethod\":\"Cash\"}" "${u[@]}" | sort | tr -d '\r' | paste -sd, -; }
+SGI=""; for i in 1 2 3 4 5; do SGI="$SGI $(SGK=$SGK2 sginv "April 204$i")"; done; SGL="'$(echo $SGI | sed "s/ /','/g")'"
+check "S2618: five payments at the same moment on five invoices are all saved, each once" "$(paynow 100 "$SGI")/$(M "SELECT CONCAT(SUM(status='PAID' AND paidAmount=100),'/',(SELECT COUNT(*) FROM FeePayment WHERE invoiceId IN ($SGL) AND status='COMPLETED')) FROM FeeInvoice WHERE id IN ($SGL)")" "201,201,201,201,201/5/5"
+I=$(SGK=$SGK2 sginv "April 2046"); SGX=$(paynow 30 "$I $I $I $I $I")
+check "S2618: one invoice of 100 paid five times 30 at the same moment: at least one is saved, never above its total, every «saved» answer has its payment, no server error" "$(echo "$SGX" | grep -cE '(^|,)(5[0-9][0-9]|000)')/$(M "SELECT CONCAT(i.paidAmount BETWEEN 30 AND i.totalAmount,'/',i.paidAmount=(SELECT SUM(amount) FROM FeePayment WHERE invoiceId=i.id AND status='COMPLETED'),'/',(SELECT COUNT(*) FROM FeePayment WHERE invoiceId=i.id AND status='COMPLETED')=$(echo "$SGX" | grep -o 201 | wc -l)) FROM FeeInvoice i WHERE i.id='$I'")" "0/1/1/1"
 M "DELETE FROM LoginAttempt"; SGJ=$(mktemp); login_jar bm@e2e.local E2eSec12345 "$SGJ" 10.0.231.1 >/dev/null; SGT=$(mktemp); login_jar tch@e2e.local E2eTch12345 "$SGT" 10.0.231.2 >/dev/null; SGF=$(mktemp); login_jar $ACCE E2eAcc12345 "$SGF" 10.0.231.3 >/dev/null; SGS=$(mktemp); login_jar sec@e2e.local E2eSec12345 "$SGS" 10.0.231.4 >/dev/null
-check "security: the salaries column of the instructors' export is only for who reads salaries" "$(curl -s -b "$SGT" $B/api/exports/teachers | grep -c '"salary"')/$(curl -s -b "$SGS" $B/api/exports/teachers | grep -c '"salary"')" "0/0"
-check "security: the student's log hides the medical note and the full phone from the front desk" "$(curl -s -b "$SGS" $B/api/students/$SGK/timeline | jq_ "d['success']")/$(curl -s -b "$SGS" $B/api/students/$SGK/timeline | grep -cE 'E2E-asthma|01055577802')" "True/0"
+SGSAL="\"salary\""
+check "security: the salaries column of the instructors' export is only for who reads salaries (the owner has it)" "$(curl -s -b "$SGT" $B/api/exports/teachers | grep -c "$SGSAL")/$(curl -s -b "$SGS" $B/api/exports/teachers | grep -c "$SGSAL")/$(api GET /api/exports/teachers | grep -c "$SGSAL")" "0/0/1"
+check "security: the student's log hides the medical note and the full phone from the front desk (the owner reads both there)" "$(curl -s -b "$SGS" $B/api/students/$SGK/timeline | jq_ "d['success']")/$(curl -s -b "$SGS" $B/api/students/$SGK/timeline | grep -cE 'E2E-asthma|01055577802')/$(api GET /api/students/$SGK/timeline | jq_ "('E2E-asthma' in str(d), '01055577802' in str(d))")" "True/0/(True, True)"
 check "security: a branch accountant cannot make late-fee rules for another branch or for all, and opens his expense ledger" "$(curl -s -b "$SGF" -X POST -H 'Content-Type: application/json' -d "{\"campusId\":\"$SGC\",\"penaltyType\":\"FIXED\",\"penaltyValue\":1}" $B/api/fee-penalties | jq_ "d['error']['code']")/$(curl -s -b "$SGF" -X POST -H 'Content-Type: application/json' -d '{"campusId":null,"penaltyType":"FIXED","penaltyValue":1}' $B/api/fee-penalties | jq_ "d['error']['code']")/$(curl -s -b "$SGF" $B/api/accountant/reports/expense-ledger | jq_ "d['success']")" "FORBIDDEN/FORBIDDEN/True"
-check "security: a branch manager's change log has nobody of the head office" "$(curl -s -b "$SGJ" "$B/api/audit-logs?limit=100" | jq_ "d['success']")/$(curl -s -b "$SGJ" "$B/api/audit-logs?limit=100" | grep -c "$(M "SELECT id FROM User WHERE role='SUPER_ADMIN' ORDER BY createdAt LIMIT 1")")" "True/0"
+# who DID each change, not the ids inside it: a row of his own branch's people can carry the owner's id (an invoice's «issuedBy»)
+SGH=$(M "SELECT GROUP_CONCAT(id) FROM User WHERE role='SUPER_ADMIN' OR (allLocations=1 AND email<>'bm@e2e.local')"); SGO=$(M "SELECT userId FROM AuditLog WHERE userId IN (SELECT id FROM User WHERE role='SUPER_ADMIN') GROUP BY userId ORDER BY COUNT(*) DESC LIMIT 1")
+check "security: a branch manager's change log has rows, none of them done by the head office, also when he asks for the owner by id (the owner's log has them)" "$(curl -s -b "$SGJ" "$B/api/audit-logs?limit=200" | jq_ "(len(d['data'])>0, sum(r['userId'] in '$SGH'.split(',') for r in d['data']))")/$(curl -s -b "$SGJ" "$B/api/audit-logs?userId=$SGO" | jq_ "(d['success'], len(d['data']))")/$(api GET "/api/audit-logs?userId=$SGO" | jq_ "len(d['data'])>0")" "(True, 0)/(True, 0)/True"
 rm -f "$SGJ" "$SGT" "$SGF" "$SGS"
 echo "== P25. NIGHT 25/12: the schools board, the incident log and the session album (S1293 / S1726-S1731, S547, S2402)"
 if [ -n "${PA134:-}" ] && [ -n "${PP134:-}" ]; then
@@ -8695,6 +8731,7 @@ check "S1731: the daily job knows the weekly summary" "$(curl -s -H 'Authorizati
 I25B="{\"kind\":\"INJURY\",\"severity\":\"SERIOUS\",\"classSectionId\":\"$G25\",\"date\":\"$D25\",\"time\":\"12:10\",\"text\":\"Fell from the chair and hurt the arm\",\"action\":\"Ice and rest\",\"studentIds\":[\"$K25A\",\"$K25B\"],\"clientKey\":\"e2e-night25-key-1\"}"
 I25=$(as25 "$TJ25" POST /api/incidents "$I25B" | jq_ "d['data']['id']")
 check "S547: the instructor reports; the same tap twice is one report; it has a number and two children" "$([ "$(as25 "$TJ25" POST /api/incidents "$I25B" | jq_ "d['data']['id']")" = "$I25" ] && echo same)/$(M "SELECT CONCAT(COUNT(*),'/',MAX(number LIKE 'TN-INC-%')) FROM Incident WHERE clientKey='e2e-night25-key-1'")/$(M "SELECT COUNT(*) FROM IncidentStudent WHERE incidentId='$I25'")" "same/1/1/2"
+check "S547: the same report sent again with other words is refused with the way to the first one, and nothing changes" "$(as25 "$TJ25" POST /api/incidents "${I25B/Ice and rest/Called the doctor}" | jq_ "d['error']['code']+'/'+d['error']['details'][0]['message']" | sed "s/$I25/first/")/$(M "SELECT CONCAT(COUNT(*),'/',MAX(action)) FROM Incident WHERE clientKey='e2e-night25-key-1'")" "ALREADY_REPORTED/first/1/Ice and rest"
 check "S547: a serious one rings the people in charge at once, never a family or the partner" "$(M "SELECT CONCAT(COUNT(*)>0,'/',SUM(u.role IN ('PARENT','GUARDIAN','STUDENT','PARTNER'))) FROM Notification n JOIN User u ON u.id=n.userId WHERE n.type='INCIDENT_NEW' AND n.relatedId='$I25'")" "1/0"
 check "S547: a time in the future, a broken thing without its name, and no place are refused" "$(as25 "$TJ25" POST /api/incidents "{\"kind\":\"OTHER\",\"severity\":\"LIGHT\",\"classSectionId\":\"$G25\",\"date\":\"$(D 2)\",\"time\":\"12:00\",\"text\":\"from tomorrow\"}" | jq_ "d['success']")/$(as25 "$TJ25" POST /api/incidents "{\"kind\":\"BROKEN\",\"severity\":\"LIGHT\",\"classSectionId\":\"$G25\",\"date\":\"$D25\",\"time\":\"12:00\",\"text\":\"it broke\"}" | jq_ "d['success']")/$(as25 "$TJ25" POST /api/incidents "{\"kind\":\"OTHER\",\"severity\":\"LIGHT\",\"date\":\"$D25\",\"time\":\"12:00\",\"text\":\"where was it\"}" | jq_ "d['success']")" "False/False/False"
 S25=$(secapi POST /api/incidents "{\"kind\":\"LATE_PICKUP\",\"severity\":\"LIGHT\",\"campusId\":\"$CAMPUS\",\"date\":\"$D25\",\"time\":\"13:00\",\"text\":\"Nobody came for an hour\"}" | jq_ "d['data']['id']")
@@ -8742,6 +8779,33 @@ api PUT /api/albums/settings '{"on":true}' >/dev/null
 check "P25: the new pages open for the management" "$(for u in schools/board incidents session-photos; do curl -s -o /dev/null -w '%{http_code},' -b "$JAR" $B/dashboard/$u; done)" "200,200,200,"
 rm -f "$TJ25" "$FJ25" "$MJ25"
 fi
+echo "== P26. NIGHT 25/12: one press = one save (request keys)"
+K26=$(mkstu Oncekid 01066626001 Mum 01066626002)
+inv26() { api POST /api/fees "{\"studentId\":\"$K26\",\"month\":\"$1\",\"academicYear\":\"2026-2027\",\"dueDate\":\"$(D 5)\",\"items\":[{\"description\":\"E2E once\",\"amount\":300}]}" | jq_ "d['data'].get('id') or d['data']['invoice']['id']"; }
+key26() { curl -s ${4:+-H "X-Forwarded-For: $4"} -b "${5:-$JAR}" -X POST -H 'Content-Type: application/json' -H "x-request-key: $1" -d "$3" "$B$2"; } # key path body
+ec26() { jq_ "(d.get('error') or {}).get('code') or 'OK'"; }
+n26() { M "SELECT CONCAT(COUNT(*),'/',CAST(IFNULL(SUM(amount),0) AS SIGNED)) FROM FeePayment WHERE invoiceId='$1' AND status='COMPLETED'"; }
+I26=$(inv26 "May 2041"); P26B='{"amount":50,"paymentMethod":"Cash"}'
+key26 e2e-once-0000000000000001 /api/fees/$I26/payments "$P26B" >/d/tn-e2e-once1.txt & W26A=$!; key26 e2e-once-0000000000000001 /api/fees/$I26/payments "$P26B" >/d/tn-e2e-once2.txt & W26B=$!; wait $W26A $W26B
+check "one press = one save: the same key twice at the same moment is ONE payment, both get the same receipt" "$(n26 $I26)/$([ -n "$(jq_ "d['data']['receiptNumber']" </d/tn-e2e-once1.txt)" ] && [ "$(jq_ "d['data']['receiptNumber']" </d/tn-e2e-once1.txt)" = "$(jq_ "d['data']['receiptNumber']" </d/tn-e2e-once2.txt)" ] && echo same)" "1/50/same"
+key26 e2e-once-0000000000000002 /api/fees/$I26/payments "$P26B" >/dev/null; key26 e2e-once-0000000000000003 /api/fees/$I26/payments "$P26B" >/dev/null
+check "two equal payments with two keys are two payments" "$(n26 $I26)" "3/150"
+check "the same key with another amount, invoice or person is refused and saves nothing" "$(key26 e2e-once-0000000000000001 /api/fees/$I26/payments '{"amount":60,"paymentMethod":"Cash"}' | ec26)/$(key26 e2e-once-0000000000000001 /api/fees/x/payments "$P26B" | ec26)/$(key26 e2e-once-0000000000000001 /api/fees/$I26/payments "$P26B" "" "$SECJ" | ec26)/$(n26 $I26)" "REQUEST_KEY_MISMATCH/REQUEST_KEY_MISMATCH/REQUEST_KEY_MISMATCH/3/150"
+check "a refused press is not kept: the same key with the same body is tried again" "$(key26 e2e-once-0000000000000004 /api/fees/$I26/payments '{"amount":5000,"paymentMethod":"Cash"}' | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM RequestOnce WHERE \`key\`=SHA2('e2e-once-0000000000000004',256)")" "False/0"
+M "UPDATE RequestOnce SET status='RUNNING', answer=NULL, createdAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 10 MINUTE) WHERE \`key\`=SHA2('e2e-once-0000000000000003',256)"
+check "a first press that died in the middle: a clear answer, never a silent second save" "$(key26 e2e-once-0000000000000003 /api/fees/$I26/payments "$P26B" | ec26)/$(n26 $I26)" "REQUEST_NOT_FINISHED/3/150"
+X26="{\"title\":\"E2E once expense\",\"amount\":7,\"category\":\"UTILITIES\",\"date\":\"$(D 0)\",\"campusId\":\"$CAMPUS\"}"
+key26 e2e-once-0000000000000005 /api/accountant/expenses "$X26" >/dev/null; key26 e2e-once-0000000000000005 /api/accountant/expenses "$X26" >/dev/null; key26 e2e-once-0000000000000006 /api/accountant/expenses "$X26" >/dev/null
+T26="{\"studentId\":\"$K26\",\"amount\":300,\"method\":\"Cash\"}"; I26W=$(M "SELECT COUNT(*) FROM WalletTopUp WHERE studentId='$K26' AND source='STAFF'")
+key26 e2e-once-0000000000000007 /api/wallet/topups "$T26" >/dev/null; key26 e2e-once-0000000000000007 /api/wallet/topups "$T26" >/dev/null
+check "an expense and a wallet top-up sent again are saved once; an equal expense on purpose is saved" "$(M "SELECT COUNT(*) FROM Expense WHERE title='E2E once expense' AND isDeleted=0")/$(M "SELECT COUNT(*)-$I26W FROM WalletTopUp WHERE studentId='$K26' AND source='STAFF'")" "2/1"
+I26B=$(inv26 "June 2041"); for k in 09 09 10; do key26 e2e-once-00000000000000$k /api/fees/$I26B/pay-from-wallet '{"amount":20}' >/dev/null; done
+check "part of an invoice from the wallet: sent again = once; an equal part on purpose = another" "$(n26 $I26B)" "2/40"
+hd26() { curl -s -o /dev/null -D - ${3:+-b "$3"} -X POST -H 'Content-Type: application/json' -H "x-request-key: $1" -d "$2" "$B/api/fees/$I26/payments" | tr -d '\r' | tr 'A-Z' 'a-z' | grep -o "^x-request-[a-z]*: 1" | cut -d: -f1; }
+check "what the browser hears: the first answer again = «repeated»; refused by the route = «ended»; signed out = neither (the key stays)" "$(hd26 e2e-once-0000000000000002 "$P26B" "$JAR")/$(hd26 e2e-once-0000000000000008 '{"amount":5000,"paymentMethod":"Cash"}' "$JAR")/$(hd26 e2e-once-0000000000000002 "$P26B")/$(n26 $I26)" "x-request-repeated/x-request-ended//3/150"
+M "UPDATE RequestOnce SET createdAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 3 DAY) WHERE \`key\`=SHA2('e2e-once-0000000000000001',256)"
+curl -s -o /dev/null -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily
+check "the daily job deletes answers older than two days, and only those" "$(M "SELECT CONCAT(SUM(\`key\`=SHA2('e2e-once-0000000000000001',256)),'/',SUM(\`key\`=SHA2('e2e-once-0000000000000002',256))) FROM RequestOnce")" "0/1"
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"

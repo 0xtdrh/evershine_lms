@@ -141,6 +141,9 @@ export const hostPaymentSchema = z.object({
   direction: z.enum(['IN', 'OUT']).default('IN'), amount: z.number().positive().max(10_000_000), method: z.string().trim().min(1).max(50),
   paidAt: realDay(), reference: z.string().trim().max(120).nullish(), note: z.string().trim().max(300).nullish(),
 })
+/** The same rights as a yes / no (a repeated press: lib/http/once.ts). */
+export const mayTakeHostMoney = async (user: Who, eventId: string) => checkPermission(user.role as never, 'events', 'read') && user.role !== 'TEACHER' && takesMoney(user) && eventFor(user, eventId).then(() => true, () => false)
+
 /** Money of a body: what it pays us, or what we give back. Never more than it owes / than it paid. */
 export async function addHostPayment(user: Who, eventId: string, input: unknown) {
   await eventFor(user, eventId)

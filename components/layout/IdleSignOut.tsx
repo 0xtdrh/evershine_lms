@@ -12,6 +12,8 @@ import { signOut } from 'next-auth/react'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
 import { idleState } from '@/lib/security/idle'
+import { clockWarning, PHONE_CLOCK_EVENT } from '@/lib/ui/phone-clock'
+import { notify } from '@/lib/notify'
 
 const EVENTS = ['pointerdown', 'keydown', 'scroll', 'touchstart'] as const
 
@@ -20,6 +22,12 @@ export function IdleSignOut() {
   const [left, setLeft] = useState<number | null>(null) // seconds left while warning
   const last = useRef(Date.now())
   const warned = useRef(false)
+  // S2519: a wrong clock on this device proposes the wrong day (attendance, payments): say it once, when the screens open
+  useEffect(() => {
+    const say = (e: Event) => { const w = clockWarning((e as CustomEvent<number>).detail); if (w) notify.warning(L(w.en, w.ar), { duration: 20_000, id: 'phone-clock' }) }
+    window.addEventListener(PHONE_CLOCK_EVENT, say)
+    return () => window.removeEventListener(PHONE_CLOCK_EVENT, say)
+  }, [])
   useEffect(() => { fetchApi<{ idleMinutes: number }>('/api/security/policy').then((p) => setMinutes(p.idleMinutes)).catch(() => {}) }, [])
 
   const stay = () => {

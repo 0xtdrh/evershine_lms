@@ -7,6 +7,7 @@ import { errors, successResponse } from '@/lib/api-response'
 import { getChildrenForGuardianUser } from '@/lib/academic/guardian'
 import { transferBetweenSiblings } from '@/lib/wallet/engine'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 
 async function POST_(request: NextRequest) {
   const session = await auth()
@@ -24,4 +25,4 @@ async function POST_(request: NextRequest) {
 }
 
 // a03: a write into a closed month answers 409 with the reason
-export const POST = withMonthLock(POST_)
+export const POST = withOnce(withMonthLock(POST_), async ({ user, body }) => ['PARENT', 'GUARDIAN'].includes(user.role) && (await getChildrenForGuardianUser(user.id, 'MONEY')).some((c) => c.id === body?.fromId))

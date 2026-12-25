@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { shortDay } from '@/lib/dates/session-day'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { activeCount, useUrlFilters } from '@/hooks/use-url-filters'
 import { AccessDenied } from '@/components/AccessDenied'
@@ -32,12 +33,12 @@ export default function IncidentsPage() {
   const [adding, setAdding] = useState(false)
   const allowed = can('incidents', 'create') || can('incidents', 'read')
   // «needs a look» is worked out here from the open ones
-  const status = f.status === 'DUE' ? 'LIVE' : f.status === 'ALL' ? '' : f.status
+  const status = f.status === 'DUE' || f.status === 'TELL' ? 'LIVE' : f.status === 'ALL' ? '' : f.status
   const qs = new URLSearchParams(Object.entries({ q: f.q, status, kind: f.kind, from: f.from, to: f.to }).filter(([, v]) => v)).toString()
   const q = useQuery({ queryKey: ['incidents', qs], queryFn: () => fetchApi<Data>(`/api/incidents?${qs}`), enabled: ready && allowed })
   if (!ready) return <PageFrame><PageSkeleton variant="list" /></PageFrame>
   if (!allowed) return <AccessDenied />
-  const d = q.data, rows = (d?.rows ?? []).filter((r) => f.status !== 'DUE' || r.due)
+  const d = q.data, rows = (d?.rows ?? []).filter((r) => (f.status !== 'DUE' || r.due) && (f.status !== 'TELL' || r.students.some((s) => !s.toldHow)))
   const pick = (s: string) => setF({ status: f.status === s ? 'LIVE' : s })
   const formOpen = adding || !!f.new
   const filtered = !!f.q || !!f.kind || !!f.from || !!f.to || f.status !== 'LIVE'
@@ -50,12 +51,12 @@ export default function IncidentsPage() {
           {d?.can.seesAll !== false && <KeyNumbers loading={q.isLoading} items={d ? [
             { key: 'DUE', label: L('Need a look', 'محتاجة متابعة'), value: d.totals.due, tone: d.totals.due ? 'bad' : 'good', active: f.status === 'DUE', onClick: () => pick('DUE') },
             { key: 'OPEN', label: L('Open', 'مفتوحة'), value: d.totals.open, tone: d.totals.open ? 'wait' : 'neutral', active: f.status === 'LIVE', onClick: () => setF({ status: 'LIVE' }) },
-            { key: 'TELL', label: L('Family not told', 'الأهل لسه ماعرفوش'), value: d.totals.familyNotTold, tone: d.totals.familyNotTold ? 'wait' : 'neutral' },
+            { key: 'TELL', label: L('Family not told', 'الأهل لسه ماعرفوش'), value: d.totals.familyNotTold, tone: d.totals.familyNotTold ? 'wait' : 'neutral', active: f.status === 'TELL', onClick: () => pick('TELL') },
             { key: 'MONTH', label: L('This month', 'الشهر ده'), value: d.totals.thisMonth },
           ] : []} />}
           <FilterBar search={{ value: f.q, onChange: (v) => setF({ q: v }), placeholder: L('Number or words…', 'رقم أو كلمة…') }} active={activeCount(f, FILTERS, ['q', 'id', 'new', 'group'])} onReset={reset}
             quick={[
-              { key: 'LIVE', label: L('Open', 'مفتوحة'), active: f.status === 'LIVE', onClick: () => setF({ status: 'LIVE' }) }, { key: 'DUE', label: L('Need a look', 'محتاجة متابعة'), active: f.status === 'DUE', tone: 'red', onClick: () => setF({ status: 'DUE' }) },
+              { key: 'LIVE', label: L('Open', 'مفتوحة'), active: f.status === 'LIVE', onClick: () => setF({ status: 'LIVE' }) }, ...(d?.can.seesAll === false ? [] : [{ key: 'DUE', label: L('Need a look', 'محتاجة متابعة'), active: f.status === 'DUE', tone: 'red' as const, onClick: () => setF({ status: 'DUE' }) }]),
               { key: 'CLOSED', label: L('Closed', 'اتقفلت'), active: f.status === 'CLOSED', onClick: () => setF({ status: 'CLOSED' }) }, { key: 'ALL', label: L('All', 'الكل'), active: f.status === 'ALL', onClick: () => setF({ status: 'ALL' }) },
             ]}
             fields={[{ key: 'kind', label: L('Kind', 'النوع'), value: f.kind, onChange: (v) => setF({ kind: v }), options: KINDS.map((k) => ({ value: k, label: `${KIND_TEXT[k].icon} ${L(KIND_TEXT[k].en, KIND_TEXT[k].ar)}` })) }, { key: 'from', label: L('From', 'من'), kind: 'date', value: f.from, onChange: (v) => setF({ from: v }) }, { key: 'to', label: L('To', 'لحد'), kind: 'date', value: f.to, onChange: (v) => setF({ to: v }) }]}>
@@ -70,7 +71,7 @@ export default function IncidentsPage() {
                     <span className="flex flex-wrap items-center gap-1.5"><b className="text-slate-900">{L(KIND_TEXT[r.kind].en, KIND_TEXT[r.kind].ar)}</b><StatusPill tone={SEV_TONE[r.severity]}>{L(SEVERITY_TEXT[r.severity].en, SEVERITY_TEXT[r.severity].ar)}</StatusPill><StatusPill tone={r.status === 'CLOSED' ? 'off' : r.due ? 'bad' : 'wait'}>{r.due ? L('Needs a look', 'محتاجة متابعة') : L(STATE_TEXT[r.status].en, STATE_TEXT[r.status].ar)}</StatusPill></span>
                     <span className="block text-xs text-slate-500">{whenText(r.at, ar)} · {r.place}{r.group ? ` · ${r.group}` : ''}</span>
                     <span className="line-clamp-2 text-sm text-slate-700" dir="auto">{r.text}</span>
-                    <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">{r.students.length > 0 && <span>{L(`${r.students.length} child(ren)`, arCount(r.students.length, AR_NOUN.child))}</span>}{r.students.some((s) => !s.toldHow) && <span className="font-medium text-amber-700">{L('Family not told yet', 'الأهل لسه ماعرفوش')}</span>}{r.partner && !r.partnerToldAt && r.status !== 'CLOSED' && <span className="font-medium text-amber-700">{L('Partner not told yet', 'الشريك لسه ماعرفش')}</span>}</span>
+                    <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">{r.students.length > 0 && <span>{L(`${r.students.length} child(ren)`, arCount(r.students.length, AR_NOUN.child))}</span>}{r.students.some((s) => !s.toldHow) && <span className="font-medium text-amber-700">{L('Family not told yet', 'الأهل لسه ماعرفوش')}</span>}{r.followUpAt && r.status !== 'CLOSED' && <span>{L(`Look again ${shortDay(r.followUpAt, false)}`, `المتابعة ${shortDay(r.followUpAt, true)}`)}{r.owner ? ` · ${r.owner}` : ''}</span>}{r.partner && !r.partnerToldAt && r.status !== 'CLOSED' && <span className="font-medium text-amber-700">{L('Partner not told yet', 'الشريك لسه ماعرفش')}</span>}</span>
                   </span>
                 </button>
               ))}

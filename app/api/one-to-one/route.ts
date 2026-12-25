@@ -9,8 +9,12 @@ import { createdResponse, errors, successResponse } from '@/lib/api-response'
 import { MODES } from '@/lib/delivery/modes'
 import { book, listOneToOne, type BookInput } from '@/lib/one-to-one/engine'
 import { oneToOneError, oneToOneUser } from '@/lib/one-to-one/http'
+import { allowsCampus } from '@/lib/places/rules'
+import { canSeeStudent, loadPlaces } from '@/lib/places/server'
+import { checkPermission } from '@/lib/rbac'
 import { PLANS } from '@/lib/one-to-one/rules'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 
 export const dynamic = 'force-dynamic'
 
@@ -45,4 +49,8 @@ async function POST_(request: NextRequest) {
 }
 
 // a03: it makes invoices
-export const POST = withMonthLock(POST_)
+export const POST = withOnce(withMonthLock(POST_), async ({ user, body }) => {
+  if (!checkPermission(user.role, 'one_to_one', 'create') || !allowsCampus(await loadPlaces(user), body?.campusId)) return false
+  for (const id of (body?.studentIds ?? []) as string[]) if (!(await canSeeStudent(user, id))) return false
+  return true
+})

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchApi } from '@/lib/api-client'
-import { REPEAT_HEADER, repeatSince } from '@/lib/http/repeat'
+import { ENDED_HEADER, ONCE_HEADER, REPEATED_HEADER } from '@/lib/http/once-rules'
+import { notify } from '@/lib/notify'
 
 const ok = () => new Response(JSON.stringify({ success: true, data: { id: 'x' } }), { status: 200, headers: { 'content-type': 'application/json' } })
 
@@ -23,20 +24,53 @@ describe('fetchApi double click (night hunt 7/12, S477)', () => {
     expect(f).toHaveBeenCalledTimes(5)
   })
 
-  it('a change sent again after the internet was cut says so (once), an answered one never does', async () => {
-    const sent: (string | null)[] = []
-    let cut = true
-    vi.stubGlobal('fetch', vi.fn(async (_u: string, o: RequestInit) => { sent.push((o.headers as Record<string, string>)[REPEAT_HEADER] ?? null); if (cut) throw new TypeError('Failed to fetch'); return ok() }))
-    const pay = () => fetchApi('/api/fees/i1/pay', { method: 'POST', body: '{"amount":50}' })
-    await expect(pay()).rejects.toMatchObject({ code: 'NETWORK' })
-    cut = false
-    await pay(); await pay()
-    expect(sent[0]).toBeNull(); expect(sent[1]).toMatch(/^\d+$/); expect(sent[2]).toBeNull()
+  it('a press whose answer never came keeps its key; any answer ends it; a new press has a new key', async () => {
+    const keys: string[] = []
+    const say = (status: number, code: string) => new Response(JSON.stringify({ success: false, error: { code, message: code } }), { status, headers: { 'content-type': 'application/json' } })
+    let next: () => Response = () => { throw new TypeError('Failed to fetch') }
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, o: RequestInit) => { keys.push((o.headers as Record<string, string>)[ONCE_HEADER]); return next() }))
+    const pay = () => fetchApi('/api/fees/i1/pay', { method: 'POST', body: '{"amount":50}' }).catch((e) => e.code)
+    expect(await pay()).toBe('NETWORK')
+    next = () => new Response('{"success":tr', { status: 201 }) // cut in the middle of the answer
+    expect(await pay()).toBe('NETWORK')
+    next = () => say(409, 'REQUEST_RUNNING'); await pay()
+    next = ok; await pay() // the answer arrives
+    await pay() // the same amount on purpose
+    next = () => say(400, 'OVERPAY'); await pay(); await pay()
+    expect(new Set(keys.slice(0, 4)).size).toBe(1)
+    expect(new Set(keys.slice(3)).size).toBe(4)
+    expect(keys.every((k) => /^[0-9a-f]{32}$/.test(k))).toBe(true)
   })
 
-  it('the server reads how long ago the first try left, never a strange value', () => {
-    const now = new Date('2026-12-25T10:00:00Z')
-    expect(repeatSince('60000', now)?.toISOString()).toBe('2026-12-25T09:58:50.000Z')
-    expect([null, '', '-5', 'abc', '99999999'].map((h) => repeatSince(h, now))).toEqual([null, null, null, null, null])
+  it('night 25/12: signed out (or stopped at any door before the route) after a cut: the key stays, so signing in and pressing again saves once', async () => {
+    const keys: string[] = []
+    const say = (status: number, code: string, headers = {}) => () => new Response(JSON.stringify({ success: false, error: { code, message: code } }), { status, headers })
+    let next: () => Response = () => { throw new TypeError('Failed to fetch') }
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, o: RequestInit) => { keys.push((o.headers as Record<string, string>)[ONCE_HEADER]); return next() }))
+    const pay = () => fetchApi('/api/wallet/topups', { method: 'POST', body: '{"amount":51}' }).catch((e) => e.code)
+    await pay()
+    for (const door of [say(401, 'UNAUTHORIZED'), say(403, 'TWO_FACTOR_SETUP'), say(429, 'RATE_LIMITED'), say(503, 'MAINTENANCE')]) { next = door; await pay() }
+    next = say(409, 'REQUEST_NOT_FINISHED', { [ENDED_HEADER]: '1' }); await pay() // the route itself: look at the list first
+    expect(new Set(keys).size).toBe(1)
+    await pay()
+    expect(new Set(keys).size).toBe(2)
+  })
+
+  it('night 25/12: the answer of the first try says that nothing new was recorded; an ordinary save says nothing', async () => {
+    const warn = vi.spyOn(notify, 'warning').mockReturnValue('x')
+    let next: () => Response = () => { throw new TypeError('Failed to fetch') }
+    vi.stubGlobal('fetch', vi.fn(async () => next()))
+    const pay = () => fetchApi('/api/accountant/expenses', { method: 'POST', body: '{"amount":52}' }).catch((e) => e.code)
+    await pay()
+    next = () => { const r = ok(); r.headers.set(REPEATED_HEADER, '1'); return r }
+    await pay(); expect(warn).toHaveBeenCalledTimes(1)
+    next = ok; await pay(); expect(warn).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
+  })
+
+  it('reads and edits carry no key', async () => {
+    const f = vi.fn(async (_u: string, _o: RequestInit) => ok()); vi.stubGlobal('fetch', f)
+    await fetchApi('/api/x'); await fetchApi('/api/x', { method: 'PATCH', body: '{}' })
+    expect(f.mock.calls.every(([, o]) => !(o.headers as Record<string, string>)[ONCE_HEADER])).toBe(true)
   })
 })

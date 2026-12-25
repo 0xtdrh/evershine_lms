@@ -12,7 +12,7 @@ import { joinStats, ensureJoinCode } from '@/lib/partners/join'
 import { demoGroup, demoGroups, demoHome, demoReferral, demoSeats, demoToday } from './demo'
 import type { PortalCtx } from './server'
 import { arrivalsToday, bodyCollects, marksToday } from './ops'
-import { attendancePct, childName, shortChildName, screensFor, teaches, trainerLabel, weekSteps, type Coop, type WeekStep } from './rules'
+import { attendancePct, childName, shortChildName, screensFor, teaches, ownTrainerLabel, trainerLabel, weekSteps, type Coop, type WeekStep } from './rules'
 
 const DAY = 86_400_000
 const PRESENT = ['PRESENT', 'LATE']

@@ -5,8 +5,12 @@ import { z } from 'zod'
 import { createdResponse, errors, successResponse } from '@/lib/api-response'
 import { enrol, listEnrolled } from '@/lib/recorded/engine'
 import { recordedError, recordedUser } from '@/lib/recorded/http'
+import { allowsCampus } from '@/lib/places/rules'
+import { canSeeStudent, loadPlaces } from '@/lib/places/server'
+import { checkPermission } from '@/lib/rbac'
 import { ACCESS_PLANS, type AccessPlan } from '@/lib/recorded/rules'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,4 +30,4 @@ async function POST_(request: NextRequest) {
   try { return createdResponse(await enrol(u.user, parsed.data as { studentId: string; campusId: string; levelId: string; plan: AccessPlan })) } catch (e) { return recordedError(e) }
 }
 
-export const POST = withMonthLock(POST_)
+export const POST = withOnce(withMonthLock(POST_), async ({ user, body }) => checkPermission(user.role, 'recorded_courses', 'create') && allowsCampus(await loadPlaces(user), body?.campusId) && canSeeStudent(user, String(body?.studentId)))

@@ -10,6 +10,7 @@ import { createdResponse, errors } from '@/lib/api-response'
 import { book, eventFor } from '@/lib/events/engine'
 import { fail, staff } from '@/lib/events/http'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 
 const body = z.object({
   phone: z.string().trim().min(8).max(20),
@@ -29,7 +30,7 @@ const body = z.object({
   shipping: z.object({ address: z.string().trim().max(300), phone: z.string().trim().max(20).nullish() }).nullish(),
 })
 
-export const POST = withMonthLock(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
+async function POST_(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { error, user } = await staff('create')
   if (error) return error
   // hunt 18/12: the desk also makes family accounts / adds children — the same right as the branch-desk register
@@ -65,4 +66,8 @@ export const POST = withMonthLock(async (req: NextRequest, { params }: { params:
     const b = await book({ eventId: id, guardianId, people, adults: v.data.adults ?? 0, source: 'DESK', channel: 'DESK', photoConsent: v.data.photoConsent ?? null, termsAccepted: true, byUserId: user!.id, note: v.data.note ?? null, grant: v.data.grant, permission: v.data.permission ?? null, shipping: v.data.shipping ? { address: v.data.shipping.address ?? '', phone: v.data.shipping.phone ?? null } : null })
     return createdResponse({ ...b, checkDates }, 'Booked')
   } catch (e) { return fail(e) }
+}
+export const POST = withOnce(withMonthLock(POST_), async ({ user, params }) => {
+  const { checkPermission } = await import('@/lib/rbac')
+  return checkPermission(user.role, 'events', 'create') && checkPermission(user.role, 'family_accounts', 'create') && eventFor(user, params.id).then(() => true, () => false)
 })

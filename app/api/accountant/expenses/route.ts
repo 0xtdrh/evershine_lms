@@ -3,8 +3,8 @@
  * POST /api/accountant/expenses — Create a new expense record
  */
 
-import { campusWhere, narrow, placeForCreate } from '@/lib/places/rules'
-import { requestPlaces } from '@/lib/places/server'
+import { allowsCampus, campusWhere, narrow, placeForCreate } from '@/lib/places/rules'
+import { loadPlaces, requestPlaces } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { auth } from '@/lib/auth'
@@ -14,8 +14,8 @@ import { errors, errorResponse, createdResponse, paginatedResponse, successRespo
 import { createExpenseSchema, expenseQuerySchema } from '@/lib/validation/expense'
 import { expenseCategoryWhere, resolveExpenseCategory } from '@/lib/treasury/expense-category'
 import { getExpenseColumnSupport, isExpensePaymentColumnMissingError } from '@/lib/accounting/expense-columns'
-import { repeatedSince } from '@/lib/http/repeat'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 import { getTreasurySettings } from '@/lib/treasury/engine'
 import { expenseWaitKind } from '@/lib/treasury/rules'
 import { announcePendingExpense, weekTotalOf } from '@/lib/expenses/approval'
@@ -163,10 +163,6 @@ async function POST_(request: NextRequest) {
 
   const cat = await resolveExpenseCategory(data.categoryId, data.category)
   if (!cat) return errors.badRequest('Choose a category')
-  // S2562: the answer was lost with the internet and the person pressed again: the expense saved the first time is the answer
-  const since = await repeatedSince()
-  const saved = since && (await prisma.expense.findFirst({ where: { recordedByUserId: session.user.id, title: data.title, amount: data.amount, campusId: targetCampusId, date: new Date(data.date), isDeleted: false, createdAt: { gte: since } } }))
-  if (saved) return createdResponse(saved, saved.isApproved ? 'Expense recorded successfully' : 'Recorded — waiting for approval · اتسجّل ومستني الموافقة')
   // owner 7/12: from the set amount an expense waits for a second person (Accounts & Cash → Settings)
   // owner 8/12: also when this person's expenses of the last 7 days reach the weekly limit (no splitting a big one)
   const ts = await getTreasurySettings()
@@ -253,4 +249,4 @@ async function POST_(request: NextRequest) {
 }
 
 // a03: a write into a closed month answers 409 with the reason
-export const POST = withMonthLock(POST_)
+export const POST = withOnce(withMonthLock(POST_), async ({ user, answer }) => checkPermission(user.role, 'expenses', 'create') && allowsCampus(await loadPlaces(user), answer?.data?.campusId))

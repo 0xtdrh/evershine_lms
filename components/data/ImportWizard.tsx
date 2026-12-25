@@ -13,6 +13,7 @@ import { notify } from '@/lib/notify'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { L, useI18n } from '@/lib/i18n/client'
+import { formatDateL } from '@/lib/i18n/money'
 import { downloadFrom } from '@/lib/data-exchange/client'
 import type { DatasetDef } from '@/lib/data-exchange/registry'
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Loader2, Upload } from 'lucide-react'
@@ -94,6 +95,9 @@ export function ImportWizard({ d, open, onClose }: { d: DatasetDef; open: boolea
     } catch (e) { notify.error((e as Error).message) }
   }
 
+  // S2518: the dates as the system understood them, in words («12 مايو 2026»), so 12/05 read the wrong way is seen before saving
+  const dateFields = d.fields.filter((f) => f.type === 'date' && !f.exportOnly)
+  const datesOf = (r: ParsedRow) => dateFields.flatMap((f) => (/^\d{4}-\d{2}-\d{2}$/.test(String(r.values[f.key] ?? '')) ? [`${ar ? f.ar : f.en}: ${formatDateL(`${r.values[f.key]}T12:00:00Z`)}`] : []))
   const rows = preview ? (onlyBad ? preview.rows.filter((r) => r.errors.length || results?.some((x) => x.row === r.row && !x.ok)) : preview.rows) : []
   const bad = preview ? preview.rows.length - preview.valid : 0
   const done = results && results.length === (preview?.valid ?? -1)
@@ -135,6 +139,7 @@ export function ImportWizard({ d, open, onClose }: { d: DatasetDef; open: boolea
                 <div className="rounded-lg border border-rose-200 bg-rose-50 p-2"><p className="text-xl font-bold text-rose-700">{bad}</p><p className="text-xs text-slate-500">{L('with problems', 'فيه مشاكل')}</p></div>
               </div>
               <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={onlyBad} onChange={(e) => setOnlyBad(e.target.checked)} />{L('Show only rows with problems', 'اعرض السطور اللي فيها مشاكل بس')}</label>
+              {(() => { const first = preview.rows.find((r) => !r.errors.length && datesOf(r).length); return first ? <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">{L(`Check the date was read right — row ${first.row}:`, `اتأكد إن التاريخ اتقرا صح — سطر ${first.row}:`)} <b>{datesOf(first).join(' · ')}</b></p> : null })()}
               <div className="max-h-64 overflow-y-auto rounded-lg border">
                 <table className="w-full text-xs">
                   <thead className="sticky top-0 bg-slate-50 text-slate-500"><tr><th className="p-2 text-start">{L('Row', 'السطر')}</th><th className="p-2 text-start">{L('Problems', 'المشاكل')}</th></tr></thead>
@@ -148,6 +153,7 @@ export function ImportWizard({ d, open, onClose }: { d: DatasetDef; open: boolea
                             {r.errors.length ? r.errors.map((e, i) => <p key={i} className="text-rose-700">{ar ? e.ar : e.en}</p>)
                               : res ? (res.ok ? <p className="text-emerald-700">✓ {res.note}</p> : <p className="text-rose-700">{res.reason}</p>)
                               : <p className="text-emerald-700">{L('Ready', 'جاهز')}</p>}
+                            {!!datesOf(r).length && <p className="text-slate-500">{datesOf(r).join(' · ')}</p>}
                           </td>
                         </tr>
                       )
