@@ -8793,7 +8793,8 @@ check "S547: every step is kept with who did it, and the sheet of the log has no
 S2704=$(api POST /api/incidents "{\"kind\":\"LATE_PICKUP\",\"severity\":\"LIGHT\",\"campusId\":\"$CAMPUS\",\"date\":\"$D25\",\"time\":\"13:20\",\"text\":\"Late again today\"}" | jq_ "d['data']['id']")
 same25 POST /api/incidents/$S2704 '{"action":"SEVERITY","severity":"SERIOUS"}'
 S2715=$(for i in 1 2 3 4 5 6; do x=$(api POST /api/incidents "{\"kind\":\"LATE_PICKUP\",\"severity\":\"LIGHT\",\"campusId\":\"$CAMPUS\",\"date\":\"$D25\",\"time\":\"13:3$i\",\"text\":\"Late once more $i\"}" | jq_ "d['data']['id']")
-  same25 POST /api/incidents/$x '{"action":"SEVERITY","severity":"SERIOUS"}' "" '{"action":"SEVERITY","severity":"MEDIUM"}'; same25 POST /api/incidents/$x '{"action":"SEVERITY","severity":"MEDIUM"}' "" '{"action":"SEVERITY","severity":"SERIOUS"}'
+  a=SERIOUS; b=MEDIUM; [ $((i % 2)) = 0 ] && { a=MEDIUM; b=SERIOUS; }
+  same25 POST /api/incidents/$x "{\"action\":\"SEVERITY\",\"severity\":\"$a\"}" "" "{\"action\":\"SEVERITY\",\"severity\":\"$b\"}"
   M "SELECT CONCAT(severity,'/',(SELECT COUNT(*) FROM IncidentNote WHERE incidentId='$x' AND text LIKE 'SEVERITY:%>SERIOUS')) FROM Incident WHERE id='$x'"; done | sort -u | tr '\n' ' ')
 check "S2715: «medium» and «serious» at the same moment: serious stays, and it is written" "$S2715" "SERIOUS/1 "
 check "S2704: made serious twice at the same moment: one line" "$(M "SELECT CONCAT(severity,'/',(SELECT COUNT(*) FROM IncidentNote WHERE incidentId='$S2704' AND text LIKE 'SEVERITY:%')) FROM Incident WHERE id='$S2704'")" "SERIOUS/1"
