@@ -199,12 +199,12 @@ async function cancelOnce(staff: { id: string; role: string }, groupId: string, 
           refunded += net
           // final test M12 (14/12): paid in part → the money came back, but the rest stayed «owed» for a group that is gone
           if (Number(inv.totalAmount) > Number(inv.paidAmount)) {
-            await prisma.feeInvoice.update({ where: { id: inv.id }, data: { totalAmount: inv.paidAmount, status: 'PAID', notes: `Group cancelled: the unpaid rest (${Number(inv.totalAmount) - Number(inv.paidAmount)} EGP) is dropped · الجروب اتلغى والباقي سقط` } })
+            await prisma.feeInvoice.updateMany({ where: { id: inv.id, paidAmount: inv.paidAmount }, data: { totalAmount: inv.paidAmount, status: 'PAID', notes: `Group cancelled: the unpaid rest (${Number(inv.totalAmount) - Number(inv.paidAmount)} EGP) is dropped · الجروب اتلغى والباقي سقط` } })
           }
         }
       } else if (Number(inv.paidAmount) <= 0) {
         // (S1317: an invoice already refunded by a first run stays as it is — only a never-paid one is cancelled)
-        await prisma.feeInvoice.update({ where: { id: inv.id }, data: { status: 'CANCELLED', notes: 'Group cancelled · الجروب اتلغى' } })
+        await prisma.feeInvoice.updateMany({ where: { id: inv.id, paidAmount: 0 }, data: { status: 'CANCELLED', notes: 'Group cancelled · الجروب اتلغى' } })
       }
     }
     // 2. out of this group

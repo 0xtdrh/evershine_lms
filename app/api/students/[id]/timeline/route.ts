@@ -4,6 +4,10 @@ import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import { errors, successResponse } from '@/lib/api-response'
 import { canSeeStudent } from '@/lib/places/server'
+import { hideInChanges } from '@/lib/sensitive/audit-view'
+import { phonesHidden } from '@/lib/sensitive/rules'
+import { canReadMedical } from '@/lib/sensitive/engine'
+import { seesFees } from '@/lib/fees/hide-money'
 import type { Role } from '@prisma/client'
 
 export async function GET(
@@ -66,5 +70,9 @@ export async function GET(
     .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
     .slice(0, 50)
 
-  return successResponse(merged)
+  // security night 25/12: the log keeps the child's whole record — hide what the student page hides from this person
+  // (the instructor's own children: the note is read from its own button, which is logged)
+  const role = session.user.role
+  const hide = { medical: phonesHidden(role) || !(await canReadMedical(session.user as never, id)), phones: phonesHidden(role), money: !seesFees(role) }
+  return successResponse(merged.map((r) => ({ ...r, changes: hideInChanges(r.changes, hide) })))
 }

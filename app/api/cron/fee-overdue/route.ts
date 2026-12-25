@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
   // Batch update status
   await prisma.$transaction(async (tx) => {
     await tx.feeInvoice.updateMany({
-      where: { id: { in: invoiceIds } },
+      where: { id: { in: invoiceIds }, status: { in: ['ISSUED', 'PARTIALLY_PAID'] } }, // paid since the list was read = stays paid
       data: { status: 'OVERDUE' },
     })
 

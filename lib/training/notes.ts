@@ -2,6 +2,8 @@
  * S1012 (owner 15/12): «عندي ملاحظة» in the TRAINING copy only. Pure rules here; the API is app/api/training-notes.
  * The button never exists unless the host sets TRAINING_MODE=1 (the owner's own copy and the real launch never show it).
  */
+import { safeCell } from '@/lib/security/password-policy'
+
 export const isTrainingMode = () => process.env.TRAINING_MODE === '1'
 
 export interface NoteInput { text?: unknown; page?: unknown; screen?: unknown }
@@ -20,6 +22,6 @@ export function cleanNote(v: NoteInput): CleanNote {
 
 /** pure: one CSV row (Excel opens it with the BOM the route adds) */
 export function csvCell(v: unknown): string {
-  const s = String(v ?? '')
+  const s = safeCell(v) // security night 25/12: a note that starts with = is text for Excel, never a formula
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }

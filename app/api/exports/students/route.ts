@@ -21,6 +21,8 @@ import { errors, successResponse } from '@/lib/api-response'
 import type { Role } from '@prisma/client'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
 import { logSensitive } from '@/lib/sensitive/engine'
+import { maskStudentPhones } from '@/lib/sensitive/rules'
+import { seesFees, withoutFeeFields } from '@/lib/fees/hide-money'
 
 export async function GET(request: NextRequest) {
   const session = await auth()
@@ -94,8 +96,13 @@ export async function GET(request: NextRequest) {
   })
 
   await logSensitive(session.user.id, 'EXPORT', null, 'students list · ' + students.length + ' rows') // step 8: every export is recorded
+  // security night 25/12: an instructor's list has no money and no full numbers (owner rules 24/10 and 8/12)
+  const shape = <T extends Record<string, unknown>>(s: T): T => {
+    const noMoney = seesFees(role) ? s : withoutFeeFields(s)
+    return role === 'TEACHER' ? maskStudentPhones(noMoney) : noMoney
+  }
   return successResponse(students.map(({ enrollments, ...student }) => ({
-    ...student,
+    ...shape(student),
     activeEnrollments: enrollments,
   })))
 }

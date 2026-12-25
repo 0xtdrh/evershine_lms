@@ -5,6 +5,7 @@ import { getActiveAcademicYear } from '@/lib/academic/engine'
 import { createYearEnrollmentForStudent } from '@/lib/academic/enrollment'
 import { linkGuardianToStudent } from '@/lib/students/guardian-link'
 import type { studentImportRowSchema } from '@/lib/validation/student'
+import { allowsCampus, type Places } from '@/lib/places/rules'
 import type { z } from 'zod'
 import type { SessionShift } from '@prisma/client'
 
@@ -64,7 +65,9 @@ async function resolveSectionId(
 
 export async function importStudentsBulk(
   rows: ImportRow[],
-  actorUserId: string
+  actorUserId: string,
+  /** the person's branches: a row of another branch is refused (security night 25/12) */
+  places: Places
 ): Promise<{ results: ImportRowResult[]; created: number; failed: number }> {
   const results: ImportRowResult[] = []
   let created = 0
@@ -80,6 +83,11 @@ export async function importStudentsBulk(
       const campusId = await resolveCampusId(row.campusCode)
       if (!campusId) {
         results.push({ row: rowNum, success: false, error: `Campus not found: ${row.campusCode}` })
+        failed++
+        continue
+      }
+      if (!allowsCampus(places, campusId)) {
+        results.push({ row: rowNum, success: false, error: `This branch is not one of yours: ${row.campusCode} · الفرع ده مش من فروعك` })
         failed++
         continue
       }

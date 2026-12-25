@@ -95,7 +95,7 @@ export async function lateNotContinuing(oldGroupId: string, studentId: string): 
   const inv = await prisma.feeInvoice.findFirst({ where: { classSectionId: newId, studentId, status: { not: 'CANCELLED' } }, orderBy: { createdAt: 'desc' }, select: { id: true, paidAmount: true } })
   if (attended > 0 || Number(inv?.paidAmount ?? 0) > 0) return { ok: false, status: 409, message: 'The new month has started (attended or paid): ask to stop from «My requests» · الشهر الجديد بدأ (حضر أو اتدفع): اطلب إيقاف من «طلباتي»' }
   await prisma.studentEnrollment.update({ where: { id: en.id }, data: { status: 'WITHDRAWN', withdrawalReason: 'NOT_CONTINUING' } })
-  if (inv) await prisma.feeInvoice.update({ where: { id: inv.id }, data: { status: 'CANCELLED', notes: 'Not continuing (answered after the move) · مش مكمّل (رد بعد النقل)' } })
+  if (inv) await prisma.feeInvoice.updateMany({ where: { id: inv.id, paidAmount: 0 }, data: { status: 'CANCELLED', notes: 'Not continuing (answered after the move) · مش مكمّل (رد بعد النقل)' } })
   await notifySeatFreed(newId).catch(() => null)
   return { ok: true }
 }

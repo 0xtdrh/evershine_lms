@@ -96,6 +96,8 @@ export async function linkReferral(input: { studentId: string; codeOrPhone: stri
   try {
     ref = await prisma.referral.create({ data: { code, referrerGuardianId: referrer.id, referredStudentId: student.id, createdById: input.userId, welcomeAssignmentId } })
   } catch (err) {
+    // security night 25/12: two links at the same moment — the loser's welcome discount goes with it (the child had it twice)
+    if (welcomeAssignmentId) await prisma.discountAssignment.deleteMany({ where: { id: welcomeAssignmentId } })
     if (isUniqueConflictOn(err, 'referredStudentId')) return { ok: false, code: 409, message: 'This student is already linked to a referral' }
     throw err
   }

@@ -87,7 +87,7 @@ export async function addLead(ctx: PortalCtx, kind: unknown, raw: LeadInput & { 
   const g = await ownGroup(ctx, raw.groupId)
   if (raw.groupId && !g) return bad('Group not found · الجروب مش موجود', 'NOT_FOUND')
   if (!(await leadRoom(ctx, 1))) return bad('Too many today — try tomorrow or send us the list · كتير النهارده — جرّب بكرة أو ابعتلنا القايمة', 'CONFLICT')
-  const place = g?.campusId ?? (await prisma.campus.findFirst({ where: { partnerId: ctx.partnerId }, select: { id: true } }))?.id ?? null
+  const place = g?.campusId ?? (await prisma.campus.findFirst({ where: { partnerId: ctx.partnerId, ...(ctx.places?.length && { id: { in: ctx.places } }) }, select: { id: true } }))?.id ?? null
   const r = await saveLeads(ctx, kind as LeadKind, [v.lead], null, g?.id ?? null, place)
   if (!r.added) return bad('This child is already on your list · الطفل ده متسجّل عندك قبل كده', 'CONFLICT')
   await tellStaff(ctx.partnerId, kind === 'TRIAL' ? 'A partner asked for a trial session' : kind === 'WAITING' ? 'A partner added a child to its waiting list' : 'A partner registered a child', kind === 'TRIAL' ? 'شريك طلب حصة تجريبية' : kind === 'WAITING' ? 'شريك ضاف طفل لقايمة الانتظار' : 'شريك سجّل طفل')
@@ -123,7 +123,7 @@ export async function uploadClassList(ctx: PortalCtx, base64: unknown, check: bo
   if (check) return { ok: true, value: { good: read.good.length, added: 0, twice: 0, bad: read.bad } }
   if (!read.good.length) return bad('No row can be added — fix the file and send it again · مفيش صف ينفع يتضاف — صلّح الملف وابعته تاني')
   if (!(await leadRoom(ctx, read.good.length))) return bad('Too many today — try tomorrow · كتير النهارده — جرّب بكرة', 'CONFLICT')
-  const place = (await prisma.campus.findFirst({ where: { partnerId: ctx.partnerId }, select: { id: true } }))?.id ?? null
+  const place = (await prisma.campus.findFirst({ where: { partnerId: ctx.partnerId, ...(ctx.places?.length && { id: { in: ctx.places } }) }, select: { id: true } }))?.id ?? null
   const batch = `${cairoToday()}-${Date.now().toString(36)}`
   const r = await saveLeads(ctx, 'REGISTER', read.good, batch, null, place)
   if (r.added) await tellStaff(ctx.partnerId, `A partner sent a class list: ${r.added} children`, `شريك بعت قايمة فصل: ${arCount(r.added, AR_NOUN.child)}`)

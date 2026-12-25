@@ -15,7 +15,7 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
-import { refreshGroupAfterPayment } from '@/lib/fees/guarded-payment'
+import { lockInvoice, refreshGroupAfterPayment } from '@/lib/fees/guarded-payment'
 import { notifyFamilies, notifyUsers } from '@/lib/notifications/events'
 import { securityAlert } from '@/lib/security/alerts'
 import { canDecide, cleanVoidSettings, DEFAULT_VOID_SETTINGS, invoiceAfterVoid, studentAfterVoid, VOID_PROBLEM_TEXT, voidProblem, type VoidSettings } from './void-rules'
@@ -89,6 +89,7 @@ export async function approveVoid(voidId: string, user: { id: string; role: stri
   let classSectionId: string | null = null
   try {
     await retryTx(async (tx) => {
+      await lockInvoice(tx, v.invoiceId) // before any read: a refund approved at the same moment is seen
       // the age was checked when the request was made, not again at approval
       const { p, problem } = await problemOf(v.paymentId, tx, { ignoreAge: true })
       if (!p) throw new VoidRefused('Payment not found')

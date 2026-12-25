@@ -14,7 +14,7 @@ import { addPerson, listPeople } from '@/lib/partner-portal/staff'
 export async function GET(request: NextRequest) {
   const { ctx, error } = await ask(request)
   if (error) return error
-  if (!managesPeople(ctx.role)) return refuse('FORBIDDEN', 'Only the manager sees the accounts · الحسابات للمدير بس')
+  if (!managesPeople(ctx.role, ctx.places)) return refuse('FORBIDDEN', 'Only the manager sees the accounts · الحسابات للمدير بس')
   if (ctx.demo) return successResponse([{ id: 'd1', name: 'أ. سامح (المدير)', email: null, phone: '010•••••••1', role: 'MANAGER', isActive: true, lastSeenAt: null, linkWaiting: false }, { id: 'd2', name: 'أ. منى (المنسقة)', email: null, phone: '011•••••••2', role: 'COORDINATOR', isActive: true, lastSeenAt: null, linkWaiting: true }])
   return successResponse(await listPeople(ctx.partnerId))
 }
@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const { ctx, error } = await ask(request)
   if (error) return error
-  if (!managesPeople(ctx.role) || ctx.preview) return refuse('FORBIDDEN', 'Only the manager adds accounts · إضافة الحسابات للمدير بس')
+  if (!managesPeople(ctx.role, ctx.places) || ctx.preview) return refuse('FORBIDDEN', 'Only the manager adds accounts · إضافة الحسابات للمدير بس')
   const r = await addPerson(ctx.userId, ctx.partnerId, ((await request.json().catch(() => null)) ?? {}) as never, { allowManager: false })
   if (!r.ok) return outcome(r)
   await portalLog(ctx, 'ADD_PERSON')

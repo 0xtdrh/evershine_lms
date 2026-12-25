@@ -23,6 +23,7 @@ import { isUniqueConflictOn } from '@/lib/ids/sequence'
 import { takeNumber } from '@/lib/ids/counter'
 import { groupContext, type GroupContext } from '@/lib/discounts/engine'
 import { sessionsPerCycle } from '@/lib/groups/cycle-rules'
+import { lockInvoice } from '@/lib/fees/guarded-payment'
 import { PaymentRefusedError, recordPayment } from '@/lib/fees/record-payment'
 import { notifySeatFreed } from '@/lib/groups/capacity'
 import { notifyFamilies } from '@/lib/notifications/events'
@@ -286,7 +287,9 @@ export async function nextRefundNumber(db: Db, opts: { resync?: boolean } = {}) 
 /** `quiet`: S940 (owner 15/12) — the caller sends ONE message that already says the money came back (e.g. a cancelled group) */
 export async function approveRefund(refundId: string, userId: string, opts: { quiet?: boolean } = {}): Promise<RefundOutcome> {
   try {
+    const of = await prisma.refund.findUnique({ where: { id: refundId }, select: { invoiceId: true } })
     const out = await retryTx(async (tx) => {
+      if (of) await lockInvoice(tx, of.invoiceId) // before any read: a payment cancelled at the same moment is seen
       const r = await tx.refund.findUnique({ where: { id: refundId } })
       if (!r) throw new RefundError(404, 'Refund not found')
       if (r.status !== 'PENDING') throw new RefundError(409, 'This refund was already handled')
@@ -308,7 +311,8 @@ export async function approveRefund(refundId: string, userId: string, opts: { qu
       for (let attempt = 0; ; attempt++) {
         refundNumber = await nextRefundNumber(tx, { resync: attempt > 0 })
         try {
-          await tx.refund.update({ where: { id: refundId }, data: { status: 'APPROVED', approvedById: userId, approvedAt: new Date(), refundNumber } })
+          const took = await tx.refund.updateMany({ where: { id: refundId, status: 'PENDING' }, data: { status: 'APPROVED', approvedById: userId, approvedAt: new Date(), refundNumber } })
+          if (took.count !== 1) throw new RefundError(409, 'This refund was already handled') // rejected in between
           break
         } catch (err) {
           if (attempt < 4 && isUniqueConflictOn(err, 'refundNumber')) continue
