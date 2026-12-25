@@ -8,7 +8,7 @@ function client(rows: Record<string, unknown>[]) {
   const logs: Record<string, any>[] = []
   let hook!: Hook
   const model = { findUnique: async () => rows[0] ?? null, findMany: vi.fn(async () => rows) }
-  const base = { auditLog: { create: async (a: { data: Record<string, unknown> }) => { logs.push(a.data) } }, refundRule: model, enrolmentCode: model, walletRule: model, $extends: (e: any) => { hook = e.query.$allModels.$allOperations; return {} } }
+  const base = { auditLog: { create: async (a: { data: Record<string, unknown> }) => { logs.push(a.data) } }, refundRule: model, enrolmentCode: model, walletRule: model, teacherPlacePay: model, $extends: (e: any) => { hook = e.query.$allModels.$allOperations; return {} } }
   withAutoAudit(base as never, () => 'u1')
   return { logs, run: (m: string, operation: string, args: unknown, result: unknown) => hook({ model: m, operation, args, query: async () => result }) }
 }
@@ -22,6 +22,12 @@ describe('rule 37: money rules and access leave a trace of who changed them', ()
       ['u1', 'DELETE_MANY', 'RefundRule', [{ id: 'r1', scopeType: 'ALL', adminFeeValue: 50 }]],
       ['u1', 'CREATE_MANY', 'WalletRule', [{ kind: 'MIN_TOPUP', minAmount: 0 }]],
     ])
+  })
+  it('an instructor\'s rate in a place: the log says how much it was and how much it is now (S2720)', async () => {
+    const c = client([{ id: 'p1', teacherId: 't1', campusId: 'a', perSessionAmount: 100 }])
+    await c.run('TeacherPlacePay', 'deleteMany', {}, { count: 1 })
+    await c.run('TeacherPlacePay', 'createMany', { data: [{ teacherId: 't1', campusId: 'a', perSessionAmount: 300 }] }, { count: 1 })
+    expect(c.logs.map((l) => (l.changes.rows as { perSessionAmount: number }[])[0].perSessionAmount)).toEqual([100, 300])
   })
   it('an enrolment code itself is never readable from the log, and a picture is left out', async () => {
     const c = client([])

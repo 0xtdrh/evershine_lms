@@ -30,7 +30,7 @@ export const AUDITED_MODELS = new Set([
 ])
 
 /** Screens that save «delete all, write all again»: a bare count says nothing, so the rows themselves are kept (the first 50). */
-export const KEEP_ROWS = new Set(['WalletRule', 'RefundRule', 'BookingRule', 'PlacePrice', 'EventPrice', 'UserPlaceAccess', 'UserGroupAccess', 'StudentFeeCharge', 'InvoiceInstallment'])
+export const KEEP_ROWS = new Set(['WalletRule', 'RefundRule', 'BookingRule', 'PlacePrice', 'EventPrice', 'UserPlaceAccess', 'UserGroupAccess', 'StudentFeeCharge', 'InvoiceInstallment', 'TeacherPlacePay'])
 const MAX_ROWS = 50
 
 const SECRET = /password|token|secret|otp|hash/i
