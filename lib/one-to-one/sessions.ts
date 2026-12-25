@@ -71,12 +71,20 @@ async function placeNewSession(g: Awaited<ReturnType<typeof groupOf>>, oldDate: 
   if (newDate <= cairoToday()) throw new OneToOneError('The new date must be in the future · الميعاد الجديد لازم يكون جاي')
   if (newDate === oldDate) throw new OneToOneError('Choose another date · اختار يوم تاني')
   const teacherId = g.subjectOfferings[0]?.teacherId
+  // S2638: a session made longer or shorter for its day takes that length with it (moveLength)
+  const at = await sessionTime(g.id, oldDate), minutes = at?.minutes ?? g.sessionMinutes
   // S2633: one real date, so only what is really on that day is in the way (not his usual week); the session keeps its way (keepMode)
-  if (teacherId && !(await worksAt(teacherId, { day: newDate, time: newTime, campusId: g.campusId, minutes: g.sessionMinutes, mode: (await sessionTime(g.id, oldDate))?.mode }))) throw new OneToOneError('The instructor is not free at this time · المدرب مش فاضي في الميعاد ده', 409, 'TEACHER_PROBLEM')
-  const clash = teacherId && await busyOnDate(teacherId, newDate, { time: newTime, minutes: g.sessionMinutes, groupId: g.id })
+  if (teacherId && !(await worksAt(teacherId, { day: newDate, time: newTime, campusId: g.campusId, minutes, mode: at?.mode }))) throw new OneToOneError('The instructor is not free at this time · المدرب مش فاضي في الميعاد ده', 409, 'TEACHER_PROBLEM')
+  const clash = teacherId && await busyOnDate(teacherId, newDate, { time: newTime, minutes, groupId: g.id })
   if (clash) throw new OneToOneError('The instructor is not free at this time · المدرب مش فاضي في الميعاد ده', 409, 'TEACHER_PROBLEM')
   if (await prisma.extraSession.findUnique({ where: { classSectionId_date: { classSectionId: g.id, date: date(newDate) } }, select: { id: true } })) throw new OneToOneError('There is already a session that day · فيه حصة في اليوم ده', 409)
 }
+
+/** S2638: the length set for one session goes to its new day (a length left there from before goes away). */
+const moveLength = (groupId: string, fromDay: string, toDay: string) => [
+  prisma.oneToOneEvent.deleteMany({ where: { classSectionId: groupId, kind: 'MINUTES', date: date(toDay) } }),
+  prisma.oneToOneEvent.updateMany({ where: { classSectionId: groupId, kind: 'MINUTES', date: date(fromDay) }, data: { date: date(toDay) } }),
+]
 
 /** Move one coming session. Parents always within the rules; staff may override them (it then does not use up the parent's postponements). */
 /**
@@ -119,6 +127,7 @@ async function postponeOnce(actorId: string, groupId: string, i: { date: string;
       prisma.cancelledSession.upsert({ where: { classSectionId_date: { classSectionId: groupId, date: date(i.date) } }, create: { classSectionId: groupId, date: date(i.date), reason: 'One-to-One postponed', cancelledBy: actorId }, update: {} }),
       prisma.extraSession.create({ data: { classSectionId: groupId, date: date(i.newDate), time: i.newTime, reason: 'One-to-One postponed', createdById: actorId } }),
       prisma.oneToOneEvent.create({ data: { classSectionId: groupId, date: date(i.date), kind: 'POSTPONE', state: 'DONE', newDate: date(i.newDate), newTime: i.newTime, countsAgainstParent: !i.override, createdById: actorId } }),
+      ...moveLength(groupId, i.date, i.newDate),
     ])
   })
   await keepMode(groupId, i.date, i.newDate, actorId)
@@ -167,6 +176,7 @@ async function answerOnce(actorId: string, id: string, i: { choice: 'POSTPONE' |
     await prisma.$transaction([
       prisma.extraSession.create({ data: { classSectionId: g.id, date: date(i.newDate!), time: i.newTime!, reason: 'Instructor apology', createdById: actorId } }),
       prisma.oneToOneEvent.update({ where: { id }, data: { state: 'DONE', choice: 'POSTPONE', newDate: date(i.newDate!), newTime: i.newTime! } }),
+      ...moveLength(g.id, ymd(e.date), i.newDate!),
     ])
   })
   await keepMode(g.id, ymd(e.date), i.newDate!, actorId)
