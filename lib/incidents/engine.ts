@@ -173,7 +173,12 @@ export async function act(user: Who, id: string, input: unknown) {
     case 'NOTE': await prisma.$transaction([line('NOTE', v.text), ...(edit ? [put(working)] : [])]); break
     case 'SEVERITY':
       if (v.severity === r.severity) break
-      await prisma.$transaction([put({ severity: v.severity }), line('NOTE', `SEVERITY:${r.severity}>${v.severity}`)]);
+      // S2704: only the one who really changed it writes the line and rings
+      if (!(await prisma.incident.updateMany({ where: { id: r.id, severity: r.severity, status: { not: 'CLOSED' } }, data: { severity: v.severity } })).count) {
+        if ((await prisma.incident.findUnique({ where: { id: r.id }, select: { status: true } }))?.status === 'CLOSED') closedNow()
+        break
+      }
+      await line('NOTE', `SEVERITY:${r.severity}>${v.severity}`)
       // it turned out to be serious: the people in charge hear it now, not only the branch
       if (v.severity === 'SERIOUS') await ring({ id: r.id, number: r.number, kind: r.kind as Kind, severity: v.severity, campusId: r.campusId }, user.id)
       break
@@ -201,7 +206,8 @@ export async function act(user: Who, id: string, input: unknown) {
       if (!place?.partnerId) return no('NO_PARTNER', 'This is not a partner’s place · المكان ده مش بتاع شريك')
       const name = nameInside(v.text, (await kids()).map((x) => x.firstName))
       if (name) no('NAMES', `No child names to the partner: ${name} · ماينفعش اسم طفل في كلام الشريك: ${name}`)
-      await prisma.$transaction([put({ partnerToldAt: new Date(), ...working }), line('PARTNER_TOLD', v.text)])
+      if (!(await put({ partnerToldAt: new Date(), ...working })).count) closedNow()
+      await line('PARTNER_TOLD', v.text)
       const { managersOf } = await import('./partner')
       const { notifyUsers } = await import('@/lib/notifications/events')
       const k = KIND_TEXT[r.kind as Kind]
