@@ -1,5 +1,7 @@
 'use client'
 
+import { waitsForManager } from '@/components/discounts/waits'
+import { ReceiptRepeat } from '@/components/fees/ReceiptRepeat'
 import { ICONS } from '@/lib/ui/icons'
 import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
 import { FoldSection } from '@/components/ui/fold-section'
@@ -215,7 +217,7 @@ function IssueInvoiceTab() {
       if (!dueDate) throw new Error(L('Set a due date', 'حدد آخر ميعاد للدفع'))
       const valid = items.filter(it => it.description && parseFloat(it.amount) > 0)
       if (!valid.length) throw new Error(L('Add at least one item with an amount', 'ضيف بند واحد على الأقل بمبلغ'))
-      await fetchApi('/api/accountant/fees/invoices', {
+      return fetchApi<unknown>('/api/accountant/fees/invoices', {
         method: 'POST',
         body: JSON.stringify({
           studentId: student.id, month, academicYear: ay,
@@ -225,8 +227,8 @@ function IssueInvoiceTab() {
         }),
       })
     },
-    onSuccess: () => {
-      notify.success(L('Invoice issued', 'الفاتورة اتعملت'), { description: L(`For ${student?.firstName} ${student?.lastName}`, `للطالب ${student?.firstName} ${student?.lastName}`) })
+    onSuccess: (made) => {
+      if (!waitsForManager(made)) notify.success(L('Invoice issued', 'الفاتورة اتعملت'), { description: L(`For ${student?.firstName} ${student?.lastName}`, `للطالب ${student?.firstName} ${student?.lastName}`) })
       queryClient.invalidateQueries({ queryKey: ['accountant-fees'] })
       setStudent(null); setQuery(''); setItems([{ description: 'Course fee', amount: '' }])
       setDiscount('0'); setNotes(''); setDueDate('')
@@ -738,6 +740,7 @@ function PaymentProofsTab() {
                       </p>
                     )}
 
+                    <ReceiptRepeat invoiceId={inv.id} />
                     {/* Action Buttons */}
                     {isDoubleProof(inv.status) ? (
                       <DoubleReceipt key={inv.proofUrl} invoiceId={inv.id} cancelled={inv.status === 'CANCELLED'} declared={Number(inv.proofDeclaredAmount ?? 0)} proofUrl={inv.proofUrl} child={inv.student.firstName} />

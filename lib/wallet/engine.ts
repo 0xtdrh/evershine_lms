@@ -164,7 +164,7 @@ export async function autoPay(studentId: string, opts: { userId: string; preferI
 async function notifyAutoPaid(studentId: string, paid: { invoiceId: string; paymentId: string; amount: number; receiptNumber: string }[]) {
   try {
     const { isEventOn } = await import('@/lib/notifications/events')
-    if (!(await isEventOn('WALLET_PAYMENT'))) return
+    if (!(await isEventOn('WALLET_PAYMENT')) || (await (await import('@/lib/students/stop')).isDeceased(studentId))) return
     const s = await prisma.student.findUnique({ where: { id: studentId }, select: { firstName: true, lastName: true, guardians: { select: { userId: true } } } })
     if (!s?.guardians.length) return
     const invoices = await prisma.feeInvoice.findMany({ where: { id: { in: paid.map((p) => p.invoiceId) } }, select: { id: true, challanNumber: true, status: true, totalAmount: true, paidAmount: true } })
@@ -422,6 +422,7 @@ async function notifyApprovers(title: string, message: string, relatedId: string
 }
 export async function notifyParents(studentId: string, title: string, message: string, relatedId: string, ar?: { title: string; message: string }) {
   try {
+    if (await (await import('@/lib/students/stop')).isDeceased(studentId)) return // S2665
     const s = await prisma.student.findUnique({ where: { id: studentId }, select: { guardians: { select: { userId: true } } } })
     const rows = (s?.guardians ?? []).map((g) => ({ userId: g.userId, title, message, titleAr: ar?.title ?? null, messageAr: ar?.message ?? null, type: 'WALLET', relatedId }))
     if (rows.length) await prisma.notification.createMany({ data: rows })

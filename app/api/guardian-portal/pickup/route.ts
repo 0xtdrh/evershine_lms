@@ -9,7 +9,7 @@ import { errors, successResponse } from '@/lib/api-response'
 import { familyCardUser } from '@/lib/cards/family-http'
 import { rateLimit } from '@/lib/rate-limit-db'
 import { personSchema } from '@/lib/pickup/rules'
-import { addPerson, familyPickup, PICKUP_PHOTO_MAX, removePerson, setWalksAlone } from '@/lib/pickup/engine'
+import { addPerson, familyPickup, mayChangePickup, PICKUP_PHOTO_MAX, removePerson, setWalksAlone } from '@/lib/pickup/engine'
 import { pickupError } from '@/lib/pickup/http'
 
 export const dynamic = 'force-dynamic'
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
   const m = p.data.photo?.match(/^data:image\/[a-z]+;base64,([A-Za-z0-9+/=]+)$/)
   if (p.data.photo && !m) return errors.badRequest('Bad photo · الصورة مش مظبوطة')
   const bytes = m ? new Uint8Array(Buffer.from(m[1], 'base64')) : null
-  try { return successResponse(await addPerson(f.userId, f.studentId, { name: p.data.name, relation: p.data.relation, phone: p.data.phone }, bytes)) } catch (e) { return pickupError(e) }
+  try { await mayChangePickup(f.userId, f.studentId); return successResponse(await addPerson(f.userId, f.studentId, { name: p.data.name, relation: p.data.relation, phone: p.data.phone }, bytes)) } catch (e) { return pickupError(e) }
 }
 
 export async function PUT(request: NextRequest) {
@@ -43,7 +43,7 @@ export async function PUT(request: NextRequest) {
   if ('error' in f) return f.error
   const p = z.object({ walksAlone: z.boolean() }).safeParse(await request.json().catch(() => null))
   if (!p.success) return errors.validation(p.error)
-  try { return successResponse(await setWalksAlone(f.studentId, p.data.walksAlone)) } catch (e) { return pickupError(e) }
+  try { await mayChangePickup(f.userId, f.studentId); return successResponse(await setWalksAlone(f.studentId, p.data.walksAlone)) } catch (e) { return pickupError(e) }
 }
 
 export async function DELETE(request: NextRequest) {
@@ -51,5 +51,5 @@ export async function DELETE(request: NextRequest) {
   if ('error' in f) return f.error
   const personId = request.nextUrl.searchParams.get('personId')
   if (!personId) return errors.badRequest('personId')
-  try { return successResponse(await removePerson(f.studentId, personId)) } catch (e) { return pickupError(e) }
+  try { await mayChangePickup(f.userId, f.studentId); return successResponse(await removePerson(f.studentId, personId)) } catch (e) { return pickupError(e) }
 }

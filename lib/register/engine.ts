@@ -231,7 +231,7 @@ export async function register(actor: Actor, v: RegisterInput) {
       if (same.doubt) await askBirthDate(guardianId, same.person, c.dob!, v.choices.find((x) => x.campusId)?.campusId ?? null)
       continue
     }
-    const m = await addMember(guardianId, { firstName: c.firstName!, lastName: c.lastName?.trim() || g.lastName, dob: c.dob!, gender: c.gender!, school: null, experience: null })
+    const m = await addMember(guardianId, { firstName: c.firstName!, lastName: c.lastName?.trim() || g.lastName, dob: c.dob!, gender: c.gender!, school: null, experience: null, health: c.health })
     keys.push(`m:${m.id}`)
   }
 

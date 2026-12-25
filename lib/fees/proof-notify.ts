@@ -12,6 +12,7 @@ export interface ProofNote { title: string; titleAr: string; message: string; me
 
 export async function notifyProofDecision(studentId: string, studentUserId: string | null, note: ProofNote): Promise<void> {
   try {
+    if (await (await import('@/lib/students/stop')).isDeceased(studentId)) return // S2665
     const [s, view] = await Promise.all([
       prisma.student.findUnique({ where: { id: studentId }, select: { guardians: { select: { userId: true } } } }),
       studentMoneyViewById(studentId),

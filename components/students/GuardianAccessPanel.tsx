@@ -14,9 +14,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
-import { ShieldCheck } from 'lucide-react'
+import { Ban, ShieldCheck } from 'lucide-react'
+import { useMyPermissions } from '@/hooks/use-my-permissions'
 
-interface Row { guardianId: string; name: string; relationship: string; money: boolean; learning: boolean; media: boolean; requests: boolean; payer: boolean; reason: string | null; updatedAt: string | null }
+interface Row { guardianId: string; name: string; relationship: string; money: boolean; learning: boolean; media: boolean; requests: boolean; payer: boolean; noPickup?: boolean; reason: string | null; updatedAt: string | null }
 type Key = 'money' | 'learning' | 'media' | 'requests'
 const AREAS: { key: Key; en: string; ar: string; hint: [string, string] }[] = [
   { key: 'money', en: 'Money', ar: 'الفلوس', hint: ['Invoices, payments, wallet, receipts', 'الفواتير والدفع والمحفظة والإيصالات'] },
@@ -55,9 +56,44 @@ function Editor({ studentId, row, onClose }: { studentId: string; row: Row; onCl
   )
 }
 
+/** S2663 (owner 25/12): «must not collect» — only a manager; the brothers and sisters too; the parent is never told. */
+function PickupBlock({ studentId, row, onClose }: { studentId: string; row: Row; onClose: () => void }) {
+  const qc = useQueryClient()
+  const on = !row.noPickup
+  const [reason, setReason] = useState('')
+  const save = useMutation({
+    mutationFn: () => fetchApi<{ children: string[]; others: string[] }>(`/api/students/${studentId}/pickup-block`, { method: 'PUT', body: JSON.stringify({ guardianId: row.guardianId, on, reason }) }),
+    onSuccess: (r) => {
+      notify.success(L(`Saved for: ${r.children.join(', ')}`, `اتحفظ على: ${r.children.join('، ')}`))
+      if (on && r.others.length) notify.info(L(`Not covered (another family): ${r.others.join(', ')}. Mark them from their own page if needed.`, `ماشملش (أسرة تانية): ${r.others.join('، ')}. لو لازم، حدّده من صفحته.`))
+      qc.invalidateQueries({ queryKey: ['guardian-access', studentId] }); onClose()
+    },
+    onError: (e: Error) => notify.error(e.message),
+  })
+  return (
+    <BottomSheet open onClose={onClose} title={on ? L(`${row.name} must not collect`, `${row.name} مايستلمش`) : L(`${row.name} may collect again`, `${row.name} يستلم تاني`)}>
+      <div className="space-y-3 text-sm">
+        {on ? (
+          <ul className="list-disc space-y-1 ps-5 text-slate-700">
+            <li>{L('The desk sees a red mark and cannot hand the child over to this person.', 'الاستقبال هيشوف علامة حمرا، ومش هيقدر يسلّم الطفل ليه.')}</li>
+            <li>{L('No «come and collect» messages to this person.', 'مش هتوصله رسايل «تعالى استلم».')}</li>
+            <li>{L('It covers the brothers and sisters too.', 'بيتطبّق على الإخوات كمان.')}</li>
+            <li>{L('This person is not told.', 'هو نفسه مش هيتبلّغ.')}</li>
+          </ul>
+        ) : <p className="text-slate-700">{L('This person can collect the child and the brothers and sisters again.', 'هيقدر يستلم الطفل وإخواته تاني.')}</p>}
+        <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={L('Reason (court order / dispute) — required', 'السبب (حكم / خلاف) — لازم')} className="h-11" maxLength={300} />
+        <Button className={`min-h-11 w-full ${on ? 'bg-rose-600 hover:bg-rose-700' : ''}`} disabled={save.isPending || reason.trim().length < 3} onClick={() => save.mutate()} data-testid="pickup-block-save">{on ? L('Must not collect', 'مايستلمش') : L('May collect again', 'يستلم تاني')}</Button>
+      </div>
+    </BottomSheet>
+  )
+}
+
 export function GuardianAccessPanel({ studentId, canManage }: { studentId: string; canManage: boolean }) {
   const { data } = useQuery({ queryKey: ['guardian-access', studentId], queryFn: () => fetchApi<Row[]>(`/api/students/${studentId}/guardian-access`) })
   const [open, setOpen] = useState<Row | null>(null)
+  const [block, setBlock] = useState<Row | null>(null)
+  const { role } = useMyPermissions()
+  const manager = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'].includes(String(role ?? ''))
   if (!data || !data.length) return null
   const changed = data.some((r) => !r.money || !r.learning || !r.media || !r.requests || r.payer)
   return (
@@ -68,16 +104,21 @@ export function GuardianAccessPanel({ studentId, canManage }: { studentId: strin
         {data.map((r) => {
           const off = AREAS.filter((a) => !r[a.key])
           return (
-            <div key={r.guardianId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-2">
+            <div key={r.guardianId} className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2 ${r.noPickup ? 'border-rose-300 bg-rose-50' : 'border-slate-200'}`}>
               <span className="min-w-0 text-xs">
                 <b className="text-sm text-slate-900">{r.name}</b>{r.payer && <span className="ms-1 rounded-full bg-emerald-50 px-2 text-emerald-700">{L('pays', 'بيدفع')}</span>}
+                {r.noPickup && <span className="block font-semibold text-rose-700" data-testid="no-pickup-mark">{L('Must not collect the child', 'مايستلمش الطفل')}</span>}
                 <span className="block text-slate-500">{off.length ? L(`Not shown: ${off.map((a) => a.en).join(', ')}`, `مش بيشوف: ${off.map((a) => a.ar).join('، ')}`) : L('Sees everything', 'بيشوف كل حاجة')}{r.reason ? ` · ${r.reason}` : ''}</span>
               </span>
-              {canManage && <Button size="sm" variant="outline" className="min-h-9" onClick={() => setOpen(r)}>{L('Change', 'غيّر')}</Button>}
+              <span className="flex flex-wrap gap-2">
+                {manager && <Button size="sm" variant="outline" className={`min-h-9 ${r.noPickup ? '' : 'text-rose-700'}`} onClick={() => setBlock(r)} data-testid="pickup-block"><Ban className="me-1 h-3.5 w-3.5" aria-hidden />{r.noPickup ? L('May collect again', 'يستلم تاني') : L('Must not collect', 'مايستلمش')}</Button>}
+                {canManage && <Button size="sm" variant="outline" className="min-h-9" onClick={() => setOpen(r)}>{L('Change', 'غيّر')}</Button>}
+              </span>
             </div>
           )
         })}
       </CardContent>
+      {block && <PickupBlock studentId={studentId} row={block} onClose={() => setBlock(null)} />}
       {open && <Editor studentId={studentId} row={open} onClose={() => setOpen(null)} />}
     </Card>
   )

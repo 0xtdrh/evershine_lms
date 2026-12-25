@@ -11,6 +11,7 @@
  * Server-only.
  */
 
+import { PICKUP_EVENTS } from '@/lib/pickup/blocked-rules'
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { isAutoWhatsAppConfigured, sendWhatsAppText } from '@/lib/messaging/whatsapp'
@@ -100,6 +101,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'PARTNER_ADDON', label: 'Partner extras', description: 'Staff: a partner asked for / agreed to an extra; the partner\'s managers: its price or answer (S2426)', audience: 'STAFF' },
   { key: 'ANNOUNCEMENT_PENDING', label: 'Announcement to approve', description: 'Approvers: an announcement waits for approval', audience: 'STAFF' },
   { key: 'ANNOUNCEMENT_DECIDED', label: 'Announcement approved / not approved', description: 'Sender: the announcement was approved or not', audience: 'STAFF' },
+  { key: 'DISCOUNT_APPROVAL', label: 'A big discount on an invoice', description: 'Managers: a hand-typed discount above the limit waits for approval; the one who typed it hears the decision', audience: 'STAFF' },
   { key: 'TREASURY_APPROVAL', label: 'Money to approve', description: 'Approvers: a transfer between accounts, a cash count difference or a big expense waits for approval', audience: 'STAFF' },
   { key: 'PAYMENT_VOID_REQUEST', label: 'Payment to cancel', description: 'Approvers: someone asks to cancel a payment recorded by mistake; the person who asked hears the answer', audience: 'STAFF' },
   { key: 'PAYMENT_VOIDED', label: 'Receipt cancelled', description: 'Parent: a receipt recorded by mistake was cancelled and the invoice is due again', audience: 'PARENT' },
@@ -235,6 +237,7 @@ export async function notifyGuardian(guardianId: string, key: EventKey, c: Notif
     if (!(await isEventOn(key))) return false
     const g = await prisma.guardian.findUnique({ where: { id: guardianId }, select: { userId: true, phoneNumber: true, isActive: true } })
     if (!g?.userId || g.isActive === false) return false
+    if (await (await import('@/lib/students/stop')).familyMuted(guardianId, key)) return false
     await prisma.notification.create({ data: { userId: g.userId, title: clip(c.title), message: clip(c.message), ...arabic(c), type: key, relatedId: c.relatedId ?? null } })
     if (g.phoneNumber && isAutoWhatsAppConfigured()) await sendWhatsAppText(g.phoneNumber, c.titleAr ? daysInWords(`${c.titleAr}\n${c.messageAr ?? ''}`) : `${c.title}\n${c.message}`, { now: QUIET_EXEMPT.has(key), kind: MARKETING_EVENTS.has(key) ? 'MARKETING' : 'SERVICE', guardianId })
     return true
@@ -258,7 +261,8 @@ export async function notifyFamilies(
   opts: { includeStudent?: boolean; /** part of a message to many families: it goes through the slow queue */ bulk?: boolean } = {}
 ): Promise<number> {
   try {
-    const ids = [...new Set(studentIds.filter(Boolean))]
+    // S2665: nothing about a child who passed away; no offers to a family that wants no contact
+    const ids = await (await import('@/lib/students/stop')).mayHear([...new Set(studentIds.filter(Boolean))], key)
     if (!ids.length || !(await isEventOn(key))) return 0
     const students = await prisma.student.findMany({
       where: { id: { in: ids } },
@@ -268,12 +272,14 @@ export async function notifyFamilies(
     const whatsapp: { phone: string; text: string }[] = []
     // X13: a parent whose area for this child is switched off (or not the payer, for money) is left out
     const { accessRowsOf, areasOfRow, mayNotify } = await import('@/lib/family/access')
+    // S2663: a parent who must not collect the child gets no «come and collect» (also for a brother registered after the mark)
+    const barred = PICKUP_EVENTS.has(key) ? await (await import('@/lib/pickup/blocked')).pickupBlocked(ids) : null
     for (const s of students) {
       const c = build(s)
       if (!c) continue
       const users = new Set<string>()
       const acc = await accessRowsOf(s.id)
-      const areaOf = (gid: string) => areasOfRow(acc.find((a) => a.guardianId === gid))
+      const areaOf = (gid: string) => ({ ...areasOfRow(acc.find((a) => a.guardianId === gid)), noPickup: !!barred?.get(s.id)?.has(gid) })
       for (const g of s.guardians) if (g.isActive !== false && mayNotify(key, areaOf(g.id), s.guardians.filter((o) => o.id !== g.id).map((o) => areaOf(o.id)))) { users.add(g.userId); if (g.phoneNumber) whatsapp.push({ phone: g.phoneNumber, text: c.titleAr ? daysInWords(`${c.titleAr}\n${c.messageAr ?? ''}`) : `${c.title}\n${c.message}` }) }
       if (opts.includeStudent && s.userId) users.add(s.userId)
       for (const userId of users) rows.push({ userId, title: clip(c.title), message: clip(c.message), ...arabic(c), type: key, relatedId: c.relatedId ?? null })
@@ -298,14 +304,17 @@ export function joinNames(names: string[]): { en: string; ar: string } {
 /** S1388: one message per PARENT with the names of all his children among these students (the same parent rights per child as notifyFamilies). */
 export async function notifyFamiliesOnce(studentIds: string[], key: EventKey, build: (names: { en: string; ar: string }) => NotifyContent): Promise<number> {
   try {
-    const ids = [...new Set(studentIds.filter(Boolean))]
+    // S2665: nothing about a child who passed away; no offers to a family that wants no contact
+    const ids = await (await import('@/lib/students/stop')).mayHear([...new Set(studentIds.filter(Boolean))], key)
     if (!ids.length || !(await isEventOn(key))) return 0
     const students = await prisma.student.findMany({ where: { id: { in: ids } }, orderBy: { dateOfBirth: 'asc' }, select: { id: true, firstName: true, guardians: { select: { id: true, isActive: true } } } })
     const { accessRowsOf, areasOfRow, mayNotify } = await import('@/lib/family/access')
+    // S2663: a parent who must not collect the child gets no «come and collect» (also for a brother registered after the mark)
+    const barred = PICKUP_EVENTS.has(key) ? await (await import('@/lib/pickup/blocked')).pickupBlocked(ids) : null
     const families = new Map<string, string[]>()
     for (const s of students) {
       const acc = await accessRowsOf(s.id)
-      const areaOf = (gid: string) => areasOfRow(acc.find((a) => a.guardianId === gid))
+      const areaOf = (gid: string) => ({ ...areasOfRow(acc.find((a) => a.guardianId === gid)), noPickup: !!barred?.get(s.id)?.has(gid) })
       for (const g of s.guardians) if (g.isActive !== false && mayNotify(key, areaOf(g.id), s.guardians.filter((o) => o.id !== g.id).map((o) => areaOf(o.id)))) families.set(g.id, [...(families.get(g.id) ?? []), s.firstName])
     }
     let sent = 0

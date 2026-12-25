@@ -1,5 +1,6 @@
 'use client'
 
+import { ReceiptRepeat } from '@/components/fees/ReceiptRepeat'
 import { FINANCE_WORKSPACE_ROLES } from '@/lib/navigation/collection'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { ListEmpty } from '@/components/ui/list-empty'
@@ -188,6 +189,7 @@ function CollectPaymentModal({ invoice, onClose }: CollectPaymentModalProps) {
                 value={transactionId}
                 onChange={(e) => setTransactionId(e.target.value)}
               />
+              <ReceiptRepeat typed={transactionId} />
             </div>
           )}
           <div className="space-y-1.5">

@@ -1,5 +1,6 @@
 'use client'
 
+import { saveAskingClash } from '@/lib/clash-client'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -137,16 +138,13 @@ export function TransferStudentDialog({
   const hasCredit = (preview?.invoice?.credit ?? 0) > 0
   const send = useMutation({
     mutationFn: () =>
-      fetchApi<Outcome>(`/api/students/${studentId}/transfer`, {
-        method: 'POST',
-        body: JSON.stringify({
+      saveAskingClash<Outcome>(`/api/students/${studentId}/transfer`, {
           fromClassSectionId: fromGroupId,
           toClassSectionId: toId,
           creditTo: hasCredit ? creditTo : 'WALLET',
           discountDecisions: Object.entries(decisions).map(([assignmentId, action]) => ({ assignmentId, action })),
           reason: reason.trim() || null,
           overrideCapacity: overrideCapacity || undefined,
-        }),
       }),
     onSuccess: (r) => {
       const credit = r.credit > 0

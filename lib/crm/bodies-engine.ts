@@ -3,6 +3,8 @@
  * link (opened? accepted?), a won deal becomes a partner (partners system); family care — health («at risk»), win-back
  * (stopped 30–365 days ago), ambassadors (from referrals).
  */
+import { stopKinds } from '@/lib/students/stop'
+import { noWinBack } from '@/lib/students/stop-rules'
 import { createHash, randomBytes } from 'node:crypto'
 import { prisma } from '@/lib/prisma'
 import { takeNumber } from '@/lib/ids/counter'
@@ -261,7 +263,8 @@ export async function winBackList(user: User, places?: Places) {
   }
   const ended = [...lastBy.entries()].map(([studentId, at]) => ({ studentId, _max: { updatedAt: at as Date | null } }))
   const active = new Set((await prisma.studentEnrollment.findMany({ where: { studentId: { in: ended.map((e) => e.studentId) }, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] as never[] } }, select: { studentId: true } })).map((x) => x.studentId))
-  const due = ended.filter((e) => winBackDue(e._max.updatedAt, active.has(e.studentId), now))
+  const stops = await stopKinds(ended.map((e) => e.studentId))
+  const due = ended.filter((e) => !noWinBack(stops.get(e.studentId)) && winBackDue(e._max.updatedAt, active.has(e.studentId), now))
   const students = await prisma.student.findMany({ where: { id: { in: due.map((d) => d.studentId) } }, select: { id: true, firstName: true, guardians: { select: { id: true, firstName: true, lastName: true, phoneNumber: true } } } })
   const fam = new Map<string, { guardianId: string; name: string; phone: string; children: string[]; stoppedAt: string }>()
   for (const s of students) {

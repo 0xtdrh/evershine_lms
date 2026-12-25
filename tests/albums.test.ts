@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { albumSettingsSchema, answersMissing, cleanConsent, combine, familySees, marketingOk, outside, partnerSees, photoSchema, tagProblem } from '@/lib/albums/rules'
+import { albumSettingsSchema, answersMissing, cleanConsent, combine, familySees, marketingOk, outside, partnerSees, photoSchema, policyConsent, tagProblem } from '@/lib/albums/rules'
+import { photoLink, readPhotoToken } from '@/lib/albums/media-link'
 
 const S = (...x: string[]) => new Set(x)
 const photo = (p: object = {}) => ({ status: 'APPROVED', noFaces: false, studentIds: ['omar', 'sara'], ...p })
@@ -58,6 +59,24 @@ describe('consent and settings', () => {
     expect(c([yes('uncle')])).toEqual([false, false, false])
     expect(c([yes('dad'), nay('uncle')])).toEqual([true, true, true])
     expect(combine([nay('PAPER')], S('dad')).familyNo.album).toBe(false)
+  })
+  it('accepting the policy is the consent; an own «no» and a newer word to the branch win (S2666)', () => {
+    const t = (n: number) => new Date(2026, 0, n), pol = (who: string, marketing = true, at = t(2)) => ({ who, album: true, marketing, at, policy: true })
+    const c = (rows: Parameters<typeof combine>[0]) => { const r = combine(rows, S('dad', 'mum')); return [r.album, r.marketing] }
+    expect(c([pol('dad')])).toEqual([true, true])
+    expect(c([pol('dad'), { who: 'dad', album: false, marketing: false, at: t(1) }])).toEqual([false, false])
+    expect(c([pol('dad'), { who: 'PAPER', album: false, marketing: false, at: t(1) }])).toEqual([false, false])
+    expect(c([{ who: 'dad', album: false, marketing: false, at: t(1) }, { who: 'PAPER', album: true, marketing: false, at: t(3) }])).toEqual([true, false])
+    expect(c([{ who: 'dad', album: false, marketing: false, at: t(4) }, { who: 'PAPER', album: true, marketing: true, at: t(3) }])).toEqual([false, false])
+    expect([1, 2, 3].map((v) => policyConsent(v, { photosFrom: 2, publishFrom: 3 }))).toEqual([null, { album: true, marketing: false }, { album: true, marketing: true }])
+    expect(policyConsent(9, { photosFrom: null, publishFrom: null })).toBeNull()
+  })
+  it('a photo link lives an hour and cannot be changed', () => {
+    const now = 1_800_000_000_000, tok = photoLink('p1', 'OUT', now).split('/').pop()!
+    expect(readPhotoToken(tok, now)).toEqual({ id: 'p1', who: 'OUT' })
+    expect(readPhotoToken(tok, now + 61 * 60_000)).toBeNull()
+    expect(readPhotoToken(tok.replace('OUT', 'STAFF'), now)).toBeNull()
+    expect(readPhotoToken(tok.replace('p1', 'p2'), now)).toBeNull()
   })
   it('«our page» without the album is no', () => {
     expect(cleanConsent({ album: false, marketing: true })).toEqual({ album: false, marketing: false })

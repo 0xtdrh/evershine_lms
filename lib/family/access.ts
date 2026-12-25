@@ -8,9 +8,10 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { PICKUP_EVENTS } from '@/lib/pickup/blocked-rules'
 
 export type Area = 'MONEY' | 'LEARNING' | 'MEDIA' | 'REQUESTS'
-export interface Areas { money: boolean; learning: boolean; media: boolean; requests: boolean; payer: boolean }
+export interface Areas { money: boolean; learning: boolean; media: boolean; requests: boolean; payer: boolean; /** S2663: must not collect the child */ noPickup?: boolean }
 export const ALL_ON: Areas = { money: true, learning: true, media: true, requests: true, payer: false }
 const FIELD: Record<Area, keyof Areas> = { MONEY: 'money', LEARNING: 'learning', MEDIA: 'media', REQUESTS: 'requests' }
 
@@ -34,6 +35,7 @@ export function mayNotify(key: string, mine: Areas, others: Areas[]): boolean {
   if (LEARNING_EVENTS.has(key)) return mine.learning
   if (MEDIA_EVENTS.has(key)) return mine.media
   if (REQUEST_EVENTS.has(key)) return mine.requests
+  if (PICKUP_EVENTS.has(key)) return !mine.noPickup
   return true
 }
 

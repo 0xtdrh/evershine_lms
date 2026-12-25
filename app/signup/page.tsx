@@ -181,7 +181,7 @@ export default function SignupPage() {
         <input type="text" name="website" value={f.website} onChange={set('website')} tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
         <label className="flex items-start gap-2 text-sm text-slate-700">
           <input id="agree" type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1 h-5 w-5" />
-          <span>{L('I agree to the terms of use and privacy, including photos and videos of the sessions.', 'موافق على شروط الاستخدام والخصوصية، ومنها تصوير الحصص.')} <Link href="/policies" target="_blank" className="text-blue-700 underline">{L('Read them', 'اقرأها')}</Link></span>
+          <span>{L('I agree to the terms of use and privacy, including photos of the sessions and publishing them on the TechNova pages.', 'موافق على شروط الاستخدام والخصوصية، ومنها تصوير الحصص ونشر الصور على صفحات TechNova.')} <Link href="/policies" target="_blank" className="text-blue-700 underline">{L('Read them', 'اقرأها')}</Link></span>
         </label>
         <Bad m={bad.agree} />
         {err ? (

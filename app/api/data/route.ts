@@ -18,5 +18,5 @@ export async function GET() {
   const can = (r: Parameters<typeof checkPermission>[1], a: Parameters<typeof checkPermission>[2]) => checkPermission(role, r, a)
   const off = new Set<string>()
   for (const m of new Set(DATASETS.map((d) => d.module).filter((x): x is 'inventory' => !!x))) if (!(await isModuleOn(m))) off.add(m)
-  return successResponse(DATASETS.filter((d) => !d.module || !off.has(d.module)).map((d) => ({ key: d.key, ...exchangeRights(d, can) })).filter((x) => x.export || x.import))
+  return successResponse(DATASETS.filter((d) => !d.module || !off.has(d.module)).map((d) => ({ key: d.key, ...exchangeRights(d, can, role) })).filter((x) => x.export || x.import))
 }

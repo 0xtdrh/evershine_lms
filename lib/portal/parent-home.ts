@@ -48,6 +48,8 @@ export async function parentHome(userId: string) {
     prisma.sessionReportStudent.findMany({ where: { studentId: { in: only(noLearn) }, report: { status: 'SENT', sentAt: { gte: new Date(Date.now() - 7 * DAY) } } }, orderBy: { updatedAt: 'desc' }, take: 8, select: { id: true, studentId: true, readAt: true, report: { select: { id: true, sentAt: true } } } }),
     prisma.studentStamp.groupBy({ by: ['studentId'], where: { studentId: { in: ids } }, _count: { _all: true } }),
   ])
+  // S2663: a parent who must not collect a child sees no «waiting for you» (nor who collected him)
+  const noPickup = await (await import('@/lib/pickup/blocked')).blockedForUser(userId, ids)
   // S75 reports: interactive activities finished in the last 7 days (videos, HTML lesson files, H5P)
   const acts = await prisma.h5PResult.findMany({ where: { studentId: { in: only(noLearn) }, completed: true, updatedAt: { gte: new Date(Date.now() - 7 * DAY) } }, orderBy: { updatedAt: 'desc' }, take: 6, select: { id: true, studentId: true, blockId: true, score: true, maxScore: true, flag: true, updatedAt: true } })
   const actBlocks = acts.length ? await prisma.curriculumBlock.findMany({ where: { id: { in: acts.map((a) => a.blockId) } }, select: { id: true, type: true, titleEn: true, titleAr: true } }) : []
@@ -138,7 +140,7 @@ export async function parentHome(userId: string) {
     const next = c.upcoming?.sessions.find((x) => x.status === 'SCHEDULED') ?? null
     const nextAfterToday = c.upcoming?.sessions.find((x) => x.status === 'SCHEDULED' && x.date > today) ?? null
     const rec = todayRecs.find((r) => r.studentEnrollment.studentId === s.id)
-    const pk = pickups.find((p) => p.studentId === s.id)
+    const pk = noPickup.has(s.id) ? undefined : pickups.find((p) => p.studentId === s.id)
     const excuseFor = (d: string, gid: string) => sentExcuses.some((e) => e.studentId === s.id && e.classSectionId === gid && e.sessionDate.toISOString().slice(0, 10) === d)
     const hwItems = noLearn.includes(s.id) ? [] : c.homework.flatMap((g2) => g2.items).filter((i) => (i.status === 'TODO' || i.status === 'DRAFT' || i.status === 'RETURNED') && i.dueAt)
     const dueDay = (i: { dueAt: Date | string | null }) => new Date(i.dueAt as Date).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })

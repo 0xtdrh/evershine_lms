@@ -20,6 +20,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { StudentEnrollmentsPanel } from '@/components/students/StudentEnrollmentsPanel'
 import type { StudentEnrollmentRow } from '@/components/students/StudentEnrollmentsPanel'
 import { StudentGuardianPanel } from '@/components/students/StudentGuardianPanel'
+import { StudentStopBanner, StudentStopCard } from '@/components/students/StudentStopCard'
 import { GuardianAccessPanel } from '@/components/students/GuardianAccessPanel'
 import { StudentCertificatesPanel } from '@/components/students/StudentCertificatesPanel'
 import { StudentTimelineCard } from '@/components/students/StudentTimelineCard'
@@ -328,6 +329,8 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
         </div>
       </div>
 
+      <StudentStopBanner studentId={student.id} />
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Left: Avatar + status */}
         <div className="space-y-4 lg:col-span-1">
@@ -537,6 +540,8 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
                 canManage={canEditStudent}
               />
               {/* X13: separated parents — what each parent follows */}
+              {/* S2665: why he stopped (staff only) */}
+              <StudentStopCard studentId={student.id} />
               <GuardianAccessPanel studentId={student.id} canManage={canEditStudent} />
               {/* RL06 + NG25: the signed contract + issued documents, «show to the parent» (hidden without student_papers:read) */}
               <StudentPapersCard studentId={student.id} firstName={student.firstName} />
@@ -622,7 +627,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
                     <PhoneRow label={L('Phone', 'التليفون')}><SensitivePhone studentId={student.id} who="student" value={student.phoneNumber} /></PhoneRow>
                     <PhoneRow label={L('Emergency', 'رقم الطوارئ')}><SensitivePhone studentId={student.id} who="emergency" value={student.emergencyContact} /></PhoneRow>
                     <InfoRow label={L('Email', 'الإيميل')} value={student.email} />
-                    <InfoRow label={L('Address', 'العنوان')} value={student.address} />
+                    {student.address != null && <InfoRow label={L('Address', 'العنوان')} value={student.address} />}
                     <InfoRow label={L('City', 'المدينة')} value={student.city} />
                   </dl>
                 </CardContent>

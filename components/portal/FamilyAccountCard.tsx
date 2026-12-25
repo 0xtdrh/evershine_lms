@@ -6,6 +6,7 @@
  * (components/portal/booking/*), the bookings and the e-mail confirmation. APIs /api/guardian-portal/family*.
  */
 
+import { HealthField } from '@/components/portal/HealthNote'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -35,7 +36,7 @@ export function FamilyAccountCard() {
   const [sel, setSel] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [welcome, setWelcome] = useState(false)
-  const [m, setM] = useState({ firstName: '', lastName: '', dob: '', gender: '', school: '' })
+  const [m, setM] = useState({ firstName: '', lastName: '', dob: '', gender: '', school: '', health: '' })
   const [busy, setBusy] = useState(false)
   /** the course page that is open / the children whose parent said «I know the course» */
   const [open, setOpen] = useState<string | null>(null)
@@ -82,9 +83,9 @@ export function FamilyAccountCard() {
   const save = async () => {
     setBusy(true)
     try {
-      const row = await fetchApi<{ id: string }>('/api/guardian-portal/family/members', { method: 'POST', body: JSON.stringify({ ...m, gender: m.gender || undefined, school: m.school || null }) })
+      const row = await fetchApi<{ id: string }>('/api/guardian-portal/family/members', { method: 'POST', body: JSON.stringify({ ...m, gender: m.gender || undefined, school: m.school || null, health: m.health || null }) })
       notify.success(L('Added', 'اتضاف'))
-      setAdding(false); setM({ firstName: '', lastName: data.account.selfAccount ? '' : m.lastName, dob: '', gender: '', school: '' })
+      setAdding(false); setM({ firstName: '', lastName: data.account.selfAccount ? '' : m.lastName, dob: '', gender: '', school: '', health: '' })
       await qc.invalidateQueries({ queryKey: ['family'] })
       setSel(`m:${row.id}`)
       if (backTo) location.assign(backTo)
@@ -129,6 +130,7 @@ export function FamilyAccountCard() {
             <div className="text-sm">{L('Date of birth', 'تاريخ الميلاد')}<BirthDateSelect value={m.dob} onChange={(v) => setM({ ...m, dob: v })} className={input} /></div>
             <label className="text-sm">{L('Boy / girl', 'ولد / بنت')}<select className={input} value={m.gender} onChange={(e) => setM({ ...m, gender: e.target.value })}><option value="">—</option><option value="MALE">{L('Boy', 'ولد')}</option><option value="FEMALE">{L('Girl', 'بنت')}</option></select></label>
             <label className="text-sm sm:col-span-2">{L('School (optional)', 'المدرسة (اختياري)')}<input className={input} value={m.school} onChange={(e) => setM({ ...m, school: e.target.value })} /></label>
+            <div className="sm:col-span-2"><HealthField value={m.health} onChange={(v) => setM({ ...m, health: v })} className={input} /></div>
           </div>
           <div className="mt-3 flex gap-2">
             <button type="button" disabled={busy || missing.length > 0} onClick={() => void save()} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? L('Saving…', 'بيتحفظ…') : L('Save', 'احفظ')}</button>

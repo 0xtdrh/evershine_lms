@@ -209,6 +209,10 @@ async function bookOnce(guardian: Guardian, v: BookInput, extra: { holdHours?: n
     throw new BookingError('ALREADY', 'Already in this group · موجود في الجروب ده بالفعل', 409)
   }
 
+  // S2671: no booking on top of a session the child already has (a manager may still add him from the group page)
+  const clash = person.studentId && groupId ? (await (await import('@/lib/schedule/clash')).childClash(person.studentId, groupId))[0] : null
+  if (clash) throw new BookingError('TIME_CLASH', clash.text, 409)
+
   // the code: checked again for this group, one use taken now
   let code: string | null = null
   if (v.code?.trim()) {
@@ -291,7 +295,7 @@ async function makeStudent(person: FamilyPerson, guardian: Guardian, campusId: s
         userId: user.id, registrationNumber: reg, admissionNumber: reg, firstName: m.firstName, lastName: m.lastName,
         fatherName: m.isSelf ? m.lastName : guardian.firstName, dateOfBirth: m.dateOfBirth, gender: m.gender === 'FEMALE' ? 'FEMALE' : 'MALE',
         address: guardian.city ?? '-', city: guardian.city ?? '-', phoneNumber: guardian.phoneNumber, emergencyContact: guardian.phoneNumber,
-        schoolName: m.school, priorProgrammingExperience: m.experience, fullNameEn: m.nameEn ?? null, campusId, batchId, rollNumber: reg.replace(/\//g, '-'),
+        schoolName: m.school, priorProgrammingExperience: m.experience, medicalNotes: m.health, fullNameEn: m.nameEn ?? null, campusId, batchId, rollNumber: reg.replace(/\//g, '-'),
         deliveryMode: online ? 'ONLINE' : 'PHYSICAL', academicYear: `${year}-${year + 1}`, sourceOfInfo: 'WEBSITE',
         idCardQRCode: `TN-QR-${reg.replace(/\//g, '-')}`, guardians: { connect: { id: guardian.id } },
       },

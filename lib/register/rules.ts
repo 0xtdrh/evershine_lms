@@ -9,6 +9,7 @@
  *  4. «pay at the branch»: the seat is held 48 WORKING hours (reminder after 24 h — the booking reminders), editable.
  * Tests: tests/register-rules.test.ts.
  */
+import { healthNote } from '@/lib/validation/health'
 import { z } from 'zod'
 import { DEFAULT_HOURS, addWorkingHours, type WorkHours } from '@/lib/crm/journey'
 import { realDay } from '@/lib/validation/day'
@@ -116,7 +117,7 @@ const day = realDay().refine((v) => { const d = new Date(`${v}T00:00:00Z`); retu
 export const childSchema = z.object({
   /** an existing child of the family (signed-in family or staff) */
   person: z.string().min(3).max(60).nullish(),
-  firstName: name.optional(), lastName: z.string().trim().max(60).nullish(), dob: day.optional(), gender: z.enum(['MALE', 'FEMALE']).optional(),
+  firstName: name.optional(), lastName: z.string().trim().max(60).nullish(), dob: day.optional(), gender: z.enum(['MALE', 'FEMALE']).optional(), health: healthNote,
 }).refine((c) => !!c.person || (!!c.firstName && !!c.dob && !!c.gender), { message: 'Name, birthday and gender · الاسم وتاريخ الميلاد والنوع' })
 
 export const choiceSchema = z.object({

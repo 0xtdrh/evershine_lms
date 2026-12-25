@@ -36,10 +36,13 @@ export interface DiscountRulesSettings {
   earlyRenewalTypeId: string | null
   /** Phase C: discount type given on the student's birthday (null = off) */
   birthdayTypeId: string | null
+  /** S2670: a discount typed by hand on an invoice above this % waits for a manager */
+  handMaxPercent: number
 }
 export const DISCOUNT_RULE_DEFAULTS: DiscountRulesSettings = {
   allowStacking: true,
   maxTotalPercent: 50,
+  handMaxPercent: 10,
   siblingAppliesTo: 'SECOND_AND_LATER',
   earlyRenewalTypeId: null,
   birthdayTypeId: null,
@@ -143,7 +146,10 @@ export async function siblingDiscountApplies(db: Db, studentId: string, appliesT
   })
   if (!me) return false
   const others = new Map<string, Date>()
-  for (const g of me.guardians) for (const s of g.students) if (s.id !== me.id && s.isActive) others.set(s.id, s.createdAt)
+  const kin = me.guardians.flatMap((g) => g.students).filter((s) => s.id !== me.id)
+  // S2665: the brothers and sisters of a child who passed away keep their discount (their price does not change)
+  if (kin.length && (await db.studentStop.count({ where: { kind: 'DECEASED', studentId: { in: kin.map((s) => s.id) } } }))) return true
+  for (const s of kin) if (s.isActive) others.set(s.id, s.createdAt)
   if (others.size === 0) return false
   const activeIds = (
     await db.studentEnrollment.findMany({

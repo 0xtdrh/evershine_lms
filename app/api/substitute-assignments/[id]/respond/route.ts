@@ -5,6 +5,7 @@
  * Accepting is what makes the assignment show up in anyone's schedule.
  */
 
+import { clashAccepted } from '@/lib/schedule/clash'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
@@ -67,7 +68,7 @@ export async function POST(
     const at = accept ? await sessionTime(assignment.classSectionId, day) : null
     if (at?.off) return errorResponse('DAY_OFF', 'This session is not on that day any more · الحصة دي مابقتش في اليوم ده', 409)
     const clash = at && await busyOnDate(assignment.substituteTeacherId, day, { ...at, groupId: assignment.classSectionId })
-    if (clash) return errorResponse('TEACHER_PROBLEM', busyText(clash), 409)
+    if (clash && !(await clashAccepted(id))) return errorResponse('TEACHER_PROBLEM', busyText(clash), 409)
     const done = await prisma.substituteAssignment.updateMany({ where: { id, status: 'PENDING_SUBSTITUTE_APPROVAL' }, data: { status: accept ? 'CONFIRMED' : 'DECLINED', respondedAt: new Date() } })
     return done.count ? null : errors.conflict('This assignment has already been responded to')
   }, busy), busy)

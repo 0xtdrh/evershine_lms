@@ -43,7 +43,7 @@ interface Line { feeTypeId: string; name: string; amount: number; periodKey: str
 async function createFeesInvoice(studentId: string, lines: Line[], opts: { issuedBy: string; levelId?: string | null; academicYear: string; label: string }): Promise<string | null> {
   if (!lines.length) return null
   const total = r2(lines.reduce((s, l) => s + l.amount, 0))
-  if (total <= 0) return null
+  if (total <= 0 || (await (await import('@/lib/students/stop')).isDeceased(studentId))) return null
   const [dueDate, bankAccounts] = await Promise.all([invoiceDueDate(), paymentAccountsSnapshot()])
   try {
     return await prisma.$transaction(async (tx) => {

@@ -42,9 +42,12 @@ export async function busyOnDate(teacherId: string, day: string, s: { time: stri
     occurrencesFor({ groupIds: ids }, day, day, { pastCycle: true }),
     lengthsOn(ids, date),
   ])
-  const clash = groups.find((g) => g.occurrences.some((o) => o.date === day && !!o.time && o.mode !== 'RECORDED' && TAKES_TIME.includes(o.status)
-    && overlapsBy(s.time, s.minutes || settings.sessionMinutes, o.time, minutes.get(g.id) || settings.sessionMinutes)))
-  return clash?.label ?? null
+  for (const g of groups) {
+    const o = g.occurrences.find((x) => x.date === day && !!x.time && x.mode !== 'RECORDED' && TAKES_TIME.includes(x.status)
+      && overlapsBy(s.time, s.minutes || settings.sessionMinutes, x.time, minutes.get(g.id) || settings.sessionMinutes))
+    if (o) return `${g.label} ${o.time}`
+  }
+  return null
 }
 
 /** When one session of a group is on that day (null = it has none); a cancelled one still says its time (`off`). */

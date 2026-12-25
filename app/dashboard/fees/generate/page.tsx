@@ -1,5 +1,6 @@
 'use client'
 
+import { waitsForManager } from '@/components/discounts/waits'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
@@ -131,7 +132,7 @@ export default function GenerateChallanPage() {
 
     setIsSubmitting(true)
     try {
-      await fetchApi('/api/fees', {
+      const made = await fetchApi<unknown>('/api/fees', {
         method: 'POST',
         body: JSON.stringify({
           studentId: selectedStudent.id,
@@ -145,7 +146,7 @@ export default function GenerateChallanPage() {
           notes: notes || undefined,
         }),
       })
-      notify.success(L('Challan generated successfully!', 'الفاتورة اتعملت!'))
+      if (!waitsForManager(made)) notify.success(L('Challan generated successfully!', 'الفاتورة اتعملت!'))
       queryClient.invalidateQueries({ queryKey: ['fees'] })
       router.push('/dashboard/fees')
     } catch (err: any) {

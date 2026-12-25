@@ -1,3 +1,4 @@
+import { offeringClash } from '@/lib/schedule/offering-clash'
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse, createdResponse } from '@/lib/api-response'
@@ -38,7 +39,8 @@ export async function POST(request: NextRequest) {
   const denied = requirePermission(session.user.role as Role, 'subject_offerings', 'create')
   if (denied) return denied
 
-  const parsed = createSubjectOfferingSchema.safeParse(await request.json())
+  const body = await request.json().catch(() => null)
+  const parsed = createSubjectOfferingSchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
 
   const data: Prisma.SubjectOfferingUncheckedCreateInput = {
@@ -55,6 +57,9 @@ export async function POST(request: NextRequest) {
   } catch {
     return errors.forbidden('Academic year is locked')
   }
+
+  const stop = await offeringClash(session.user, data.teacherId, data.classSectionId, (body as { goAhead?: boolean }).goAhead) // S2630
+  if (stop) return stop
 
   const offering = await prisma.$transaction(async (tx) => {
     const created = await tx.subjectOffering.create({ data })

@@ -8,6 +8,7 @@
  * RULE (owner 2026-10-17, one system): a new table people work with gets an entry here.
  */
 
+import { childListExport } from '@/lib/sensitive/rules'
 import type { AcademicResource as Resource, Action } from '@/lib/rbac'
 
 export type FieldType = 'text' | 'number' | 'date' | 'phone' | 'email' | 'enum' | 'bool' | 'ref'
@@ -279,9 +280,11 @@ export const importFields = (d: DatasetDef) => d.fields.filter((f) => !f.exportO
 export const exportFields = (d: DatasetDef) => d.fields.filter((f) => !f.importOnly)
 
 /** What this person may do with a dataset (the permission check is passed in so overrides apply). */
-export function exchangeRights(d: DatasetDef, can: (r: Resource, a: Action) => boolean) {
+export function exchangeRights(d: DatasetDef, can: (r: Resource, a: Action) => boolean, role?: string) {
+  // S2667 (owner 25/12): the parents list only for management + front desk; an instructor takes no children list out
+  const scope = childListExport(role), closed = role !== undefined && ((d.key === 'guardians' && scope !== 'FULL') || (d.key === 'students' && scope === 'NONE'))
   return {
-    export: can('data_export', 'read') && can(d.exportPerm[0], d.exportPerm[1]),
+    export: !closed && can('data_export', 'read') && can(d.exportPerm[0], d.exportPerm[1]),
     import: d.canImport && !!d.importPerm && can('data_import', 'create') && can(d.importPerm[0], d.importPerm[1]),
   }
 }

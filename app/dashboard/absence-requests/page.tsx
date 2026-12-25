@@ -1,5 +1,6 @@
 'use client'
 
+import { saveAskingClash } from '@/lib/clash-client'
 import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
@@ -133,10 +134,7 @@ export default function AbsenceRequestsPage() {
 
   const assignMutation = useMutation({
     mutationFn: ({ classSectionId, substituteTeacherId }: { classSectionId: string; substituteTeacherId: string }) =>
-      fetchApi(`/api/teacher-absences/${substituteDialogId}/assign-substitute`, {
-        method: 'POST',
-        body: JSON.stringify({ classSectionId, substituteTeacherId }),
-      }),
+      saveAskingClash(`/api/teacher-absences/${substituteDialogId}/assign-substitute`, { classSectionId, substituteTeacherId }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['substitute-suggestions', substituteDialogId] })
       queryClient.invalidateQueries({ queryKey: ['teacher-absences'] })

@@ -717,10 +717,16 @@ export async function setAttendance(user: Who, attendeeId: string, dayId: string
 }
 
 /** The child is handed over only with the booking's pickup code (S1189). */
-export async function pickUp(user: Who, bookingId: string, pickupCode: string) {
+export async function pickUp(user: Who, bookingId: string, pickupCode: string, notHim = false) {
   const b = await prisma.eventBooking.findUnique({ where: { id: bookingId }, include: { event: { include: FULL } } })
   if (!b || !(await visible(user, b.event))) throw new EventsError('NOT_FOUND', 'Booking not found · الحجز مش موجود', 404)
   if (b.pickupCode !== pickupCode.trim().toUpperCase()) throw new EventsError('WRONG_CODE', 'Wrong pickup code. Do not hand the child over · كود الاستلام غلط. ماتسلّمش الطفل', 403)
+  // S2663: the code went to a parent who must not collect the child → the desk confirms that someone else stands here
+  if (!notHim) {
+    const kids = (await prisma.eventAttendee.findMany({ where: { bookingId, kind: 'CHILD', studentId: { not: null } }, select: { studentId: true } })).map((a) => a.studentId!)
+    const barred = await (await import('@/lib/pickup/blocked')).pickupBlocked(kids)
+    if ([...barred.values()].some((g) => g.has(b.guardianId ?? ''))) throw new EventsError('BLOCKED', 'STOP: the parent who booked must not collect the child. Hand over only to someone else, or call the manager · استنى: ولي الأمر اللي حجز ممنوع يستلم الطفل. سلّمه لحد تاني من أهله بس، أو كلّم المدير', 409)
+  }
   const now = new Date(), many = b.event.days.length > 1
   // batch 5: a camp hands the children over every day
   const day = b.event.days.find((d) => d.date === cairoToday())
@@ -1053,6 +1059,12 @@ export async function publicEvent(slug: string, o: { preview?: boolean; calendar
 
 // ── reminders (24 h / 3 h before the start) ─────────────────────────────────
 
+/** S2665: a booking with a child who passed away is never spoken about (the manager cancels it). */
+export async function aboutGone(kids: { studentId: string | null }[]) {
+  const ids = kids.map((k) => k.studentId).filter((x): x is string => !!x)
+  return ids.length > 0 && (await (await import('@/lib/students/stop')).mayHear(ids, 'EVENT_UPDATE')).length < ids.length
+}
+
 let lastRun = 0
 /** Throttled (10 min) so it can run from the badge poll as well as the daily job. */
 export async function remindDue(now = new Date(), force = false) {
@@ -1064,7 +1076,7 @@ export async function remindDue(now = new Date(), force = false) {
   let sent = 0
   const { notifyGuardian } = await import('@/lib/notifications/events')
   for (const e of events) {
-    const open = await prisma.eventBooking.findMany({ where: { eventId: e.id, status: 'CONFIRMED', remind3At: null }, select: { id: true, guardianId: true, pickupCode: true, remind24At: true, permissionAt: true, attendees: { where: { kind: 'CHILD' }, select: { days: true } } } })
+    const open = await prisma.eventBooking.findMany({ where: { eventId: e.id, status: 'CONFIRMED', remind3At: null }, select: { id: true, guardianId: true, pickupCode: true, remind24At: true, permissionAt: true, attendees: { where: { kind: 'CHILD' }, select: { studentId: true, days: true } } } })
     const trip = tripOf(e)
     for (const b of open) {
       // batch 5: the family's own first day (a camp by day)
@@ -1079,6 +1091,7 @@ export async function remindDue(now = new Date(), force = false) {
       const ask = trip?.permission && !b.permissionAt
       const n = await prisma.eventBooking.updateMany({ where: { id: b.id, [which]: null }, data: { [which]: now, ...(which === 'remind3At' ? { remind24At: now } : {}) } })
       if (!n.count || !b.guardianId) continue
+      if (await aboutGone(b.attendees)) continue
       try {
         await notifyGuardian(b.guardianId, 'EVENT_UPDATE', {
           title: `${which === 'remind3At' ? 'Soon' : 'Tomorrow'}: ${e.titleEn}`, message: `${ask ? 'Approve the trip from the events page first. ' : ''}${line(false)}. Bring the ticket. Pickup code: ${b.pickupCode}`,

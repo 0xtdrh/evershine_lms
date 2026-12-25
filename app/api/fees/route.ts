@@ -7,6 +7,7 @@
  * when recording deposits.
  */
 
+import { holdForManager } from '@/lib/discounts/hand-approval'
 import { overdueInvoiceWhere } from '@/lib/fees/overdue'
 import { cairoToday } from '@/lib/dates/cairo'
 import { PENDING_PROOF } from '@/lib/fees/pending-proof'
@@ -184,6 +185,10 @@ async function POST_(request: NextRequest) {
     const totalAmount = subtotal - discount + lateFee
     // hunt 18/12: a discount bigger than the items made a negative invoice (lowered the student's due + the reports)
     if (totalAmount < 0) return errors.validation({ errors: [{ path: ['discount'], message: 'The discount is bigger than the invoice · الخصم أكبر من الفاتورة' }] } as never)
+
+    // S2670 (owner 25/12): a discount above the limit waits for a manager; nothing is made yet
+    const waits = await holdForManager({ id: session.user.id, role: session.user.role }, { kind: 'FEES', studentId, subtotal, discount, body: parsed.data })
+    if (waits) return successResponse(waits, { status: 202 })
 
     // WHY 30s timeout: challan generation involves creating invoice + items + audit log
     // Default 5s timeout is too short for slower DB operations; 30s ensures completion

@@ -48,6 +48,7 @@ export const NOTIFICATION_TYPE_TO_MODULE: Record<string, string> = {
   ANNOUNCEMENT: 'announcements',
   ANNOUNCEMENT_PENDING: 'announcements',
   ANNOUNCEMENT_DECIDED: 'announcements',
+  DISCOUNT_APPROVAL: 'fees',
   TREASURY_APPROVAL: 'fees',
   MONTH_CLOSE: 'fees',
   SESSION_SCORE_LOW: 'lms',

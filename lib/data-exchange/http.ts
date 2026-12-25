@@ -14,7 +14,7 @@ export async function exchangeContext(key: string) {
   const d = datasetByKey(key)
   if (!role || !d) return { error: 404 as const }
   if (d.module && !(await (await import('@/lib/platform/settings')).isModuleOn(d.module))) return { error: 404 as const }
-  const rights = exchangeRights(d, (r, a) => checkPermission(role, r, a))
+  const rights = exchangeRights(d, (r, a) => checkPermission(role, r, a), role)
   return { user: { id: session.user.id, role }, d, rights }
 }
 

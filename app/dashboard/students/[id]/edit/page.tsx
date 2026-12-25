@@ -426,7 +426,7 @@ export default function EditStudentPage() {
               <div className="space-y-2">
                 <Label>{L('Medical Notes (optional)', 'ملاحظات طبية (اختياري)')}</Label>
                 {student?.medicalLocked
-                  ? <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">🔒 {L('There is a medical note. Only management and the child’s instructor can open or change it.', 'فيه ملاحظة طبية. الإدارة ومدرب الطفل بس اللي يقدروا يفتحوها أو يعدّلوها.')}</p>
+                  ? <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">🔒 {L('There is a medical note. Only management, the front desk and the child’s instructor can open it.', 'فيه ملاحظة طبية. الإدارة والسكرتارية ومدرب الطفل بس اللي يقدروا يفتحوها.')}</p>
                   : <Input name="medicalNotes" value={formData.medicalNotes} onChange={handleChange} />}
               </div>
             </CardContent>

@@ -4,6 +4,7 @@
  * DELETE /api/fees/[id] — delete an unpaid invoice
  */
 
+import { holdForManager } from '@/lib/discounts/hand-approval'
 import { canSeeInvoice } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
@@ -181,6 +182,12 @@ async function PATCH_(request: NextRequest, { params }: RouteParams) {
   const nextLateFee = input.lateFee ?? Number(invoice.lateFee)
   const nextTotal = nextSubtotal - nextDiscount + nextLateFee
   if (nextTotal < 0) return errors.validation({ errors: [{ path: ['items'], message: 'Total amount cannot be negative' }] } as never)
+
+  // S2670 (owner 25/12): a bigger discount above the limit waits for a manager; the invoice stays as it is
+  if (input.discount !== undefined || input.items !== undefined) {
+    const waits = await holdForManager({ id: session.user.id, role: session.user.role }, { kind: 'EDIT', studentId: invoice.studentId, invoiceId: id, subtotal: nextSubtotal, discount: nextDiscount, body: input }, { subtotal: Number(invoice.subtotal), discount: Number(invoice.discount) })
+    if (waits) return successResponse(waits, { status: 202 })
+  }
 
   const nextStatus = input.status ?? invoice.status
   const updateData: Record<string, unknown> = {

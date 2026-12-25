@@ -1,5 +1,6 @@
 'use client'
 
+import { saveAskingClash } from '@/lib/clash-client'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -23,7 +24,7 @@ export function ExtraSessionsPanel({ groupId, rows, canEdit }: { groupId: string
   const [reason, setReason] = useState('')
   const refresh = () => { qc.invalidateQueries({ queryKey: ['group-detail'] }); qc.invalidateQueries({ queryKey: ['groups-schedule'] }) }
   const add = useMutation({
-    mutationFn: () => fetchApi(`/api/groups/${groupId}/extra-sessions`, { method: 'POST', body: JSON.stringify({ date, time, reason: reason.trim() || null }) }),
+    mutationFn: () => saveAskingClash(`/api/groups/${groupId}/extra-sessions`, { date, time, reason: reason.trim() || null }),
     onSuccess: () => { notify.success(L('Makeup session added — the families are told', 'الحصة التعويضية اتضافت — وأولياء الأمور وصلهم إشعار')); setOpen(false); setDate(''); setReason(''); refresh() },
     onError: (e: Error) => notify.error(e.message || L('Could not add it', 'ماتضافتش')),
   })

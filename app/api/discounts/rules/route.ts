@@ -51,6 +51,7 @@ async function PUT_(request: NextRequest) {
     siblingAppliesTo: parsed.data.siblingAppliesTo === 'ALL' ? ('ALL' as const) : ('SECOND_AND_LATER' as const),
     earlyRenewalTypeId: parsed.data.earlyRenewalTypeId === undefined ? current.earlyRenewalTypeId : parsed.data.earlyRenewalTypeId,
     birthdayTypeId: parsed.data.birthdayTypeId === undefined ? current.birthdayTypeId ?? null : parsed.data.birthdayTypeId,
+    handMaxPercent: parsed.data.handMaxPercent ?? current.handMaxPercent ?? 10,
   }
   await saveDiscountRules(v, session.user.id)
   return successResponse(v, 'Saved')

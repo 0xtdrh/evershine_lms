@@ -13,7 +13,7 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission, campusScope } from '@/lib/academic/api-helpers'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
-import { computeTeacherGroupPay } from '@/lib/groups/teacher-pay'
+import { computeTeacherGroupPay, formerTeachersPay } from '@/lib/groups/teacher-pay'
 import type { Role } from '@prisma/client'
 import { checkPermission } from '@/lib/rbac'
 
@@ -95,6 +95,8 @@ export async function GET(
     }
   }
 
+  const formerPay = await formerTeachersPay(id, group.currentCycleNumber) // S2668
+
   // Bonuses/deductions that came from substitute coverage (a covering
   // teacher's extra session, an absent teacher's missed one). Listed for
   // EVERY teacher involved — not just the current instructor — with the
@@ -120,12 +122,12 @@ export async function GET(
 
   // The instructor's own adjustments are already inside teacherPay.total —
   // only add the ones that aren't, so nothing is counted twice.
-  const alreadyCounted = new Set(teacherPay?.adjustments.map((a) => a.id) ?? [])
+  const alreadyCounted = new Set([...(teacherPay ? [teacherPay] : []), ...formerPay].flatMap((p) => p.adjustments.map((a) => a.id)))
   const extraTeacherCost = substituteAdjustments
     .filter((a) => !alreadyCounted.has(a.id))
     .reduce((sum, a) => sum + a.amount, 0)
 
-  const teacherCost = (teacherPay?.total ?? 0) + extraTeacherCost
+  const teacherCost = (teacherPay?.total ?? 0) + formerPay.reduce((n, p) => n + p.total, 0) + extraTeacherCost
   const profit = totalCollected - teacherCost
 
   // instructor pay + group profit only for people who may see salaries (owner: the front desk / branch manager never see pay or profit)
@@ -140,6 +142,7 @@ export async function GET(
       profit: seesPay ? profit : null,
     },
     teacherPay: seesPay ? teacherPay : null,
+    formerTeachersPay: seesPay ? formerPay : [],
     substituteAdjustments: seesPay ? substituteAdjustments : [],
   })
 }

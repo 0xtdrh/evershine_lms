@@ -205,7 +205,7 @@ export function EventView({ id, onBack }: { id: string; onBack: () => void }) {
             {b.status !== 'CANCELLED' && e.status === 'PUBLISHED' && (
               <div className="mt-2 flex flex-wrap gap-2">
                 {b.status === 'CONFIRMED' && todayDay && can('events', 'update') && b.people.some((p) => p.kind === 'CHILD' && !p.pickedUp) && (
-                  <Button size="sm" variant="outline" onClick={async () => { const code = await askText(L('The pickup code the family has', 'كود الاستلام اللي مع العيلة')); if (code) act.mutate({ url: `/api/event-bookings/${b.id}/pickup`, body: { code } }, { onSuccess: () => notify.success(L('Handed over ✓', 'اتسلّم ✓')) }) }}>
+                  <Button size="sm" variant="outline" onClick={async () => { const code = await askText(L('The pickup code the family has', 'كود الاستلام اللي مع العيلة')); if (code) act.mutate({ url: `/api/event-bookings/${b.id}/pickup`, body: { code } }, { onSuccess: () => notify.success(L('Handed over ✓', 'اتسلّم ✓')), onError: async (err) => { if ((err as { code?: string }).code === 'BLOCKED' && (await ask(L('Is the person here someone ELSE from the family (not the parent who must not collect)?', 'اللي واقف قدامك حد تاني من أهله، مش ولي الأمر الممنوع؟'), { danger: true }))) act.mutate({ url: `/api/event-bookings/${b.id}/pickup`, body: { code, notHim: true } }, { onSuccess: () => notify.success(L('Handed over ✓', 'اتسلّم ✓')) }) } }) }}>
                     <CheckCircle2 className="me-1 h-4 w-4" /> {L('Hand over', 'سلّم الأطفال')}
                   </Button>
                 )}

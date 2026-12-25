@@ -37,6 +37,7 @@ const ALLOWED: Record<string, string> = {
   'permissions/place/[campusId]': 'Super Admin only', 'permissions/user/[userId]': 'Super Admin only',
   'profitability/settings': 'permission + no branch manager',
   'ratings/overview': 'instructor own view', 'ratings/parent': 'family own', 'ratings/student': 'student own',
+  'receipt-check': 'permission (fees or wallet) + families never (S2669)', 'students/[id]/pickup-block': 'the manager only — owner decision 25/12 (S2663)',
   'reception': 'permission + office roles only',
   'referrals/mine': 'family own',
   'staff/me/guide-read': 'staff own',

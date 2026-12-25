@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { formerDays, hideStudentMoney, monthBounds, payKind, perSessionOnly, preDiscountValue, slipLinesFromStatement, statementGroup, statementTotals, type StatementGroupFacts } from '@/lib/teachers/pay-statement-calc'
+import { dividedAmount, formerDays, hideStudentMoney, monthBounds, payKind, preDiscountValue, slipLinesFromStatement, statementGroup, statementTotals, type StatementGroupFacts } from '@/lib/teachers/pay-statement-calc'
+import { shareOf } from '@/lib/teachers/group-share'
 
 const base = (over: Partial<StatementGroupFacts> = {}): StatementGroupFacts => ({
   id: 'g1', label: 'Robots 1 A', place: 'Branch', rule: { fixed: null, percent: null, perSession: 100 }, fixedCounts: false,
@@ -92,9 +93,24 @@ describe('S2581 the group went to another instructor in the middle of the month'
     expect([...d.keys()]).toEqual(['g1'])
     expect([...d.get('g1')!]).toEqual(['2026-12-04', '2026-12-11'])
   })
-  it('is paid per session only', () => {
-    const rule = perSessionOnly({ fixed: 1000, percent: 40, perSession: 100, onlineFixed: 500, onlinePercent: 30, onlinePerSession: 80, oneToOnePerSession: null })
-    const g = statementGroup({ id: 'g1', label: 'A', place: '', former: true, rule, fixedCounts: false, students: [], adjustments: [], sessions: [{ date: '2026-12-04', n: 1, of: 4, counted: true }] })
-    expect([g.sessionAmount, g.fixedAmount, g.percentAmount, g.total]).toEqual([100, 0, 0, 100])
+  // owner 25/12: 4,000 paid, 40% = 1,600: Ahmed gave 3 of 4 → 1,200, Sara 1 → 400
+  const F = (who: (string | null)[], owners = ['sara'], former = ['ahmed']) => ({ days: who.map((w, i) => ({ day: `2026-12-0${i + 1}`, who: w })), owners: new Set(owners), former: new Set(former) })
+  const pay = (part: number, percent: number | null, fixed: number | null = null) => statementGroup({ id: 'g', label: 'A', place: '', rule: { fixed, percent, perSession: null }, fixedCounts: true, fixedPart: part, share: { mine: 0, of: 4 }, students: [{ student: 'x', preDiscountPaid: dividedAmount(4000, 0, part, part) }], adjustments: [], sessions: [] })
+  it('S2668: a percentage and a fixed amount are divided by the sessions each one gave', () => {
+    const f = F(['ahmed', 'ahmed', 'ahmed', 'sara']), a = shareOf(f, 'ahmed'), s = shareOf(f, 'sara')
+    expect([a, s]).toEqual([{ part: 0.75, mine: 3, of: 4 }, { part: 0.25, mine: 1, of: 4 }])
+    expect([pay(a.part, 40).total, pay(s.part, 40).total]).toEqual([1200, 400])
+    expect([pay(a.part, null, 1000).total, pay(s.part, null, 800).total]).toEqual([750, 200])
+  })
+  it('one instructor only, a stranger on a list, no session yet: the group is its instructor’s', () => {
+    expect(shareOf(F(['sara', 'office'], ['sara'], []), 'sara').part).toBe(1)
+    expect(shareOf(F(['ahmed', 'office', null]), 'sara')).toEqual({ part: 0.5, mine: 1, of: 2 })
+    expect([shareOf(F([]), 'sara').part, shareOf(F([]), 'ahmed').part]).toEqual([1, 0])
+  })
+  it('the month after: the earlier money is corrected so both end with their right part', () => {
+    const f = F(['ahmed', 'ahmed', 'sara', 'sara']), at = (t: string, d?: string) => shareOf(f, t, d).part
+    const ahmed = [dividedAmount(4000, 0, at('ahmed', '2026-12-03'), 1), dividedAmount(0, 4000, at('ahmed'), at('ahmed', '2026-12-03'))]
+    expect(ahmed).toEqual([4000, -2000])
+    expect(dividedAmount(0, 4000, at('sara'), at('sara', '2026-12-03'))).toBe(2000)
   })
 })

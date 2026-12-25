@@ -68,7 +68,7 @@ describe('the change log of a branch', () => {
 
 describe('lists and exports', () => {
   it('salaries only for who may read salaries', () => expect(src('app/api/exports/teachers/route.ts')).toMatch(/checkPermission\(role, 'salaries', 'read'\) \? \{ salary:/))
-  it('the students export hides money and an instructor gets masked phones', () => { const s = src('app/api/exports/students/route.ts'); expect(s).toContain('withoutFeeFields('); expect(s).toContain('maskStudentPhones(') })
+  it('the students export hides money, an instructor gets none and the accountant the account only (S2667)', () => { const s = src('app/api/exports/students/route.ts'); expect(s).toContain('withoutFeeFields('); expect(s).toContain("scope === 'NONE'"); expect(s).toContain('accountOnly(') })
   it('the group rules list masks parent phones', () => expect(src('app/api/groups/[id]/rules/route.ts')).toMatch(/phonesHidden\(role\) \? .*maskPhone/))
 })
 

@@ -13,10 +13,11 @@ import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { SchoolPicker } from '@/components/schools/SchoolPicker'
 import { PhoneCardViewer } from '@/components/cards/PhoneCard'
 import { ChildLogin } from '@/components/portal/ChildLogin'
+import { HealthNoteForm } from '@/components/portal/HealthNote'
 import { PickupFamily } from '@/components/portal/PickupFamily'
 import Link from 'next/link'
 import { ChildAlbum } from '@/components/albums/ChildAlbum'
-import { Award, Baby, Camera, FileText, IdCard, MessageSquarePlus, School, Wallet } from 'lucide-react'
+import { Award, Baby, Camera, FileText, IdCard, MessageSquarePlus, School, Wallet, HeartPulse } from 'lucide-react'
 import { paperHref } from '@/lib/student-papers/client'
 import type { ChildKid } from './ChildCard'
 
@@ -31,6 +32,7 @@ export function ProfileTab({ k, kids }: { k: ChildKid; kids: ChildKid[] }) {
   const [pickup, setPickup] = useState(false)
   const [papersOpen, setPapersOpen] = useState(false)
   const [album, setAlbum] = useState(false)
+  const [health, setHealth] = useState(false)
   // the parent home's status line «waiting for you / picked up» opens the pickup list here (?open=pickup)
   useEffect(() => { const o = new URLSearchParams(window.location.search).get('open'); if (o === 'pickup') setPickup(true); if (o === 'papers') setPapersOpen(true); if (o === 'album') setAlbum(true) }, [])
   const { data: fam } = useQuery({ queryKey: ['family'], queryFn: () => fetchApi<{ account: { selfAccount: boolean }; people: Person[] }>('/api/guardian-portal/family'), retry: false })
@@ -55,6 +57,12 @@ export function ProfileTab({ k, kids }: { k: ChildKid; kids: ChildKid[] }) {
         <button type="button" onClick={() => setAlbum(true)} className={row} data-testid="open-album">
           <span className="flex items-center gap-2 text-slate-700"><Camera className="h-4 w-4 text-sky-700" aria-hidden />{L('Session photos', 'صور الحصص')}</span>
           <span className="text-xs font-semibold text-sky-700">{L('Open', 'افتح')}</span>
+        </button>
+      )}
+      {k.areas.requests && (
+        <button type="button" onClick={() => setHealth(true)} className={row} data-testid="open-health">
+          <span className="flex items-center gap-2 text-slate-700"><HeartPulse className="h-4 w-4 text-rose-600" aria-hidden />{L('Allergy / health', 'الحساسية والصحة')}</span>
+          <span className="text-xs font-semibold text-sky-700">{L('Edit', 'عدّل')}</span>
         </button>
       )}
       <button type="button" onClick={() => setCard(true)} className={row} data-testid="show-id-card">
@@ -101,6 +109,9 @@ export function ProfileTab({ k, kids }: { k: ChildKid; kids: ChildKid[] }) {
       </BottomSheet>
       <BottomSheet open={album} onClose={() => setAlbum(false)} title={L(`Photos of ${k.firstName}`, `صور ${k.firstName}`)} wide>
         {album && <ChildAlbum studentId={k.id} firstName={k.firstName} />}
+      </BottomSheet>
+      <BottomSheet open={health} onClose={() => setHealth(false)} title={L(`${k.firstName}: allergy / health`, `${k.firstName}: الحساسية والصحة`)}>
+        {health && <HealthNoteForm person={`s:${k.id}`} onSaved={() => setHealth(false)} />}
       </BottomSheet>
       <BottomSheet open={pickup} onClose={() => setPickup(false)} title={L(`Who collects ${k.firstName}`, `مين يستلم ${k.firstName}`)}>
         {pickup && <PickupFamily studentId={k.id} firstName={k.firstName} girl={k.girl} />}

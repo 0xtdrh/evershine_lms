@@ -117,6 +117,7 @@ export function dispatchNotification(event: NotificationEvent): void {
 }
 
 async function _dispatch(event: NotificationEvent): Promise<void> {
+  if ('studentId' in event && (await (await import('@/lib/students/stop')).isDeceased(event.studentId as string))) return // S2665
   const { title, body, titleAr, bodyAr } = buildMessage(event)
   const recipientIds = await resolveRecipientUserIds(event)
 

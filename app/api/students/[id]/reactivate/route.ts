@@ -23,6 +23,8 @@ export async function POST(
   })
   if (!student) return errors.notFound('Student')
 
+  if (await (await import('@/lib/students/stop')).isDeceased(id)) return errors.conflict('A manager takes the mark off this file first · المدير يشيل العلامة من ملف الطالب الأول')
+
   await prisma.$transaction(async (tx) => {
     await tx.student.update({
       where: { id },

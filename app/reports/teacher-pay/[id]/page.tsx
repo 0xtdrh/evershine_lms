@@ -143,10 +143,10 @@ function View({ id }: { id: string }) {
                   {g.recordedSessions > 0 && <> · {L('recorded (not paid per session)', 'مسجلة (من غير أجر بالحصة)')} {g.recordedSessions}</>}
                 </p>
               )}
-              {g.former && g.payKind === 'NONE' && (
-                <p className="mb-1 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800 print:hidden">{L('⚠ These sessions have no per-session price (the pay is a percentage or a fixed amount, and that now goes to the new instructor). If something is owed for them, add it as an adjustment.', '⚠ الحصص دي مالهاش سعر بالحصة (الأجر نسبة أو ثابت، وده بقى للمدرب الجديد). لو ليه حق عنها ضيفه كتسوية.')}</p>
+              {g.share && (g.percentAmount !== 0 || g.fixedAmount !== 0) && (
+                <p className="mb-1 rounded bg-sky-50 px-2 py-1 text-xs text-sky-900" data-testid="pay-share">{L(`More than one instructor had this group: ${g.share.mine} of ${g.share.of} sessions. The percentage / fixed amount is divided by the sessions.`, `الجروب ده كان مع أكتر من مدرب: ${g.share.mine} من ${g.share.of} حصص. النسبة أو المبلغ الثابت متقسّم بعدد الحصص.`)}</p>
               )}
-              {g.payKind === 'NONE' && !g.coveredOnly && !g.former && (
+              {g.payKind === 'NONE' && !g.coveredOnly && (
                 <p className="mb-1 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800 print:hidden">{L('⚠ No pay is set for this instructor in this group — set it on the group page (instructor pay) or on the instructor page, then open the statement again.', '⚠ مفيش أجر متحدد للمدرب ده في الجروب ده — حدده من صفحة الجروب (أجر المدرب) أو من صفحة المدرب، وافتح الكشف تاني.')}</p>
               )}
               {g.sessions.length > 0 && (

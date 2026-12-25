@@ -126,7 +126,7 @@ export async function inviteInfo(token: string) {
 /** X13: the branch switched something off for this parent and child → that child is not shared by this parent's invite. */
 async function limitedFor(guardianId: string, studentId: string): Promise<boolean> {
   const a = await prisma.guardianAccess.findUnique({ where: { guardianId_studentId: { guardianId, studentId } } }).catch(() => null)
-  return !!a && (!a.money || !a.learning || !a.media || !a.requests)
+  return !!a && (!a.money || !a.learning || !a.media || !a.requests || a.noPickup)
 }
 
 async function linkToChildrenOf(fromGuardianId: string, guardianId: string, role: 'FATHER' | 'MOTHER') {

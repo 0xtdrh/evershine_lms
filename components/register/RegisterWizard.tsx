@@ -5,6 +5,7 @@
  * family (/register) and the branch desk (/dashboard/register). d4 (owner 6/12): a visitor never sees groups or prices —
  * he makes an account or asks for a call (RegisterStart). Rules: lib/register/rules.ts.
  */
+import { HealthField } from '@/components/portal/HealthNote'
 import { StillNeeded } from '@/components/ui/still-needed'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -28,7 +29,7 @@ import { RegisterFeedback, WelcomeCards } from './WelcomeCards'
 type Mode = 'FAMILY' | 'STAFF'
 type Path = { token: string; titleEn: string; titleAr: string; emoji: string | null; courseSlug: string | null }
 type Person = { key: string; firstName: string; lastName: string; age: number | null; registrationNumber: string | null; path?: Path | null }
-type Kid = { person?: string; firstName: string; lastName: string; d: string; m: string; y: string; gender: '' | 'MALE' | 'FEMALE' }
+type Kid = { person?: string; firstName: string; lastName: string; d: string; m: string; y: string; gender: '' | 'MALE' | 'FEMALE'; health?: string }
 type Suggest = { age: number | null; top: Card[]; all: Card[]; courses: { slug: string; title: { en: string; ar: string } }[]; enrolled?: { slug: string; title: { en: string; ar: string } }[]; waiting?: { slug: string; title: { en: string; ar: string } }[]; branches: { id: string; name: string }[]; area?: { city: string | null; covered: boolean; branchIds: string[] } | null }
 type Done = { guardianId: string; newAccount: boolean; pay: string; holdHours: number | null; results: { child: number; ok: boolean; bookingId?: string; studentId?: string | null; status?: string; error?: string }[]; refCode?: string | null; oneToOne?: { child: number; studentId: string }[] }
 
@@ -156,7 +157,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
     try {
       const body = {
         parent: mode === 'FAMILY' || (mode === 'STAFF' && family) ? undefined : { ...parent, email: parent.email || null, city: parent.city || null },
-        children: kids.map((k) => (k.person ? { person: k.person } : { firstName: k.firstName.trim(), lastName: k.lastName.trim() || null, dob: kidDob(k), gender: k.gender })),
+        children: kids.map((k) => (k.person ? { person: k.person } : { firstName: k.firstName.trim(), lastName: k.lastName.trim() || null, dob: kidDob(k), gender: k.gender, health: k.health?.trim() || null })),
         choices: pick.map((c, i) => ({ c, i })).filter(({ c, i }) => c && !solo[i]).map(({ c, i }) => ({ child: i, slug: c!.slug, mode: c!.mode, groupId: c!.groupId, campusId: c!.campusId, plan: c!.plan ?? null })),
         ...(mode === 'STAFF' && solo.some(Boolean) ? { oneToOne: solo.map((x, i) => (x ? i : -1)).filter((i) => i >= 0 && i < kids.length) } : {}),
         pay: payNow, code: code.trim() || null, agree: true, sid, referredBy: referredBy.trim() || null,
@@ -262,6 +263,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
               <div className="grid grid-cols-2 gap-2">
                 {(['MALE', 'FEMALE'] as const).map((gd) => <button key={gd} type="button" aria-pressed={k.gender === gd} onClick={() => setKids(kids.map((x, j) => (j === i ? { ...x, gender: gd } : x)))} className={`min-h-12 rounded-xl border font-semibold ${k.gender === gd ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 text-slate-700'}`}>{gd === 'MALE' ? L('Boy', 'ولد') : L('Girl', 'بنت')}</button>)}
               </div>
+              <HealthField value={k.health ?? ''} onChange={(v) => setKids(kids.map((x, n) => (n === i ? { ...x, health: v } : x)))} className="mt-1 w-full rounded-xl border border-slate-200 p-3 text-base" />
             </div>
           ))}
           {(mode !== 'STAFF' || looked) && kids.length < 4 && (
@@ -410,7 +412,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
           {mode === 'FAMILY' && <input aria-label={L('Someone recommended us? Their code or mobile (optional)', 'حد رشّحلك؟ الكود بتاعه أو موبايله (اختياري)')} placeholder={L('Someone recommended us? Their code or mobile (optional)', 'حد رشّحلك؟ الكود بتاعه أو موبايله (اختياري)')} className={inp} dir="ltr" value={referredBy} onChange={(e) => setReferredBy(e.target.value)} />}
           <label className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-sm text-slate-700">
             <input type="checkbox" className="mt-1 h-5 w-5 accent-indigo-600" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-            <span>{L('I agree to the ', 'موافق على ')}<Link href="/policies" target="_blank" className="font-semibold text-indigo-700 underline">{L('TechNova policies', 'سياسات TechNova')}</Link>{L(' (payment, refund, attendance).', ' (الدفع والاسترداد والحضور).')}</span>
+            <span>{L('I agree to the ', 'موافق على ')}<Link href="/policies" target="_blank" className="font-semibold text-indigo-700 underline">{L('TechNova policies', 'سياسات TechNova')}</Link>{L(' (payment, refund, attendance), including photos of the sessions and publishing them on the TechNova pages.', ' (الدفع والاسترداد والحضور)، ومنها تصوير الحصص ونشر الصور على صفحات TechNova.')}</span>
           </label>
           <StillNeeded items={[!agree && L('agree to the policies', 'علّم على الموافقة على السياسات')]} />
           <div className="flex gap-2">

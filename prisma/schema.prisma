@@ -976,6 +976,8 @@ model FamilyMember {
   gender      String   @db.VarChar(10)
   school      String?  @db.VarChar(120)
   experience  String?  @db.VarChar(300)
+  /// S2664 (owner 25/12): allergy / health condition the family wrote; copied to Student.medicalNotes at the first booking
+  health      String?  @db.VarChar(191)
   /// S1008 (owner 15/12): the child's full name in English (certificates); copied to Student.fullNameEn at the first booking
   nameEn      String?  @db.VarChar(120)
   isSelf      Boolean  @default(false)
@@ -4121,6 +4123,8 @@ model GuardianAccess {
   media      Boolean  @default(true)
   requests   Boolean  @default(true)
   payer      Boolean  @default(false)
+  /// S2663 (owner 25/12): must not collect the child (court order / dispute); only a manager, the parent is never told
+  noPickup   Boolean  @default(false)
   reason     String?  @db.VarChar(300)
   setById    String?  @db.VarChar(40)
   createdAt  DateTime @default(now())
@@ -4839,6 +4843,9 @@ model Agreement {
   graceDays   Int      @default(0)
   /// Rules & policies (2026-10-16): shown on the public page /policies/<key> (no login), e.g. for Paymob
   isPublic    Boolean  @default(false)
+  /// S2666 (owner 25/12): from this version on, accepting it = yes to photos in the sessions / to publishing them (null = the text does not say so)
+  photosFrom  Int?
+  publishFrom Int?
   publishedAt DateTime @default(now())
   updatedById String?
   createdAt   DateTime @default(now())
@@ -9975,4 +9982,59 @@ model RequestOnce {
   createdAt  DateTime @default(now())
 
   @@index([createdAt])
+}
+
+/// S2665 (owner 25/12): why a child stopped — staff only, never shown to the family
+model StudentStop {
+  id            String   @id @default(cuid())
+  studentId     String   @unique @db.VarChar(40)
+  /// MOVED | PAUSED | NO_CONTACT | DECEASED
+  kind          String   @db.VarChar(12)
+  /// PENDING (the front desk wrote DECEASED, a manager confirms) | CONFIRMED
+  state         String   @default("CONFIRMED") @db.VarChar(10)
+  note          String?  @db.VarChar(300)
+  byId          String   @db.VarChar(40)
+  confirmedById String?  @db.VarChar(40)
+  /// DECEASED: what was running, to put it back if the manager says it is not true
+  before        Json?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([kind, state])
+}
+
+/// S2669 (owner 25/12): the fingerprint of every transfer receipt picture, to see the same one sent twice
+model ReceiptPrint {
+  id        String   @id @default(cuid())
+  urlKey    String   @unique @db.VarChar(64)
+  hash      String   @db.VarChar(64)
+  /// INVOICE | TOPUP
+  source    String   @db.VarChar(8)
+  sourceId  String   @db.VarChar(40)
+  studentId String   @db.VarChar(40)
+  createdAt DateTime @default(now())
+
+  @@index([hash])
+}
+
+/// S2670 (owner 25/12): an invoice typed with a discount above the limit, waiting for a manager
+model DiscountApproval {
+  id          String    @id @default(cuid())
+  /// NEW | FEES | EDIT
+  kind        String    @db.VarChar(6)
+  studentId   String    @db.VarChar(40)
+  invoiceId   String?   @db.VarChar(40)
+  subtotal    Decimal   @db.Decimal(10, 2)
+  discount    Decimal   @db.Decimal(10, 2)
+  body        Json
+  /// PENDING | APPROVED | REJECTED
+  state       String    @default("PENDING") @db.VarChar(10)
+  byId        String    @db.VarChar(40)
+  decidedById String?   @db.VarChar(40)
+  decidedAt   DateTime?
+  note        String?   @db.VarChar(300)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([state, createdAt])
 }

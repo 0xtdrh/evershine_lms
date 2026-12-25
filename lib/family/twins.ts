@@ -82,6 +82,9 @@ async function giveTo(memberId: string, studentId: string) {
     const key = { where: { personKey: `m:${memberId}` }, data: { personKey: `s:${studentId}` } }
     await tx.testAttempt.updateMany(key)
     await tx.scheduleWish.updateMany(key)
+    // S2664: an allergy written on the copy is never lost with it
+    const health = (await tx.familyMember.findUnique({ where: { id: memberId }, select: { health: true } }))?.health
+    if (health) await tx.student.updateMany({ where: { id: studentId, OR: [{ medicalNotes: null }, { medicalNotes: '' }] }, data: { medicalNotes: health } })
     await tx.familyMember.deleteMany({ where: { id: memberId, studentId: null } })
   })
 }

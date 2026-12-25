@@ -8,6 +8,7 @@ import type { Role } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
+import { deceasedIds } from '@/lib/students/stop'
 import { staffNames } from '@/lib/contacts/contact-log'
 import { cairoToday, cairoMidnight, cairoNextMidnight } from '@/lib/dates/cairo'
 
@@ -31,7 +32,9 @@ export async function GET() {
   const { start, end } = egyptDayBounds()
   // each band is read on its own (capped) and COUNTED on its own: before, one list of 300 sorted oldest-first
   // could be filled by old overdue ones, so «today» / «upcoming» and every number came out wrong
-  const base = { followUpDoneAt: null, ...(studentIds && { studentId: { in: studentIds } }) }
+  // S2665: nobody is asked to call the family of a child who passed away
+  const gone = await deceasedIds()
+  const base = { followUpDoneAt: null, studentId: { notIn: gone, ...(studentIds && { in: studentIds }) } }
   const bands = {
     overdue: { ...base, followUpAt: { not: null, lt: start } },
     today: { ...base, followUpAt: { gte: start, lt: end } },

@@ -36,22 +36,31 @@ export const photoActSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('MARKETING'), on: z.boolean() }),
 ])
 
-export const consentSchema = z.object({ album: z.boolean(), marketing: z.boolean() })
+/** `familyAgreed` = a parent had said no: the one who writes confirms that the family changed its mind */
+export const consentSchema = z.object({ album: z.boolean(), marketing: z.boolean(), familyAgreed: z.boolean().optional() })
 
 export interface Consent { album: boolean; marketing: boolean }
 export const NO_CONSENT: Consent = { album: false, marketing: false }
 /** marketing without the album makes no sense: the album is the smaller yes */
 export const cleanConsent = (c: Consent): Consent => ({ album: c.album, marketing: c.album && c.marketing })
 
-/** S2497: each parent (and the signed paper) has his own answer; the child is photographed only when somebody said yes and nobody said no. */
-export interface Answer extends Consent { who: string }
+/**
+ * S2497 + S2666: each parent has his own answer; what the branch wrote for the family (PAPER) replaces every answer before it. The child is
+ * photographed only when somebody said yes and nobody said no. Accepting the usage policy is an answer too (`policy`), unless the parent has one of his own.
+ */
+export interface Answer extends Consent { who: string; at?: Date; policy?: boolean }
 export const PAPER = 'PAPER'
 /** `family` = the people linked to the child now: the answer of somebody no longer linked does not count. */
 export function combine(rows: Answer[], family: Set<string>): Consent & { answered: boolean; familyNo: Consent } {
-  const live = rows.filter((r) => r.who === PAPER || family.has(r.who)), parents = live.filter((r) => r.who !== PAPER)
+  const own = new Set(rows.filter((r) => !r.policy).map((r) => r.who)), paper = rows.find((r) => r.who === PAPER)
+  const parents = rows.filter((r) => r.who !== PAPER && family.has(r.who) && !(r.policy && own.has(r.who)))
+  const live = paper ? [paper, ...parents.filter((r) => !(paper.at && r.at && r.at <= paper.at))] : parents
   const album = live.length > 0 && live.every((r) => r.album)
-  return { album, marketing: album && live.every((r) => r.marketing), answered: live.length > 0, familyNo: { album: parents.some((r) => !r.album), marketing: parents.some((r) => !r.marketing) } }
+  return { album, marketing: album && live.every((r) => r.marketing), answered: live.length > 0, familyNo: { album: parents.some((r) => !r.policy && !r.album), marketing: parents.some((r) => !r.policy && !r.marketing) } }
 }
+/** What accepting version `v` of a policy says about photos. null = its text said nothing. */
+export const policyConsent = (v: number, a: { photosFrom: number | null; publishFrom: number | null }): Consent | null =>
+  a.photosFrom == null || v < a.photosFrom ? null : { album: true, marketing: a.publishFrom != null && v >= a.publishFrom }
 
 /** A child may be tagged only when he was in the session and his family agreed. */
 export function tagProblem(ids: string[], present: Set<string>, agreed: Set<string>): { why: 'NOT_THERE' | 'NO_CONSENT'; id: string } | null {

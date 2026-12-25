@@ -22,7 +22,7 @@ import { errors, successResponse } from '@/lib/api-response'
 import type { Role } from '@prisma/client'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
 import { logSensitive } from '@/lib/sensitive/engine'
-import { maskStudentPhones } from '@/lib/sensitive/rules'
+import { accountOnly, childListExport } from '@/lib/sensitive/rules'
 import { seesFees, withoutFeeFields } from '@/lib/fees/hide-money'
 
 export async function GET(request: NextRequest) {
@@ -31,6 +31,9 @@ export async function GET(request: NextRequest) {
 
   const role = session.user.role as Role
   if (!checkPermission(role, 'students', 'read')) return errors.forbidden()
+  // S2667 (owner 25/12): an instructor takes no list of children out; others than the management / the desk get name, group and account
+  const scope = childListExport(role)
+  if (scope === 'NONE') return errors.forbidden()
 
   // M0: students of the person's places (the place filter can only narrow)
   const places = narrow(await requestPlaces(session.user), new URL(request.url).searchParams.get('campusId'))
@@ -99,10 +102,10 @@ export async function GET(request: NextRequest) {
 
   await logSensitive(session.user.id, 'EXPORT', null, 'students list · ' + students.length + ' rows') // step 8: every export is recorded
   const owed = await studentMoney(students.map((s) => s.id)) // S2544
-  // security night 25/12: an instructor's list has no money and no full numbers (owner rules 24/10 and 8/12)
-  const shape = <T extends Record<string, unknown>>(s: T): T => {
+  // security night 25/12: no money for who may not see it (owner rules 24/10 and 8/12)
+  const shape = <T extends Record<string, unknown>>(s: T) => {
     const noMoney = seesFees(role) ? s : withoutFeeFields(s)
-    return role === 'TEACHER' ? maskStudentPhones(noMoney) : noMoney
+    return scope === 'FULL' ? noMoney : accountOnly(noMoney)
   }
   // the money is added BEFORE shape(), so it can never come back for somebody who may not see it
   return successResponse(students.map(({ enrollments, id, ...student }) => ({

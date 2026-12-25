@@ -1,3 +1,4 @@
+import { offeringClash } from '@/lib/schedule/offering-clash'
 import { keepLeavingRules } from '@/lib/teachers/leaving-rule'
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
@@ -31,6 +32,10 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
   const parsed = updateSubjectOfferingSchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
+
+  // S2630: the same check as the group page (his hours, his other sessions)
+  const stop = await offeringClash(session.user, parsed.data.teacherId !== existing.teacherId ? parsed.data.teacherId : null, existing.classSectionId, (body as { goAhead?: boolean }).goAhead)
+  if (stop) return stop
 
   const updated = await prisma.$transaction(async (tx) => {
     if (parsed.data.teacherId !== undefined) await keepLeavingRules(tx, { id }, parsed.data.teacherId ?? null, session.user.id)

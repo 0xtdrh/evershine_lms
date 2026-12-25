@@ -211,6 +211,14 @@ export async function listContacts(user: User, q: { q?: string; kind?: string; s
   return { total, lateCount, rows: q.q || q.status || q.kind ? shaped : workOrder(shaped).concat(shaped.filter((r) => r.step.key === 'NONE')) }
 }
 
+/** S2665: what the staff wrote on a child of this family: do not contact / a child passed away. */
+async function familyStop(guardianId: string | null): Promise<'DECEASED' | 'NO_CONTACT' | null> {
+  if (!guardianId) return null
+  const kids = await prisma.student.findMany({ where: { guardians: { some: { id: guardianId } } }, select: { id: true } })
+  const kinds = [...(await (await import('@/lib/students/stop')).stopKinds(kids.map((k) => k.id))).values()]
+  return kinds.includes('DECEASED') ? 'DECEASED' : kinds.includes('NO_CONTACT') ? 'NO_CONTACT' : null
+}
+
 export async function getContact(user: User, id: string) {
   const c = await prisma.crmContact.findFirst({ where: { AND: [{ id }, await whereFor(user)] } })
   if (!c) throw new CrmError('NOT_FOUND', 'Not found · مش موجود')
@@ -225,7 +233,7 @@ export async function getContact(user: User, id: string) {
   const forms = await prisma.formResponse.findMany({ where: { OR: [{ phone: c.phone ?? '-' }, ...(c.guardianId ? [{ guardianId: c.guardianId }] : [])] }, select: { id: true, formId: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 20 })
   const formNames = await prisma.formDef.findMany({ where: { id: { in: forms.map((f) => f.formId) } }, select: { id: true, titleEn: true, titleAr: true } })
   return {
-    ...c, waits: await waitsOf(c.guardianId), heat: heatOf(c.score), step: stepFor(c, new Date(), s), owner: c.ownerId ? { id: c.ownerId, displayName: names.get(c.ownerId) ?? null } : null,
+    ...c, familyStop: await familyStop(c.guardianId), waits: await waitsOf(c.guardianId), heat: heatOf(c.score), step: stepFor(c, new Date(), s), owner: c.ownerId ? { id: c.ownerId, displayName: names.get(c.ownerId) ?? null } : null,
     events: events.map((e) => ({ ...e, by: e.byUserId ? names.get(e.byUserId) ?? null : null })),
     tasks, opportunities: opps,
     forms: forms.map((f) => ({ ...f, title: formNames.find((n) => n.id === f.formId) ?? null })),

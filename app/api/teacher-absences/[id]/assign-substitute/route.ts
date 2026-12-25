@@ -6,11 +6,12 @@
  * substitute accepts via /api/substitute-assignments/[id]/respond.
  */
 
+import { clashAnswer } from '@/lib/schedule/clash'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { errorResponse, errors, createdResponse } from '@/lib/api-response'
-import { busyOnDate, busyText, sessionTime } from '@/lib/teachers/busy-on-date'
+import { AWAY, busyOnDate, busyText, sessionTime } from '@/lib/teachers/busy-on-date'
 import { INSTRUCTOR_BUSY, withCover, withInstructor } from '@/lib/teachers/instructor-lock'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { canSeeTeacher } from '@/lib/places/server'
@@ -20,6 +21,7 @@ import type { Role } from '@prisma/client'
 const bodySchema = z.object({
   classSectionId: z.string().min(1),
   substituteTeacherId: z.string().min(1),
+  goAhead: z.boolean().optional(),
 })
 
 export async function POST(
@@ -81,9 +83,14 @@ export async function POST(
     if (await prisma.substituteAssignment.count({ where: { classSectionId: parsed.data.classSectionId, date: absence.date, status: { not: 'DECLINED' } } })) return errors.conflict('This session already has a substitute assigned or pending')
     const at = await sessionTime(parsed.data.classSectionId, day)
     const clash = at && await busyOnDate(substitute.id, day, { ...at, groupId: parsed.data.classSectionId })
-    if (clash) return errorResponse('TEACHER_PROBLEM', busyText(clash), 409)
+    // S2671: a manager may go on (never with somebody who is off that day)
+    if (clash === AWAY) return errorResponse('TEACHER_PROBLEM', busyText(clash), 409)
+    const id2 = crypto.randomUUID()
+    const stop = clash ? await clashAnswer({ id: session.user.id, role: session.user.role }, [{ hard: true, text: busyText(clash) }], parsed.data.goAhead, { entityType: 'SubstituteAssignment', entityId: id2, more: { groupId: parsed.data.classSectionId, day } }) : null
+    if (stop) return stop
     return prisma.substituteAssignment.create({
       data: {
+        id: id2,
         teacherAbsenceId: id,
         classSectionId: parsed.data.classSectionId,
         date: absence.date,

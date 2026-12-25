@@ -1,5 +1,6 @@
 'use client'
 
+import { HandDiscounts } from '@/components/discounts/HandDiscounts'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { ICONS } from '@/lib/ui/icons'
 import { PageFrame } from '@/components/ui/page-frame'
@@ -57,7 +58,7 @@ interface Options {
   levels: { id: string; name: string; subjectId: string }[]
   groups: { id: string; name: string; detail: string }[]
 }
-interface Rules { allowStacking: boolean; maxTotalPercent: number | null; siblingAppliesTo: 'SECOND_AND_LATER' | 'ALL'; earlyRenewalTypeId: string | null; birthdayTypeId?: string | null }
+interface Rules { allowStacking: boolean; maxTotalPercent: number | null; siblingAppliesTo: 'SECOND_AND_LATER' | 'ALL'; earlyRenewalTypeId: string | null; birthdayTypeId?: string | null; handMaxPercent?: number }
 interface Report { total: number; byType: Row[]; byGroup: Row[]; byStaff: Row[] }
 interface Row { name: string; amount: number; count: number }
 
@@ -106,6 +107,7 @@ export default function DiscountsPage() {
   return (
     <PageFrame>
       <PageHeader icon={ICONS.discount} title={L('Discounts', 'الخصومات')} help={L('Discount types, discounts given, approvals and the monthly report.', 'أنواع الخصومات، والخصومات المتطبّقة، والموافقات، والتقرير الشهري.')} />
+      <HandDiscounts />
       <Tabs value={urlTab ?? (can.approve ? 'requests' : 'given')} onValueChange={setUrlTab}>
         <TabsList className="flex-wrap">
           {can.approve && <TabsTrigger value="requests">{L('Requests', 'الطلبات')}</TabsTrigger>}
@@ -475,6 +477,10 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
             </>
           )}
         </div>
+        <label className="flex flex-wrap items-center gap-2 text-sm">
+          {L('A discount typed on an invoice waits for a manager when it is above', 'الخصم اللي يتكتب بالإيد على الفاتورة يستنى موافقة المدير لو أكتر من')}
+          <Input type="number" min={0} max={100} className="w-24" value={r.handMaxPercent ?? 10} disabled={!canEdit} onChange={(e) => setR({ ...r, handMaxPercent: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} data-testid="hand-max" /> %
+        </label>
         <div className="space-y-1 text-sm">
           <Label>{L('Sibling discount goes to', 'خصم الإخوات لمين')}</Label>
           <Select value={r.siblingAppliesTo} onValueChange={(v) => setR({ ...r, siblingAppliesTo: v as Rules['siblingAppliesTo'] })} disabled={!canEdit}>

@@ -3,6 +3,7 @@
  * A family signs up first (or staff make the account for an offline family), adds its children, then books courses.
  */
 
+import { healthNote } from '@/lib/validation/health'
 import { cairoToday } from '@/lib/dates/cairo'
 import { z } from 'zod'
 import { normalizePhone } from '@/lib/site/request-rules'
@@ -41,6 +42,7 @@ const email = z.string().trim().toLowerCase().email().max(160)
 export const memberSchema = z.object({
   firstName: name, lastName: name, dob: day, gender: z.enum(['MALE', 'FEMALE']),
   school: z.string().trim().max(120).optional().nullable(), experience: z.string().trim().max(300).optional().nullable(),
+  /** S2664: allergy / health condition (optional) */ health: healthNote,
 })
 export type MemberInput = z.infer<typeof memberSchema>
 

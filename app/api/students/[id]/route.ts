@@ -20,7 +20,7 @@ import { syncGuardianPhonesAfterStudentEdit } from '@/lib/students/guardian-phon
 import { enrollmentInclude } from '@/lib/students/enrollment-sync'
 import { isProfileImageDataUrl, sanitizeCloudinaryError, uploadProfileImageToCloudinary } from '@/lib/cloudinary'
 import type { Role } from '@prisma/client'
-import { maskPhone, maskStudentPhones, phonesHidden } from '@/lib/sensitive/rules'
+import { maskPhone, maskStudentPhones, phonesHidden, seesAddress } from '@/lib/sensitive/rules'
 import { canReadMedical, logSensitive } from '@/lib/sensitive/engine'
 
 export async function GET(
@@ -92,6 +92,7 @@ export async function GET(
       ...maskStudentPhones(rest),
       guardians: (rest.guardians ?? []).map((g) => ({ ...g, phoneNumber: maskPhone(g.phoneNumber) ?? '' })),
     }),
+    ...(!seesAddress(role) && { address: null }), // S2667
     hasMedical: !!medicalNotes?.trim(),
     ...(forEdit && { medicalNotes: medicalOk ? medicalNotes : null, medicalLocked: !!medicalNotes && !medicalOk }),
   }

@@ -47,7 +47,7 @@ export interface StatementGroupFacts {
   campusId?: string
   /** true when the instructor is not this group's own instructor (he covered sessions as a substitute) */
   coveredOnly?: boolean
-  /** S2581: the group is someone else's now; he taught these sessions before it was given away (paid per session only) */
+  /** S2581: the group is someone else's now; he taught these sessions before it was given away */
   former?: boolean
   /** a02 M1 batch 6: the group is online (online % / fixed amount) */
   online?: boolean
@@ -55,6 +55,10 @@ export interface StatementGroupFacts {
   oneToOne?: boolean
   rule: PayRule
   fixedCounts: boolean    // the group started in this month and TechNova paid him then
+  /** S2668: the part of the group's fixed amount in this month (0.75, or a correction of an earlier month: −0.25); missing = all of it when fixedCounts */
+  fixedPart?: number
+  /** S2668: the group had more than one instructor: his sessions out of all of them (the percentage / fixed amount is divided so) */
+  share?: { mine: number; of: number }
   sessions: StatementSession[]
   students: StatementStudentShare[]
   adjustments: StatementAdjustment[]
@@ -107,10 +111,11 @@ export function formerDays(taught: { groupId: string; day: string }[], ownGroupI
   return out
 }
 
-/** What a former instructor of a group keeps of its rule: the price of a session, never the month's fixed amount or percentage. */
-export function perSessionOnly(r: PayRule): PayRule {
-  return { ...r, fixed: null, percent: null, onlineFixed: null, onlinePercent: null }
-}
+/**
+ * S2668: what a divided amount gives him this month: his part of the money of this month + the change of his part on the money of the
+ * months before (the group went on, the other one gave more sessions → a small correction, so both always end with their right part).
+ */
+export const dividedAmount = (thisMonth: number, before: number, partNow: number, partBefore: number) => round2(thisMonth * partNow + before * (partNow - partBefore))
 
 export function statementGroup(g: StatementGroupFacts): StatementGroup {
   // a02 M1 batch 6: each counted session at the rate of its way; recorded sessions are not paid per session
@@ -131,10 +136,10 @@ export function statementGroup(g: StatementGroupFacts): StatementGroup {
   const parts = groupParts(g.rule, !!g.online)
   const pct = g.coveredOnly ? 0 : (parts.percent ?? 0)
   const studentShares = pct
-    ? g.students.map((s) => ({ student: s.student, share: round2(Math.max(0, s.preDiscountPaid) * pct / 100) })).filter((s) => s.share !== 0)
+    ? g.students.map((s) => ({ student: s.student, share: round2((g.share ? s.preDiscountPaid : Math.max(0, s.preDiscountPaid)) * pct / 100) })).filter((s) => s.share !== 0)
     : []
   const percentAmount = round2(studentShares.reduce((a, s) => a + s.share, 0))
-  const fixedAmount = !g.coveredOnly && g.fixedCounts ? round2(parts.fixed ?? 0) : 0
+  const fixedAmount = g.coveredOnly ? 0 : round2((parts.fixed ?? 0) * (g.fixedPart ?? (g.fixedCounts ? 1 : 0)))
   const bonuses = round2(g.adjustments.filter((a) => a.amount > 0).reduce((a, x) => a + x.amount, 0))
   const deductions = round2(-g.adjustments.filter((a) => a.amount < 0).reduce((a, x) => a + x.amount, 0))
   const total = round2(sessionAmount + percentAmount + fixedAmount + bonuses - deductions)

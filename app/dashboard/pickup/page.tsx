@@ -10,7 +10,7 @@ import { relationLabel } from '@/lib/students/relation-label'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Baby, Check, Clock, Loader2, Phone } from 'lucide-react'
+import { AlertTriangle, Baby, Ban, Check, Clock, Loader2, Phone } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -25,7 +25,7 @@ import { FacePhoto } from '@/components/ui/face-photo'
 import { AccessDenied } from '@/components/AccessDenied'
 import { ReportIncidentLink } from '@/components/incidents/bits'
 
-interface Who { id: string; name: string; relation: string; phone: string | null; photo?: string | null; limited?: boolean }
+interface Who { id: string; name: string; relation: string; phone: string | null; photo?: string | null; limited?: boolean; /** S2663: must not collect him */ blocked?: boolean }
 interface Row {
   id: string; studentId: string; name: string; photo: string | null; group: string; endedAt: string; handedAt: string | null
   handedToName: string | null; handedToRole: string | null; walkedAlone: boolean; outsideList: boolean; alerted: boolean
@@ -38,14 +38,15 @@ const minsAgo = (d: string) => Math.max(0, Math.round((Date.now() - new Date(d).
 
 function Person({ p, onHand, busy, studentId, kind }: { p: Who; onHand: () => void; busy: boolean; studentId: string; kind: 'guardian' | 'pickup' }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2">
+    <div className={`flex items-center gap-3 rounded-xl border p-2 ${p.blocked ? 'border-rose-400 bg-rose-50' : 'border-slate-200 bg-white'}`}>
       <FacePhoto src={p.photo} />
       <div className="min-w-0 flex-1">
         <div className="truncate font-semibold text-slate-900">{p.name}</div>
-        {p.limited && <div className="text-xs font-semibold text-rose-700" data-testid="pickup-limited">{L('The branch limited this parent — check with the manager first', 'الفرع حاطط حدود لولي الأمر ده — اتأكد من المدير الأول')}</div>}
+        {p.blocked && <div className="flex items-center gap-1 text-sm font-bold text-rose-700" data-testid="pickup-blocked"><Ban className="h-4 w-4 shrink-0" aria-hidden />{L('Must NOT collect him — call the manager', 'مايستلمش الطفل. كلّم المدير')}</div>}
+        {p.limited && !p.blocked && <div className="text-xs font-semibold text-rose-700" data-testid="pickup-limited">{L('The branch limited this parent — check with the manager first', 'الفرع حاطط حدود لولي الأمر ده — اتأكد من المدير الأول')}</div>}
         <div className="flex flex-wrap items-center gap-1 text-xs text-slate-500">{relationLabel(p.relation, L('en', 'ar') === 'ar')}{p.phone && <> · <SensitivePhone studentId={studentId} who={kind} value={p.phone} {...(kind === 'guardian' ? { guardianId: p.id } : { personId: p.id })} /></>}</div>
       </div>
-      <Button size="sm" disabled={busy} onClick={onHand} data-testid="pickup-hand">{L('Hand over', 'اتسلّم')}</Button>
+      {!p.blocked && <Button size="sm" disabled={busy} onClick={onHand} data-testid="pickup-hand">{L('Hand over', 'اتسلّم')}</Button>}
     </div>
   )
 }
@@ -79,6 +80,7 @@ function Waiting({ r }: { r: Row }) {
     onError: (e: Error) => notify.error(e.message),
   })
   const late = minsAgo(r.endedAt)
+  const caller = r.parents.find((p) => !p.blocked)
   return (
     <section className={`space-y-3 rounded-2xl border bg-white p-4 ${r.alerted ? 'border-rose-300' : 'border-slate-200'}`} data-testid="pickup-waiting">
       <div className="flex items-center gap-3">
@@ -95,7 +97,7 @@ function Waiting({ r }: { r: Row }) {
         {r.people.length > 0 && <p className="pt-1 text-xs font-semibold text-slate-500">{L('Allowed by the family', 'مسموح لهم من الأهل')}</p>}
         {r.people.map((p) => <Person key={p.id} p={p} studentId={r.studentId} kind="pickup" busy={hand.isPending} onHand={() => hand.mutate({ personId: p.id })} />)}
       </div>
-      {r.parents[0]?.phone && !r.parents[0].phone.includes('•') && <a href={`tel:${r.parents[0].phone}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-sky-700"><Phone className="h-4 w-4" aria-hidden />{L('Call the parent', 'كلّم ولي الأمر')}</a>}
+      {caller?.phone && !caller.phone.includes('•') && <a href={`tel:${caller.phone}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-sky-700"><Phone className="h-4 w-4" aria-hidden />{L('Call the parent', 'كلّم ولي الأمر')}</a>}
       <OtherPerson busy={hand.isPending} onHand={(v) => hand.mutate({ other: { name: v.name, relation: v.relation, calledParent: true, note: v.note || undefined } })} />
     </section>
   )

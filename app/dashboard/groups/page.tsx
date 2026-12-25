@@ -1,5 +1,6 @@
 'use client'
 
+import { saveAskingClash } from '@/lib/clash-client'
 import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { ListEmpty } from '@/components/ui/list-empty'
 import { ICONS } from '@/lib/ui/icons'
@@ -554,7 +555,9 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
       }[]
     }[]
     totals: { expected: number; collected: number; outstanding: number; teacherPay: number | null; profit: number | null }
+    formerTeachersPay?: { teacherId: string; teacherName: string; total: number; share?: { mine: number; of: number } }[]
     teacherPay: {
+      share?: { mine: number; of: number }
       teacherId: string; teacherName: string
       fixedAmount: number; percentOfStudentPayment: number | null; percentAmount: number
       perSessionAmount: number | null; sessionsCounted: number; sessionAmount: number
@@ -645,10 +648,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
   const addStudentMutation = useMutation({
     mutationFn: async (studentId: string) => {
       // The server also bills the student for the current cycle (idempotent).
-      return fetchApi<{ awaitingPayment?: boolean; waitlisted?: boolean }>(`/api/groups/${selectedGroupId}/students`, {
-        method: 'POST',
-        body: JSON.stringify({ studentId }),
-      })
+      return saveAskingClash<{ awaitingPayment?: boolean; waitlisted?: boolean }>(`/api/groups/${selectedGroupId}/students`, { studentId })
     },
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['group-detail', selectedGroupId] })
@@ -1154,6 +1154,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                 </div>}
               </div>
 
+              {(financials.formerTeachersPay ?? []).map((p) => <p key={p.teacherId} className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700" data-testid="former-pay">{p.teacherName}: <b>{p.total.toLocaleString('en-US')}</b>{p.share && ` · ${L(`${p.share.mine} of ${p.share.of} sessions before the group changed instructor`, `${p.share.mine} من ${p.share.of} حصص قبل ما الجروب يتنقل لمدرب تاني`)}`}</p>)}
               {financials.teacherPay && (
                 <div className="border border-slate-100 rounded-xl p-3 space-y-2">
                   <p className="text-sm font-medium text-slate-700">{financials.teacherPay.teacherName}&apos;s pay this cycle</p>
@@ -1163,6 +1164,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                     {financials.teacherPay.perSessionAmount != null && !financials.teacherPay.onlineSessions && ` · ${L(`${financials.teacherPay.sessionsCounted} sessions`, arCount(financials.teacherPay.sessionsCounted, AR_NOUN.session))} × ${financials.teacherPay.perSessionAmount} = ${financials.teacherPay.sessionAmount.toLocaleString('en-US')}`}
                     {!!financials.teacherPay.onlineSessions && ` · ${L('branch', 'فرع')} ${financials.teacherPay.sessionsCounted - financials.teacherPay.onlineSessions} × ${financials.teacherPay.perSessionAmount ?? 0} + ${L('online', 'أونلاين')} ${financials.teacherPay.onlineSessions} × ${financials.teacherPay.onlinePerSessionAmount ?? 0} = ${financials.teacherPay.sessionAmount.toLocaleString('en-US')}`}
                     {!!financials.teacherPay.recordedSessions && ` · ${L('recorded (not paid per session)', 'مسجلة (من غير أجر بالحصة)')} ${financials.teacherPay.recordedSessions}`}
+                    {financials.teacherPay.share && ` · ${L(`${financials.teacherPay.share.mine} of ${financials.teacherPay.share.of} sessions`, `${financials.teacherPay.share.mine} من ${financials.teacherPay.share.of} حصص`)}`}
                     {financials.teacherPay.groupOnline && ` · 💻 ${L('online group', 'جروب أونلاين')}`}
                     {financials.teacherPay.adjustmentsTotal !== 0 && ` · adjustments ${financials.teacherPay.adjustmentsTotal.toLocaleString('en-US')}`}
                   </p>

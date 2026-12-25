@@ -16,7 +16,7 @@ export const TASK_KEYS = [
   'groupsToAdvance', 'renewalsUnanswered', 'oneToOneRequests', 'oneToOneEvents', 'oneToOneNoTeacher', 'recordedEnding', 'videoSuspicious', 'waitingReady', 'waitingCalls', 'waitingList', 'overdueInvoices', 'lessonsLocked', 'lateInstallments', 'birthdays',
   // partners / learning
   'partnerStatements', 'partnerContracts', 'partnersAsleep', 'partnersNotReady', 'partnerObjections', 'partnerProofs', 'partnersLongLate', 'partnerRequests', 'partnerIssues', 'partnerCollections', 'partnerLeads', 'partnerWaitingGroups', 'partnersAtRisk', 'partnerRenewals', 'curriculumReview', 'announcementsToApprove', 'announcementsToConfirm',
-  'cashCountsToApprove', 'expensesToApprove', 'transfersToApprove', 'cashBoxesNotCounted', 'moneyNotPlaced', 'budgetOver', 'cashForecastLow', 'bankNotReconciled', 'monthNotClosed', 'sessionsWithoutRoom', 'systemErrors', 'studentRequests', 'studentRequestsApproval', 'studentMerges',
+  'cashCountsToApprove', 'expensesToApprove', 'transfersToApprove', 'cashBoxesNotCounted', 'moneyNotPlaced', 'budgetOver', 'cashForecastLow', 'bankNotReconciled', 'monthNotClosed', 'sessionsWithoutRoom', 'systemErrors', 'studentRequests', 'stopsToConfirm', 'discountsToApprove', 'studentRequestsApproval', 'studentMerges',
   // instructors
   'mySessionsToday', 'myMissingAttendance', 'novaNoStar', 'novaClaims', 'novaToHand', 'homeworkToGrade', 'substituteRequests', 'oneToOneOffers',
 ] as const
@@ -66,6 +66,8 @@ export const TASKS: TaskDef[] = [
   { key: 'formAnswersMine', en: 'Form answers given to you', ar: 'ردود فورمات متوزّعة عليك', href: '/dashboard/forms', urgent: true, perm: ['forms', 'update'] },
   { key: 'studentMerges', en: 'Duplicate students to merge (waiting for you)', ar: 'طلبات دمج طلاب مكررين مستنية موافقتك', href: '/dashboard/student-merge?tab=requests', urgent: false, perm: ['student_merge', 'approve'] },
   { key: 'studentRequests', en: 'Freeze / stop / change requests to answer', ar: 'طلبات تجميد / إيقاف / تغيير مستنية رد', href: '/dashboard/student-requests', urgent: true, perm: ['student_requests', 'update'] },
+  { key: 'discountsToApprove', en: 'Big discounts on invoices waiting for you', ar: 'خصومات كبيرة على فواتير مستنية موافقتك', href: '/dashboard/discounts?tab=requests', urgent: true, roles: MANAGERS },
+  { key: 'stopsToConfirm', en: 'A student file the front desk wrote on: confirm it', ar: 'ملف طالب السكرتارية سجّلت فيه: أكّده', href: '/dashboard/student-requests', urgent: true, roles: MANAGERS },
   { key: 'studentRequestsApproval', en: 'Requests waiting for a manager (money or an exception)', ar: 'طلبات مستنية موافقة المدير (فلوس أو استثناء)', href: '/dashboard/student-requests', urgent: true, perm: ['student_requests', 'approve'] },
   { key: 'systemErrors', en: 'System errors not solved yet', ar: 'أخطاء في السيستم لسه ماتحلّتش', href: '/dashboard/admin/security#errors', urgent: true, roles: ['SUPER_ADMIN'] },
   { key: 'mySessionsToday', en: 'Your sessions today', ar: 'حصصك النهارده', href: '/dashboard/schedule', roles: ['TEACHER'] },

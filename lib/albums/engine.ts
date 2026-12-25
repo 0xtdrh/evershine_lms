@@ -13,10 +13,13 @@ import { checkPermission } from '@/lib/rbac'
 import { isRealDay } from '@/lib/validation/day'
 import { canManageGroupLessons } from '@/lib/lms/engine'
 import { canSeeGroup, canSeeStudent, loadPlaces, type Who } from '@/lib/places/server'
+import { stopKinds } from '@/lib/students/stop'
+import { failedQuietly } from '@/lib/errors/quiet'
+import { photoLink, type LinkFor } from './media-link'
 import { groupWhere } from '@/lib/places/rules'
 import { nameInside, savedNames } from '@/lib/incidents/rules'
 import { viewerGroups, type PortalCtx } from '@/lib/partner-portal/server'
-import { ALBUM_DEFAULTS, ALBUM_FORMATS, NO_CONSENT, PAPER, albumSettingsSchema, answersMissing, cleanConsent, combine, consentSchema, familySees, fileInFolder, marketingOk, partnerSees, photoActSchema, photoSchema, tagProblem, type AlbumSettings, type Consent } from './rules'
+import { ALBUM_DEFAULTS, ALBUM_FORMATS, NO_CONSENT, PAPER, albumSettingsSchema, answersMissing, cleanConsent, combine, consentSchema, familySees, fileInFolder, marketingOk, partnerSees, photoActSchema, photoSchema, policyConsent, tagProblem, type AlbumSettings, type Answer, type Consent } from './rules'
 
 export class AlbumError extends Error { constructor(public code: string, message: string, public status = 400) { super(message) } }
 const no = (code: string, message: string, status = 400): never => { throw new AlbumError(code, message, status) }
@@ -37,11 +40,37 @@ export async function saveAlbumSettings(user: Who, patch: unknown) {
 
 // ── consent ────────────────────────────────────────────────────────────────
 
-/** Every answer of these children + who is linked to them now, joined by the rule «a no from anybody wins». */
+/** Every answer of these children (their own, the branch's, the accepted policy) + who is linked to them now. */
 async function answersOf(ids: string[]) {
-  const all = [...new Set(ids)], user = { select: { userId: true } }
-  const [rows, kids] = await Promise.all([prisma.studentPhotoConsent.findMany({ where: { studentId: { in: all } }, select: { studentId: true, who: true, album: true, marketing: true } }), prisma.student.findMany({ where: { id: { in: all } }, select: { id: true, guardians: user, parents: user } })])
-  return new Map(kids.map((k) => { const mine = rows.filter((r) => r.studentId === k.id); return [k.id, { rows: mine, ...combine(mine, new Set([...k.guardians, ...k.parents].flatMap((g) => (g.userId ? [g.userId] : [])))) }] as const }))
+  const all = [...new Set(ids)]
+  if (!all.length) return new Map<string, { rows: Answer[] } & ReturnType<typeof combine>>()
+  const [rows, kids, closed, stops] = await Promise.all([
+    prisma.studentPhotoConsent.findMany({ where: { studentId: { in: all } }, select: { studentId: true, who: true, album: true, marketing: true, updatedAt: true } }),
+    prisma.student.findMany({ where: { id: { in: all } }, select: { id: true, noMarketing: true, guardians: { select: { id: true, userId: true } }, parents: { select: { userId: true } } } }),
+    prisma.guardianAccess.findMany({ where: { studentId: { in: all }, media: false }, select: { studentId: true, guardianId: true } }),
+    stopKinds(all),
+  ])
+  const policy = await policyAnswers(kids.flatMap((k) => [...k.guardians, ...k.parents].flatMap((g) => g.userId ?? [])))
+  return new Map(kids.map((k) => {
+    const family = new Set([...k.guardians, ...k.parents].flatMap((g) => (g.userId ? [g.userId] : [])))
+    // a parent whose photos area is closed cannot say yes by accepting the policy
+    const shut = new Set(k.guardians.filter((g) => closed.some((c) => c.studentId === k.id && c.guardianId === g.id)).map((g) => g.userId))
+    const mine: Answer[] = [...rows.filter((r) => r.studentId === k.id).map((r) => ({ who: r.who, album: r.album, marketing: r.marketing, at: r.updatedAt })), ...policy.filter((p) => family.has(p.who) && !shut.has(p.who))]
+    const c = combine(mine, family)
+    return [k.id, { rows: mine, ...c, marketing: c.marketing && !k.noMarketing && stops.get(k.id) !== 'DECEASED' }] as const
+  }))
+}
+/** S2666 (owner 25/12): the sign-up tick (or accepting it later) IS the consent — only of a policy that is switched on and says it. */
+async function policyAnswers(userIds: string[]): Promise<Answer[]> {
+  const list = userIds.length ? await prisma.agreement.findMany({ where: { audience: 'PARENT', isActive: true, photosFrom: { not: null } }, select: { id: true, photosFrom: true, publishFrom: true } }) : []
+  if (!list.length) return []
+  const acc = await prisma.agreementAcceptance.findMany({ where: { agreementId: { in: list.map((a) => a.id) }, userId: { in: [...new Set(userIds)] } }, select: { agreementId: true, version: true, userId: true, acceptedAt: true } })
+  const best = new Map<string, Answer>()
+  for (const x of acc) {
+    const c = policyConsent(x.version, list.find((a) => a.id === x.agreementId)!), had = best.get(x.userId)
+    if (c && (!had || (c.marketing && !had.marketing))) best.set(x.userId, { who: x.userId, ...c, at: x.acceptedAt, policy: true })
+  }
+  return [...best.values()]
 }
 async function consents(ids: string[]) {
   const all = [...(await answersOf(ids))]
@@ -52,29 +81,33 @@ export async function consentOf(studentId: string) {
   const a = (await answersOf([studentId])).get(studentId)
   return a ? { album: a.album, marketing: a.marketing, answered: a.answered, familyNo: a.familyNo } : { ...NO_CONSENT, answered: false, familyNo: NO_CONSENT }
 }
-/** The same for a parent: what applies + his own answer («mine»), never what the other one said. */
-export async function consentForParent(studentId: string, userId: string) {
-  const a = (await answersOf([studentId])).get(studentId), me = a?.rows.find((r) => r.who === userId)
-  return { album: !!a?.album, marketing: !!a?.marketing, answered: !!a?.answered, mine: { album: !!me?.album, marketing: !!me?.marketing, answered: !!me } }
-}
 async function putConsent(studentId: string, c: Consent, who: string, byUserId: string) {
   const v = { ...cleanConsent(c), byUserId }, key = { studentId_who: { studentId, who } }
   const before = await prisma.studentPhotoConsent.findUnique({ where: key, select: { album: true, marketing: true } })
   await prisma.studentPhotoConsent.upsert({ where: key, create: { studentId, who, ...v }, update: v })
   await prisma.auditLog.create({ data: { userId: byUserId, action: before ? 'UPDATE' : 'CREATE', entityType: 'StudentPhotoConsent', entityId: studentId, changes: { before, after: { ...cleanConsent(c), from: who === PAPER ? PAPER : 'FAMILY' } } as never } }).catch(() => null)
 }
-/** One parent's own answer (the route already checked the parent, the child and the photos area). */
-export async function familyConsent(userId: string, studentId: string, raw: unknown) {
-  await putConsent(studentId, consentSchema.parse(raw) as Consent, userId, userId)
-  return consentForParent(studentId, userId)
-}
-/** A signed paper, entered by the branch. A parent's «no» in the app is never turned into «yes» here. */
+/** Written by the branch for the family (a signed paper, or a parent who told us to stop). A parent's own «no» turns to yes only when the writer confirms it. */
 export async function paperConsent(user: Who, studentId: string, raw: unknown) {
   if (!checkPermission(user.role as never, 'students', 'update') || user.role === 'TEACHER' || !(await canSeeStudent(user, studentId))) no('FORBIDDEN', 'Not your student · مش طالب عندك', 403)
-  const want = cleanConsent(consentSchema.parse(raw) as Consent), now = await consentOf(studentId)
-  if ((want.album && now.familyNo.album) || (want.marketing && now.familyNo.marketing)) no('FAMILY_SAID_NO', 'A parent said no in the app: only that parent can change it · ولي أمر قال لأ من التطبيق: هو بس اللي يغيّرها', 409)
+  const v = consentSchema.parse(raw), want = cleanConsent(v as Consent), now = await consentOf(studentId)
+  if (!v.familyAgreed && ((want.album && now.familyNo.album) || (want.marketing && now.familyNo.marketing))) no('FAMILY_SAID_NO', 'A parent said no before. Did the family agree now? · ولي أمر قال لأ قبل كده. الأسرة وافقت دلوقتي؟', 409)
   await putConsent(studentId, want, PAPER, user.id)
+  await prisma.student.update({ where: { id: studentId }, data: { noMarketing: !want.marketing } })
+  if (now.marketing && !want.marketing) await tellPublished(studentId, user.id)
   return consentOf(studentId)
+}
+/** Publishing stopped: a manager looks at what is already on our pages (outside the system nobody can hide it for us). */
+async function tellPublished(studentId: string, byUserId: string) {
+  try {
+    const [s, n] = await Promise.all([prisma.student.findUnique({ where: { id: studentId }, select: { firstName: true, lastName: true, campusId: true } }), prisma.sessionPhoto.count({ where: { marketing: true, children: { some: { studentId } } } })])
+    const name = `${s?.firstName ?? ''} ${s?.lastName ?? ''}`.trim(), { managerUserIds, notifyUsers } = await import('@/lib/notifications/events')
+    await notifyUsers((await managerUserIds(s?.campusId)).filter((id) => id !== byUserId), 'STUDENT_REQUEST', {
+      title: `Stop publishing photos of ${name}`, titleAr: `وقف نشر صور ${name}`, relatedId: studentId,
+      message: `The family asked to stop. The photos are hidden in the system. Review our pages outside and take down what shows the child${n ? ` (${n} photos were picked for our page)` : ''}.`,
+      messageAr: `الأسرة طلبت توقف. الصور اختفت من السيستم. راجع صفحاتنا بره وشيل اللي فيه الطفل${n ? ` (${n} صورة كانت متعلّمة لصفحتنا)` : ''}.`,
+    }, { campusId: s?.campusId })
+  } catch (e) { failedQuietly('PHOTO_STOP_TELL', e) }
 }
 
 // ── one session ────────────────────────────────────────────────────────────
@@ -86,12 +119,22 @@ async function childrenThere(groupId: string, date: string) {
 }
 
 const isVideo = (m: unknown) => (m as { resourceType?: string } | null)?.resourceType === 'video'
-const url = (m: unknown) => {
+const source = (m: unknown) => {
   const x = m as { publicId?: string; format?: string; resourceType?: string } | null
   if (!x?.publicId || !isCloudinaryConfigured()) return null
   // formats a browser cannot open are delivered as jpg / mp4
   if (isVideo(m)) try { return curriculumMediaUrl(x.publicId, 'video', 'mp4') } catch { return null }
   try { return curriculumMediaUrl(x.publicId, 'image', x.format === 'heic' ? 'jpg' : x.format) } catch { return null }
+}
+/** S2666: what the screens get is our own link (one hour), never the storage address. */
+const url = (r: { id: string; media: unknown }, who: LinkFor) => (source(r.media) ? photoLink(r.id, who) : null)
+/** The real file behind a link: consent is read again for everybody outside. */
+export async function photoFile(id: string, who: LinkFor) {
+  const p = await prisma.sessionPhoto.findUnique({ where: { id }, include })
+  if (!p) return null
+  const f = facts(p)
+  if (who === 'OUT' && !((await albumSettings()).on && partnerSees(f, (await consents(f.studentIds)).album))) return null
+  return source(p.media)
 }
 const include = { children: { select: { studentId: true } } }
 type Row = Prisma.SessionPhotoGetPayload<{ include: typeof include }>
@@ -107,7 +150,7 @@ async function dress(rows: Row[]) {
   return rows.map((r) => {
     const f = facts(r)
     return {
-      id: r.id, groupId: r.classSectionId, group: groupName(groups.find((g) => g.id === r.classSectionId)), date: ymd(r.sessionDate), url: url(r.media), video: isVideo(r.media), caption: r.caption, status: r.status, hiddenWhy: r.hiddenWhy, noFaces: r.noFaces, marketing: r.marketing && marketingOk(f, ok.album, ok.marketing), marketingOk: marketingOk(f, ok.album, ok.marketing),
+      id: r.id, groupId: r.classSectionId, group: groupName(groups.find((g) => g.id === r.classSectionId)), date: ymd(r.sessionDate), url: url(r, 'STAFF'), video: isVideo(r.media), caption: r.caption, status: r.status, hiddenWhy: r.hiddenWhy, noFaces: r.noFaces, marketing: r.marketing && marketingOk(f, ok.album, ok.marketing), marketingOk: marketingOk(f, ok.album, ok.marketing),
       by: names.get(r.uploadedById) ?? '', at: r.createdAt,
       children: r.children.map((c) => { const s = students.find((x) => x.id === c.studentId); return { id: c.studentId, name: s ? `${s.firstName} ${s.lastName}`.trim() : '—', agreed: ok.album.has(c.studentId) } }),
     }
@@ -239,7 +282,7 @@ export async function checkList(user: Who, status: string) {
 
 // ── the family and the partner ─────────────────────────────────────────────
 
-const cover = (r: Row, g?: { className: string; sectionName: string }) => ({ id: r.id, date: ymd(r.sessionDate), group: groupName(g), caption: r.caption, url: url(r.media), video: isVideo(r.media) })
+const cover = (r: Row, g?: { className: string; sectionName: string }) => ({ id: r.id, date: ymd(r.sessionDate), group: groupName(g), caption: r.caption, url: url(r, 'OUT'), video: isVideo(r.media) })
 async function finish(rows: Row[], sees: (r: Row, agreed: Set<string>) => boolean) {
   if (!(await albumSettings()).on) return []
   const ok = await consents(rows.flatMap((r) => r.children.map((c) => c.studentId)))
@@ -247,9 +290,9 @@ async function finish(rows: Row[], sees: (r: Row, agreed: Set<string>) => boolea
   const groups = await prisma.classSection.findMany({ where: { id: { in: [...new Set(seen.map((r) => r.classSectionId))] } }, select: { id: true, className: true, sectionName: true } })
   return seen.map((r) => cover(r, groups.find((g) => g.id === r.classSectionId))).filter((r) => r.url)
 }
-export async function familyAlbum(studentId: string, userId: string) {
+export async function familyAlbum(studentId: string) {
   const rows = await prisma.sessionPhoto.findMany({ where: { status: 'APPROVED', children: { some: { studentId } } }, include, orderBy: [{ sessionDate: 'desc' }, { createdAt: 'asc' }], take: 200 })
-  return { consent: await consentForParent(studentId, userId), photos: await finish(rows, (r, ok) => familySees(facts(r), ok, studentId)) }
+  return { consent: await consentOf(studentId).then(({ album, marketing, answered }) => ({ album, marketing, answered })), photos: await finish(rows, (r, ok) => familySees(facts(r), ok, studentId)) }
 }
 export async function partnerAlbum(ctx: PortalCtx) {
   if (ctx.demo) return []

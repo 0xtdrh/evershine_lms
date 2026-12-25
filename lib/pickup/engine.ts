@@ -12,6 +12,8 @@ import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { cairoToday } from '@/lib/dates/cairo'
 import { photoMime } from '@/lib/cards/phone'
+import { blockedForUser, pickupBlocked } from './blocked'
+import { isBlockedPerson } from './blocked-rules'
 import { ageYears, isLate, mayWalkAlone, mergePickup, needsPickup, pickupOnAt, type PickupSettings } from './rules'
 
 export class PickupError extends Error { constructor(m: string, public code: string, public status = 400) { super(m) } }
@@ -33,6 +35,12 @@ export async function pickupOnForGroup(groupId: string) {
   // ش1 (16/12): no pickup in a quiet partner group (the school hands the children over)
   return !!g && g.familyMessages !== false && g.kind !== 'RECORDED' && g.deliveryMode !== 'ONLINE' && pickupOnAt(set, g.campusId)
 }
+
+/** S2663: he must not collect the child, so he does not decide who does either. The words never say why. */
+export async function mayChangePickup(userId: string, studentId: string) {
+  if ((await blockedForUser(userId, [studentId])).has(studentId)) throw new PickupError('To change this, call the branch · عشان تعدّل ده، كلّم الفرع', 'ASK_BRANCH', 403)
+}
+const REFUSED = 'STOP: this parent must not collect the child. Do not hand over; call the manager · استنى: ولي الأمر ده ممنوع يستلم الطفل. ماتسلّموش، وكلّم المدير'
 
 // ── family ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -148,16 +156,18 @@ export async function deskList(p: { all: boolean; campusIds: string[]; groupIds:
   // separated parents: the branch limited this parent for this child (X13 requests off) → the desk is warned
   const limitedRows = sids.length ? await prisma.guardianAccess.findMany({ where: { studentId: { in: sids }, requests: false }, select: { studentId: true, guardianId: true } }) : []
   const limited = new Set(limitedRows.map((r) => `${r.studentId}|${r.guardianId}`))
+  const barred = await pickupBlocked(sids)
   const sMap = new Map(students.map((s) => [s.id, s]))
   const gMap = new Map(groups.map((g) => [g.id, `${g.className} ${g.sectionName}`.trim()]))
   return logs.map((l) => {
     const s = sMap.get(l.studentId)
+    const stop = (s?.guardians ?? []).filter((g) => barred.get(l.studentId)?.has(g.id)).map((g) => ({ name: `${g.firstName} ${g.lastName}`, phone: g.phoneNumber }))
     return {
       id: l.id, studentId: l.studentId, name: s ? `${s.firstName} ${s.lastName}`.trim() : '?', photo: s?.profilePicture ?? null,
       group: gMap.get(l.classSectionId) ?? '', endedAt: l.endedAt, handedAt: l.handedAt, handedToName: l.handedToName, handedToRole: l.handedToRole,
       walkedAlone: l.walkedAlone, outsideList: l.outsideList, alerted: !!l.alertedAt,
-      parents: (s?.guardians ?? []).map((g) => ({ id: g.id, name: `${g.firstName} ${g.lastName}`.trim(), relation: g.relationship, phone: tel(g.phoneNumber), limited: limited.has(`${l.studentId}|${g.id}`) })),
-      people: people.filter((p) => p.studentId === l.studentId).map((p) => ({ id: p.id, name: p.name, relation: p.relation, phone: tel(p.phone), photo: p.photoMime ? `/api/pickup/photo/${p.id}` : null })),
+      parents: (s?.guardians ?? []).map((g) => ({ id: g.id, name: `${g.firstName} ${g.lastName}`.trim(), relation: g.relationship, phone: tel(g.phoneNumber), limited: limited.has(`${l.studentId}|${g.id}`), blocked: !!barred.get(l.studentId)?.has(g.id) })),
+      people: people.filter((p) => p.studentId === l.studentId).map((p) => ({ id: p.id, name: p.name, relation: p.relation, phone: tel(p.phone), photo: p.photoMime ? `/api/pickup/photo/${p.id}` : null, blocked: isBlockedPerson(p, stop) })),
     }
   })
 }
@@ -169,16 +179,22 @@ export async function handOver(byUserId: string, logId: string, to: HandTo) {
   const l = await prisma.pickupLog.findUnique({ where: { id: logId } })
   if (!l) throw new PickupError('Not found', 'NOT_FOUND', 404)
   if (l.handedAt) throw new PickupError('Already handed over · اتسلّم خلاص', 'DONE', 409)
+  // S2663: by his own name, under another door in the list, or typed as «someone else»
+  const barredIds = [...((await pickupBlocked([l.studentId])).get(l.studentId) ?? [])]
+  const stop = barredIds.length ? (await prisma.guardian.findMany({ where: { id: { in: barredIds } }, select: { firstName: true, lastName: true, phoneNumber: true } })).map((g) => ({ name: `${g.firstName} ${g.lastName}`, phone: g.phoneNumber })) : []
   let data: { personId?: string | null; handedToName: string; handedToRole: string; outsideList?: boolean; calledParent?: boolean; note?: string | null }
   if ('guardianId' in to) {
+    if (barredIds.includes(to.guardianId)) throw new PickupError(REFUSED, 'BLOCKED', 403)
     const g = await prisma.guardian.findFirst({ where: { id: to.guardianId, isActive: true, students: { some: { id: l.studentId } } }, select: { firstName: true, lastName: true, relationship: true } })
     if (!g) throw new PickupError('Not this child\'s parent · مش ولي أمر الطفل ده', 'NOT_ALLOWED', 403)
     data = { handedToName: `${g.firstName} ${g.lastName}`.trim(), handedToRole: g.relationship }
   } else if ('personId' in to) {
-    const p = await prisma.pickupPerson.findFirst({ where: { id: to.personId, studentId: l.studentId, active: true }, select: { id: true, name: true, relation: true } })
+    const p = await prisma.pickupPerson.findFirst({ where: { id: to.personId, studentId: l.studentId, active: true }, select: { id: true, name: true, relation: true, phone: true } })
     if (!p) throw new PickupError('Not on the list · مش في القايمة', 'NOT_ALLOWED', 403)
+    if (isBlockedPerson(p, stop)) throw new PickupError(REFUSED, 'BLOCKED', 403)
     data = { personId: p.id, handedToName: p.name, handedToRole: p.relation }
   } else {
+    if (isBlockedPerson({ name: to.other.name }, stop)) throw new PickupError(REFUSED, 'BLOCKED', 403)
     if (to.other.calledParent !== true) throw new PickupError('Call a parent first · كلّم ولي الأمر الأول', 'CALL_PARENT', 409)
     data = { handedToName: to.other.name, handedToRole: to.other.relation, outsideList: true, calledParent: true, note: to.other.note ?? null }
   }

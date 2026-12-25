@@ -1,6 +1,8 @@
 import { bodyPaidRule, paidByTechNovaBetween, paidByTechNovaOn, pickPayRule } from '@/lib/teachers/employment'
 import { prisma } from '@/lib/prisma'
 import { bodyPeriods } from '@/lib/partners/body-teacher'
+import { leavingRule } from '@/lib/teachers/leaving-rule'
+import { shareFacts, shareOf } from '@/lib/teachers/group-share'
 import { resolveCycleStart } from './cycle-start'
 import { preDiscountCollected } from '@/lib/discounts/calculate'
 import { groupIsOnline, groupParts, modeOfDay, onlineFrom, sessionRate, type RuleWithOnline } from '@/lib/teachers/online-pay'
@@ -26,6 +28,8 @@ export interface TeacherPayBreakdown {
   source: 'GROUP_OVERRIDE' | 'PLACE_RATE' | 'TEACHER_DEFAULT' | 'NONE'
   /** M0: false when TechNova does not pay this instructor in this cycle (trainee / employed by a partner) */
   paidByTechNova?: boolean
+  /** S2668: more than one instructor had the group this month: his sessions out of all of them */
+  share?: { mine: number; of: number }
 }
 
 /**
@@ -93,11 +97,14 @@ export async function computeTeacherGroupPay(
   teacherId: string,
   cycleNumber: number | null
 ): Promise<TeacherPayBreakdown> {
-  const offering = await prisma.subjectOffering.findFirst({
+  const current = await prisma.subjectOffering.findFirst({
     where: { classSectionId, teacherId },
     orderBy: { createdAt: 'desc' },
     select: { overrideFixedAmount: true, overridePercentOfStudentPayment: true, overridePerSessionAmount: true, overrideOnlineFixedAmount: true, overrideOnlinePercent: true, overrideOnlinePerSessionAmount: true, overrideOneToOnePerSession: true },
   })
+  // S2668: an instructor who gave the group away: the rule he had when he left, and his part of the month
+  const offering = current ?? (await leavingRule(classSectionId, teacherId))
+  const facts = await shareFacts(classSectionId), his = shareOf(facts, teacherId), part = facts.former.size ? his.part : 1
 
   const teacher = await prisma.teacher.findUnique({
     where: { id: teacherId },
@@ -139,7 +146,7 @@ export async function computeTeacherGroupPay(
   const cycleGroup = await prisma.classSection.findUnique({ where: { id: classSectionId }, select: { currentCycleStartDate: true, startDate: true, expectedEndDate: true } })
   const cycleFrom = cycleGroup?.currentCycleStartDate ?? cycleGroup?.startDate ?? new Date()
   const paidInCycle = paidByTechNovaBetween(periods, cycleFrom, cycleGroup?.expectedEndDate ?? new Date())
-  if (!paidInCycle) fixedAmount = 0
+  fixedAmount = paidInCycle ? Math.round(fixedAmount * part * 100) / 100 : 0
   let percentAmount = 0
   if (percentOfStudentPayment && paidInCycle) {
     const invoices = await prisma.feeInvoice.findMany({
@@ -151,7 +158,7 @@ export async function computeTeacherGroupPay(
         sum + preDiscountCollected({ paidAmount: Number(inv.paidAmount) - Number(inv.refundedAmount), subtotal: Number(inv.subtotal), totalAmount: Number(inv.totalAmount), status: inv.status }),
       0
     )
-    percentAmount = Math.round(collected * (percentOfStudentPayment / 100) * 100) / 100
+    percentAmount = Math.round(collected * part * (percentOfStudentPayment / 100) * 100) / 100
   }
 
   // Per-session component: distinct session dates this teacher marked
@@ -212,6 +219,7 @@ export async function computeTeacherGroupPay(
 
   return {
     paidByTechNova: paidInCycle,
+    ...(facts.former.size && { share: { mine: his.mine, of: his.of } }),
     fixedAmount,
     percentOfStudentPayment,
     percentAmount,
@@ -227,4 +235,12 @@ export async function computeTeacherGroupPay(
     total,
     source,
   }
+}
+
+/** S2668: what the instructors who gave this group away earned from it (the group's cost is theirs + the present one's). */
+export async function formerTeachersPay(classSectionId: string, cycleNumber: number | null) {
+  const { former } = await shareFacts(classSectionId)
+  if (!former.size) return []
+  const names = await prisma.teacher.findMany({ where: { id: { in: [...former] } }, select: { id: true, firstName: true, lastName: true } })
+  return Promise.all(names.map(async (t) => ({ teacherId: t.id, teacherName: `${t.firstName} ${t.lastName}`.trim(), ...(await computeTeacherGroupPay(classSectionId, t.id, cycleNumber)) })))
 }

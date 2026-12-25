@@ -6,7 +6,7 @@
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import { isQuietNow } from '@/lib/quiet/engine'
-import { FULL, RATE_DAYS, endsAt, isPublicEvent, type Full } from './engine'
+import { aboutGone, FULL, RATE_DAYS, endsAt, isPublicEvent, type Full } from './engine'
 import { onDay, readForecast, secondDateDue, weatherAlerts, type DayWeather, type SpecialSettings } from './special-rules'
 import { specialSettings } from './special-settings'
 
@@ -99,10 +99,10 @@ async function show(events: Full[], now: Date) {
   for (const e of events) {
     const day = e.days.find((d) => d.date === tomorrow && d.isShow && !d.showToldAt)
     if (!day || !(await prisma.eventDay.updateMany({ where: { id: day.id, showToldAt: null }, data: { showToldAt: now } })).count) continue
-    const rows = await prisma.eventBooking.findMany({ where: { eventId: e.id, status: 'CONFIRMED', guardianId: { not: null } }, select: { guardianId: true, attendees: { where: { kind: 'CHILD' }, select: { name: true } } } })
+    const rows = await prisma.eventBooking.findMany({ where: { eventId: e.id, status: 'CONFIRMED', guardianId: { not: null } }, select: { guardianId: true, attendees: { where: { kind: 'CHILD' }, select: { name: true, studentId: true } } } })
     for (const b of rows) {
       const kids = b.attendees.map((a) => a.name)
-      if (kids.length && (await notifyGuardian(b.guardianId!, 'EVENT_UPDATE', { title: `Tomorrow is the show: ${e.titleEn}`, titleAr: `بكرة يوم العرض: ${e.titleAr}`, message: `Come and see what ${kids.join(' and ')} made, ${day.start}–${day.end}.`, messageAr: `تعالوا شوفوا ${kids.join(' و')} ${kids.length > 1 ? 'عملوا' : 'عمل'} إيه، من ${day.start} لحد ${day.end}.`, relatedId: e.id }))) n++
+      if (kids.length && !(await aboutGone(b.attendees)) && (await notifyGuardian(b.guardianId!, 'EVENT_UPDATE', { title: `Tomorrow is the show: ${e.titleEn}`, titleAr: `بكرة يوم العرض: ${e.titleAr}`, message: `Come and see what ${kids.join(' and ')} made, ${day.start}–${day.end}.`, messageAr: `تعالوا شوفوا ${kids.join(' و')} ${kids.length > 1 ? 'عملوا' : 'عمل'} إيه، من ${day.start} لحد ${day.end}.`, relatedId: e.id }))) n++
     }
   }
   return n
@@ -116,12 +116,13 @@ async function ratings(now: Date) {
   const { notifyGuardian } = await notify()
   const rows = await prisma.eventBooking.findMany({
     where: { eventId: { in: events.map((e) => e.id) }, status: 'CONFIRMED', rating: null, rateAskedAt: null, guardianId: { not: null }, attendees: { some: { checkins: { some: {} } } } },
-    select: { id: true, eventId: true, guardianId: true }, take: 300,
+    select: { id: true, eventId: true, guardianId: true, attendees: { where: { kind: 'CHILD' }, select: { studentId: true } } }, take: 300,
   })
   let n = 0
   for (const b of rows) {
     if (!(await prisma.eventBooking.updateMany({ where: { id: b.id, rateAskedAt: null }, data: { rateAskedAt: now } })).count) continue
     const e = events.find((x) => x.id === b.eventId)!
+    if (await aboutGone(b.attendees)) continue
     if (await notifyGuardian(b.guardianId!, 'EVENT_UPDATE', { title: `How was it? ${e.titleEn}`, titleAr: `كانت إزاي؟ ${e.titleAr}`, message: 'One tap on the events page tells us.', messageAr: 'ضغطة واحدة من صفحة الفعاليات تقولنا.', relatedId: e.id })) n++
   }
   return n

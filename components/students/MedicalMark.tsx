@@ -2,7 +2,7 @@
 
 /**
  * Step 8 (owner 8/12): «⚕️» under a child's name on the attendance sheets. Tapping it opens the note in place
- * (GET /api/students/[id]/medical — logged); the front desk is refused and told who can open it.
+ * (GET /api/students/[id]/medical — logged); anyone else is refused and told who can open it.
  */
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
@@ -26,7 +26,7 @@ export function MedicalMark({ studentId }: { studentId: string }) {
         {state === 'busy' ? <Loader2 className="h-3 w-3 animate-spin" /> : '⚕️'} {L('Medical note', 'ملاحظة طبية')}
       </button>
       {note != null && <p className="mt-1 whitespace-pre-wrap break-words rounded-md bg-rose-50 p-2 text-rose-900" dir="auto">{note}</p>}
-      {state === 'refused' && <p className="mt-1 text-rose-700">{L('Only management and the child’s instructor can open it.', 'الإدارة ومدرب الطفل بس اللي يفتحوها.')}</p>}
+      {state === 'refused' && <p className="mt-1 text-rose-700">{L('Only management, the front desk and the child’s instructor can open it.', 'الإدارة والسكرتارية ومدرب الطفل بس اللي يفتحوها.')}</p>}
     </div>
   )
 }

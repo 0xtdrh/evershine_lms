@@ -19,7 +19,7 @@ import { waitingWhere } from '@/lib/waiting/count'
 import { staffNames } from '@/lib/contacts/contact-log'
 import { parseSchedule, type RefLists } from './parse'
 import type { DatasetKey } from './registry'
-import { mayReadMedical } from '@/lib/sensitive/rules'
+import { accountOnly, childListExport, mayExportMedical } from '@/lib/sensitive/rules'
 
 type Who = { id: string; role: string }
 export interface ExportFilters { campusId?: string | null; from?: string | null; to?: string | null; groupId?: string | null; status?: string | null; lang?: string | null }
@@ -70,9 +70,9 @@ export async function exportRows(key: DatasetKey, user: Who, f: ExportFilters): 
         gender: s.gender, dateOfBirth: ymd(s.dateOfBirth), phoneNumber: s.phoneNumber, emergencyContact: s.emergencyContact, address: s.address, city: s.city,
         campus: s.campus?.name ?? '', group: s.enrollments.map((e) => groupLabel(e.classSection)).join('، '),
         guardianFirstName: s.guardians[0]?.firstName ?? '', guardianLastName: s.guardians[0]?.lastName ?? '', guardianPhone: s.guardians[0]?.phoneNumber ?? '',
-        email: s.email ?? '', schoolName: s.schoolName ?? '', regularSchoolGrade: s.regularSchoolGrade ?? '', medicalNotes: mayReadMedical(user.role) && user.role !== 'TEACHER' ? s.medicalNotes ?? '' : '', // step 8: management only
+        email: s.email ?? '', schoolName: s.schoolName ?? '', regularSchoolGrade: s.regularSchoolGrade ?? '', medicalNotes: mayExportMedical(user.role) ? s.medicalNotes ?? '' : '', // step 8: management only
         status: s.enrollmentStatus, joinedAt: ymd(s.createdAt),
-      }))
+      })).map((r) => (childListExport(user.role) === 'FULL' ? r : accountOnly(r))) // S2667
     }
     case 'guardians': {
       const rows = await prisma.guardian.findMany({

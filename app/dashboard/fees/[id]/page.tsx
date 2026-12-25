@@ -1,5 +1,7 @@
 'use client'
 
+import { waitsForManager } from '@/components/discounts/waits'
+import { ReceiptRepeat } from '@/components/fees/ReceiptRepeat'
 import { cycleLabel } from '@/lib/i18n/labels'
 import { walletNote } from '@/components/wallet/WalletLedger'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
@@ -211,8 +213,8 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
         items: editItems.map((item) => ({ description: item.description.trim(), amount: Number(item.amount) })),
       }),
     }),
-    onSuccess: () => {
-      notify.success(L('Challan updated and republished successfully', 'الفاتورة اتعدلت'))
+    onSuccess: (made) => {
+      if (!waitsForManager(made)) notify.success(L('Challan updated and republished successfully', 'الفاتورة اتعدلت'))
       setShowEditDialog(false)
       queryClient.invalidateQueries({ queryKey: ['fee-invoice', id] })
       queryClient.invalidateQueries({ queryKey: ['fees'] })
@@ -964,6 +966,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
                   value={transactionId}
                   onChange={(e) => setTransactionId(e.target.value)}
                 />
+                <ReceiptRepeat invoiceId={invoice.id} typed={transactionId} />
               </div>
             )}
             <div className="space-y-1.5">
@@ -1062,6 +1065,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
                 </div>
               )}
             </div>
+            {invoice.proofUrl && <ReceiptRepeat invoiceId={invoice.id} />}
             {invoice.proofRemarks && (
               <div className="bg-amber-50 border border-amber-100 p-3 rounded-lg text-sm text-amber-900">
                 <strong>{L('Student Note:', 'ملاحظة ولي الأمر:')}</strong> {invoice.proofRemarks}

@@ -22,18 +22,18 @@ import { L, useI18n } from '@/lib/i18n/client'
 
 interface Agreement {
   id: string; key: string; titleEn: string; titleAr: string; bodyEn: string; bodyAr: string; audience: 'PARENT' | 'STUDENT' | 'STAFF' | 'PARTNER'
-  mandatory: boolean; isActive: boolean; isPublic: boolean; version: number; graceDays: number; sortOrder: number; acceptedCurrent: number; publishedAt: string
+  mandatory: boolean; isActive: boolean; isPublic: boolean; photosFrom: number | null; publishFrom: number | null; version: number; graceDays: number; sortOrder: number; acceptedCurrent: number; publishedAt: string
 }
 interface Status { agreement: { titleEn: string; version: number }; accepted: number; pending: number; rows: { userId: string; name: string; role: string; contact: string; acceptedAt: string | null; device: string | null }[] }
 
 const AUD: Record<string, [string, string]> = { PARENT: ['Parents', 'أولياء الأمور'], STUDENT: ['Students', 'الطلبة'], STAFF: ['Staff', 'الموظفين'], PARTNER: ['Partner managers (portal)', 'مديري الشركاء (البوابة)'] }
-const blank = { key: '', audience: 'PARENT' as const, titleEn: '', titleAr: '', bodyEn: '', bodyAr: '', mandatory: true, isActive: false, isPublic: false, graceDays: 0, sortOrder: 10 }
+const blank = { key: '', audience: 'PARENT' as const, titleEn: '', titleAr: '', bodyEn: '', bodyAr: '', mandatory: true, isActive: false, isPublic: false, photos: false, publish: false, graceDays: 0, sortOrder: 10 }
 
 function Editor({ a, onClose, takenKeys }: { a: Agreement | null; onClose: () => void; takenKeys: string[] }) {
   const qc = useQueryClient()
   // the key is filled in from the English title until someone types their own (owner 2026-10-30)
   const [keyTouched, setKeyTouched] = useState(false)
-  const [f, setF] = useState(a ? { key: a.key, audience: a.audience, titleEn: a.titleEn, titleAr: a.titleAr, bodyEn: a.bodyEn, bodyAr: a.bodyAr, mandatory: a.mandatory, isActive: a.isActive, isPublic: a.isPublic, graceDays: a.graceDays, sortOrder: a.sortOrder } : blank)
+  const [f, setF] = useState(a ? { key: a.key, audience: a.audience, titleEn: a.titleEn, titleAr: a.titleAr, bodyEn: a.bodyEn, bodyAr: a.bodyAr, mandatory: a.mandatory, isActive: a.isActive, isPublic: a.isPublic, photos: a.photosFrom != null, publish: a.publishFrom != null, graceDays: a.graceDays, sortOrder: a.sortOrder } : blank)
   const save = useMutation({
     mutationFn: () => a
       ? fetchApi(`/api/agreements/${a.id}`, { method: 'PATCH', body: JSON.stringify({ ...f, key: undefined }) })
@@ -65,6 +65,13 @@ function Editor({ a, onClose, takenKeys }: { a: Agreement | null; onClose: () =>
         <label className="flex items-center gap-2"><input type="checkbox" checked={f.mandatory} onChange={(e) => setF({ ...f, mandatory: e.target.checked })} /> {L('Mandatory (blocks the portal until accepted)', 'إجبارية (بتقفل البوابة لحد الموافقة)')}</label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={f.isPublic} onChange={(e) => setF({ ...f, isPublic: e.target.checked })} /> {L('Public page (anyone can read it at /policies/', 'صفحة عامة (أي حد يقدر يقراها على /policies/')}{f.key || 'key'}{L(', e.g. for Paymob)', '، مثلاً علشان Paymob)')}</label>
       </div>
+      {f.audience === 'PARENT' && (
+        <div className="space-y-1 rounded-xl border border-slate-200 p-3" data-testid="agreement-photos">
+          <label className="flex min-h-10 items-center gap-2"><input type="checkbox" checked={f.photos} onChange={(e) => setF({ ...f, photos: e.target.checked, publish: e.target.checked && f.publish })} /> {L('The text says we take photos of the sessions: accepting it = yes to the album', 'النص فيه تصوير الحصص: الموافقة عليه = موافقة على الألبوم')}</label>
+          <label className={`flex min-h-10 items-center gap-2 ${f.photos ? '' : 'opacity-50'}`}><input type="checkbox" checked={f.publish} disabled={!f.photos} onChange={(e) => setF({ ...f, publish: e.target.checked })} /> {L('The text says we publish the photos on our pages: accepting it = yes to publishing', 'النص فيه نشر الصور على صفحاتنا: الموافقة عليه = موافقة على النشر')}</label>
+          <p className="text-xs text-slate-500">{L('Counts only while the policy is switched on, and only for families who accepted the text from now on. Have a lawyer read it first.', 'بتتحسب والسياسة شغالة بس، ومن اللي وافقوا على النص من دلوقتي. خلّي محامي يراجعه الأول.')}</p>
+        </div>
+      )}
       {textChanged && <p className="rounded bg-amber-50 p-2 text-xs text-amber-800">{L('You changed the text: saving publishes version', 'انت غيّرت النص: الحفظ هينشر النسخة')} {a!.version + 1} {L('and everyone must accept again', 'والكل لازم يوافق تاني')}{f.graceDays ? ` (within ${f.graceDays} day(s))` : ''}.</p>}
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={onClose}>{L('Cancel', 'إلغاء')}</Button>
