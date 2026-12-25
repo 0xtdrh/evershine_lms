@@ -15,7 +15,7 @@ export async function reporter() {
 }
 
 export function failed(e: unknown): NextResponse {
-  if (e instanceof IncidentError) return errorResponse(e.code, e.message, e.status)
+  if (e instanceof IncidentError) return errorResponse(e.code, e.message, e.status, e.openId ? [{ field: 'id', message: e.openId }] : undefined)
   if (e && typeof e === 'object' && 'issues' in e) return errors.validation(e as never)
   console.error('[INCIDENTS]', e)
   return errors.internal()
