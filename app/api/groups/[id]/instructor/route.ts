@@ -17,6 +17,7 @@ import { errorResponse, errors, successResponse } from '@/lib/api-response'
 import { checkTeacherForGroup } from '@/lib/teachers/availability'
 import { bodyTeacherRefusal } from '@/lib/partners/body-teacher-engine'
 import { requireSession, requirePermission, campusScope } from '@/lib/academic/api-helpers'
+import { tellInstructors } from '@/lib/groups/instructor-changed'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
 import type { Role } from '@prisma/client'
 
@@ -99,6 +100,8 @@ export async function POST(
       changes: { teacherId: parsed.data.teacherId, viaGroupInstructorAssign: true },
     },
   })
+
+  await tellInstructors(id, existingOffering?.teacherId ?? null, parsed.data.teacherId, session.user.id)
 
   return successResponse(offering)
 }

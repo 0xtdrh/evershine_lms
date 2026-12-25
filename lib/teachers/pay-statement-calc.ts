@@ -47,6 +47,8 @@ export interface StatementGroupFacts {
   campusId?: string
   /** true when the instructor is not this group's own instructor (he covered sessions as a substitute) */
   coveredOnly?: boolean
+  /** S2581: the group is someone else's now; he taught these sessions before it was given away (paid per session only) */
+  former?: boolean
   /** a02 M1 batch 6: the group is online (online % / fixed amount) */
   online?: boolean
   /** a02 M3: a One-to-One (its own per-session rate) */
@@ -88,6 +90,26 @@ export function payKind(rule: PayRule): StatementGroup['payKind'] {
   if (pc) return 'PERCENT'
   if (fx) return 'FIXED'
   return 'NONE'
+}
+
+/**
+ * S2581: the days this instructor taught in groups that are no longer his, by group. Before this, giving a group to another
+ * instructor in the middle of the month took the sessions he had already given off his pay statement. A day he came as a
+ * substitute is left out: it is paid by the substitute settlement, never twice. Pure.
+ */
+export function formerDays(taught: { groupId: string; day: string }[], ownGroupIds: Set<string>, substitute: { groupId: string; day: string }[]): Map<string, Set<string>> {
+  const covered = new Set(substitute.map((s) => `${s.groupId}|${s.day}`))
+  const out = new Map<string, Set<string>>()
+  for (const t of taught) {
+    if (ownGroupIds.has(t.groupId) || covered.has(`${t.groupId}|${t.day}`)) continue
+    out.set(t.groupId, (out.get(t.groupId) ?? new Set()).add(t.day))
+  }
+  return out
+}
+
+/** What a former instructor of a group keeps of its rule: the price of a session, never the month's fixed amount or percentage. */
+export function perSessionOnly(r: PayRule): PayRule {
+  return { ...r, fixed: null, percent: null, onlineFixed: null, onlinePercent: null }
 }
 
 export function statementGroup(g: StatementGroupFacts): StatementGroup {

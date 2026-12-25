@@ -4,6 +4,7 @@
  * S309 direct manager (User.managerUserId), S307 end of service (one button: stop, sign out, end temporary grants,
  * hand open tasks / CRM / groups to a chosen person — history stays).
  */
+import { tellInstructors } from '@/lib/groups/instructor-changed'
 import { accountName } from '@/lib/staff/account-name'
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
@@ -194,6 +195,8 @@ export async function endService(viewer: Who, userId: string, v: EndService) {
   }
   const me = await prisma.user.findUnique({ where: { id: userId }, select: { teacher: { select: { id: true } } } })
   const now = new Date()
+  const moved = v.handTo && v.moveGroups && me?.teacher && handTeacherId
+    ? (await prisma.subjectOffering.findMany({ where: { teacherId: me.teacher.id, classSection: { status: 'ACTIVE' } }, select: { classSectionId: true }, distinct: ['classSectionId'] })).map((o) => o.classSectionId) : []
   const out = await prisma.$transaction(async (tx) => {
     await tx.user.update({ where: { id: userId }, data: { isActive: false, sessionsRevokedAt: now } })
     await tx.teacher.updateMany({ where: { userId }, data: { isActive: false } }) // S2560
@@ -215,6 +218,7 @@ export async function endService(viewer: Who, userId: string, v: EndService) {
   })
   await prisma.auditLog.create({ data: { userId: viewer.id, action: 'END_OF_SERVICE', entityType: 'User', entityId: userId, changes: { reason: v.reason, handTo: v.handTo, ...out } } }).catch(() => undefined)
   forgetPermissionContext(userId)
+  for (const g of moved) await tellInstructors(g, null, handTeacherId, viewer.id) // S2582: the one who takes the groups hears which and when
   return { userId, ...out }
 }
 

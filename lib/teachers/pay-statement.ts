@@ -8,7 +8,7 @@ import { bodyPeriods } from '@/lib/partners/body-teacher'
 import { bodyPaidRule, paidByTechNovaBetween, paidByTechNovaOn, pickPayRule } from '@/lib/teachers/employment'
 import { sessionsPerCycle } from '@/lib/groups/cycle-rules'
 import {
-  monthBounds, preDiscountValue, round2, statementGroup, statementTotals,
+  formerDays, monthBounds, perSessionOnly, preDiscountValue, round2, statementGroup, statementTotals,
   type PayRule, type StatementAdjustment, type StatementGroup, type StatementGroupFacts, type StatementSession, type StatementTotals,
 } from './pay-statement-calc'
 import { groupIsOnline, modeOfDay, onlineFrom } from './online-pay'
@@ -28,9 +28,9 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10)
 const num = (v: unknown) => (v != null ? Number(v) : null)
 
 /** The pay rule of one instructor in one group: group override → his rate in the group's place → his default. */
-async function ruleFor(groupId: string, campusId: string, teacherId: string, teacherDefault: PayRule): Promise<PayRule> {
+async function ruleFor(groupId: string, campusId: string, teacherId: string, teacherDefault: PayRule, former = false): Promise<PayRule> {
   const [offering, placeRow] = await Promise.all([
-    prisma.subjectOffering.findFirst({ where: { classSectionId: groupId, teacherId }, orderBy: { createdAt: 'desc' }, select: { overrideFixedAmount: true, overridePercentOfStudentPayment: true, overridePerSessionAmount: true, overrideOnlineFixedAmount: true, overrideOnlinePercent: true, overrideOnlinePerSessionAmount: true, overrideOneToOnePerSession: true } }),
+    prisma.subjectOffering.findFirst({ where: { classSectionId: groupId, ...(former ? {} : { teacherId }) }, orderBy: { createdAt: 'desc' }, select: { overrideFixedAmount: true, overridePercentOfStudentPayment: true, overridePerSessionAmount: true, overrideOnlineFixedAmount: true, overrideOnlinePercent: true, overrideOnlinePerSessionAmount: true, overrideOneToOnePerSession: true } }),
     prisma.teacherPlacePay.findUnique({ where: { teacherId_campusId: { teacherId, campusId } } }),
   ])
   const picked = pickPayRule<PayRule>(
@@ -85,9 +85,23 @@ export async function teacherPayStatement(
     }),
   ])
   const ownIds = new Set(own.map((g) => g.id))
-  const coverIds = [...new Set(subAdj.map((a) => a.classSectionId).filter((x): x is string => !!x && !ownIds.has(x)))]
+  // S2581: sessions he gave this month in groups that went to someone else since
+  const [taughtRows, taughtLogs, subDays] = await Promise.all([
+    prisma.enrollmentAttendanceRecord.findMany({
+      where: { attendanceDate: { gte: from, lt: to }, OR: [{ taughtByTeacherId: tId }, { taughtByTeacherId: null, markedByTeacherId: tId }] },
+      select: { attendanceDate: true, studentEnrollment: { select: { classSectionId: true } } },
+    }),
+    prisma.groupSessionLog.findMany({ where: { status: 'HELD', sessionDate: { gte: from, lt: to }, taughtByTeacherId: tId }, select: { classSectionId: true, sessionDate: true } }),
+    prisma.substituteAssignment.findMany({ where: { substituteTeacherId: tId, date: { gte: from, lt: to } }, select: { classSectionId: true, date: true } }),
+  ])
+  const formerOf = formerDays(
+    [...taughtRows.map((r) => ({ groupId: r.studentEnrollment.classSectionId, day: ymd(r.attendanceDate) })), ...taughtLogs.map((l) => ({ groupId: l.classSectionId, day: ymd(l.sessionDate) }))],
+    ownIds, subDays.map((s) => ({ groupId: s.classSectionId, day: ymd(s.date) })),
+  )
+  const before = formerOf.size ? await prisma.classSection.findMany({ where: { AND: [{ id: { in: [...formerOf.keys()] } }, ...scopeWhere] }, select: groupSelect }) : []
+  const coverIds = [...new Set(subAdj.map((a) => a.classSectionId).filter((x): x is string => !!x && !ownIds.has(x) && !formerOf.has(x)))]
   const covered = coverIds.length ? await prisma.classSection.findMany({ where: { AND: [{ id: { in: coverIds } }, ...scopeWhere] }, select: groupSelect }) : []
-  const groupsAll = [...own.map((g) => ({ g, coveredOnly: false })), ...covered.map((g) => ({ g, coveredOnly: true }))]
+  const groupsAll = [...own.map((g) => ({ g, coveredOnly: false, former: null as Set<string> | null })), ...before.map((g) => ({ g, coveredOnly: false, former: formerOf.get(g.id) ?? null })), ...covered.map((g) => ({ g, coveredOnly: true, former: null }))]
 
   const teacherNames = new Map<string, string>()
   const nameOf = async (id: string | null) => {
@@ -100,8 +114,8 @@ export async function teacherPayStatement(
   }
 
   const facts: StatementGroupFacts[] = []
-  for (const { g, coveredOnly } of groupsAll) {
-    const rule = coveredOnly ? { fixed: null, percent: null, perSession: null } : await ruleFor(g.id, g.campusId, tId, teacherDefault)
+  for (const { g, coveredOnly, former } of groupsAll) {
+    const rule = coveredOnly ? { fixed: null, percent: null, perSession: null } : former ? perSessionOnly(await ruleFor(g.id, g.campusId, tId, teacherDefault, true)) : await ruleFor(g.id, g.campusId, tId, teacherDefault)
 
     // sessions: every held day of the group up to the end of the month (for numbering), credited teacher per day
     const [records, logs] = await Promise.all([
@@ -130,6 +144,7 @@ export async function teacherPayStatement(
       const mine = who === tId
       const paid = paidByTechNovaOn(periods, date)
       if (coveredOnly && !mine) continue
+      if (former && !former.has(d)) continue
       sessions.push({ date: d, n: i + 1, of, counted: mine && paid, otherTeacher: mine ? null : await nameOf(who), notPaidByTechNova: mine && !paid, mode: modeOfDay(d, g.scheduleSlots, modeOverrides), ...(noShows.has(d) && { noShowFactor }) })
     }
 
@@ -179,7 +194,7 @@ export async function teacherPayStatement(
 
     if (!sessions.length && !students.length && !fixedCounts && !adjustments.length) continue
     facts.push({
-      id: g.id, label: `${g.className} ${g.sectionName}`.trim(), place: g.campus?.name ?? '', campusId: g.campusId, coveredOnly,
+      id: g.id, label: `${g.className} ${g.sectionName}`.trim(), place: g.campus?.name ?? '', campusId: g.campusId, coveredOnly, ...(former && { former: true }),
       online: groupIsOnline(g.campus?.kind, g.scheduleSlots), oneToOne: g.kind === 'ONE_TO_ONE',
       rule, fixedCounts, sessions, students, adjustments,
     })
