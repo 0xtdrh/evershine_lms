@@ -34,7 +34,13 @@ export async function rateLimit(key: string, limit: number, windowMs: number): P
     if (recent.length >= limit) {
       return { ok: false, resetAt: recent[0].createdAt.getTime() + windowMs }
     }
-    await prisma.rateLimitHit.create({ data: { key: k } })
+    // S2639: written first, counted after. Requests of the same moment all saw «still room» above, so 40 at once passed a
+    // limit of 5; now each one counts the others too, and the ones too many take their own row away again.
+    const mine = await prisma.rateLimitHit.create({ data: { key: k }, select: { id: true } })
+    if (await prisma.rateLimitHit.count({ where: { key: k, createdAt: { gte: since } } }) > limit) {
+      await prisma.rateLimitHit.deleteMany({ where: { id: mine.id } })
+      return { ok: false, resetAt: (recent[0]?.createdAt.getTime() ?? Date.now()) + windowMs }
+    }
     if (Math.random() < 0.05) {
       await prisma.rateLimitHit.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - KEEP_MS) } } })
     }

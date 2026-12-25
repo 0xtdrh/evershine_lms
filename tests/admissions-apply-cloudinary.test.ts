@@ -10,7 +10,7 @@ const { mockPrisma, mockUploadProfileImageToCloudinary, mockSendPendingNotificat
       create: vi.fn(),
     },
     student: { findUnique: vi.fn(), findFirst: vi.fn() },
-    rateLimitHit: { findMany: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
+    rateLimitHit: { findMany: vi.fn(), create: vi.fn(), count: vi.fn(async () => 1), deleteMany: vi.fn() },
   }
   return {
     mockPrisma,
