@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { activeUserIds } from '@/lib/users/active'
+import { forgetPlaces } from '@/lib/places/server'
 import { groupLabel, slotsText } from './gathering'
 
 export interface InstructorNote { teacherId: string; title: string; message: string; titleAr: string; messageAr: string }
@@ -14,7 +15,8 @@ export function instructorNotes(g: { label: string; place: string; times: { en: 
   ]
 }
 
-/** S2582: until now a group left one instructor and reached another without a word to either. Never throws. */
+/** S2582: until now a group left one instructor and reached another without a word to either. Never throws.
+ *  Both see their new list of groups at once (P25), not after the 30 s their places are kept. */
 export async function tellInstructors(groupId: string, from: string | null, to: string | null, actorUserId: string): Promise<void> {
   try {
     if (from === to) return
@@ -22,6 +24,7 @@ export async function tellInstructors(groupId: string, from: string | null, to: 
     if (!g) return
     const notes = instructorNotes({ label: groupLabel(g), place: g.campus?.name ?? '', times: { en: slotsText(g.scheduleSlots, false), ar: slotsText(g.scheduleSlots, true) } }, from, to)
     const people = new Map((await prisma.teacher.findMany({ where: { id: { in: notes.map((n) => n.teacherId) } }, select: { id: true, userId: true } })).map((t) => [t.id, t.userId]))
+    for (const u of people.values()) forgetPlaces(u)
     const active = new Set(await activeUserIds([...people.values()]))
     const data = notes.flatMap(({ teacherId, ...n }) => {
       const userId = people.get(teacherId)

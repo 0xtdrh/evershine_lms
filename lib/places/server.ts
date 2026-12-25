@@ -17,11 +17,11 @@ export const PLACE_COOKIE = 'tn_place'
 
 export type Who = { id: string; role: string }
 
-/** The places a person may see (no header filter). */
-export async function loadPlaces(user: Who): Promise<Places> {
+/** The places a person may see (no header filter). `fresh` = read them again, never from memory. */
+export async function loadPlaces(user: Who, fresh = false): Promise<Places> {
   const key = `${user.id}:${user.role}`
   const hit = cache.get(key)
-  if (hit && Date.now() - hit.at < TTL) return hit.places
+  if (!fresh && hit && Date.now() - hit.at < TTL) return hit.places
   const [u, extra, groups] = await Promise.all([
     prisma.user.findUnique({
       where: { id: user.id },
@@ -99,27 +99,34 @@ export async function requestPlaces(user: Who, requested?: string | null): Promi
   return narrow(mine, await selectedPlace())
 }
 
-/** May this person open this group? (its place, or a single group given to them) */
-export async function canSeeGroup(user: Who, groupId: string): Promise<boolean> {
+/**
+ * P25 (25/12): a «no» never comes from memory. An instructor who was just given a group (and told so) got «not found» on it
+ * for up to 30 s; the places are read once more before anybody is refused. A «yes» still costs nothing extra.
+ */
+async function maySee(user: Who, test: (p: Places) => Promise<boolean>): Promise<boolean> {
+  const kept = cache.get(`${user.id}:${user.role}`)?.places
   const p = await loadPlaces(user)
-  if (p.all) return true
-  const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { id: true, campusId: true } })
-  if (!g) return false
-  if (allowsGroup(p, g)) return true
-  // An instructor: allowsGroup already decided from his own list (groups he teaches or covers, finished ones for N days: loadPlaces).
-  return false
+  if (await test(p)) return true
+  return p === kept && test(await loadPlaces(user, true))
 }
 
+/** May this person open this group? (its place, or a single group given to them) */
+export const canSeeGroup = (user: Who, groupId: string): Promise<boolean> => maySee(user, async (p) => {
+  if (p.all) return true
+  const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { id: true, campusId: true } })
+  // an instructor: decided from his own list (groups he teaches or covers, finished ones for N days: loadPlaces)
+  return !!g && allowsGroup(p, g)
+})
+
 /** May this person open this student? (the student's place, or enrolled in one of their single groups) */
-export async function canSeeStudent(user: Who, studentId: string): Promise<boolean> {
-  const p = await loadPlaces(user)
+export const canSeeStudent = (user: Who, studentId: string): Promise<boolean> => maySee(user, async (p) => {
   if (p.onlyGroups) return p.onlyGroups.length > 0 && (await prisma.studentEnrollment.count({ where: { studentId, classSectionId: { in: p.onlyGroups }, status: { in: [...TEACHER_STUDENT_STATUSES] } } })) > 0
   if (p.all) return true
   const s = await prisma.student.findUnique({ where: { id: studentId }, select: { campusId: true } })
   if (s && allowsCampus(p, s.campusId)) return true
   if (!p.groupIds.length) return false
   return (await prisma.studentEnrollment.count({ where: { studentId, classSectionId: { in: p.groupIds } } })) > 0
-}
+})
 
 /** The places an instructor serves (primary + extra, or all). */
 export async function teacherPlaces(teacherId: string): Promise<{ all: boolean; campusIds: string[] }> {
