@@ -43,6 +43,13 @@ describe('the change log hides what the student page hides', () => {
     expect(out).toContain('Ali')
   })
   it('a manager reads the row as it is', () => expect(hideInChanges(row, { medical: false, phones: false, money: false })).toEqual(row))
+  it('a mobile under another name or inside a text is hidden too, an id stays (S2635)', () => {
+    const linked = { guardianLinked: '01012345678', guardianUnlinked: 'cmy2g0y8v005170wnwzsh4bad', reason: 'call 01012345678 first', list: ['+201012345678'] }
+    const out = hideInChanges(linked, { medical: true, phones: true, money: true }) as typeof linked
+    expect(JSON.stringify(out)).not.toContain('12345')
+    expect(out.guardianUnlinked).toBe(linked.guardianUnlinked)
+    expect(hideInChanges(linked, { medical: false, phones: false, money: false })).toEqual(linked)
+  })
   it('the student timeline passes through it', () => expect(src('app/api/students/[id]/timeline/route.ts')).toContain('hideInChanges('))
 })
 

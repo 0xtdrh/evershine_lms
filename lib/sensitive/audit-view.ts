@@ -7,7 +7,9 @@ import { maskPhone } from './rules'
 export type AuditHide = { medical: boolean; phones: boolean; money: boolean; pay?: boolean }
 
 const MEDICAL = /medical/i
-const PHONE = /phone|whatsapp|emergencyContact/i
+const PHONE = /phone|whatsapp|emergencyContact|^guardianLinked$/i
+/** S2635: a mobile kept under any other name, or inside a text. */
+const MOBILE = /(?<![\w+])(?:\+?20|0)1[0125]\d{8}(?!\w)/g
 const MONEY = /^(totalFeeAmount|paidAmount|dueAmount|feeStatus|refundedAmount|amount|discount|totalAmount|subtotal|lateFee|monthlySalary)$/
 /** What the company pays its people. */
 const PAY = /^(monthlySalary|(basic|net|gross)Salary|(default|override)\w*(Amount|Percent\w*|PerSession)|(fixed|perSession|onlineFixed|onlinePerSession)Amount|percentOfStudentPayment|onlinePercent|oneToOnePerSession)$/
@@ -21,6 +23,7 @@ const blankAll = (v: unknown): unknown => (Array.isArray(v) ? v.map(blankAll) : 
 /** A copy of an audit row's `changes` (create / before / after / [old, new] pairs, any depth) without what this person may not see. */
 export function hideInChanges(v: unknown, hide: AuditHide): unknown {
   if (Array.isArray(v)) return v.map((x) => hideInChanges(x, hide))
+  if (typeof v === 'string') return hide.phones ? v.replace(MOBILE, (n) => maskPhone(n) ?? '') : v
   if (!v || typeof v !== 'object') return v
   const out: Record<string, unknown> = {}
   for (const [k, x] of Object.entries(v)) {
