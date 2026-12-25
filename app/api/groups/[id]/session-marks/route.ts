@@ -39,5 +39,5 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   if (!body?.date) return errors.badRequest('date is required')
   if (body.tell) return answer(await tellFamilies(session!.user, id, body.date))
   if (!Array.isArray(body.entries)) return errors.badRequest('entries are required')
-  return answer(await saveMarks(session!.user, id, body.date, body.entries.filter((e) => e && typeof e.studentId === 'string'), typeof body.seen === 'string' ? body.seen : undefined))
+  return answer(await saveMarks(session!.user, id, body.date, body.entries.filter((e) => e && typeof e.studentId === 'string'), body.seen == null ? undefined : String(body.seen)))
 }

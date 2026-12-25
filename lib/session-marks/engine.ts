@@ -77,8 +77,9 @@ export async function saveMarks(user: User, groupId: string, date: string, entri
   const att = await prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: dateOnly(date), studentEnrollment: { classSectionId: groupId } }, select: { status: true, studentEnrollment: { select: { studentId: true } } } })
   const present = new Set(att.filter((a) => a.status !== 'ABSENT' && a.status !== 'EXCUSED').map((a) => a.studentEnrollment.studentId))
   if (!att.length) return fail('CONFLICT', 'Record the attendance first · سجّل الحضور الأول')
-  const until = seen ? new Date(seen) : null
-  if (until && Number.isNaN(until.getTime())) return fail('INVALID', 'Reload the page · حدّث الصفحة')
+  const until = seen === undefined ? null : new Date(seen)
+  // the server's own time: never in the future, never outside the years the database knows
+  if (until && !(until.getTime() >= 0 && until.getTime() <= Date.now() + 60_000)) return fail('INVALID', 'Reload the page · حدّث الصفحة')
   let saved = 0, stars = 0, newer = 0
   for (const e of entries.slice(0, 60)) {
     if (!present.has(e.studentId)) continue
@@ -86,13 +87,12 @@ export async function saveMarks(user: User, groupId: string, date: string, entri
     const face = cleanFace(e.face)
     const data = { sessionNumber: s.sessionNumber, curriculumSessionId: s.curriculumSessionId, ticks, marks: s.marks as unknown as object, face, markedById: user.id }
     const child = { classSectionId: groupId, studentId: e.studentId, sessionDate: dateOnly(date) }
-    if (until) {
-      const { count } = await prisma.sessionMarkEntry.updateMany({ where: { ...child, OR: [{ updatedAt: { lte: until } }, { markedById: user.id }] }, data })
-      if (!count) try { await prisma.sessionMarkEntry.create({ data: { ...child, ...data } }) } catch (err) {
-        if ((err as { code?: string }).code !== 'P2002') throw err
-        newer++; continue // somebody else's row, newer than what the phone saw
-      }
-    } else await prisma.sessionMarkEntry.upsert({ where: { classSectionId_studentId_sessionDate: child }, create: { ...child, ...data }, update: data })
+    const change = () => prisma.sessionMarkEntry.updateMany({ where: { ...child, ...(until && { OR: [{ updatedAt: { lte: until } }, { markedById: user.id }] }) }, data })
+    if (!(await change()).count) try { await prisma.sessionMarkEntry.create({ data: { ...child, ...data } }) } catch (err) {
+      if ((err as { code?: string }).code !== 'P2002') throw err
+      // the row is there: saved a moment ago (his own second press, or a save without `seen`: the last one wins), or somebody else's newer marks
+      if (!(await change()).count) { newer++; continue }
+    }
     saved++
     if (isSessionStar(ticks, s.marks) && (await giveSessionStars(groupId, e.studentId, date))) stars++
   }

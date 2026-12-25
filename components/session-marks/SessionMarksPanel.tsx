@@ -33,28 +33,36 @@ export function SessionMarksPanel({ groupId, date }: { groupId: string; date: st
   const q = useQuery({ queryKey: key, queryFn: () => fetchApi<Data>(`/api/groups/${groupId}/session-marks?date=${date}`), enabled: !!groupId && !!date, retry: false })
   const [rows, setRows] = useState<Record<string, { ticks: string[]; face: string | null }>>({})
   const [dirty, setDirty] = useState(false)
+  // S2491: no internet → kept on this phone and sent by itself when it is back (one waiting copy per group + day)
+  const pendingKey = `tn_marks_pending:${groupId}:${date}`
+  const loaded = useRef('') // the group + day the marks on the screen belong to
   const seen = useRef<string | undefined>(undefined) // the server's time when this phone last read or saved the marks
   useEffect(() => {
     if (!q.data) return
+    const server = Object.fromEntries(q.data.children.map((c) => [c.studentId, { ticks: c.ticks, face: c.face }]))
+    // S2721: the data loads again by itself (internet back, back to this tab) and is never «the same» because of asOf: marks not saved yet stay
+    if (dirty && loaded.current === pendingKey) { setRows((x) => ({ ...server, ...x })); return }
+    loaded.current = pendingKey
+    setDirty(false)
     seen.current = q.data.asOf
     // S2491: a copy waiting on this phone wins over the server (it is newer)
-    const waiting = typeof localStorage !== 'undefined' ? localStorage.getItem(`tn_marks_pending:${groupId}:${date}`) : null
-    if (waiting) { try { const w = JSON.parse(waiting) as { entries: { studentId: string; ticks: string[]; face: string | null }[] }; setRows(Object.fromEntries(w.entries.map((e) => [e.studentId, { ticks: e.ticks ?? [], face: e.face ?? null }]))); return } catch { /* broken copy: use the server */ } }
-    setRows(Object.fromEntries(q.data.children.map((c) => [c.studentId, { ticks: c.ticks, face: c.face }])))
-    setDirty(false)
+    const waiting = typeof localStorage !== 'undefined' ? localStorage.getItem(pendingKey) : null
+    if (waiting) { try { const w = JSON.parse(waiting) as { seen?: string; entries: { studentId: string; ticks: string[]; face: string | null }[] }; setRows(Object.fromEntries(w.entries.map((e) => [e.studentId, { ticks: e.ticks ?? [], face: e.face ?? null }]))); seen.current = w.seen; return } catch { /* broken copy: use the server */ } }
+    setRows(server)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q.data])
 
-  // S2491: no internet → kept on this phone and sent by itself when it is back (one waiting copy per group + day)
-  const pendingKey = `tn_marks_pending:${groupId}:${date}`
   const [pending, setPending] = useState(false)
   const send = (body: string) => fetchApi<{ saved: number; stars: number; newer?: number; asOf?: string }>(`/api/groups/${groupId}/session-marks`, { method: 'POST', body })
-  const keep = (body: string) => localStorage.setItem(pendingKey, JSON.stringify({ ...JSON.parse(body), seen: seen.current }))
+  const withSeen = (body: string) => JSON.stringify({ ...JSON.parse(body), seen: seen.current })
+  const keep = (body: string) => localStorage.setItem(pendingKey, withSeen(body))
+  const newerStayed = (n: number) => notify.warning(L(`Marks sent. ${n} child(ren) were marked by somebody else after you: theirs stayed`, `العلامات اتبعتت. فيه ${n} طفل حد تاني علّمهم بعدك، فعلاماته هي اللي فضلت`))
   const save = useMutation({
     networkMode: 'always', // the default stops a save while offline: the button turned for ever and nothing was kept (S2656)
     mutationFn: async () => {
       const body = JSON.stringify({ date, entries: Object.entries(rows).map(([studentId, r]) => ({ studentId, ...r })) })
       if (typeof navigator !== 'undefined' && !navigator.onLine) { keep(body); return null }
-      try { return await send(body) } catch (e) {
+      try { return await send(localStorage.getItem(pendingKey) ? withSeen(body) : body) } catch (e) { // on top of a waiting copy: its marks are as old as it is
         // fetchApi answers a dead connection with status 0 (Wi-Fi on but no internet: onLine still says true)
         if (noConnection(e)) { keep(body); return null }
         throw e
@@ -65,7 +73,8 @@ export function SessionMarksPanel({ groupId, date }: { groupId: string; date: st
       if (!r) { setPending(true); notify.success(L('No internet — kept on this phone, it is sent when the internet is back', 'مفيش نت — اتحفظ على الموبايل وهيتبعت لوحده لما النت يرجع')); return }
       seen.current = r.asOf ?? seen.current
       localStorage.removeItem(pendingKey); setPending(false) // an older waiting copy must never overwrite what was just saved
-      notify.success(r.stars ? L(`Saved — ${r.stars} star(s) of the session 🌟`, `اتحفظ — ${r.stars} نجم حصة 🌟`) : L('Saved', 'اتحفظ')); qc.invalidateQueries({ queryKey: key })
+      if (r.newer) newerStayed(r.newer)
+      else notify.success(r.stars ? L(`Saved — ${r.stars} star(s) of the session 🌟`, `اتحفظ — ${r.stars} نجم حصة 🌟`) : L('Saved', 'اتحفظ')); qc.invalidateQueries({ queryKey: key })
     },
     onError: (e: Error) => notify.error(e.message),
   })
@@ -78,7 +87,7 @@ export function SessionMarksPanel({ groupId, date }: { groupId: string; date: st
       try {
         const r = await send(body)
         if (localStorage.getItem(pendingKey) === body) { localStorage.removeItem(pendingKey); setPending(false) } // not a copy kept meanwhile
-        if (r.newer) notify.warning(L(`Marks sent. ${r.newer} child(ren) were marked by somebody else after you: theirs stayed`, `العلامات اتبعتت. فيه ${r.newer} طفل حد تاني علّمهم بعدك، فعلاماته هي اللي فضلت`))
+        if (r.newer) newerStayed(r.newer)
         else notify.success(L('The marks kept on this phone were sent', 'العلامات اللي كانت على الموبايل اتبعتت'))
         qc.invalidateQueries({ queryKey: key })
       } catch (e) {
