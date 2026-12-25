@@ -46,7 +46,7 @@ export const actionLabel = (a: UnitAction) => L(ACTION_LABEL[a][0], ACTION_LABEL
  * The actions of one unit: the FIRST allowed action is the big button; the rest under «more». Return asks for missing
  * parts from the component list (and «damaged»). Take for someone else (staff) asks who.
  */
-export function UnitActions({ unit, places, staff, onDone }: { unit: UnitDetail; places: Place[]; staff?: { id: string; name: string }[]; onDone: () => void }) {
+export function UnitActions({ unit, places, staff, onDone, scanned }: { unit: UnitDetail; places: Place[]; staff?: { id: string; name: string }[]; onDone: () => void; /** opened by its label */ scanned?: boolean }) {
   const qc = useQueryClient()
   const [open, setOpen] = useState<UnitAction | null>(null)
   const [missing, setMissing] = useState<Record<string, number>>({})
@@ -58,7 +58,7 @@ export function UnitActions({ unit, places, staff, onDone }: { unit: UnitDetail;
   const [cost, setCost] = useState('')
   const run = useMutation({
     mutationFn: (action: UnitAction) => fetchApi<{ code: string; notedMissing: number }>(`/api/inventory/units/${unit.id}`, {
-      method: 'POST', body: JSON.stringify({ action, missing, damaged, holderId: holderId || undefined, toCampusId: toCampusId || undefined, shelf: shelf || undefined, note: note || undefined, cost: cost ? Number(cost) : undefined }),
+      method: 'POST', body: JSON.stringify({ action, missing, damaged, holderId: holderId || undefined, toCampusId: toCampusId || undefined, shelf: shelf || undefined, note: note || undefined, cost: cost ? Number(cost) : undefined, scanned }),
     }),
     onSuccess: (r, action) => {
       notify.success(`${actionLabel(action)} ✓ ${r.code}${r.notedMissing ? L(` — ${r.notedMissing} part(s) missing noted`, ` — اتسجل ناقص ${r.notedMissing}`) : ''}`)
@@ -70,7 +70,7 @@ export function UnitActions({ unit, places, staff, onDone }: { unit: UnitDetail;
   })
   if (!unit.actions.length) return <p className="text-sm text-slate-500">{L('Nothing to do with this unit now.', 'مفيش حاجة تتعمل في الوحدة دي دلوقتي.')}</p>
   const [first, ...rest] = unit.actions
-  const needsForm = (a: UnitAction) => ['CHECKIN', 'RETURN', 'TRANSFER', 'MOVE_SHELF', 'MAINT_START', 'MAINT_END', 'DAMAGE', 'LOST', 'WRITE_OFF'].includes(a) || (a === 'CHECKOUT' && !!staff?.length)
+  const needsForm = (a: UnitAction) => ['CHECKIN', 'RETURN', 'TRANSFER', 'MOVE_SHELF', 'MAINT_START', 'MAINT_END', 'DAMAGE', 'LOST', 'WRITE_OFF'].includes(a) || (a === 'CHECKOUT' && (!!staff?.length || !scanned))
   const go = (a: UnitAction) => (needsForm(a) ? setOpen(a) : run.mutate(a))
   return (
     <div className="space-y-3">
@@ -117,7 +117,8 @@ export function UnitActions({ unit, places, staff, onDone }: { unit: UnitDetail;
           )}
           {(open === 'TRANSFER' || open === 'MOVE_SHELF') && <Input placeholder={L('Shelf (optional)', 'الرف (اختياري)')} value={shelf} onChange={(e) => setShelf(e.target.value)} />}
           {(open === 'MAINT_START' || open === 'MAINT_END') && <Input inputMode="decimal" placeholder={L('Cost (optional)', 'التكلفة (اختياري)')} value={cost} onChange={(e) => setCost(e.target.value.replace(/[^\d.]/g, ''))} />}
-          <Input placeholder={L('Note (optional)', 'ملاحظة (اختياري)')} value={note} onChange={(e) => setNote(e.target.value)} />
+          {!scanned && (open === 'CHECKOUT' || open === 'TRANSFER') && <p className="rounded bg-amber-50 p-2 text-xs text-amber-800">{L('The label was not scanned: write why (it stays in the history), or open it by a scan.', 'الملصق ماتمسحش: اكتب السبب (بيفضل في تاريخها)، أو افتحها بالمسح.')}</p>}
+          <Input placeholder={!scanned && (open === 'CHECKOUT' || open === 'TRANSFER') ? L('Why without a scan? e.g. the label fell off', 'ليه من غير مسح؟ مثلًا الملصق وقع') : L('Note (optional)', 'ملاحظة (اختياري)')} value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="flex gap-2">
             <Button disabled={run.isPending || (open === 'TRANSFER' && !toCampusId)} onClick={() => run.mutate(open)}>{run.isPending && <Loader2 className="me-1 h-4 w-4 animate-spin" />}{L('Confirm', 'تأكيد')}</Button>
             <Button variant="ghost" onClick={() => setOpen(null)}>{L('Cancel', 'إلغاء')}</Button>

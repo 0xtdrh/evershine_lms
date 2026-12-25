@@ -22,7 +22,7 @@ export async function overview(places: Places) {
   ])
   const loc = (k: string) => byLoc.find((x) => x.locType === k)?._count._all ?? 0
   const cond = (k: string) => byCond.find((x) => x.condition === k)?._count._all ?? 0
-  const low = stock.filter((s) => { const m = s.minQty ?? s.item.minStock; return m > 0 && s.qty < m }).length
+  const low = (await (await import('./supply')).lowRows(places)).length
   const stockValue = stock.reduce((a, s) => a + (s.item.unitCost ? Number(s.item.unitCost) * s.qty : 0), 0)
   return {
     units: byLoc.filter((x) => x.locType !== 'GONE').reduce((a, b) => a + b._count._all, 0),
@@ -37,8 +37,12 @@ async function on() { return (await import('@/lib/platform/settings')).isModuleO
 
 export async function todayLowStock(places: Places) {
   if (!(await on())) return 0
-  const rows = await prisma.invStock.findMany({ where: placeIn(places), select: { qty: true, minQty: true, item: { select: { minStock: true, isActive: true } } } })
-  return rows.filter((s) => s.item.isActive && (s.minQty ?? s.item.minStock) > 0 && s.qty < (s.minQty ?? s.item.minStock)).length
+  // 2-ج: what is already ordered does not nag again
+  return (await (await import('./supply')).lowRows(places)).filter((r) => !r.onWay).length
+}
+export async function todayRentAsks(places: Places) {
+  if (!(await on())) return 0
+  return (await import('./rent')).rentAsksWaiting(places)
 }
 export async function todayMissingParts(places: Places) {
   if (!(await on())) return 0

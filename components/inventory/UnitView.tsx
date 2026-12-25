@@ -3,7 +3,7 @@
 import { L } from '@/lib/i18n/client'
 import { UnitActions, condLabel, condTone, locLabel, moveLabel, when, type Place, type UnitDetail } from './shared'
 
-export function UnitView({ unit, places, staff, onDone, short }: { unit: UnitDetail; places: Place[]; staff: { id: string; name: string }[]; onDone: () => void; short?: boolean }) {
+export function UnitView({ unit, places, staff, onDone, short, scanned }: { unit: UnitDetail; places: Place[]; staff: { id: string; name: string }[]; onDone: () => void; short?: boolean; scanned?: boolean }) {
   const missing = unit.components.filter((c) => (unit.missing[c.partId] ?? 0) > 0)
   return (
     <div className="space-y-4">
@@ -20,7 +20,7 @@ export function UnitView({ unit, places, staff, onDone, short }: { unit: UnitDet
         {missing.length ? <p className="mt-2 text-sm text-amber-700">{L('Missing', 'ناقص')}: {missing.map((c) => `${L(c.nameEn || c.nameAr, c.nameAr)} × ${unit.missing[c.partId]}`).join('، ')}</p> : null}
         {!short && <p className="mt-1 text-xs text-slate-500">{L(`Used in ${unit.sessionsUsed} session(s)`, `اتستخدمت في ${unit.sessionsUsed} حصة`)}{unit.nextMaintenanceAt && ` · ${L('next maintenance', 'الصيانة الجاية')} ${when(unit.nextMaintenanceAt)}`}</p>}
       </section>
-      <UnitActions unit={unit} places={places} staff={staff} onDone={onDone} />
+      <UnitActions unit={unit} places={places} staff={staff} onDone={onDone} scanned={scanned} />
       {!short && unit.components.length ? (
         <section className="rounded-lg border border-slate-200 p-3 text-sm">
           <h3 className="mb-1 font-semibold">{L('Parts inside', 'القطع اللي جواها')}</h3>

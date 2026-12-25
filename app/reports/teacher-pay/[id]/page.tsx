@@ -18,6 +18,7 @@ import { cairoToday } from '@/lib/dates/cairo'
 import type { PayStatement } from '@/lib/teachers/pay-statement'
 import type { StatementSlip } from '@/lib/salaries/from-statement'
 import { MonthInput } from '@/components/ui/month-input'
+import { PaperFoot } from '@/components/prints/PaperFoot'
 
 type Statement = PayStatement & { slip?: StatementSlip | null; canApprove?: boolean }
 
@@ -178,6 +179,7 @@ function View({ id }: { id: string }) {
             <p key={i} className={`text-xs ${a.amount < 0 ? 'text-red-700' : 'text-emerald-700'}`}>{a.amount < 0 ? L('Deduction', 'خصم') : L('Bonus', 'إضافة')} · {a.date} · {a.reason}: <b>{money(Math.abs(a.amount))}</b></p>
           ))}
           <div className="mt-4 flex justify-between border-t-2 pt-2 text-base font-bold" style={{ borderColor: '#1B4F8A' }}><span>{L('Net', 'الصافي')}</span><span>{money(st.totals.net)}</span></div>
+          <PaperFoot paper="teacherPay" />
           <p className="mt-6 text-center text-xs text-gray-400">TechNova · {cairoToday()}</p>
         </div>
       )}

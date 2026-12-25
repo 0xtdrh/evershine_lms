@@ -10336,3 +10336,82 @@ model StaffExit {
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 }
+
+/// 2-ج (S2766, 26/12): the maker's barcode on the box → our item (an item may have several). Only new tables here, plain ids.
+model InvBarcode {
+  code      String   @id @db.VarChar(80)
+  itemId    String   @db.VarChar(40)
+  byUserId  String?  @db.VarChar(40)
+  createdAt DateTime @default(now())
+
+  @@index([itemId])
+}
+
+/// 2-ج (S2767): who we buy the kits and parts from.
+model InvSupplier {
+  id        String   @id @default(cuid())
+  name      String   @unique @db.VarChar(120)
+  phone     String?  @db.VarChar(30)
+  note      String?  @db.VarChar(300)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Every price a supplier gave for an item, dated (the newest of each supplier counts: «cheapest» and «last»).
+model InvSupplierPrice {
+  id         String   @id @default(cuid())
+  supplierId String   @db.VarChar(40)
+  itemId     String   @db.VarChar(40)
+  price      Decimal  @db.Decimal(12, 2)
+  at         DateTime @default(now())
+  byUserId   String?  @db.VarChar(40)
+
+  @@index([itemId, at])
+  @@index([supplierId])
+}
+
+/// «Order again»: SENT → ARRIVED (the pieces go into the stock, the cost becomes an expense that waits for approval) | CANCELLED.
+model InvOrder {
+  id           String    @id @default(cuid())
+  itemId       String    @db.VarChar(40)
+  campusId     String    @db.VarChar(40)
+  supplierId   String?   @db.VarChar(40)
+  qty          Int
+  unitPrice    Decimal?  @db.Decimal(12, 2)
+  status       String    @default("SENT") @db.VarChar(10)
+  arrivedQty   Int?
+  paid         Decimal?  @db.Decimal(12, 2)
+  expenseId    String?   @db.VarChar(40)
+  note         String?   @db.VarChar(300)
+  createdById  String    @db.VarChar(40)
+  createdAt    DateTime  @default(now())
+  closedById   String?   @db.VarChar(40)
+  closedAt     DateTime?
+
+  @@index([status, campusId])
+  @@index([itemId, status])
+}
+
+/// 2-ج (S2768): what a parent asks about the kit he rents: EXTEND (months) | MISSING (parts not in the box) → NEW | DONE | REFUSED.
+model InvRentAsk {
+  id          String    @id @default(cuid())
+  unitId      String    @db.VarChar(40)
+  studentId   String    @db.VarChar(40)
+  campusId    String    @db.VarChar(40)
+  kind        String    @db.VarChar(10)
+  months      Int?
+  parts       Json?
+  note        String?   @db.VarChar(300)
+  status      String    @default("NEW") @db.VarChar(10)
+  answer      String?   @db.VarChar(300)
+  invoiceId   String?   @db.VarChar(40)
+  byUserId    String    @db.VarChar(40)
+  createdAt   DateTime  @default(now())
+  decidedById String?   @db.VarChar(40)
+  decidedAt   DateTime?
+
+  @@index([status, campusId])
+  @@index([studentId])
+  @@index([unitId, status])
+}

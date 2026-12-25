@@ -27,5 +27,5 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const raw = decodeURIComponent((await params).id)
   const code = readUnitCode(raw)
   const id = code ? (await prisma.invUnit.findUnique({ where: { code }, select: { id: true } }))?.id ?? raw : raw
-  try { return successResponse(await unitAction(id, p.data, g.user, g.places)) } catch (e) { return invFailure(e) }
+  try { return successResponse(await unitAction(id, { ...p.data, scanned: p.data.scanned || !!code }, g.user, g.places)) } catch (e) { return invFailure(e) }
 }

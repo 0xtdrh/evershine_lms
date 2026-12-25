@@ -18,6 +18,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { SupplyTab } from '@/components/inventory/SupplyTab'
+import { RentedTab } from '@/components/inventory/RentedTab'
 import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
 import { L, useI18n } from '@/lib/i18n/client'
 import { CATEGORIES, FORMS, isNumbered } from '@/lib/inventory/rules'
@@ -53,6 +55,8 @@ function InventoryPage() {
           <TabsTrigger value="bag">{teacherOnly ? L('My bag', 'شنطتي') : L('Tomorrow bags', 'شنط بكرة')}</TabsTrigger>
           {!teacherOnly && <TabsTrigger value="items">{L('Items', 'الأصناف')}</TabsTrigger>}
           {!teacherOnly && <TabsTrigger value="stock">{L('Pieces', 'الرصيد بالعدد')}</TabsTrigger>}
+          {h?.manage && <TabsTrigger value="supply">{L('Order again', 'اطلب تاني')}</TabsTrigger>}
+          {h?.manage && <TabsTrigger value="rented">{L('Rented kits', 'الكيتات المؤجّرة')}</TabsTrigger>}
           {!teacherOnly && <TabsTrigger value="counts">{L('Counts', 'الجرد')}</TabsTrigger>}
           {!teacherOnly && <TabsTrigger value="needs">{L('Session needs', 'احتياج الحصص')}</TabsTrigger>}
           {!teacherOnly && <TabsTrigger value="moves">{L('History', 'الحركات')}</TabsTrigger>}
@@ -65,6 +69,8 @@ function InventoryPage() {
             <TabsContent value="bag"><Bag h={h} /></TabsContent>
             <TabsContent value="items"><Items h={h} ar={ar} /></TabsContent>
             <TabsContent value="stock"><Stock h={h} /></TabsContent>
+            <TabsContent value="supply"><Supply h={h} /></TabsContent>
+            <TabsContent value="rented"><RentedTab /></TabsContent>
             <TabsContent value="counts"><Counts h={h} /></TabsContent>
             <TabsContent value="needs"><Needs /></TabsContent>
             <TabsContent value="moves"><Moves h={h} /></TabsContent>
@@ -88,7 +94,7 @@ function Overview({ h, ar, go }: { h: Head; ar: boolean; go: (t: string) => void
         { key: 'units', label: L('Units', 'الوحدات'), value: n.units, href: link('') },
         { key: 'teachers', label: L('With instructors', 'مع المدربين'), value: n.withTeachers, href: link('locType=TEACHER') },
         { key: 'missing', label: L('Missing parts / damaged', 'ناقصة / تالفة'), value: n.missingParts + n.damaged, tone: n.missingParts + n.damaged ? 'wait' : undefined, href: link('condition=MISSING') },
-        { key: 'low', label: L('Low pieces', 'رصيد قليل'), value: n.lowStock, tone: n.lowStock ? 'bad' : undefined, onClick: () => go('stock') },
+        { key: 'low', label: L('Low pieces', 'رصيد قليل'), value: n.lowStock, tone: n.lowStock ? 'bad' : undefined, onClick: () => go('supply') },
         { key: 'late', label: L('Not back on time', 'متأخرة في الرجوع'), value: n.overdue, tone: n.overdue ? 'bad' : undefined, href: link('overdue=1') },
         { key: 'maint', label: L('Maintenance due', 'صيانة جت'), value: n.maintenanceDue, tone: n.maintenanceDue ? 'wait' : undefined, href: link('maintenance=1') },
         { key: 'lost', label: L('Lost', 'ضايعة'), value: n.lost, href: link('locType=LOST') },
@@ -208,6 +214,7 @@ function Items({ h, ar }: { h: Head; ar: boolean }) {
     <div className="space-y-3">
       <div className="flex flex-wrap justify-end gap-2">
         <DataExchangeButtons dataset="inventoryItems" />
+        {h.manage && !!items.data?.some((i) => !isNumbered(i.form)) && <Button size="sm" variant="outline" asChild><a href="/reports/inventory-labels?items=all" target="_blank" rel="noreferrer"><Printer className="me-1 h-4 w-4" />{L('Shelf labels', 'ملصقات الرفوف')}</a></Button>}
         {h.manage && <Button size="sm" onClick={() => setEdit({ ...EMPTY_ITEM })}><Plus className="me-1 h-4 w-4" />{L('New item', 'صنف جديد')}</Button>}
       </div>
       {!items.data?.length ? <ListEmpty icon={PackageOpen} title={L('No items yet', 'لسه مفيش أصناف')} hint={L('Start from the biggest: the bag / kit as a «set» with its parts inside, devices as «numbered unit», screws and LEDs as «counted pieces», batteries as «consumables».', 'ابدأ من الأكبر: الشنطة / الكيت «طقم» وجواه القطع، الأجهزة «وحدة برقم»، المسامير والـ LED «كمية بالعدد»، البطاريات «مستهلكات».')} /> : (
@@ -315,6 +322,11 @@ function Stock({ h }: { h: Head }) {
       )}
     </div>
   )
+}
+
+function Supply({ h }: { h: Head }) {
+  const items = useQuery({ queryKey: ['inventory', 'items'], queryFn: () => fetchApi<Item[]>('/api/inventory/items') })
+  return <SupplyTab places={h.places} items={items.data ?? []} />
 }
 
 // ---------- counts ----------
@@ -452,7 +464,7 @@ function Bag({ h }: { h: Head }) {
 }
 
 // ---------- settings ----------
-interface Settings { placeModes: Record<string, 'KEEP' | 'CARRY'>; teacherReturnHours: number; teacherSelfCheckout: boolean; consumeOnAttendance: boolean; shortageWarning: boolean; shortageDaysBefore: number; countDay: number; countAutoApproveNoDiff: boolean; teacherMissingToManager: boolean; rentDays: number }
+interface Settings { placeModes: Record<string, 'KEEP' | 'CARRY'>; teacherReturnHours: number; teacherSelfCheckout: boolean; consumeOnAttendance: boolean; shortageWarning: boolean; shortageDaysBefore: number; countDay: number; countAutoApproveNoDiff: boolean; teacherMissingToManager: boolean; rentDays: number; scanToLeave: boolean }
 function SettingsTab({ h }: { h: Head }) {
   const qc = useQueryClient()
   const s = useQuery({ queryKey: ['inventory', 'settings'], queryFn: () => fetchApi<Settings>('/api/inventory/settings') })
@@ -486,6 +498,7 @@ function SettingsTab({ h }: { h: Head }) {
         {num('countDay', 'Monthly count from day', 'الجرد الشهري من يوم')}
         {box('countAutoApproveNoDiff', 'A count with no difference is approved by itself', 'الجرد اللي مفيهوش فرق يتوافق لوحده')}
         {box('teacherMissingToManager', 'Show instructors\' missing parts to the manager (never deducted)', 'اعرض ناقص المدربين للمدير (مابيتخصمش)')}
+        {box('scanToLeave', 'A kit leaves only by a scan (without one, a reason is written)', 'الكيت مايخرجش غير بالمسح (من غيره لازم سبب مكتوب)')}
         {num('rentDays', 'Days in a rent month', 'أيام شهر الإيجار')}
       </section>
       <Button disabled={save.isPending} onClick={() => save.mutate()}>{save.isPending && <Loader2 className="me-1 h-4 w-4 animate-spin" />}{L('Save', 'حفظ')}</Button>

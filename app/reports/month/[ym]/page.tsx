@@ -16,6 +16,7 @@ import { formatDateL } from '@/lib/i18n/money'
 import { cairoToday } from '@/lib/dates/cairo'
 import { monthName } from '@/lib/month-close/rules'
 import type { MonthReport } from '@/lib/month-close/report'
+import { PaperFoot } from '@/components/prints/PaperFoot'
 
 interface Out { report: MonthReport; frozen: boolean; lockedAt: string | null }
 const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج.م')}`
@@ -175,6 +176,7 @@ function View({ ym }: { ym: string }) {
               <Lines rows={r.accounts.map((a) => ({ label: a.name, amount: a.balance }))} />
             </Section>
           )}
+          <PaperFoot paper="monthReport" signed={!!data?.frozen} />
           <p className="mt-6 text-center text-xs text-gray-400">TechNova · {L('made', 'اتعمل')} {formatDateL(r.generatedAt.slice(0, 10))} · {L('printed', 'اتطبع')} {cairoToday()}</p>
         </div>
       )}

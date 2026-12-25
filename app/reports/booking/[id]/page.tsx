@@ -8,6 +8,7 @@ import { fetchApi } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
 import { I18nProvider, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 import { Printer } from 'lucide-react'
+import { PaperFoot } from '@/components/prints/PaperFoot'
 
 type Summary = {
   id: string; status: string; statusText: { en: string; ar: string }; mode: string; code: string | null; course: { en: string; ar: string }; level: string | null; who: string; registrationNumber: string | null
@@ -55,6 +56,7 @@ function View({ id }: { id: string }) {
               {data.status === 'HOLD' ? <Row k={pick('Pay before', 'ادفع قبل')} v={fmt(data.holdUntil)} /> : null}
             </tbody>
           </table>
+          <PaperFoot paper="booking" signed={data.status === 'CONFIRMED'} />
           <div className="mt-6 rounded-lg bg-gray-50 p-4 leading-relaxed">
             <p className="mb-1 font-semibold">{pick('What comes next', 'اللي جاي')}</p>
             <p>{data.status === 'HOLD' ? pick('Pay the first invoice before the time above (online, wallet or a transfer receipt); the seat is then confirmed.', 'ادفع أول فاتورة قبل الميعاد اللي فوق (أونلاين أو المحفظة أو صورة تحويل) والمكان يتأكد.')

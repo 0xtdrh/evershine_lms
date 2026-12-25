@@ -12,6 +12,7 @@ import { ArrowLeft, ArrowRight, Printer } from 'lucide-react'
 import { DateInput } from '@/components/ui/date-input'
 import { cairoToday } from '@/lib/dates/cairo'
 import { I18nProvider, LanguageSwitch, useI18n } from '@/lib/i18n/client'
+import { PaperFoot } from '@/components/prints/PaperFoot'
 
 interface Statement {
   company: { companyName: string; companyPhone: string; companyAddress: string }
@@ -97,6 +98,7 @@ function View({ studentId }: { studentId: string }) {
               </tr>
             </tbody>
           </table>
+          <PaperFoot paper="walletStatement" />
           <p className="mt-3 text-[11px] text-gray-500">
             {pick('Printed', 'اتطبع')} {new Date().toLocaleString(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo' })}.{' '}
             {pick('Every payment passes through the wallet: a top-up and its invoice payment appear together.', 'كل دفعة بتعدّي على المحفظة: الشحن ودفع الفاتورة بيظهروا مع بعض.')}

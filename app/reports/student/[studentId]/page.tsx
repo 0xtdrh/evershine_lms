@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { ArrowLeft, Printer } from 'lucide-react'
 import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 import { ReportLmsPart, type LmsPart, type ReportEvent, PlayPart, type ReportPlay } from '@/components/reports/ReportLmsPart'
+import { PaperFoot } from '@/components/prints/PaperFoot'
 
 interface Row { n: number; of: number; date: string; status: string; excuseReason: string | null }
 interface Stats { sessions: number; present: number; late: number; absent: number; excused: number; pct: number | null }
@@ -149,6 +150,7 @@ function ReportView({ studentId }: { studentId: string }) {
           )}
           <PlayPart play={r.play} ar={ar} />
           <ReportLmsPart lms={r.lms} events={r.events} kind={r.kind} nextLevel={r.nextLevel} studentId={studentId} groupId={group} isParent={r.viewer === 'PARENT'} />
+          <PaperFoot paper="studentMonth" />
           <p className="mt-4 text-[11px] text-gray-500">{L('This report is prepared automatically from attendance, ratings, results, homework, quizzes and the session reports.', 'التقرير ده بيتعمل لوحده من الحضور والتقييمات والنتايج والواجبات والكويزات وتقارير الحصص.')}</p>
         </div>
       )}

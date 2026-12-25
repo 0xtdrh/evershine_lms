@@ -146,6 +146,13 @@ export async function countsMissing(places: Places): Promise<number> {
 }
 
 // ---------- sale / rent to a child (a normal invoice) ----------
+export async function kitInvoice(tx: Prisma.TransactionClient, v: { studentId: string; label: string; lines: { description: string; amount: number }[]; by: string }) {
+  const total = v.lines.reduce((a, b) => a + b.amount, 0), year = Number(cairoToday().slice(0, 4))
+  const [dueDate, bankAccounts] = await Promise.all([invoiceDueDate(), paymentAccountsSnapshot()])
+  return createWithInvoiceNumber((challanNumber) => tx.feeInvoice.create({
+    data: { challanNumber, studentId: v.studentId, month: v.label, academicYear: `${year}-${year + 1}`, dueDate, subtotal: total, discount: 0, totalAmount: total, status: 'ISSUED', bankAccounts, issuedBy: v.by, items: { create: v.lines } },
+  }), tx)
+}
 export async function sellUnit(unitId: string, v: z.infer<typeof sellSchema>, actor: Actor, places: Places) {
   const u = await prisma.invUnit.findUnique({ where: { id: unitId }, include: { item: { select: { nameAr: true, nameEn: true, salePrice: true, rentMonthly: true, deposit: true } } } })
   if (!u || !allowsCampus(places, u.campusId)) throw new InvError('NOT_FOUND', 'Unit not found · الوحدة مش موجودة', 404)
@@ -159,16 +166,12 @@ export async function sellUnit(unitId: string, v: z.infer<typeof sellSchema>, ac
   const lines = [{ description: v.mode === 'SALE' ? `Kit sale · بيع: ${u.item.nameAr} (${u.code})` : `Kit rent ${v.months} month(s) · إيجار ${v.months} شهر: ${u.item.nameAr} (${u.code})`, amount }]
   if (v.mode === 'RENT' && v.withDeposit && priceOpen(u.item.deposit)) lines.push({ description: `Kit deposit · تأمين: ${u.item.nameAr} (${u.code})`, amount: Number(u.item.deposit) })
   const total = lines.reduce((a, b) => a + b.amount, 0)
-  const [dueDate, bankAccounts] = await Promise.all([invoiceDueDate(), paymentAccountsSnapshot()])
-  const year = Number(cairoToday().slice(0, 4))
   const label = v.mode === 'SALE' ? `Kit · كيت: ${u.item.nameAr}` : `Kit rent · إيجار كيت: ${u.item.nameAr}`
   const invId = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM InvUnit WHERE id = ${u.id} FOR UPDATE`
     const again = await tx.invUnit.findUnique({ where: { id: u.id }, select: { locType: true } })
     if (again?.locType !== 'PLACE') throw new InvError('NOT_NOW', 'The unit just moved · الوحدة لسه متحركة', 409)
-    const inv = await createWithInvoiceNumber((challanNumber) => tx.feeInvoice.create({
-      data: { challanNumber, studentId: student.id, month: label, academicYear: `${year}-${year + 1}`, dueDate, subtotal: total, discount: 0, totalAmount: total, status: 'ISSUED', bankAccounts, issuedBy: actor.id, items: { create: lines } },
-    }), tx)
+    const inv = await kitInvoice(tx, { studentId: student.id, label, lines, by: actor.id })
     const due = v.mode === 'RENT' ? new Date(Date.now() + v.months * s.rentDays * 86400_000) : null
     await tx.invUnit.update({ where: { id: u.id }, data: { locType: v.mode === 'SALE' ? 'GONE' : 'STUDENT', holderId: student.id, dueBackAt: due } })
     await tx.invMove.create({ data: { kind: v.mode, itemId: u.itemId, unitId: u.id, campusId: u.campusId, fromType: 'PLACE', fromId: u.campusId, toType: 'STUDENT', toId: student.id, invoiceId: inv.id, cost: new Prisma.Decimal(total), note: v.note || null, byUserId: actor.id } })

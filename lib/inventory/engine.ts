@@ -10,7 +10,7 @@ import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { takeNumber } from '@/lib/ids/counter'
 import { allowsCampus, campusWhere, type Places } from '@/lib/places/rules'
 import {
-  allowedActions, capMissing, cleanMissing, cleanSettings, conditionOf, isNumbered, missingCount, nextMaintenance, placeAfter,
+  allowedActions, needsReason, capMissing, cleanMissing, cleanSettings, conditionOf, isNumbered, missingCount, nextMaintenance, placeAfter,
   UNIT_PREFIX, type InvSettings, type itemSchema, type Missing, type needSchema, type stockMoveSchema, type UnitAction, type unitActionSchema, type unitsCreateSchema,
 } from './rules'
 import type { z } from 'zod'
@@ -259,6 +259,7 @@ export async function unitAction(unitId: string, v: z.infer<typeof unitActionSch
       if (!v.toCampusId || v.toCampusId === u.campusId) throw new InvError('BAD_PLACE', 'Choose the other place · اختار المكان التاني')
       if (!allowsCampus(places, v.toCampusId)) throw new InvError('PLACE', 'Not one of your places · المكان ده مش من أماكنك', 403)
     }
+    if (needsReason(v.action, !!v.scanned, v.note, s.scanToLeave)) throw new InvError('SCAN_FIRST', 'Scan its label, or write why it leaves without a scan · امسح الملصق، أو اكتب ليه خارج من غير مسح', 409)
     const to = placeAfter(v.action, u, { holderId, toCampusId: v.toCampusId, now, returnHours: s.teacherReturnHours })
     let missing: Missing = cleanMissing(u.missing)
     let damaged = u.condition === 'DAMAGED'
@@ -294,7 +295,7 @@ export async function unitAction(unitId: string, v: z.infer<typeof unitActionSch
       fromType: u.locType, fromId: u.locType === 'PLACE' ? u.campusId : u.holderId, toType: to?.locType ?? null,
       toId: to ? (to.locType === 'PLACE' ? to.campusId : to.holderId) : null, condition,
       missing: noted && Object.keys(noted).length ? noted : (v.action === 'REFILL' ? cleanMissing(u.missing) : Prisma.DbNull),
-      cost: v.cost != null ? new Prisma.Decimal(v.cost) : null, note: v.note || null, groupId: v.groupId || null, byUserId: actor.id,
+      cost: v.cost != null ? new Prisma.Decimal(v.cost) : null, note: (['CHECKOUT', 'TRANSFER'].includes(v.action) && s.scanToLeave && !v.scanned ? `من غير مسح: ${v.note}` : v.note) || null, groupId: v.groupId || null, byUserId: actor.id,
     })
     return { id: u.id, code: u.code, campusId: u.campusId, fromTeacher: u.locType === 'TEACHER' ? u.holderId : null, action: v.action as UnitAction, condition, locType: to?.locType ?? u.locType, missingCount: missingCount(missing), notedMissing: noted ? missingCount(noted) : 0 }
   })

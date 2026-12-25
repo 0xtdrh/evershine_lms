@@ -53,6 +53,8 @@ export const settingsSchema = z.object({
   countAutoApproveNoDiff: z.boolean().default(true),
   teacherMissingToManager: z.boolean().default(true),
   rentDays: z.number().int().min(1).max(365).default(30),
+  /** 2-ج: a unit leaves its place by a scan; without one a reason is written (kept in its history) */
+  scanToLeave: z.boolean().default(true),
 })
 export type InvSettings = z.infer<typeof settingsSchema>
 export const DEFAULT_SETTINGS: InvSettings = settingsSchema.parse({})
@@ -104,6 +106,8 @@ export const unitActionSchema = z.object({
   cost: z.number().min(0).max(1_000_000).optional(),
   note: z.string().trim().max(500).optional(),
   groupId: z.string().max(40).optional(),
+  /** 2-ج: the screen sends true when the unit was opened by its label */
+  scanned: z.boolean().optional(),
 })
 export const stockMoveSchema = z.object({
   itemId: z.string().min(1).max(40),
@@ -278,3 +282,59 @@ export function readUnitCode(raw: string): string | null {
   const m = s.match(/TN-KT-\d{1,8}/i)
   return m ? m[0].toUpperCase() : null
 }
+
+// ---------- 2-ج (S2766): scanning one after another ----------
+export type ScanDir = 'OUT' | 'IN'
+/** One scan of a unit: what it does now. HERE / OUT_ALREADY = nothing to do (scanned twice, or it never left). */
+export function scanAction(dir: ScanDir, locType: string): UnitAction | 'HERE' | 'OUT_ALREADY' | 'NOT_READY' {
+  if (dir === 'IN') return locType === 'TEACHER' ? 'CHECKIN' : locType === 'STUDENT' ? 'RETURN' : locType === 'MAINTENANCE' ? 'MAINT_END' : locType === 'LOST' ? 'FOUND' : locType === 'PLACE' ? 'HERE' : 'NOT_READY'
+  return locType === 'PLACE' ? 'CHECKOUT' : locType === 'TEACHER' || locType === 'STUDENT' ? 'OUT_ALREADY' : 'NOT_READY'
+}
+/** The item code on our shelf label (ITM-0001), else null. */
+export const readItemCode = (raw: string) => String(raw ?? '').match(/ITM-\d{1,13}/i)?.[0].toUpperCase() ?? null
+export const cleanBarcode = (raw: string) => String(raw ?? '').trim().replace(/\s+/g, '').slice(0, 80)
+/** A unit leaves without its label being scanned: is a reason missing? */
+export const needsReason = (action: string, scanned: boolean, note: string | undefined, on: boolean) =>
+  on && !scanned && (action === 'CHECKOUT' || action === 'TRANSFER') && (note ?? '').trim().length < 3
+
+const cost = z.number().min(0).max(1_000_000)
+export const scanSchema = z.object({
+  code: z.string().trim().min(1).max(300), dir: z.enum(['OUT', 'IN']),
+  holderId: z.string().max(40).optional(), campusId: z.string().max(40).optional(), qty: z.number().int().min(1).max(10_000).default(1),
+  /** an order of this item is open: put the pieces in without closing it */
+  ignoreOrder: z.boolean().default(false),
+})
+export const newItemSchema = z.object({
+  barcode: z.string().trim().max(80).default(''), nameAr: z.string().trim().min(1).max(120), nameEn: z.string().trim().max(120).default(''),
+  form: z.enum(FORMS), category: z.enum(CATEGORIES).default('OTHER'), campusId: z.string().min(1).max(40), qty: z.number().int().min(0).max(200).default(1),
+  price: cost.nullable().default(null), minStock: z.number().int().min(0).max(100_000).default(0),
+  supplierId: z.string().max(40).optional(), supplierName: z.string().trim().max(120).optional(), supplierPhone: z.string().trim().max(30).optional(),
+})
+export const supplierSchema = z.object({ id: z.string().max(40).optional(), name: z.string().trim().min(2).max(120), phone: z.string().trim().max(30).default(''), note: z.string().trim().max(300).default(''), isActive: z.boolean().default(true) })
+export const supplyOpSchema = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('supplier'), supplier: supplierSchema }),
+  z.object({ op: z.literal('price'), supplierId: z.string().min(1).max(40), itemId: z.string().min(1).max(40), price: cost }),
+  z.object({ op: z.literal('order'), itemId: z.string().min(1).max(40), campusId: z.string().min(1).max(40), supplierId: z.string().max(40).nullable().default(null), qty: z.number().int().min(1).max(10_000), unitPrice: cost.nullable().default(null), note: z.string().trim().max(300).default('') }),
+  z.object({ op: z.literal('arrive'), id: z.string().min(1).max(40), qty: z.number().int().min(1).max(10_000), paid: cost }),
+  z.object({ op: z.literal('cancel'), id: z.string().min(1).max(40), note: z.string().trim().min(3).max(300) }),
+])
+/** How many to ask for: back up to twice the minimum, less what is already on its way. */
+export const orderQty = (have: number, min: number, onWay: number) => Math.max(0, min * 2 - have - onWay)
+/** The newest price of each supplier → the cheapest, and who we took it from last. */
+export function supplierChoice(prices: { supplierId: string; price: number; at: Date | string }[], lastSupplierId: string | null) {
+  const newest = new Map<string, { supplierId: string; price: number; at: Date | string }>()
+  for (const p of [...prices].sort((a, b) => +new Date(a.at) - +new Date(b.at))) newest.set(p.supplierId, p)
+  const all = [...newest.values()].sort((a, b) => a.price - b.price)
+  return { cheapest: all[0] ?? null, last: all.find((p) => p.supplierId === lastSupplierId) ?? null, all }
+}
+export const orderText = (item: string, qty: number, place: string) => `السلام عليكم، محتاجين ${qty} × ${item} لـ TechNova (${place}). متوفرين؟ وبكام الواحد؟ شكرًا`
+
+// ---------- 2-ج (S2768): the rented kit at home ----------
+export const rentAskSchema = z.object({
+  unitId: z.string().min(1).max(40), kind: z.enum(['EXTEND', 'MISSING']), months: z.number().int().min(1).max(6).default(1),
+  parts: z.record(z.string().max(40), z.number().int().min(0).max(10_000)).default({}), note: z.string().trim().max(300).default(''),
+})
+export const rentAnswerSchema = z.object({ id: z.string().min(1).max(40), yes: z.boolean(), answer: z.string().trim().max(300).default('') })
+/** A longer rent starts where the old one ends; a late kit starts from today. */
+export const extendTo = (dueBackAt: Date | null, now: Date, months: number, rentDays: number) =>
+  new Date(Math.max(dueBackAt?.getTime() ?? 0, now.getTime()) + months * rentDays * 86400_000)

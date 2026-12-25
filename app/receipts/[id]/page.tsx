@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { ArrowLeft, Copy, MessageCircle, Printer } from 'lucide-react'
 import { I18nProvider, L, useI18n } from '@/lib/i18n/client'
 import { PaymentVoidButton } from '@/components/payments/PaymentVoidButton'
+import { PaperFoot } from '@/components/prints/PaperFoot'
 
 /** final test X20 (11/12): built-in payment methods in Arabic too (custom ones keep their own name) */
 const METHOD_AR: Record<string, string> = { Cash: 'كاش', Wallet: 'محفظة', WALLET: 'محفظة', 'Bank Transfer': 'تحويل بنكي', InstaPay: 'إنستاباي', 'Vodafone Cash': 'فودافون كاش', Online: 'أونلاين', Card: 'كارت' }
@@ -153,6 +154,7 @@ function Receipt({ id }: { id: string }) {
         {r.status === 'VOIDED' && <div className="mt-2 border-2 border-black py-1 text-center font-bold" style={{ fontSize: thermal ? '15px' : '20px' }}>ملغي · CANCELLED<div style={{ fontSize: '11px', fontWeight: 'normal' }}>اتسجل بالغلط ومش محسوب · recorded by mistake, not counted</div></div>}
         {r.status !== 'COMPLETED' && r.status !== 'VOIDED' && <div className="mt-1 text-center font-bold">STATUS: {r.status}</div>}
         <hr className="my-2 border-dashed border-black" />
+        {r.status === 'COMPLETED' && <PaperFoot paper="receipt" small={thermal} />}
         {r.company.receiptFooter && <div className="text-center">{r.company.receiptFooter}</div>}
         <div className="mt-1 text-center text-[0.85em]">{L('Keep this receipt', 'احتفظ بالإيصال')}</div>
       </div>

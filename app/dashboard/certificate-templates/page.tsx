@@ -42,6 +42,13 @@ async function uploadImage(file: File, kind: 'BACKGROUND' | 'SIGNATURE'): Promis
   return j.data.url as string
 }
 
+/** S2765: a signature saved on «Prints» goes into the design in one press. */
+function SavedSigners({ onPick }: { onPick: (s: { name: string; title: string; imageUrl: string | null }) => void }) {
+  const { data } = useQuery({ queryKey: ['prints'], queryFn: () => fetchApi<{ signers: { id: string; nameAr: string; titleAr: string; imageId: string | null }[]; canSet: boolean }>('/api/prints'), staleTime: 300_000, retry: false })
+  if (!data?.canSet || !data.signers.length) return null
+  return <div className="flex flex-wrap items-center gap-1 text-xs text-slate-600">{L('Saved:', 'المحفوظ:')}{data.signers.map((s) => <button key={s.id} type="button" className="min-h-11 rounded-full border border-slate-200 bg-white px-3 font-semibold text-indigo-700" onClick={() => onPick({ name: s.nameAr, title: s.titleAr, imageUrl: s.imageId ? `/api/certificate-assets/${s.imageId}` : null })}>{s.nameAr}</button>)}</div>
+}
+
 export default function CertificateDesignerPage() {
   useI18n()
   const qc = useQueryClient()
@@ -225,6 +232,7 @@ function Editor({ value, data, onClose, onSaved }: { value: { id?: string; name:
                 <button type="button" onClick={() => setDesign({ ...design, signatures: design.signatures.filter((_, j) => j !== k) })} className="min-h-11 rounded-xl px-2 text-red-600" aria-label={L('Remove', 'شيل')}><Trash2 className="h-4 w-4" /></button>
               </div>
               <input value={s.title} onChange={(e) => setDesign({ ...design, signatures: design.signatures.map((x, j) => (j === k ? { ...x, title: e.target.value } : x)) })} placeholder={L('Title (e.g. CEO)', 'الصفة (مثلاً المدير التنفيذي)')} className={sel_} />
+              <SavedSigners onPick={(x) => setDesign({ ...design, signatures: design.signatures.map((y, j) => (j === k ? x : y)) })} />
               <label className="inline-flex cursor-pointer items-center gap-1 text-xs text-indigo-700"><Upload className="h-3.5 w-3.5" />{s.imageUrl ? L('Change the signature image', 'غيّر صورة التوقيع') : L('Upload the signature image (PNG, clear background)', 'ارفع صورة التوقيع (PNG خلفيتها شفافة)')}
                 <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => upload(e.target.files?.[0], 'SIGNATURE', k)} /></label>
             </div>

@@ -1,24 +1,9 @@
 'use client'
 
 /**
- * QRScannerModal
- *
- * WHY native BarcodeDetector over html5-qrcode:
- *   - Zero extra dependency (no npm install needed)
- *   - Browser-native performance (GPU-accelerated in Chromium)
- *   - Works for QR codes AND 1D barcodes (Code128, EAN13) via same API
- *
- * TRADE-OFF:
- *   - BarcodeDetector is Chromium-only (Chrome, Edge, Opera).
- *   - Firefox/Safari fallback: a manual text entry field is shown so attendance
- *     is never blocked, just less automated.
- *
- * USAGE:
- *   <QRScannerModal
- *     open={scanModalOpen}
- *     onClose={() => setScanModalOpen(false)}
- *     onDetected={(code) => markStudentPresent(code)}
- *   />
+ * The camera of every scan screen (attendance, cards, kits). Reading: lib/scan/decoder.ts — the browser's own reader where it
+ * exists, a small library on an iPhone. Typing (or a scanner gun) always works. `keepOpen` = one after another (kits, 2-ج):
+ * the camera stays, and the same label is not read twice in a row until 3 seconds pass.
  */
 
 import { useEffect, useRef, useState } from 'react'
@@ -31,26 +16,30 @@ import { Label } from '@/components/ui/label'
 import { Camera, CameraOff, Scan, AlertTriangle } from 'lucide-react'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
+import { cameraPossible, frameReader, type FrameReader } from '@/lib/scan/decoder'
 
 interface Props {
   open: boolean
   onClose: () => void
   /** Called with the raw scanned/typed code (registration no or roll no) */
   onDetected: (code: string) => void
+  keepOpen?: boolean
+  title?: string
+  hint?: string
+  placeholder?: string
+  /** shown under the picture (the last scans) */
+  children?: React.ReactNode
 }
 
-declare global {
-  interface Window {
-    BarcodeDetector: any
-  }
-}
-
-export default function QRScannerModal({ open, onClose, onDetected }: Props) {
+export default function QRScannerModal({ open, onClose, onDetected, keepOpen, title, hint, placeholder, children }: Props) {
   useI18n()
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const rafRef = useRef<number | null>(null)
-  const detectorRef = useRef<any>(null)
+  const detectorRef = useRef<FrameReader | null>(null)
+  const onRef = useRef(onDetected)
+  useEffect(() => { onRef.current = onDetected })
+  const seenRef = useRef({ code: '', at: 0 })
 
   const [supported, setSupported] = useState<boolean | null>(null) // null = checking
   const [cameraError, setCameraError] = useState<string | null>(null)
@@ -61,7 +50,7 @@ export default function QRScannerModal({ open, onClose, onDetected }: Props) {
 
   // ── Check BarcodeDetector support ───────────────────────────────────────────
   useEffect(() => {
-    setSupported(typeof window !== 'undefined' && 'BarcodeDetector' in window)
+    setSupported(cameraPossible())
   }, [])
 
 
@@ -79,10 +68,8 @@ export default function QRScannerModal({ open, onClose, onDetected }: Props) {
         await videoRef.current.play()
       }
 
-      // Init BarcodeDetector
-      detectorRef.current = new window.BarcodeDetector({
-        formats: ['qr_code', 'code_128', 'ean_13', 'ean_8', 'code_39'],
-      })
+      detectorRef.current = await frameReader()
+      if (!streamRef.current) return // closed while the reader was loading
 
       setScanning(true)
       scheduleScan()
@@ -120,20 +107,15 @@ export default function QRScannerModal({ open, onClose, onDetected }: Props) {
     }
 
     try {
-      const barcodes = await detectorRef.current.detect(video)
-      if (barcodes.length > 0) {
-        const raw = barcodes[0].rawValue?.trim()
-        if (raw && raw !== lastScanned && !cooldownRef.current) {
-          cooldownRef.current = true
-          setLastScanned(raw)
-          onDetected(raw)
-          // Cooldown 2s to prevent duplicate rapid scans
-          setTimeout(() => {
-            cooldownRef.current = false
-            setLastScanned('')
-          }, 2000)
-        }
-      }
+      const raw = await detectorRef.current(video)
+      const now = Date.now()
+      if (raw && !cooldownRef.current && !(raw === seenRef.current.code && now - seenRef.current.at < 3000)) {
+        cooldownRef.current = true
+        seenRef.current = { code: raw, at: now }
+        setLastScanned(raw)
+        onRef.current(raw)
+        setTimeout(() => { cooldownRef.current = false; setLastScanned('') }, keepOpen ? 700 : 2000)
+      } else if (raw && raw === seenRef.current.code) seenRef.current.at = now // still in front of the camera
     } catch (_) {
       // Ignore individual frame detection errors
     }
@@ -168,14 +150,14 @@ export default function QRScannerModal({ open, onClose, onDetected }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && handleClose()}>
-      <DialogContent className="max-w-lg p-0 overflow-hidden rounded-2xl">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-2xl p-0 sm:max-w-lg">
         <DialogHeader className="px-6 pt-6 pb-2">
           <DialogTitle className="flex items-center gap-2 text-base font-semibold">
             <Scan className="w-5 h-5 text-indigo-600" />
-            {L('Camera QR / Barcode Scanner', 'قراءة الـ QR / الباركود بالكاميرا')}
+            {title ?? L('Camera QR / Barcode Scanner', 'قراءة الـ QR / الباركود بالكاميرا')}
           </DialogTitle>
           <DialogDescription className="text-xs">
-            {L('Point the camera at a student ID card QR code or barcode to mark them present automatically.', 'وجّه الكاميرا على QR أو باركود كارنيه الطالب علشان يتسجل حاضر لوحده.')}
+            {hint ?? L('Point the camera at a student ID card QR code or barcode to mark them present automatically.', 'وجّه الكاميرا على QR أو باركود كارنيه الطالب علشان يتسجل حاضر لوحده.')}
           </DialogDescription>
         </DialogHeader>
 
@@ -212,7 +194,7 @@ export default function QRScannerModal({ open, onClose, onDetected }: Props) {
             <div className="text-sm text-amber-800">
               <p className="font-semibold">{L('Camera scanning not supported in this browser.', 'المتصفح ده مش بيقرا بالكاميرا.')}</p>
               <p className="mt-1 text-xs text-amber-700">
-                {L('This feature requires Google Chrome or Edge. Use the manual entry below instead.', 'الميزة دي محتاجة Google Chrome أو Edge. اكتب الرقم تحت بدالها.')}
+                {L('The camera opens only on the secure site (https). Type the code below instead.', 'الكاميرا بتفتح على الموقع الآمن (https) بس. اكتب الرقم تحت بدالها.')}
               </p>
             </div>
           </div>
@@ -229,21 +211,23 @@ export default function QRScannerModal({ open, onClose, onDetected }: Props) {
           </div>
         )}
 
+        {children}
+
         {/* Manual fallback entry */}
         <div className="px-6 pb-6 pt-3 space-y-3">
           <div className="border-t pt-4">
             <Label className="text-xs text-gray-500 uppercase tracking-wide">
-              {L('Manual Entry (Registration No / Roll No)', 'اكتب بإيدك (رقم القيد)')}
+              {placeholder ? L('Or type the code', 'أو اكتب الكود') : L('Manual Entry (Registration No / Roll No)', 'اكتب بإيدك (رقم القيد)')}
             </Label>
             <form onSubmit={handleManualSubmit} className="flex gap-2 mt-2">
               <Input
                 autoFocus={supported === false || !!cameraError}
-                placeholder={L('e.g. TN/2026/0001 or scan with a scanner gun…', 'مثلاً TN/2026/0001 أو امسحه بجهاز الباركود…')}
+                placeholder={placeholder ?? L('e.g. TN/2026/0001 or scan with a scanner gun…', 'مثلاً TN/2026/0001 أو امسحه بجهاز الباركود…')}
                 value={manualCode}
                 onChange={(e) => setManualCode(e.target.value)}
                 className="text-sm"
               />
-              <Button type="submit" disabled={!manualCode.trim()}>{L('Mark', 'سجّل')}</Button>
+              <Button type="submit" disabled={!manualCode.trim()}>{placeholder ? L('Enter', 'تمام') : L('Mark', 'سجّل')}</Button>
             </form>
           </div>
           <div className="flex justify-between items-center">

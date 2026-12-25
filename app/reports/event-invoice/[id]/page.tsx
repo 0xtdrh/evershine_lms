@@ -8,6 +8,7 @@ import { fetchApi } from '@/lib/api-client'
 import { methodLabel } from '@/lib/fees/method-label'
 import { Button } from '@/components/ui/button'
 import { I18nProvider, LanguageSwitch, useI18n } from '@/lib/i18n/client'
+import { PaperFoot } from '@/components/prints/PaperFoot'
 
 interface Doc {
   number: string; issuedAt: string; cancelled: boolean; name: string; contactName: string | null; phone: string | null; note: string | null; title: { en: string; ar: string }; days: { date: string; start: string; end: string }[]; seats: number | null
@@ -41,6 +42,7 @@ function View({ id }: { id: string }) {
             {d.payments.map((p, i) => <p key={i} className="flex justify-between text-xs text-gray-600"><span>{p.direction === 'OUT' ? pick('Given back', 'اترجع') : pick('Paid', 'اتدفع')} {day(p.paidAt)} · {methodLabel(p.method, locale)}</span><span>{p.direction === 'OUT' ? '−' : ''}{egp(p.amount)}</span></p>)}
             <p className="flex justify-between border-t pt-1 text-base font-bold" style={{ color: BLUE }}><span>{d.left < 0 ? pick('To return', 'نرجّع لكم') : pick('Left to pay', 'المتبقي')}</span><span>{egp(Math.abs(d.left))}</span></p>
           </section>
+          <PaperFoot paper="eventInvoice" signed={!d.cancelled} />
           <footer className="border-t pt-3 text-center text-xs text-gray-500">{pick('Thank you for choosing TechNova', 'شكرًا لاختياركم TechNova')}</footer>
         </article>
       )}

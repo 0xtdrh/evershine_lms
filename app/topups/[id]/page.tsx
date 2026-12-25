@@ -14,6 +14,7 @@ import { notify } from '@/lib/notify'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, Copy, MessageCircle, Printer } from 'lucide-react'
 import { I18nProvider, L, useI18n } from '@/lib/i18n/client'
+import { PaperFoot } from '@/components/prints/PaperFoot'
 
 interface TopUp {
   id: string; topUpNumber: string | null; status: string; amount: number; fee: number; method: string; source: string
@@ -78,6 +79,7 @@ function TopUpReceipt({ id }: { id: string }) {
         {r.source === 'PAYMENT' && <div className="mt-1 text-center">اتدفع على فاتورة على طول (شوف إيصال الدفع) · Paid straight to an invoice (see the payment receipt).</div>}
         <hr className="my-2 border-dashed border-black" />
         <div className="text-center">المحفظة بتدفع الفواتير لوحدها · The wallet pays the invoices automatically.</div>
+        {r.topUpNumber && <PaperFoot paper="topup" small={thermal} />}
         {r.company.receiptFooter && <div className="mt-1 text-center">{r.company.receiptFooter}</div>}
       </div>
     </div>
