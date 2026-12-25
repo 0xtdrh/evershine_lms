@@ -8,3 +8,8 @@ export function needsManager(role: string, limit: number, now: { subtotal: numbe
   if (now.discount * 100 <= limit * now.subtotal + 1e-6) return false
   return !(before && now.discount <= before.discount && now.discount * before.subtotal <= before.discount * now.subtotal + 1e-6)
 }
+
+/** The same request typed twice? The database gives a JSON back with its keys in another order. */
+const flat = (v: unknown): string => Array.isArray(v) ? `[${v.map(flat).join()}]`
+  : v && typeof v === 'object' ? `{${Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => `${k}:${flat(x)}`).join()}}` : JSON.stringify(v) ?? ''
+export const sameBody = (a: unknown, b: unknown) => flat(a) === flat(JSON.parse(JSON.stringify(b ?? null)))

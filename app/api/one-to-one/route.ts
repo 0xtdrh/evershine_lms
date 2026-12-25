@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { createdResponse, errors, successResponse } from '@/lib/api-response'
 import { MODES } from '@/lib/delivery/modes'
 import { book, listOneToOne, type BookInput } from '@/lib/one-to-one/engine'
+import { childClashAt, clashAnswer } from '@/lib/schedule/clash'
 import { oneToOneError, oneToOneUser } from '@/lib/one-to-one/http'
 import { allowsCampus } from '@/lib/places/rules'
 import { canSeeStudent, loadPlaces } from '@/lib/places/server'
@@ -31,6 +32,7 @@ const schema = z.object({
   minutes: z.number().int().min(10).max(300).nullish(),
   force: z.boolean().optional(),
   fromGroupId: z.string().min(1).nullish(),
+  goAhead: z.boolean().optional(),
 })
 
 export async function GET(request: NextRequest) {
@@ -45,6 +47,14 @@ async function POST_(request: NextRequest) {
   if ('error' in u) return u.error
   const parsed = schema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
+  // S2671: the child himself is busy then (a child who is not theirs to see is refused by book() below, without a word about his groups)
+  const { studentIds, slots, minutes, fromGroupId, goAhead } = parsed.data
+  const seen = await Promise.all(studentIds.map((id) => canSeeStudent(u.user as never, id)))
+  if (seen.every(Boolean)) {
+    const clashes = (await Promise.all(studentIds.map((id) => childClashAt(id, slots, minutes, fromGroupId ? [fromGroupId] : [])))).flat()
+    const clash = await clashAnswer(u.user, clashes, goAhead, { entityType: 'Student', entityId: studentIds[0] })
+    if (clash) return clash
+  }
   try { return createdResponse(await book(u.user, parsed.data as BookInput)) } catch (e) { return oneToOneError(e) }
 }
 

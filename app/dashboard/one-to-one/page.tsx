@@ -28,6 +28,7 @@ import { PLAN_LABEL, quote, type Plan, type PriceRow } from '@/lib/one-to-one/ru
 import type { OneToOneSettings } from '@/lib/one-to-one/request-rules'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { ask } from '@/components/ui/confirm-dialog'
+import { saveAskingClash } from '@/lib/clash-client'
 
 interface Row {
   id: string; status: string; plan: Plan | null; price: number | null; minutes: number | null
@@ -89,7 +90,7 @@ function ChangeForm({ r, onDone }: { r: Row; onDone: () => void }) {
     enabled: !!r.level?.id,
   })
   const go = useMutation({
-    mutationFn: (body: Record<string, unknown>) => fetchApi(`/api/one-to-one/${r.id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    mutationFn: (body: Record<string, unknown>) => saveAskingClash(`/api/one-to-one/${r.id}`, body, 'PATCH'),
     onSuccess: () => { notify.success(L('Changed', 'اتغيّر')); onDone() }, onError: (e: Error) => notify.error(e.message),
   })
   const len = useMutation({
@@ -376,12 +377,9 @@ function Book({ onDone, ar, startStudent, startLevel }: { onDone: () => void; ar
   useEffect(() => { if (teacherId && teachers && !teachers.some((t) => t.id === teacherId)) setTeacherId('') }, [teachers, teacherId])
   const setSlot = (i: number, patch: Partial<Slot>) => setSlots(slots.map((s, j) => (j === i ? { ...s, ...patch } : s)))
   const save = useMutation({
-    mutationFn: () => fetchApi('/api/one-to-one', {
-      method: 'POST',
-      body: JSON.stringify({
+    mutationFn: () => saveAskingClash('/api/one-to-one', {
         studentIds: picked.map((s) => s.id), campusId, levelId, plan: price!.plan, sessions: price!.plan === 'SESSION' ? Number(count) || 1 : price!.sessions,
         slots: slots.map((s) => ({ dayOfWeek: s.dayOfWeek, time: s.time, mode: s.mode, ...(s.roomId && { roomId: s.roomId }) })), teacherId, payment, ...(rate !== '' && { teacherRate: Number(rate) }), ...(fromGroup && !sibling && { fromGroupId: fromGroup }),
-      }),
     }),
     onSuccess: () => { notify.success(L('Booked. The invoice is made.', 'اتحجز، والفاتورة اتعملت.')); onDone() },
     onError: (e: Error) => notify.error(e.message),

@@ -4,7 +4,7 @@ import { callRoute } from '@/lib/api/call-route'
 import { canSeeStudent, visibleStudentIds } from '@/lib/places/server'
 import type { Places } from '@/lib/places/rules'
 import { getDiscountRules } from './engine'
-import { HAND_LIMIT, handPercent, needsManager } from './hand-rules'
+import { HAND_LIMIT, handPercent, needsManager, sameBody } from './hand-rules'
 
 type Who = { id: string; role: string }
 /** NEW = the accountant's invoice, FEES = the desk's invoice, EDIT = a change of an invoice */
@@ -15,8 +15,9 @@ export interface HandAsk { kind: HandKind; studentId: string; invoiceId?: string
 export async function holdForManager(user: Who, ask: HandAsk, before?: { subtotal: number; discount: number }) {
   const limit = (await getDiscountRules()).handMaxPercent ?? HAND_LIMIT
   if (!needsManager(user.role, limit, ask, before)) return null
-  // the same thing pressed twice is one request
-  const same = await prisma.discountApproval.findFirst({ where: { state: 'PENDING', byId: user.id, studentId: ask.studentId, kind: ask.kind, invoiceId: ask.invoiceId ?? null }, orderBy: { createdAt: 'desc' } })
+  // the same thing pressed twice is one request; another invoice for the same child is another request; a second edit of one invoice replaces the first
+  const mine = await prisma.discountApproval.findMany({ where: { state: 'PENDING', byId: user.id, studentId: ask.studentId, kind: ask.kind, invoiceId: ask.invoiceId ?? null }, orderBy: { createdAt: 'desc' } })
+  const same = mine.find((r) => ask.kind === 'EDIT' || sameBody(r.body, ask.body))
   const data = { subtotal: ask.subtotal, discount: ask.discount, body: ask.body as never }
   const row = same ? await prisma.discountApproval.update({ where: { id: same.id }, data }) : await prisma.discountApproval.create({ data: { ...data, kind: ask.kind, studentId: ask.studentId, invoiceId: ask.invoiceId ?? null, byId: user.id } })
   const s = await prisma.student.findUnique({ where: { id: ask.studentId }, select: { firstName: true, lastName: true, campusId: true } })

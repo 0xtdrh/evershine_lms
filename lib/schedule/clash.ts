@@ -65,15 +65,20 @@ export async function sessionClashes(groupId: string, day: string, time: string)
 
 /** One child and one group: does a weekly time of his other groups fall on this group's times? */
 export async function childClash(studentId: string, groupId: string, leaving?: string): Promise<Clash[]> {
+  const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { scheduleSlots: true, sessionMinutes: true } })
+  return childClashAt(studentId, g?.scheduleSlots, g?.sessionMinutes, [groupId, ...(leaving ? [leaving] : [])])
+}
+
+/** The same for times that are not a group yet (a One-to-One being booked or moved). `not` = groups left out. */
+export async function childClashAt(studentId: string, slots: unknown, minutes: number | null | undefined, not: string[]): Promise<Clash[]> {
   const sel = { id: true, className: true, sectionName: true, scheduleSlots: true, sessionMinutes: true } as const
-  const [g, others, { sessionMinutes }] = await Promise.all([
-    prisma.classSection.findUnique({ where: { id: groupId }, select: sel }),
-    prisma.studentEnrollment.findMany({ where: { studentId, status: IN, classSectionId: { notIn: [groupId, ...(leaving ? [leaving] : [])] }, classSection: { isActive: true, status: 'ACTIVE' } }, select: { classSection: { select: sel } } }),
+  const [others, { sessionMinutes }] = await Promise.all([
+    prisma.studentEnrollment.findMany({ where: { studentId, status: IN, classSectionId: { notIn: not }, classSection: { isActive: true, status: 'ACTIVE' } }, select: { classSection: { select: sel } } }),
     getRoomsSettings(),
   ])
-  for (const s of cleanSlots(g?.scheduleSlots)) for (const o of others) for (const t of cleanSlots(o.classSection.scheduleSlots)) {
+  for (const s of cleanSlots(slots)) for (const o of others) for (const t of cleanSlots(o.classSection.scheduleSlots)) {
     if (s.dayOfWeek !== t.dayOfWeek || s.mode === 'RECORDED' || t.mode === 'RECORDED') continue
-    if (overlapsBy(s.time, g!.sessionMinutes || sessionMinutes, t.time, o.classSection.sessionMinutes || sessionMinutes)) {
+    if (overlapsBy(s.time, minutes || sessionMinutes, t.time, o.classSection.sessionMinutes || sessionMinutes)) {
       const name = labelOf(o.classSection)
       return [{ hard: true, text: `The student already has a session at this time: ${name}, ${DAY_EN[t.dayOfWeek]} ${t.time} · الطالب عنده حصة في نفس الميعاد: ${name}، ${DAY_AR[t.dayOfWeek]} ${t.time}` }]
     }

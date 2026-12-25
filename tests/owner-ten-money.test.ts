@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { needsManager } from '@/lib/discounts/hand-rules'
+import { needsManager, sameBody } from '@/lib/discounts/hand-rules'
 import { transferNumbers } from '@/lib/fees/receipt-repeat-rules'
 
 describe('S2670: a hand-typed discount above the limit waits for a manager', () => {
@@ -15,6 +15,14 @@ describe('S2670: a hand-typed discount above the limit waits for a manager', () 
     expect(needsManager('ACCOUNTANT', 10, inv(1000, 200), inv(1000, 300))).toBe(false)
     expect(needsManager('ACCOUNTANT', 10, inv(1000, 301), inv(1000, 300))).toBe(true)
     expect(needsManager('ACCOUNTANT', 10, inv(400, 100), inv(1000, 100))).toBe(true)
+  })
+})
+
+describe('S2670: one request or two', () => {
+  it('the same invoice pressed twice is one, whatever the order of its keys; another item is another request', () => {
+    const typed = { month: 'May 2026', items: [{ description: 'Kit', amount: 1000 }], discount: 300, notes: undefined }
+    expect(sameBody({ discount: 300, items: [{ amount: 1000, description: 'Kit' }], month: 'May 2026' }, typed)).toBe(true)
+    expect(sameBody({ discount: 300, items: [{ amount: 1000, description: 'Camp' }], month: 'May 2026' }, typed)).toBe(false)
   })
 })
 
