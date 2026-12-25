@@ -227,7 +227,7 @@ function ChildrenLine({ c }: { c?: ChildrenPart | null }) {
   if (!c || (!c.learned.length && c.happyPct == null)) return null
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-3">
-      <h3 className="text-sm font-bold text-slate-900">{L('What the children learned to do alone', 'الأطفال اتعلّموا يعملوا إيه لوحدهم')}</h3>
+      <h3 className="text-sm font-bold text-slate-900">{c.learned.length ? L('What the children learned to do alone', 'الأطفال اتعلّموا يعملوا إيه لوحدهم') : L('What the children said', 'رأي الأطفال')}</h3>
       {c.learned.length > 0 && <ul className="mt-1 space-y-0.5 text-sm text-slate-700">{c.learned.map((m) => <li key={m.en}>✅ {locale === 'ar' ? m.ar : m.en} <span className="text-xs text-slate-500">· {L(`${m.children} child(ren)`, `${m.children} طفل`)}</span></li>)}</ul>}
       {c.happyPct != null && <p className="mt-2 text-sm text-slate-700">😀 {L(`${c.happyPct}% of the children liked the sessions (${c.faces} answers)`, `${c.happyPct}% من الأطفال الحصص عجبتهم (${c.faces} إجابة)`)}</p>}
     </section>

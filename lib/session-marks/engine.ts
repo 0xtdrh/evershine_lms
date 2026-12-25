@@ -9,7 +9,8 @@ import { canSeeGroup } from '@/lib/places/server'
 import { occurrencesFor } from '@/lib/groups/occurrences'
 import { canManageGroupLessons, groupLessons } from '@/lib/lms/engine'
 import { notifyFamilies } from '@/lib/notifications/events'
-import { cleanFace, cleanTicks, isSessionStar, parentLine, readMarks, starStreak, STREAK_FOR_BIG_STAR, focusKeys, type SessionMark } from './rules'
+import { arDay, cairoMidnight, cairoToday } from '@/lib/dates/cairo'
+import { cleanFace, cleanTicks, facesShare, isSessionStar, parentLine, readMarks, starStreak, STREAK_FOR_BIG_STAR, focusKeys, type SessionMark } from './rules'
 
 type User = { id: string; role: string; campusId?: string | null }
 export interface Outcome<T = undefined> { ok: boolean; code?: string; message?: string; value?: T }
@@ -119,19 +120,26 @@ async function giveSessionStars(groupId: string, studentId: string, date: string
 
 // ───────────────────────── S2483: the parent's line ─────────────────────────
 /** One line per child with what the child did (never the empty marks, never the face). Called by «send to the families». */
-export async function tellFamilies(user: User, groupId: string, date: string): Promise<Outcome<{ told: number }>> {
+export async function tellFamilies(user: User, groupId: string, date: string): Promise<Outcome<{ told: number; already: number }>> {
   if (!(await canManageGroupLessons(user, groupId))) return fail('FORBIDDEN', 'Not your group · مش جروبك')
   const rows = await prisma.sessionMarkEntry.findMany({ where: { classSectionId: groupId, sessionDate: dateOnly(date) } })
-  let told = 0
+  const today = date === cairoToday()
+  const enDay = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+  // a second press (or a press on another day) never repeats the same news to the same family
+  const before = await prisma.notification.findMany({ where: { type: 'SESSION_MARKS', relatedId: { in: rows.map((r) => r.studentId) }, createdAt: { gte: cairoMidnight(date) } }, select: { relatedId: true, message: true, createdAt: true } })
+  let told = 0, already = 0
   for (const r of rows) {
     const marks = readMarks(r.marks), ticks = (r.ticks as string[] | null) ?? []
-    const en = parentLine(ticks, marks, false), ar = parentLine(ticks, marks, true)
+    const asToday = parentLine(ticks, marks, false), asDay = parentLine(ticks, marks, false, enDay)
+    const en = today ? asToday : asDay, ar = parentLine(ticks, marks, true, today ? undefined : arDay(date))
     if (!ar) continue
+    const same = (sent: string, text: string) => sent === text || (sent.endsWith('…') && text.startsWith(sent.slice(0, -1)))
+    if (before.some((n) => n.relatedId === r.studentId && (same(n.message, asDay) || (cairoToday(n.createdAt) === date && same(n.message, asToday))))) { already++; continue }
     try {
-      told += (await notifyFamilies([r.studentId], 'SESSION_MARKS', (st) => ({ title: `${st.firstName} in today’s session`, titleAr: `${st.firstName} في حصة النهارده`, message: en, messageAr: ar, relatedId: r.studentId }))) ? 1 : 0
+      told += (await notifyFamilies([r.studentId], 'SESSION_MARKS', (st) => ({ title: today ? `${st.firstName} in today’s session` : `${st.firstName} in the session of ${enDay}`, titleAr: `${st.firstName} في حصة ${today ? 'النهارده' : arDay(date)}`, message: en, messageAr: ar, relatedId: r.studentId }))) ? 1 : 0
     } catch (e) { console.warn('[SESSION_MARKS_TELL]', e) }
   }
-  return { ok: true, value: { told } }
+  return { ok: true, value: { told, already } }
 }
 
 // ───────────────────────── S2486 / S2487: follow-up for the daily automatic tasks ─────────────────────────
@@ -196,8 +204,7 @@ export async function placeMarks(where: { campusIds?: string[]; groupIds?: strin
       for (const m of readMarks(r.marks)) if (ticks.includes(m.key)) { const x = by.get(m.key) ?? { ar: m.ar, en: m.en, kids: new Set<string>() }; x.kids.add(r.studentId); by.set(m.key, x) }
     }
     const faces = rows.filter((r) => r.face)
-    const share = (f: string) => (faces.length >= 3 ? Math.round((faces.filter((r) => r.face === f).length / faces.length) * 100) : null)
-    return { learned: [...by.values()].map((x) => ({ ar: x.ar, en: x.en, children: x.kids.size })).sort((a, b) => b.children - a.children).slice(0, 8), faces: faces.length, happyPct: share('HAPPY'), sadPct: share('SAD') }
+    return { learned: [...by.values()].map((x) => ({ ar: x.ar, en: x.en, children: x.kids.size })).sort((a, b) => b.children - a.children).slice(0, 8), faces: faces.length, happyPct: facesShare(faces, 'HAPPY'), sadPct: facesShare(faces, 'SAD') }
   } catch (e) { console.warn('[PLACE_MARKS]', e); return none }
 }
 

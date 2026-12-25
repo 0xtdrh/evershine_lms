@@ -9,7 +9,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchApi } from '@/lib/api-client'
+import { ApiError, fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { Button } from '@/components/ui/button'
@@ -22,6 +22,8 @@ interface Data { sessionNumber: number | null; titleAr: string; titleEn: string;
 const FACES: { v: string; e: string; en: string; ar: string }[] = [
   { v: 'HAPPY', e: '😀', en: 'Liked it', ar: 'عجبه' }, { v: 'OK', e: '😐', en: 'So-so', ar: 'عادي' }, { v: 'SAD', e: '😕', en: 'Did not like it', ar: 'ماعجبوش' },
 ]
+
+const noConnection = (e: unknown) => (e instanceof ApiError && e.status === 0) || e instanceof TypeError || (typeof navigator !== 'undefined' && !navigator.onLine)
 
 export function SessionMarksPanel({ groupId, date }: { groupId: string; date: string }) {
   const { locale } = useI18n()
@@ -49,13 +51,15 @@ export function SessionMarksPanel({ groupId, date }: { groupId: string; date: st
       const body = JSON.stringify({ date, entries: Object.entries(rows).map(([studentId, r]) => ({ studentId, ...r })) })
       if (typeof navigator !== 'undefined' && !navigator.onLine) { localStorage.setItem(pendingKey, body); return null }
       try { return await send(body) } catch (e) {
-        if (e instanceof TypeError || (typeof navigator !== 'undefined' && !navigator.onLine)) { localStorage.setItem(pendingKey, body); return null }
+        // fetchApi answers a dead connection with status 0 (Wi-Fi on but no internet: onLine still says true)
+        if (noConnection(e)) { localStorage.setItem(pendingKey, body); return null }
         throw e
       }
     },
     onSuccess: (r) => {
       setDirty(false)
       if (!r) { setPending(true); notify.success(L('No internet — kept on this phone, it is sent when the internet is back', 'مفيش نت — اتحفظ على الموبايل وهيتبعت لوحده لما النت يرجع')); return }
+      localStorage.removeItem(pendingKey); setPending(false) // an older waiting copy must never overwrite what was just saved
       notify.success(r.stars ? L(`Saved — ${r.stars} star(s) of the session 🌟`, `اتحفظ — ${r.stars} نجم حصة 🌟`) : L('Saved', 'اتحفظ')); qc.invalidateQueries({ queryKey: key })
     },
     onError: (e: Error) => notify.error(e.message),
@@ -66,7 +70,10 @@ export function SessionMarksPanel({ groupId, date }: { groupId: string; date: st
       if (!body) { setPending(false); return }
       setPending(true)
       if (!navigator.onLine) return
-      try { await send(body); localStorage.removeItem(pendingKey); setPending(false); notify.success(L('The marks kept on this phone were sent', 'العلامات اللي كانت على الموبايل اتبعتت')); qc.invalidateQueries({ queryKey: key }) } catch { /* try again on the next «online» */ }
+      try { await send(body); localStorage.removeItem(pendingKey); setPending(false); notify.success(L('The marks kept on this phone were sent', 'العلامات اللي كانت على الموبايل اتبعتت')); qc.invalidateQueries({ queryKey: key }) } catch (e) {
+        if (noConnection(e)) return // still no internet: try again on the next «online»
+        localStorage.removeItem(pendingKey); setPending(false); notify.error((e as Error).message) // refused for good: say so, do not wait for ever
+      }
     }
     flush()
     window.addEventListener('online', flush)
@@ -74,8 +81,8 @@ export function SessionMarksPanel({ groupId, date }: { groupId: string; date: st
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingKey])
   const tell = useMutation({
-    mutationFn: () => fetchApi<{ told: number }>(`/api/groups/${groupId}/session-marks`, { method: 'POST', body: JSON.stringify({ date, tell: true }) }),
-    onSuccess: (r) => notify.success(L(`${r.told} famil(ies) told`, `اتبعت لـ ${r.told} أسرة`)),
+    mutationFn: () => fetchApi<{ told: number; already?: number }>(`/api/groups/${groupId}/session-marks`, { method: 'POST', body: JSON.stringify({ date, tell: true }) }),
+    onSuccess: (r) => notify.success(!r.told && r.already ? L('The families were already told — nothing was sent again', 'الأهالي اتبعتلهم قبل كده — مفيش حاجة اتبعتت تاني') : L(`${r.told} famil(ies) told`, `اتبعت لـ ${r.told} أسرة`)),
     onError: (e: Error) => notify.error(e.message),
   })
 
@@ -85,6 +92,7 @@ export function SessionMarksPanel({ groupId, date }: { groupId: string; date: st
   const t = (m: { ar: string; en: string }) => (ar ? m.ar : m.en)
   const set = (id: string, fn: (r: { ticks: string[]; face: string | null }) => { ticks: string[]; face: string | null }) => { setRows((x) => ({ ...x, [id]: fn(x[id] ?? { ticks: [], face: null }) })); setDirty(true) }
   const allTick = () => { setRows((x) => Object.fromEntries(Object.entries(x).map(([id, r]) => [id, present.some((c) => c.studentId === id) ? { ...r, ticks: d.marks.map((m) => m.key) } : r]))); setDirty(true) }
+  const noFace = present.filter((c) => !rows[c.studentId]?.face).length // S2654: a gentle reminder
   const anySaved = d.children.some((c) => c.saved)
 
   return (
@@ -123,17 +131,18 @@ export function SessionMarksPanel({ groupId, date }: { groupId: string; date: st
                       )
                     })}
                     <span className="mx-1 hidden h-8 w-px bg-slate-200 sm:inline-block" />
-                    {FACES.map((f) => (
+                    <div className="flex basis-full gap-2 sm:basis-auto">{FACES.map((f) => (
                       <button key={f.v} type="button" disabled={!d.canEdit} aria-pressed={r.face === f.v} aria-label={t(f)} title={t(f)}
                         onClick={() => set(c.studentId, (x) => ({ ...x, face: x.face === f.v ? null : f.v }))}
                         className={`h-10 w-10 rounded-full border text-lg transition ${r.face === f.v ? 'border-sky-500 bg-sky-50' : 'border-slate-200 bg-white grayscale-[60%]'}`}>{f.e}</button>
-                    ))}
+                    ))}</div>
                   </div>
                 )}
               </li>
             )
           })}
         </ul>
+        {d.canEdit && noFace > 0 && noFace < present.length && <p className="text-xs text-amber-700">{L(`${noFace} child(ren) without a face yet`, `${noFace} طفل لسه من غير وش`)}</p>}
         {pending && <p className="rounded-md bg-sky-50 p-2 text-xs text-sky-800">📶 {L('Waiting for the internet — the marks are kept on this phone and sent by themselves.', 'مستني النت — العلامات محفوظة على الموبايل وهتتبعت لوحدها.')}</p>}
         {d.canEdit && (
           <div className="flex flex-wrap gap-2">

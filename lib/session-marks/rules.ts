@@ -59,12 +59,21 @@ export const isSessionStar = (ticks: string[], marks: SessionMark[]) => marks.le
 export const starStreak = (history: boolean[]) => { let n = 0; for (const h of history) { if (!h) break; n++ } return n }
 export const STREAK_FOR_BIG_STAR = 4
 
-/** S2483: the parent's line — only what the child DID (never the empty ones, never the face). '' = nothing to say. */
-export function parentLine(ticks: string[], marks: SessionMark[], ar: boolean): string {
+/** S2483: the parent's line — only what the child DID (never the empty ones, never the face). '' = nothing to say.
+ *  `day` = the session's day in words when it is told on a later day (then it must not say «today»). */
+export function parentLine(ticks: string[], marks: SessionMark[], ar: boolean, day?: string): string {
   const done = marks.filter((m) => ticks.includes(m.key)).map((m) => (ar ? m.ar : m.en))
   if (!done.length) return ''
   const list = done.length === 1 ? done[0] : `${done.slice(0, -1).join(ar ? '، ' : ', ')} ${ar ? 'و' : 'and '}${done[done.length - 1]}`
-  return ar ? `النهارده: ${list} 👏` : `Today: ${list} 👏`
+  return `${day ?? (ar ? 'النهارده' : 'Today')}: ${list} 👏`
+}
+
+/** S2650: a percentage of the children's faces is shown only from 3 DIFFERENT children — with fewer, it would tell one child's answer. */
+export const MIN_FACE_CHILDREN = 3
+export function facesShare(rows: { studentId: string; face: string | null }[], face: string): number | null {
+  const f = rows.filter((r) => r.face)
+  if (new Set(f.map((r) => r.studentId)).size < MIN_FACE_CHILDREN) return null
+  return Math.round((f.filter((r) => r.face === face).length / f.length) * 100)
 }
 
 /** S2485: a mark left empty in BOTH of the child's last two sessions that had it → «focus on it» for the teacher. */

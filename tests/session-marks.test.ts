@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanMarks, cleanTicks, cleanFace, isSessionStar, starStreak, parentLine, focusKeys, sadInARow, sessionDisliked, marksShare, readMarks } from '@/lib/session-marks/rules'
+import { cleanMarks, cleanTicks, cleanFace, isSessionStar, starStreak, parentLine, facesShare, focusKeys, sadInARow, sessionDisliked, marksShare, readMarks } from '@/lib/session-marks/rules'
 
 const S1 = [
   { key: 's01_square_by_square', ar: 'حرّك بيبو مربع مربع', en: 'Moved square by square' },
@@ -40,11 +40,21 @@ describe('ticks and the face (S2478 / S2479)', () => {
   })
 })
 
+describe('S2650: the share of the faces', () => {
+  const r = (studentId: string, face: string | null) => ({ studentId, face })
+  it('three answers of one child are never a percentage; three children are', () => {
+    expect(facesShare([r('a', 'HAPPY'), r('a', 'HAPPY'), r('a', 'SAD')], 'HAPPY')).toBeNull()
+    expect(facesShare([r('a', 'HAPPY'), r('b', 'HAPPY'), r('c', 'SAD'), r('d', null)], 'HAPPY')).toBe(67)
+  })
+})
+
 describe('parent line, follow-up and numbers (S2482–S2487)', () => {
   it('the parent sees only what the child did, never the empty ones', () => {
     expect(parentLine(['s01_square_by_square', 's01_built_bibo'], S1, true)).toBe('النهارده: حرّك بيبو مربع مربع وركّب بيبو صح 👏')
     expect(parentLine(['s01_built_bibo'], S1, false)).toBe('Today: Built Bibo right 👏')
     expect(parentLine([], S1, true)).toBe('')
+    // told on a later day: the day by name, never «today»
+    expect(parentLine(['s01_built_bibo'], S1, true, 'الثلاثاء 22 ديسمبر')).toBe('الثلاثاء 22 ديسمبر: ركّب بيبو صح 👏')
   })
   it('a mark empty twice in a row → focus on it', () => {
     const last = [{ ticks: ['s01_built_bibo'], marks: S1 }, { ticks: ['s01_built_bibo', 's01_remembered_stop'], marks: S1 }]
