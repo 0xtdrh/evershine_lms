@@ -41,7 +41,9 @@ export async function followBoard(user: { id: string; role: string }, places: Pl
   ].filter(Boolean))
   if (!out.length) return { rows: [], counts: {} as Record<string, number> }
   // the family of each child = the first parent on his file, like the customer file
-  const kids = await prisma.student.findMany({ where: { AND: [{ isActive: true }, { OR: [{ id: { in: out.flatMap((r) => r.studentId ?? []) } }, { guardians: { some: { id: { in: out.flatMap((r) => r.guardianId ?? []) } } } }] }, studentWhere(places)] } as never, select: { id: true, firstName: true, guardians: { select: { id: true, firstName: true, lastName: true, phoneNumber: true } } } }) as unknown as { id: string; firstName: string; guardians: { id: string; firstName: string; lastName: string; phoneNumber: string }[] }[]
+  // …with all their children, not only the one the call is about
+  const childIds = out.flatMap((r) => r.studentId ?? [])
+  const kids = await prisma.student.findMany({ where: { AND: [{ isActive: true }, { OR: [{ id: { in: childIds } }, { guardians: { some: { OR: [{ id: { in: out.flatMap((r) => r.guardianId ?? []) } }, { students: { some: { id: { in: childIds } } } }] } } }] }, studentWhere(places)] } as never, select: { id: true, firstName: true, guardians: { select: { id: true, firstName: true, lastName: true, phoneNumber: true } } } }) as unknown as { id: string; firstName: string; guardians: { id: string; firstName: string; lastName: string; phoneNumber: string }[] }[]
   const rows = mergeFamilies(out, kids.map((k) => ({ id: k.id, name: k.firstName, parents: k.guardians.map((g) => ({ id: g.id, name: `${g.firstName} ${g.lastName}`.trim(), phone: g.phoneNumber })) })), cairoToday())
   const counts: Record<string, number> = {}
   for (const r of rows) for (const k of new Set(r.reasons.map((x) => x.kind))) counts[k] = (counts[k] ?? 0) + 1

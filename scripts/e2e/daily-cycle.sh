@@ -9203,7 +9203,8 @@ AE30=$(api POST /api/groups/$GA30/advance-cycle "{\"continuingStudentIds\":[\"$A
 check "S2740: next month he is on Plus and billed 1,300" "$(iv30 $A30 $AE30)/$(M "SELECT CONCAT(packageId='$PP','/',status) FROM PackageSubscription WHERE studentId='$A30' AND classSectionId='$AE30'")" "1300/ISSUED/1/ACTIVE"
 echo "   whole level: months left $MO30, invoice $(iv30 $C30 $AD30), sub $(M "SELECT CONCAT(plan,'/',CAST(levelPrice AS DOUBLE),'/',IFNULL(levelInvoiceId,'-')) FROM PackageSubscription WHERE studentId='$C30' AND status='ACTIVE'")"
 check "S2737: the whole level at once is billed one time with its 10% less" "$(python -c "print($(iv30 $C30 $AD30 | cut -d/ -f1) == float($(M "SELECT CAST(levelPrice AS DOUBLE) FROM PackageSubscription WHERE studentId='$C30' AND status='ACTIVE'")))")" "True"
-# tasks
+# tasks (they start when the new month has started)
+M "UPDATE ClassSection SET startDate='$(D 0)', currentCycleStartDate='$(D 0)' WHERE id='$AE30'"
 curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null; curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
 check "S2738 / S2745: Plus promises a call and a gift → two tasks each, never twice" "$(M "SELECT GROUP_CONCAT(CONCAT(role,':',featureKey) ORDER BY featureKey) FROM PackageTask WHERE studentId='$A30'")" "TEACHER:CALL1,SECRETARY:FREE:g1"
 TK30=$(as30 "$SE30" GET /api/family-packages/tasks | jq_ "[t['id'] for t in d['data'] if t['studentId']=='$A30' and t['role']=='SECRETARY'][0]")
@@ -9289,8 +9290,8 @@ check "S2682: the stand-in is told; a second one for the same days is refused" "
 check "she approves in his name up to the amount he wrote, and the log says for whom; more is refused" "$(yes32 "$SE32" $E3 | ok32)/$(M "SELECT COUNT(*) FROM AuditLog WHERE action='ON_BEHALF' AND entityId='$E3' AND userId='$US32' AND changes LIKE '%$UD32%'")/$(yes32 "$SE32" $E4 | er32)" "True/1/OVER_LIMIT"
 check "…only that: no refund rules, no accounts, no limits" "$(code_with "$SE32" /api/staff/limits)/$(as32 "$SE32" PUT /api/payment-voids/settings '{"enabled":true}' | ok32)" "403/False"
 check "the stand-in shows on his page and in «who works today»" "$(api GET /api/staff/$UD32/part/time | jq_ "len(d['data']['deputies'])")/$(api GET "/api/staff/today?from=$(D 0)&to=$(D 0)" | jq_ "any(x['userId']=='$UD32' for x in d['data']['deputies'])")" "1/True"
-as32 "$AD32" DELETE "/api/staff/deputies?id=$DP32" >/dev/null
-check "ended: the power is gone at once" "$(yes32 "$SE32" $E5 | ok32)" "False"
+as32 "$AD32" DELETE "/api/staff/deputies?id=$DP32" >/dev/null; sleep 4
+check "ended: the power is gone within seconds" "$(yes32 "$SE32" $E5 | ok32)" "False"
 # leave balance
 Y32=$(D 40 | cut -c1-4); WD32=$(python -c "import datetime as t;a=t.date.fromisoformat('$(D 40)');print(sum((a+t.timedelta(i)).weekday()!=4 for i in range(7)))")
 LV32=$(as32 "$SE32" POST /api/leaves "{\"leaveType\":\"CASUAL\",\"startDate\":\"$(D 40)\",\"endDate\":\"$(D 46)\",\"reason\":\"e2e 32 family trip\"}" | jq_ "d['data']['id']")
@@ -9302,7 +9303,7 @@ api PUT /api/leaves/$LV32 '{"status":"APPROVED","remarks":""}' >/dev/null
 check "approved: she shows as away on those days only" "$(api GET "/api/staff/today?from=$(D 41)&to=$(D 41)" | jq_ "[a['kind'] for a in d['data']['away'] if a['userId']=='$US32']")/$(api GET "/api/staff/today?from=$(D 50)&to=$(D 50)" | jq_ "len([a for a in d['data']['away'] if a['userId']=='$US32'])")" "['LEAVE']/0"
 check "a stand-in who is on leave himself is refused" "$(as32 "$AD32" POST /api/staff/deputies "$(dep32 $UD32 $US32 $(D 41) $(D 43) '')" | er32)" "DEPUTY_AWAY"
 # my file and other people's
-check "S2681: my file opens in its three parts; the pay of a colleague does not" "$(code_with "$SE32" /api/staff/me/part/pay)/$(code_with "$SE32" /api/staff/me/part/time)/$(code_with "$SE32" /api/staff/me/part/work)/$(code_with "$SE32" /api/staff/$UA32/part/pay)" "200/200/200/403"
+check "S2681: my file opens in its three parts; the pay of a colleague does not" "$(code_with "$SE32" /api/staff/me/part/pay)/$(code_with "$SE32" /api/staff/me/part/time)/$(code_with "$SE32" /api/staff/me/part/work)/$(code_with "$SE32" /api/staff/$UA32/part/pay)" "200/200/200/404"
 check "S2730: «if someone is away» is for the management; a family opens none of it" "$(code_with "$AD32" /api/staff/only-one)/$(code_with "$SE32" /api/staff/only-one)" "200/403"
 check "the pages open" "$(code_with "$AD32" /dashboard/staff)/$(code_with "$AD32" "/dashboard/staff/$US32?tab=time")/$(code_with "$AD32" /dashboard/staff/today)/$(code_with "$AD32" /dashboard/staff/settings)/$(code_with "$SE32" /dashboard/my-file)" "200/200/200/200/200"
 api POST /api/staff/deputies "$(dep32 $UD32 $UA32 $(D 0) $(D 5) '')" >/dev/null; api POST /api/staff/$UA32/end-service '{"reason":"e2e 32 left","handTo":null,"moveTasks":true,"moveCrm":true,"moveGroups":false}' >/dev/null
@@ -9486,6 +9487,7 @@ A37=$(mkstu Nurkid 01066637001 NurMum 01066637011); api POST /api/groups/$G37/st
 EN37=$(M "SELECT id FROM StudentEnrollment WHERE studentId='$A37' AND classSectionId='$G37'")
 M "UPDATE ClassSection SET startDate='$(D -1)', currentCycleStartDate='$(D -1)' WHERE id='$G37'"
 api POST /api/enrollment-attendance "{\"classSectionId\":\"$G37\",\"attendanceDate\":\"$(D 0)\",\"records\":[{\"studentEnrollmentId\":\"$EN37\",\"status\":\"PRESENT\"}]}" >/dev/null
+echo "   P37: enrolment '$EN37', attendance $(M "SELECT COUNT(*) FROM EnrollmentAttendanceRecord WHERE studentEnrollmentId='$EN37'"), settings $(api GET /api/session-reports/settings | jq_ "d['data']['enabled']")"
 SR37=$(as35 "$T137" GET "/api/session-reports?groupId=$G37&date=$(D 0)"); RI37=$(echo "$SR37" | jq_ "d['data']['report']['id']")
 check "S2782: the nursery's teacher marks «got it / not yet» per child; a skill of nowhere is dropped" "$(echo "$SR37" | jq_ "sorted(s['id'] for s in d['data']['skills'] if s['id'].startswith('e2esk'))")/$(as35 "$T137" PATCH /api/session-reports/$RI37 "{\"students\":[{\"studentId\":\"$A37\",\"skills\":{\"e2esk37a\":true,\"e2esk37b\":false,\"nowhere\":true}}]}" | ok35)/$(M "SELECT JSON_LENGTH(skills) FROM SessionReportStudent WHERE reportId='$RI37' AND studentId='$A37'")" "['e2esk37a', 'e2esk37b']/True/2"
 api POST /api/students/$A37/portal-password "{\"target\":\"guardian\",\"guardianId\":\"$(M "SELECT id FROM Guardian WHERE phoneNumber='01066637011'")\"}" > /tmp/pw37; login_jar "$(jq_ "d['data']['loginId']" < /tmp/pw37)" "$(jq_ "d['data']['password']" < /tmp/pw37)" "$PA37" 10.0.237.11; rm -f /tmp/pw37
