@@ -7,9 +7,9 @@ S=scripts/e2e/daily-cycle.sh; OUT=scripts/e2e/.tmp-one-section.sh; N="$1"; shift
 a=$(grep -n '^echo "== 1\. admission"' $S | cut -d: -f1)
 # several sections in order: 134,136,146
 for n in ${N//,/ }; do grep -qE "^(echo; )?echo \"== $n\. " $S || { echo "no section $n"; exit 1; }; done
-section() { local from to; from=$(grep -nE "^(echo; )?echo \"== $1\. " $S | cut -d: -f1); to=$(awk -v f="$from" 'NR>f && /^(echo; )?echo "== /{print NR; exit}' $S); sed -n "$from,$((to-1))p" $S | tr -d '\r'; }
+section() { local from to; from=$(grep -nE "^(echo; )?echo \"== $1\. " $S | cut -d: -f1); to=$(awk -v f="$from" 'NR>f && (/^(echo; )?echo "== / || /^echo "RESULT:/){print NR; exit}' $S); sed -n "$from,$((to-1))p" $S | tr -d '\r'; }
 { sed -n "1,$((a-1))p" $S | tr -d '\r'
-  for f in 'stu()' 'mkgroup()' 'mkstu()' 'login_jar()' 'secapi()' 'cairo()' 'D()' 'tapi()' 'fapi()' 'PA()' 'pay()' ; do
+  for f in 'stu()' 'mkgroup()' 'mkstu()' 'login_jar()' 'secapi()' 'cairo()' 'D()' 'tapi()' 'fapi()' 'PA()' 'pay()' 'sess()' 'rec()' ; do
     l=$(grep -n "^$f" $S | head -1 | cut -d: -f1)
     if [ "$f" = 'login_jar()' ]; then sed -n "$l,$((l+3))p" $S; else sed -n "${l}p" $S; fi
   done | tr -d '\r'
