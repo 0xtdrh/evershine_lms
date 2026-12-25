@@ -109,7 +109,7 @@ describe('withOnce', () => {
 })
 
 describe('withMark: one long job at a time', () => {
-  beforeEach(() => { rows.clear() })
+  beforeEach(() => { rows.clear(); h.noTable = false })
   const busy = () => { throw new Error('BUSY') }
   it('the second waits for the first, or is told it is busy; the mark goes away, also after an error or a dead run', async () => {
     let now = 0, most = 0
