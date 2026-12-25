@@ -9,7 +9,7 @@ import { BULK_FROM } from '@/lib/whatsapp/rules'
 import { requestPlaces, canSeeGroup, type Who } from '@/lib/places/server'
 import { allowsCampus, groupWhere, invoiceWhere, studentWhere } from '@/lib/places/rules'
 import { whatsappLink } from '@/lib/messages/render'
-import { fillText, keepPicked, oneRowPerFamily, textProblems, type ListKind, type Row } from './rules'
+import { BULK_AGAIN_MINUTES, bulkLine, fillText, keepPicked, notYetTold, oneRowPerFamily, textProblems, type ListKind, type Row } from './rules'
 
 export class BulkError extends Error {
   constructor(public code: string, message: string, public status = 400) { super(message) }
@@ -83,11 +83,14 @@ export async function sendBulk(user: Who & { id: string }, v: { kind: ListKind; 
   const { logSystemContact } = await import('@/lib/contacts/contact-log')
   const staff = await staffName(user.id)
   let sent = 0
-  for (const r of rows) {
-    const msg = fillText(v.text, { ...r, staff })
+  // S2516: a send of 300 cut in the middle and pressed again goes on from where it stopped (the log line is the mark)
+  const filled = rows.map((r) => { const msg = fillText(v.text, { ...r, staff }); return { ...r, msg, line: bulkLine(v.kind, msg) } })
+  const told = await prisma.contactLog.findMany({ where: { studentId: { in: rows.map((r) => r.studentId) }, createdById: user.id, auto: true, createdAt: { gte: new Date(Date.now() - BULK_AGAIN_MINUTES * 60_000) } }, select: { studentId: true, summary: true } })
+  const todo = notYetTold(filled, told)
+  for (const { msg, line, ...r } of todo) {
     const n = await notifyFamilies([r.studentId], 'BULK_MESSAGE', () => ({ title: 'Message from TechNova', titleAr: 'رسالة من TechNova', message: msg, messageAr: msg, relatedId: r.studentId }), { bulk: rows.length > BULK_FROM })
-    await logSystemContact({ studentId: r.studentId, guardianId: r.guardianId, channel: 'WHATSAPP', reason: v.kind === 'LATE_INVOICES' ? 'PAYMENT' : v.kind === 'ABSENT_TODAY' ? 'ABSENCE' : 'OTHER', summary: `Bulk message (${v.kind}) · رسالة جماعية: ${msg}`, userId: user.id })
+    await logSystemContact({ studentId: r.studentId, guardianId: r.guardianId, channel: 'WHATSAPP', reason: v.kind === 'LATE_INVOICES' ? 'PAYMENT' : v.kind === 'ABSENT_TODAY' ? 'ABSENCE' : 'OTHER', summary: line, userId: user.id })
     if (n > 0) sent++
   }
-  return { families: rows.length, delivered: sent, links: rows.map((r) => ({ studentId: r.studentId, link: r.phone ? whatsappLink(r.phone, fillText(v.text, { ...r, staff })) : null })) }
+  return { families: rows.length, delivered: sent, already: rows.length - todo.length, links: rows.map((r) => ({ studentId: r.studentId, link: r.phone ? whatsappLink(r.phone, fillText(v.text, { ...r, staff })) : null })) }
 }

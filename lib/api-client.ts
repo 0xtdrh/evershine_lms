@@ -17,6 +17,7 @@ import { hasUnsavedTyping, installTypedGuard, SESSION_HOLD_EVENT } from './ui/ty
 import { browserLang, localizeFieldMessage, localizeMessage, networkMessage, validationSummary } from './i18n/api-messages'
 import { DB_DOWN_EVENT, checkDatabaseAfterError, noteRequestWorked } from './db/health-client'
 import { REPEAT_HEADER, REPEAT_MAX_MS } from './http/repeat'
+import { noteServerTime } from './ui/phone-clock'
 import { announceFieldErrors } from './ui/field-errors'
 import { perfRequestEnd, perfRequestStart } from './perf/client'
 
@@ -168,6 +169,8 @@ async function sendRequest(endpoint: string, options: RequestInit = {}): Promise
   } finally {
     perfRequestEnd(endpoint, t0)
   }
+
+  if (endpoint === '/api/security/policy') noteServerTime(response.headers?.get?.('date'))
 
   if (!response.ok) {
     if (response.status === 401) leaveExpiredSession(endpoint)

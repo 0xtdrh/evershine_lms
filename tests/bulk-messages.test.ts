@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fillText, keepPicked, oneRowPerFamily, textProblems, sendSchema } from '@/lib/bulk-messages/rules'
+import { bulkLine, notYetTold, fillText, keepPicked, oneRowPerFamily, textProblems, sendSchema } from '@/lib/bulk-messages/rules'
 
 const row = (studentId: string, child: string, guardianId: string | null, phone = '01000000001') => ({ studentId, child, guardianId, parent: 'منى', phone })
 
@@ -26,6 +26,10 @@ describe('bulk messages (batch B 5/12)', () => {
   it('a family with two late invoices is told the whole amount (14/12)', () => {
     const fam = oneRowPerFamily([{ ...row('s1', 'ليلى', 'g1'), amount: '800' }, { ...row('s2', 'يوسف', 'g1'), amount: '800.5' }, { ...row('s3', 'علي', 'g2'), amount: '100' }])
     expect(fam.map((r) => r.amount)).toEqual(['1600.5', '100'])
+  })
+  it('S2516: a send pressed again goes only to who did not get this very message', () => {
+    const rows = [{ studentId: 'a', line: bulkLine('GROUP', 'hi') }, { studentId: 'b', line: bulkLine('GROUP', 'hi') }]
+    expect(notYetTold(rows, [{ studentId: 'a', summary: bulkLine('GROUP', 'hi') }, { studentId: 'b', summary: bulkLine('GROUP', 'other') }]).map((r) => r.studentId)).toEqual(['b'])
   })
   it('the send body: text 5+ letters, 1..300 families', () => {
     expect(sendSchema.safeParse({ kind: 'GROUP', text: 'hi', studentIds: ['a'] }).success).toBe(false)

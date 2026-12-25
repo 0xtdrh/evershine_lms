@@ -9,6 +9,7 @@ import { periodEnd } from '@/lib/fees-extra/rules'
 import { isLate } from '@/lib/backup/fresh'
 import { realEmails } from '@/lib/email'
 import { OLD_BROWSER_SCRIPT } from '@/lib/ui/old-browser'
+import { clockWarning, minutesAhead } from '@/lib/ui/phone-clock'
 import { toUtcDay } from '@/lib/data-exchange/parse'
 
 describe('Cairo time in winter and summer', () => {
@@ -48,5 +49,13 @@ describe('the rest', () => {
     expect(add).not.toHaveBeenCalled()
     new Function('window', 'CSS', 'document', OLD_BROWSER_SCRIPT)({}, undefined, { addEventListener: add, readyState: 'loading' })
     expect(add).toHaveBeenCalledOnce()
+  })
+  it('S2519: a device with a wrong clock is told, a few minutes are not', () => {
+    const now = Date.parse('2026-12-25T10:00:00Z')
+    expect(minutesAhead('Fri, 25 Dec 2026 09:57:00 GMT', now)).toBe(3)
+    expect(minutesAhead(null, now)).toBeNull()
+    expect(clockWarning(3)).toBeNull()
+    expect(clockWarning(1440)?.en).toMatch(/ahead/)
+    expect(clockWarning(-60)?.en).toMatch(/behind/)
   })
 })

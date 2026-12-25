@@ -72,6 +72,16 @@ export function oneRowPerFamily(rows: Row[]): Row[] {
   return [...seen.values()]
 }
 
+/** The line a bulk message leaves in the contact log: the same family + the same line = it already got this message. */
+export const bulkLine = (kind: string, msg: string) => `Bulk message (${kind}) · رسالة جماعية: ${msg}`
+/** S2516: sent again within this time = the first press was cut in the middle, not a second message */
+export const BULK_AGAIN_MINUTES = 60
+/** The families that did not get this very message yet. */
+export const notYetTold = <T extends { studentId: string; line: string }>(rows: T[], told: { studentId: string; summary: string }[]) => {
+  const has = new Set(told.map((t) => `${t.studentId}|${t.summary}`))
+  return rows.filter((r) => !has.has(`${r.studentId}|${r.line}`))
+}
+
 /** The list the person picked must stay the list sent: only ids that were in the preview are kept. */
 export function keepPicked(rows: Row[], picked: string[]): Row[] {
   const want = new Set(picked)
