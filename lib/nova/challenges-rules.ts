@@ -3,6 +3,7 @@
  * teams inside a group that change every month (S1594), the group race in a branch (S1595: groups, never children — average
  * per child so a small group is not behind).
  */
+import { realDay } from '@/lib/validation/day'
 import { z } from 'zod'
 import { rng, shuffle } from '@/lib/daily/rules'
 
@@ -19,7 +20,7 @@ export const METRIC_SOURCES: Record<Exclude<Metric, 'CLAIM'>, { sources: string[
   XP: { sources: [], sum: 'xp' }, STARS: { sources: ['STAR', 'HELPER', 'PROJECT'], sum: 'count' }, DAILY: { sources: ['DAILY'], sum: 'count' },
 }
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const day = realDay()
 export const challengeSchema = z.object({
   kind: z.enum(CH_KINDS),
   titleAr: z.string().trim().min(2).max(120), titleEn: z.string().trim().max(120).default(''),

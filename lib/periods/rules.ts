@@ -4,6 +4,7 @@
  * - `moveTimes`: «move them all» — +N hours and / or one fixed time, only for sessions inside a time range (owner: both).
  * - `noticeStep`: which family message is due today (N days before, the day before, «back to normal» after the end).
  */
+import { isRealDay } from '@/lib/validation/day'
 import { z } from 'zod'
 import { hasAnyTimes, weeklySlotsOn, type PeriodTimes, type Slot } from '@/lib/groups/schedule-calendar'
 
@@ -12,7 +13,7 @@ export { hasAnyTimes, weeklySlotsOn, type PeriodTimes }
 const DAY_MS = 86_400_000
 const parse = (s: string) => new Date(`${s}T00:00:00.000Z`)
 export const addDays = (s: string, n: number) => new Date(parse(s).getTime() + n * DAY_MS).toISOString().slice(0, 10)
-export const DATE = /^\d{4}-\d{2}-\d{2}$/
+export const DATE = { test: isRealDay }
 export const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 
 export const periodSchema = z.object({

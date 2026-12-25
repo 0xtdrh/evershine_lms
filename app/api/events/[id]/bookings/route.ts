@@ -3,6 +3,7 @@
  * (like the branch-desk register), new children are added to it, then the normal booking (invoice, wallet, waiting list).
  * Body: { phone, firstName, lastName, children: [{ memberId? | studentId? | firstName, lastName?, dob, gender }], adults?, photoConsent?, note? }
  */
+import { isRealDay } from '@/lib/validation/day'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { createdResponse, errors } from '@/lib/api-response'
@@ -10,7 +11,7 @@ import { book, eventFor } from '@/lib/events/engine'
 import { fail, staff } from '@/lib/events/http'
 import { withMonthLock } from '@/lib/month-close/with-lock'
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/
+const DAY = { test: isRealDay }
 const body = z.object({
   phone: z.string().trim().min(8).max(20),
   firstName: z.string().trim().min(2).max(60),

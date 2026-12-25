@@ -2,6 +2,7 @@
  * Events base (owner 18/12, docs/design-events.md + docs/plan-events.md batch 1) — PURE rules, tests/events-rules.test.ts.
  * Engine: lib/events/engine.ts. Nothing here touches the database.
  */
+import { realDay } from '@/lib/validation/day'
 import { z } from 'zod'
 import { cairoDateTimeToUtc } from '@/lib/dates/cairo'
 import { eventGuestSchema } from './guest-rules'
@@ -34,7 +35,7 @@ export const PAY_MODES = ['NONE', 'FIXED', 'HOURLY', 'DAILY', 'PERCENT'] as cons
 export type PayMode = (typeof PAY_MODES)[number]
 
 const t = (n: number) => z.string().trim().max(n)
-const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const ymd = realDay()
 const hm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 
 export const daySchema = z.object({ date: ymd, start: hm, end: hm, note: t(200).optional().nullable(),

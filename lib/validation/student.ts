@@ -7,13 +7,13 @@ import { z } from 'zod'
 import { cairoToday } from '@/lib/dates/cairo'
 import { sessionShiftSchema } from '@/lib/validation/shift'
 import { deliveryModeSchema } from '@/lib/validation/academic'
-import { realDay } from '@/lib/validation/day'
+import { realDay, isRealDay } from '@/lib/validation/day'
 
 const genderEnum = z.enum(['MALE', 'FEMALE'])
 const enrollmentStatusEnum = z.enum(['ACTIVE', 'SUSPENDED', 'GRADUATED', 'WITHDRAWN', 'ON_LEAVE'])
 
 const dateOrDateTimeString = z.preprocess((value) => {
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+  if (typeof value === 'string' && isRealDay(value)) {
     return `${value}T00:00:00.000Z`
   }
   return value

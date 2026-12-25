@@ -3,6 +3,7 @@
  * Engines: ./partners.ts (one event, seats, money), ./partner-desk.ts (proposals, invitations, places, scores, the portal).
  * Every balance is from TechNova's side: + = the partner owes us, − = we owe it (like lib/partners/statement.ts).
  */
+import { realDay } from '@/lib/validation/day'
 import { z } from 'zod'
 
 export const EVENT_PARTNER_ROLES = ['VENUE', 'CO_HOST', 'SPONSOR', 'CLIENT', 'REFERRER', 'MEDIA'] as const
@@ -34,7 +35,7 @@ export const PIECE_NAME: Record<MoneyKind, { en: string; ar: string }> = {
 
 const r2 = (n: number) => Math.round(n * 100) / 100
 const t = (n: number) => z.string().trim().max(n)
-const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const ymd = realDay()
 const piece = z.object({ kind: z.enum(PIECE_KINDS), value: z.number().positive().max(10_000_000) })
   .refine((p) => p.kind !== 'PERCENT' || p.value <= 100, { message: 'A percentage is 100 at most · النسبة 100 بالكتير' })
 

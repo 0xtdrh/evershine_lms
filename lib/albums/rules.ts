@@ -1,5 +1,6 @@
 /** S2402 — the session album, pure rules (tests/albums.test.ts). Design: docs/design-session-album.md. */
 import { z } from 'zod'
+import { realDay } from '@/lib/validation/day'
 
 export const albumSettingsSchema = z.object({
   on: z.boolean(),
@@ -18,7 +19,7 @@ export const VIDEO_MB = 50
 export const VIDEO_SECONDS = 60
 
 export const photoSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  date: realDay(),
   media: z.object({ publicId: z.string().min(3).max(300), resourceType: z.enum(['image', 'video']), format: z.string().max(10).optional(), bytes: z.number().max(VIDEO_MB * 1024 * 1024).optional(), duration: z.number().optional() })
     .refine((m) => (m.resourceType === 'video' ? typeof m.duration === 'number' && m.duration <= VIDEO_SECONDS + 1 : (m.bytes ?? 0) <= MAX_MB * 1024 * 1024), { message: `A photo of ${MAX_MB} MB or a video of ${VIDEO_SECONDS} seconds at most · صورة ${MAX_MB} ميجا أو فيديو ${VIDEO_SECONDS} ثانية بالكتير` }),
   caption: z.string().trim().max(200).nullish(),
@@ -61,6 +62,9 @@ export function tagProblem(ids: string[], present: Set<string>, agreed: Set<stri
 }
 
 export interface PhotoFacts { status: string; noFaces: boolean; studentIds: string[] }
+/** The file must be exactly one name inside the folder we signed for this session («…/../other-group/x» would be somebody else's photo). */
+export const fileInFolder = (publicId: string, folder: string) => publicId.startsWith(`${folder}/`) && /^[\w-]+$/.test(publicId.slice(folder.length + 1))
+
 /** Consent is read again at every look: one family taking its «yes» back hides the photo from everybody outside at once. */
 export const outside = (p: PhotoFacts, agreed: Set<string>) => p.status === 'APPROVED' && (p.noFaces ? !p.studentIds.length : p.studentIds.length > 0 && p.studentIds.every((id) => agreed.has(id)))
 /** A family sees only photos its own child is in. */

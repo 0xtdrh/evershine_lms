@@ -3,6 +3,7 @@
  * (opening balance, every movement with its document number, closing balance). Phase B.
  */
 
+import { isRealDay } from '@/lib/validation/day'
 import { logSensitive } from '@/lib/sensitive/engine'
 import { canSeeStudent } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
@@ -15,7 +16,7 @@ import { canViewReceipt } from '@/lib/fees/receipt'
 import { getFinanceSettings } from '@/lib/fees/payment-settings'
 import { cairoToday } from '@/lib/dates/cairo'
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/
+const DATE = { test: isRealDay }
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth()

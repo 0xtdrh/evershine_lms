@@ -3,6 +3,7 @@
  * LMS analytics for admins, branch managers (own branch) and instructors (own groups). Default period: last 30 days.
  */
 
+import { isRealDay } from '@/lib/validation/day'
 import type { Role } from '@prisma/client'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession } from '@/lib/academic/api-helpers'
@@ -11,7 +12,7 @@ import { ANALYTICS_ROLES, lmsAnalytics } from '@/lib/lms/analytics'
 
 const DAY = 86_400_000
 const parseDay = (s: string | null, end: boolean) => {
-  if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null
+  if (!s || !isRealDay(s)) return null
   const d = new Date(`${s}T${end ? '23:59:59.999' : '00:00:00.000'}Z`)
   return Number.isNaN(d.getTime()) ? null : d
 }
