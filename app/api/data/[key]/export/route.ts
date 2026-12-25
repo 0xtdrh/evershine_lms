@@ -4,6 +4,7 @@
  * Logged in DataExchangeLog.
  */
 
+import { isRealDay } from '@/lib/validation/day'
 import { NextRequest } from 'next/server'
 import { errors, successResponse } from '@/lib/api-response'
 import { exchangeContext, fileResponse, logExchange, stamp } from '@/lib/data-exchange/http'
@@ -14,7 +15,7 @@ import { logSensitive } from '@/lib/sensitive/engine'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/
+const DATE = { test: isRealDay }
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ key: string }> }) {
   const ctx = await exchangeContext((await params).key)

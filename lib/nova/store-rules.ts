@@ -2,6 +2,7 @@
  * G3 pure rules (docs/design-G3.md): the rewards store (Nova coins, never money — S1590 discounts stay off), avatars + the child's
  * goal (S1672), seasons with a personal season pass (S1586 — tiers from the child's own season points, no ranking), numbers.
  */
+import { realDay } from '@/lib/validation/day'
 import { z } from 'zod'
 
 export const ITEM_KINDS = ['REWARD', 'AVATAR', 'EXTRA'] as const
@@ -50,8 +51,8 @@ export const seasonSchema = z.object({
   nameAr: z.string().trim().min(2).max(80),
   nameEn: z.string().trim().max(80).default(''),
   theme: z.string().trim().min(1).max(8).default('🌌'),
-  fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  fromDate: realDay(),
+  toDate: realDay(),
   /** season points for one tier of the pass */
   tierXp: z.number().int().min(50).max(5000).default(300),
   tiers: z.number().int().min(1).max(30).default(10),

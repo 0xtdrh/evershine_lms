@@ -9,6 +9,8 @@ import { z } from 'zod'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
+import { realDay } from '@/lib/validation/day'
+import { checkPermission } from '@/lib/rbac'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { loadPlaces, type Places } from '@/lib/places/server'
 import { contractState, daysLeft } from '@/lib/partners/rules'
@@ -37,6 +39,12 @@ export async function saveBoardSettings(userId: string, patch: unknown) {
 }
 
 export const seesMoney = (role: string) => role === 'SUPER_ADMIN' || role === 'ADMIN'
+/** A free or prepaid code is money: only whoever may open the codes page (discounts:read) reads it or links its group here. */
+const FREE_KINDS = ['FREE', 'PREPAID']
+export const codesFor = <C extends { kind: string }>(role: string, codes: C[]): C[] => (checkPermission(role as never, 'discounts', 'read') ? codes : codes.filter((c) => !FREE_KINDS.includes(c.kind)))
+export const seesPartnerFile = (user: User, partner: { accountManagerId: string | null } | null) => !!partner && (checkPermission(user.role as never, 'partners', 'read') || partner.accountManagerId === user.id)
+/** True = the school also has a file in a branch that is not his: moving it would take the file away from that branch. */
+export const anotherBranch = (files: { campusId: string | null; ownerId: string | null }[], userId: string, p: { all: boolean; campusIds: string[] }) => !p.all && files.some((c) => c.campusId && c.ownerId !== userId && !p.campusIds.includes(c.campusId))
 
 // ── which schools there are ─────────────────────────────────────────────────
 
@@ -99,7 +107,7 @@ type EventRow = Prisma.EventGetPayload<{ include: typeof eventInclude }>
 
 export interface Workshop { id: string; title: { en: string; ar: string }; date: string; done: boolean; booked: number; came: number; income: number | null; cost: number | null }
 interface Child { key: string; name: string; booked: boolean; paid: boolean; life: Life | null; income: number }
-interface Numbers { workshops: Workshop[]; events: EventRow[]; came: number; usedCode: number; codes: { code: string; uses: number; maxUses: number | null; expiresAt: string | null; isActive: boolean }[]; children: Child[] }
+interface Numbers { workshops: Workshop[]; events: EventRow[]; came: number; usedCode: number; codes: { code: string; kind: string; uses: number; maxUses: number | null; expiresAt: string | null; isActive: boolean }[]; children: Child[] }
 
 /** Everything the families did, for every school at once (a family that two schools reached goes to the first one). */
 async function numbersOf(schools: Base[], today: string): Promise<Map<string, Numbers>> {
@@ -110,7 +118,7 @@ async function numbersOf(schools: Base[], today: string): Promise<Map<string, Nu
       where: { status: { in: ['PUBLISHED', 'DONE'] }, OR: [{ id: { in: linked } }, { host: { is: { OR: [{ kind: 'SCHOOL' }, { crmContactId: { in: contactIds } }, { partnerId: { in: partnerIds } }] } } }, { partners: { some: { partnerId: { in: partnerIds } } } }] },
       include: eventInclude,
     }),
-    prisma.enrolmentCode.findMany({ where: { OR: [{ batch: { in: batches } }, { partnerId: { in: partnerIds } }] }, select: { id: true, code: true, batch: true, partnerId: true, uses: true, maxUses: true, expiresAt: true, isActive: true } }),
+    prisma.enrolmentCode.findMany({ where: { OR: [{ batch: { in: batches } }, { partnerId: { in: partnerIds } }] }, select: { id: true, code: true, kind: true, batch: true, partnerId: true, uses: true, maxUses: true, expiresAt: true, isActive: true } }),
     prisma.guardian.findMany({ where: { partnerId: { in: partnerIds } }, select: { id: true, partnerId: true, createdAt: true } }),
   ])
   const eventsOf = (s: Base) => events.filter((e) => idList(s.desk?.eventIds).includes(e.id)
@@ -152,7 +160,7 @@ async function numbersOf(schools: Base[], today: string): Promise<Map<string, Nu
     }).filter((w) => w.date).sort((a, b) => b.date.localeCompare(a.date))
     out.set(s.id, {
       workshops, events: evs, came: workshops.reduce((n, w) => n + w.came, 0), usedCode: new Set(uses.filter((u) => cs.some((c) => c.id === u.codeId)).map((u) => u.phone)).size,
-      codes: cs.map((c) => ({ code: c.code, uses: c.uses, maxUses: c.maxUses, expiresAt: c.expiresAt ? ymd(c.expiresAt) : null, isActive: c.isActive })),
+      codes: cs.map((c) => ({ code: c.code, kind: c.kind, uses: c.uses, maxUses: c.maxUses, expiresAt: c.expiresAt ? ymd(c.expiresAt) : null, isActive: c.isActive })),
       children: kids.filter((k) => k.school === s.id),
     })
   }
@@ -308,10 +316,12 @@ async function oneSchool(user: User, id: string) {
 export async function schoolPage(user: User, id: string) {
   const { row, more: { base, n, bad }, settings } = await oneSchool(user, id)
   const ids = base.contacts.map((c) => c.id), partnerId = base.partner?.id
+  // the partner's own file (talks, terms, its people's mobiles) belongs to the partners page: its readers + the one in charge of this partner
+  const partnerFile = seesPartnerFile(user, base.partner) ? partnerId : undefined
   const [events, acts, people, school, desk] = await Promise.all([
     prisma.crmEvent.findMany({ where: { contactId: { in: ids } }, orderBy: { at: 'desc' }, take: 15, select: { id: true, kind: true, outcome: true, note: true, at: true } }),
-    partnerId ? prisma.partnerActivity.findMany({ where: { partnerId }, orderBy: { happenedAt: 'desc' }, take: 10, select: { id: true, kind: true, summary: true, happenedAt: true } }) : [],
-    partnerId ? prisma.partnerContact.findMany({ where: { partnerId }, orderBy: [{ isPrimary: 'desc' }, { name: 'asc' }], select: { id: true, name: true, role: true, jobTitle: true, phone: true } }) : [],
+    partnerFile ? prisma.partnerActivity.findMany({ where: { partnerId: partnerFile }, orderBy: { happenedAt: 'desc' }, take: 10, select: { id: true, kind: true, summary: true, happenedAt: true } }) : [],
+    partnerFile ? prisma.partnerContact.findMany({ where: { partnerId: partnerFile }, orderBy: [{ isPrimary: 'desc' }, { name: 'asc' }], select: { id: true, name: true, role: true, jobTitle: true, phone: true } }) : [],
     base.desk?.schoolId ? prisma.school.findUnique({ where: { id: base.desk.schoolId }, select: { id: true, name: true } }) : null,
     Promise.resolve(base.desk),
   ])
@@ -319,7 +329,7 @@ export async function schoolPage(user: User, id: string) {
     row, settings, money: seesMoney(user.role),
     people: [...base.contacts.map((c) => ({ id: c.id, name: c.name, role: null as string | null, phone: c.phone, href: `/dashboard/crm/${c.id}` as string | null })), ...people.map((c) => ({ id: c.id, name: c.name, role: c.jobTitle || c.role, phone: c.phone, href: null }))]
       .filter((x, i, all) => all.findIndex((y) => y.name === x.name && y.phone === x.phone) === i),
-    workshops: n.workshops, codes: n.codes,
+    workshops: n.workshops, codes: codesFor(user.role, n.codes),
     children: n.children.map((c) => ({ name: c.name, paid: c.paid, active: !!c.life?.active, started: c.life ? ymd(new Date(c.life.start)) : null })),
     log: [...events.map((e) => ({ id: e.id, kind: e.kind, outcome: e.outcome, text: e.note, at: e.at })), ...acts.map((a) => ({ id: a.id, kind: a.kind, outcome: null, text: a.summary, at: a.happenedAt }))].sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 20),
     desk: { schoolId: school?.id ?? null, school: school?.name ?? null, codeBatch: desk?.codeBatch ?? null, target: desk?.target ?? null, badTimes: bad, quietUntil: desk?.quietUntil ?? null, eventIds: idList(desk?.eventIds) },
@@ -328,7 +338,7 @@ export async function schoolPage(user: User, id: string) {
 
 // ── what staff set ──────────────────────────────────────────────────────────
 
-const day = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/)
+const day = realDay()
 export const deskSchema = z.object({
   target: z.number().int().min(1).max(5000).nullable().optional(),
   badTimes: z.array(badTimeSchema).max(12).optional(),
@@ -352,6 +362,7 @@ export async function saveDesk(user: User, id: string, input: unknown) {
     if (v.campusId && !p.all && !p.campusIds.includes(v.campusId)) bad('Choose one of your branches · اختار فرع من فروعك')
     if (v.campusId === null && !p.all) bad('Choose one of your branches · اختار فرع من فروعك')
     if (v.campusId && !(await prisma.campus.count({ where: { id: v.campusId, isActive: true } }))) bad('Branch not found · الفرع مش موجود')
+    if (anotherBranch(base.contacts, user.id, p)) bad('Another branch has a file for this school too: ask the management · فيه فرع تاني ليه ملف للمدرسة دي كمان: كلّم الإدارة')
     if (v.ownerId) {
       const { visibleUserIds } = await import('@/lib/places/server')
       const seen = await visibleUserIds(user)
@@ -371,7 +382,7 @@ export async function saveDesk(user: User, id: string, input: unknown) {
   let codeBatch = v.codeBatch
   if (codeBatch) {
     codeBatch = codeBatch.toUpperCase()
-    if (!(await prisma.enrolmentCode.count({ where: { batch: codeBatch } }))) bad('This code group does not exist · مجموعة الأكواد دي مش موجودة')
+    if (!codesFor(user.role, await prisma.enrolmentCode.findMany({ where: { batch: codeBatch }, select: { kind: true }, take: 1 })).length) bad('This code group does not exist · مجموعة الأكواد دي مش موجودة')
     if (await prisma.schoolDesk.count({ where: { codeBatch, ...(base.desk ? { id: { not: base.desk.id } } : {}) } })) bad('These codes belong to another school · الأكواد دي بتاعة مدرسة تانية')
   }
   let eventIds: string[] | undefined
@@ -437,7 +448,7 @@ export async function deskChoices(user: User) {
   const p = await loadPlaces(user), from = ymd(new Date(Date.now() - 180 * DAY))
   const [schools, codes, desks, events] = await Promise.all([
     prisma.school.findMany({ where: { isActive: true }, select: { id: true, name: true, city: true }, orderBy: { name: 'asc' }, take: 1000 }),
-    prisma.enrolmentCode.groupBy({ by: ['batch'], where: { isActive: true, kind: { not: 'PREPAID' } }, _max: { createdAt: true }, orderBy: { _max: { createdAt: 'desc' } }, take: 100 }),
+    prisma.enrolmentCode.groupBy({ by: ['batch'], where: { isActive: true, kind: { notIn: checkPermission(user.role as never, 'discounts', 'read') ? ['PREPAID'] : FREE_KINDS } }, _max: { createdAt: true }, orderBy: { _max: { createdAt: 'desc' } }, take: 100 }),
     prisma.schoolDesk.findMany({ select: { codeBatch: true, eventIds: true } }),
     prisma.event.findMany({ where: { status: { in: ['PUBLISHED', 'DONE'] }, days: { some: { date: { gte: from } } }, ...(p.all ? {} : { campusId: { in: p.campusIds } }) }, select: { id: true, titleEn: true, titleAr: true, kind: true, days: { select: { date: true }, orderBy: { date: 'asc' }, take: 1 } }, orderBy: { createdAt: 'desc' }, take: 60 }),
   ])

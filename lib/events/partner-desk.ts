@@ -3,6 +3,7 @@
  * the places directory (S1246), the partner's file and score (S1236, S1237, S1249), and a private event's price offer (S1234).
  * What a partner itself sees is in ./partner-portal.ts. Pure rules: ./partner-rules.ts.
  */
+import { realDay } from '@/lib/validation/day'
 import { createHash, randomBytes } from 'crypto'
 import { z } from 'zod'
 import { Prisma } from '@prisma/client'
@@ -61,7 +62,7 @@ export async function proposals(user: Who) {
 const hm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 export const decideSchema = z.object({
   accept: z.boolean(), reply: z.string().trim().max(500).nullish(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(), start: hm.nullish(), end: hm.nullish(), campusId: z.string().max(40).nullish(), address: z.string().trim().max(300).nullish(),
+  date: realDay().nullish(), start: hm.nullish(), end: hm.nullish(), campusId: z.string().max(40).nullish(), address: z.string().trim().max(300).nullish(),
 })
 /** Accepting makes a DRAFT event (from the template it picked, or an empty workshop) with the partner in it; nothing is published by itself. */
 export async function decideProposal(user: Who, id: string, input: unknown) {
@@ -190,7 +191,7 @@ export async function saveVenue(user: Who, campusId: string, input: unknown) {
   if (!n.count) throw new EventsError('NOT_FOUND', 'Place not found · المكان مش موجود', 404)
   return venues(user)
 }
-export const checkSchema = z.object({ campusId: z.string().min(1).max(40), days: z.array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), start: hm, end: hm })).min(1).max(60), seats: z.number().int().nullish(), eventId: z.string().max(40).nullish() })
+export const checkSchema = z.object({ campusId: z.string().min(1).max(40), days: z.array(z.object({ date: realDay(), start: hm, end: hm })).min(1).max(60), seats: z.number().int().nullish(), eventId: z.string().max(40).nullish() })
 /** Is the place right for these days? Groups at the same time, another event, outside its free times, more children than it holds. Warnings only. */
 export async function checkVenue(user: Who, input: unknown) {
   const v = checkSchema.parse(input)

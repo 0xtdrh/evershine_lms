@@ -5,6 +5,7 @@
  * - S906: «what's new» for a moved group (added lessons), shown to the student for NEWS_DAYS days.
  */
 
+import { isRealDay } from '@/lib/validation/day'
 import { AR_NOUN, arCount } from '../i18n/plural'
 
 export const NEWS_DAYS = 14
@@ -14,7 +15,7 @@ export interface ReleaseLock { en: string; ar: string }
 
 /** Cairo wall time «YYYY-MM-DD» + «HH:MM» → the UTC moment (the offset is read from Intl, so Egypt's summer time is right). */
 export function cairoMoment(day: string, time: string): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null
+  if (!isRealDay(day) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null
   const guess = new Date(`${day}T${time}:00Z`)
   if (Number.isNaN(guess.getTime())) return null
   // the offset of Cairo at that moment (2 or 3 hours), read from Intl so summer time is right

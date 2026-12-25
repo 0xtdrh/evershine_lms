@@ -2,6 +2,7 @@
  * Step 8 / S339: «who saw what». `logSensitive` writes one row and never breaks the action (a failed log is only printed).
  * `sensitiveLog` lists rows for the Super Admin page with names (viewer + student) and filters. Server-only.
  */
+import { isRealDay } from '@/lib/validation/day'
 import { prisma } from '@/lib/prisma'
 import { staffNames } from '@/lib/contacts/contact-log'
 import { canSeeStudent } from '@/lib/places/server'
@@ -31,7 +32,7 @@ export async function logSensitive(viewerId: string, kind: SensitiveKind, studen
 
 export type SensitiveFilter = { viewerId?: string | null; studentId?: string | null; kind?: string | null; from?: string | null; to?: string | null; page?: number }
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/
+const DAY = { test: isRealDay }
 const PAGE = 50
 
 export async function sensitiveLog(f: SensitiveFilter) {

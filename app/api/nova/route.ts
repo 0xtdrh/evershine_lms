@@ -4,6 +4,7 @@
  * POST { act: 'preview', data, studentId? } = the card with these settings without saving (S2027);
  *      { act: 'restore', logId } / { act: 'void', pointId } / { act: 'seed' } (gamification:approve).
  */
+import { realDay } from '@/lib/validation/day'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { requireSession } from '@/lib/academic/api-helpers'
@@ -37,7 +38,7 @@ export async function GET() {
   return successResponse({ on: await novaOn(), layers, log, badges, points: shown, company, canEdit: checkPermission(session.user.role, 'gamification', 'approve') })
 }
 
-const put = z.object({ scope: z.enum(SCOPES), scopeId: z.string().min(1).max(191), data: z.unknown(), fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(), toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish() })
+const put = z.object({ scope: z.enum(SCOPES), scopeId: z.string().min(1).max(191), data: z.unknown(), fromDate: realDay().nullish(), toDate: realDay().nullish() })
 
 async function mayEditScope(user: { id: string; role: string }, scope: string, scopeId: string) {
   const places = await requestPlaces(user as never)

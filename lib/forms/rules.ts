@@ -6,7 +6,7 @@
 
 import { z } from 'zod'
 import { normalizePhone } from '@/lib/site/request-rules'
-import { realDay } from '@/lib/validation/day'
+import { realDay, isRealDay } from '@/lib/validation/day'
 
 // ── fields ───────────────────────────────────────────────────────────────────
 
@@ -171,7 +171,7 @@ export function stepsOf(fields: FormField[], answers: Answers = {}): number[] {
   return [...new Set(fields.filter((f) => isShown(f, answers)).map((f) => f.step))].sort((a, b) => a - b)
 }
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/
+const DAY = { test: isRealDay }
 /** Egyptian numbers are kept as 01…; others as +… (the same as family accounts, so the same family is found) */
 export function canonPhone(raw: string): string | null {
   const n = normalizePhone(raw)

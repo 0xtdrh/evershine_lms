@@ -4,6 +4,7 @@
  * Maths = lib/packages/rules.ts (recomputed here on every save: the browser's numbers are never trusted).
  * Callers check the permission; cost / floor / profit leave this file only through `staffView` (never the public one).
  */
+import { isRealDay } from '@/lib/validation/day'
 import { createHash, randomBytes } from 'node:crypto'
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
@@ -22,7 +23,7 @@ const bad = (message: string, code: Fail['code'] = 'INVALID'): Fail => ({ ok: fa
 const clip = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n)
 const sha = (s: string) => createHash('sha256').update(s).digest('hex')
 const num = (v: unknown) => Number(v ?? 0)
-const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(new Date(`${v}T00:00:00Z`).getTime())
+const isDay = (v: unknown): v is string => typeof v === 'string' && isRealDay(v)
 const day = (v: string) => new Date(`${v}T00:00:00.000Z`)
 const dayOf = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null)
 

@@ -4,6 +4,7 @@
  * Sessions stay in the shared calendar: a postponement = CancelledSession + ExtraSession, a substitute = the normal substitute flow.
  */
 
+import { isRealDay } from '@/lib/validation/day'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { withNamedLock } from '@/lib/db/named-lock'
@@ -22,7 +23,7 @@ import { holdOver, noShowDays, postponeProblem } from './request-rules'
 import { sessionsPerCycle } from '@/lib/groups/cycle-rules'
 
 type Who = { id: string; role: string; campusId?: string | null }
-const DAY = /^\d{4}-\d{2}-\d{2}$/
+const DAY = { test: isRealDay }
 const TIME = /^\d{2}:\d{2}$/
 const date = (d: string) => new Date(`${d}T00:00:00.000Z`)
 const ymd = (d: Date) => d.toISOString().slice(0, 10)

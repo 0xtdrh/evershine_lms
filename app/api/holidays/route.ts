@@ -6,6 +6,7 @@
  * POST /api/holidays { date, name, campusId? (empty = whole company), toDate? (a range) }
  */
 
+import { isRealDay } from '@/lib/validation/day'
 import { allowsCampus } from '@/lib/places/rules'
 import { loadPlaces, requestPlaces } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
@@ -16,7 +17,7 @@ import { notifyHoliday } from '@/lib/notifications/session-events'
 import { errors, successResponse, createdResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/
+const DATE = { test: isRealDay }
 const day = (s: string) => new Date(`${s}T00:00:00.000Z`)
 
 export async function GET(request: NextRequest) {

@@ -1,5 +1,6 @@
 /** S547 — the incident log, pure rules (what may be written, who is told, when it may close). Engine: ./engine.ts. Design: docs/design-incidents.md. */
 import { z } from 'zod'
+import { realDay } from '@/lib/validation/day'
 
 export const KINDS = ['INJURY', 'BEHAVIOUR', 'BROKEN', 'LATE_PICKUP', 'OTHER'] as const
 export type Kind = (typeof KINDS)[number]
@@ -16,7 +17,7 @@ export const TOLD = ['APP', 'CALL', 'WHATSAPP', 'IN_PERSON'] as const
 export type Told = (typeof TOLD)[number]
 export const TOLD_TEXT: Record<Told, { en: string; ar: string }> = { APP: { en: 'Message in the app', ar: 'رسالة في التطبيق' }, CALL: { en: 'Phone call', ar: 'مكالمة' }, WHATSAPP: { en: 'WhatsApp', ar: 'واتساب' }, IN_PERSON: { en: 'Face to face', ar: 'وش لوش' } }
 
-const day = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/)
+const day = realDay()
 export const reportSchema = z.object({
   kind: z.enum(KINDS), severity: z.enum(SEVERITIES).default('LIGHT'),
   classSectionId: z.string().max(40).nullish(), campusId: z.string().max(40).nullish(),

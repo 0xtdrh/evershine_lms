@@ -10,12 +10,13 @@ import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { curriculumMediaUrl, generateAuthenticatedUploadSignature, getBaseUploadFolder, isCloudinaryConfigured } from '@/lib/cloudinary'
 import { cairoToday } from '@/lib/dates/cairo'
 import { checkPermission } from '@/lib/rbac'
+import { isRealDay } from '@/lib/validation/day'
 import { canManageGroupLessons } from '@/lib/lms/engine'
 import { canSeeGroup, canSeeStudent, loadPlaces, type Who } from '@/lib/places/server'
 import { groupWhere } from '@/lib/places/rules'
 import { nameInside } from '@/lib/incidents/rules'
 import { viewerGroups, type PortalCtx } from '@/lib/partner-portal/server'
-import { ALBUM_DEFAULTS, ALBUM_FORMATS, NO_CONSENT, PAPER, albumSettingsSchema, answersMissing, cleanConsent, combine, consentSchema, familySees, marketingOk, partnerSees, photoActSchema, photoSchema, tagProblem, type AlbumSettings, type Consent } from './rules'
+import { ALBUM_DEFAULTS, ALBUM_FORMATS, NO_CONSENT, PAPER, albumSettingsSchema, answersMissing, cleanConsent, combine, consentSchema, familySees, fileInFolder, marketingOk, partnerSees, photoActSchema, photoSchema, tagProblem, type AlbumSettings, type Consent } from './rules'
 
 export class AlbumError extends Error { constructor(public code: string, message: string, public status = 400) { super(message) } }
 const no = (code: string, message: string, status = 400): never => { throw new AlbumError(code, message, status) }
@@ -117,7 +118,7 @@ async function mayUpload(user: Who, groupId: string) {
   if (!(await canManageGroupLessons(user, groupId))) no('FORBIDDEN', 'Not your group · مش جروبك', 403)
 }
 export async function sessionAlbum(user: Who, groupId: string, date: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) no('DATE', 'Pick a day · اختار يوم')
+  if (!isRealDay(date)) no('DATE', 'Pick a day · اختار يوم')
   const canUpload = await canManageGroupLessons(user, groupId)
   if (!canUpload && !(await canSeeGroup(user, groupId))) no('FORBIDDEN', 'Not your group · مش جروبك', 403)
   const s = await albumSettings()
@@ -135,7 +136,7 @@ async function roomLeft(groupId: string, date: string) {
   return s
 }
 async function signFor(groupId: string, date: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) no('DATE', 'Pick a day · اختار يوم')
+  if (!isRealDay(date)) no('DATE', 'Pick a day · اختار يوم')
   await roomLeft(groupId, date)
   if (!isCloudinaryConfigured()) no('NO_STORAGE', 'Photos storage is not connected yet · مكان حفظ الصور لسه ماتوصّلش', 503)
   return generateAuthenticatedUploadSignature(folderOf(groupId, date), ALBUM_FORMATS)
@@ -149,7 +150,7 @@ export async function addPhoto(user: Who, groupId: string, raw: unknown) {
 /** `trusted` = a manager of ours; anybody else's photo waits (a partner's always, whatever the setting says). */
 async function savePhoto(userId: string, groupId: string, v: ReturnType<typeof photoSchema.parse>, trusted: boolean, partner = false) {
   const s = await roomLeft(groupId, v.date)
-  if (!v.media.publicId.startsWith(`${folderOf(groupId, v.date)}/`)) no('FILE', 'The file is not in the right place · الملف مش في مكانه')
+  if (!fileInFolder(v.media.publicId, folderOf(groupId, v.date))) no('FILE', 'The file is not in the right place · الملف مش في مكانه')
   if (await prisma.sessionPhoto.count({ where: { classSectionId: groupId, sessionDate: day(v.date), media: { path: '$.publicId', equals: v.media.publicId } } })) no('TWICE', 'This photo is already here · الصورة دي موجودة', 409)
   const kids = await childrenThere(groupId, v.date)
   const ids = [...new Set(v.studentIds)], bad = tagProblem(ids, new Set(kids.map((k) => k.id)), (await consents(ids)).album)

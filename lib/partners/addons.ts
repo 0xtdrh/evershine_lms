@@ -2,6 +2,7 @@
  * S2426 (owner 24/12): partner extras — catalog (AppSetting `partners.addons`), orders from the portal (PartnerAddonOrder),
  * TechNova's price, the manager's yes, «done», and one line on the next statement (claimed once, like events).
  */
+import { isRealDay } from '@/lib/validation/day'
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
@@ -11,7 +12,7 @@ import { addonTotal, catalogFor, cleanCatalog, nextState, ADDON_STATES, type Add
 export const ADDONS_KEY = 'partners.addons'
 type Out<T = undefined> = { ok: true; value: T } | { ok: false; code: string; message: string }
 const bad = (message: string, code = 'INVALID'): Out<never> => ({ ok: false, code, message })
-const DAY = /^\d{4}-\d{2}-\d{2}$/
+const DAY = { test: isRealDay }
 const money = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 })
 
 export async function addonCatalog(): Promise<Addon[]> { return cleanCatalog(await getSetting<unknown>(ADDONS_KEY, [])) }

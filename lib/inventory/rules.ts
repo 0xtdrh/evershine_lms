@@ -3,6 +3,7 @@
  * Item («صنف») → unit with a QR («وحدة») → parts inside it (component list). Four forms: UNIT, SET, QTY, CONSUMABLE.
  * Every unit always has ONE place (locType) and every change is a move row (the unit's history).
  */
+import { realDay } from '@/lib/validation/day'
 import { z } from 'zod'
 
 export const FORMS = ['UNIT', 'SET', 'QTY', 'CONSUMABLE'] as const
@@ -86,7 +87,7 @@ export const unitsCreateSchema = z.object({
   serials: z.array(z.string().trim().max(80)).max(200).optional(),
   label: z.string().trim().max(80).optional(),
   shelf: z.string().trim().max(60).optional(),
-  purchasedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  purchasedAt: realDay().optional(),
   cost: z.number().min(0).max(1_000_000).optional(),
 })
 export const ACTIONS = ['CHECKOUT', 'CHECKIN', 'TRANSFER', 'DAMAGE', 'LOST', 'FOUND', 'MAINT_START', 'MAINT_END', 'REFILL', 'RETURN', 'WRITE_OFF', 'MOVE_SHELF'] as const

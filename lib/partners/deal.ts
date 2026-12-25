@@ -9,6 +9,7 @@
  * Extras (tools, transport, …) are added on top for whoever pays them.
  * The result is the balance for TechNova: positive = TechNova should RECEIVE it, negative = TechNova should PAY it.
  */
+import { isRealDay } from '@/lib/validation/day'
 
 export const COLLECTORS = ['TECHNOVA', 'PARTNER', 'INSTITUTION'] as const
 export type Collector = (typeof COLLECTORS)[number]
@@ -239,7 +240,7 @@ export function dealProblem(d: Deal): string | null {
   return termsProblem(d)
 }
 
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
+const DAY_RE = { test: isRealDay }
 /** schools part د: terms need a name and real dates, never overlap; a «per student per term» piece needs a term deal. */
 export function termsProblem(d: Pick<Deal, 'terms' | 'period' | 'components'>): string | null {
   const terms = d.terms ?? []
