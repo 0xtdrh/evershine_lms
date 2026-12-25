@@ -15,7 +15,7 @@ import type { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { errorResponse, errors } from '@/lib/api-response'
-import { goodKey, KEEP_DAYS, KEY_MISMATCH, newRequestKey, NOT_FINISHED, ONCE_HEADER, STILL_RUNNING, withoutSecrets } from './once-rules'
+import { ENDED_HEADER, goodKey, KEEP_DAYS, KEY_MISMATCH, newRequestKey, NOT_FINISHED, ONCE_HEADER, REPEATED_HEADER, STILL_RUNNING, withoutSecrets } from './once-rules'
 
 /** how long a repeat waits for the first one */
 const WAIT_MS = 6_000
@@ -27,6 +27,11 @@ export interface Replay { user: { id: string; role: Role }; params: Record<strin
 type May = (r: Replay) => boolean | Promise<boolean>
 /** The row's id. A hash and not the key itself: MySQL compares text without looking at capital letters, a hash is compared exactly. */
 export const rowKey = (key: string) => createHash('sha256').update(key).digest('hex')
+
+/** Tells the browser that this press is over (once-rules.ts, pressEnded). */
+const over = (r: Response) => { r.headers.set(ENDED_HEADER, '1'); return r }
+/** a mark is renewed this often while its job runs */
+const RENEW_MS = 60_000
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const dbCode = (e: unknown) => (e as { code?: string } | null)?.code
@@ -46,10 +51,10 @@ async function claim(key: string, me: { userId: string; route: string; bodyHash:
     if (!row) {
       try { await prisma.requestOnce.create({ data: { key, ...me, status: 'RUNNING', createdAt: new Date() } }); return null } catch (e) { if (dbCode(e) !== 'P2002') throw e }
     } else {
-      if (row.userId !== me.userId || row.route !== me.route || row.bodyHash !== me.bodyHash) return errorResponse(KEY_MISMATCH, 'This request does not match the first one. Reload the page and try again · الطلب ده مش زي الأول. حدّث الصفحة وجرّب تاني', 409)
+      if (row.userId !== me.userId || row.route !== me.route || row.bodyHash !== me.bodyHash) return over(errorResponse(KEY_MISMATCH, 'The first try was sent by another account, so it may be saved already. Look at the list first; if it is not there, press again · المحاولة الأولى اتبعتت من حساب تاني، وممكن تكون اتسجّلت. بص على القايمة الأول، ولو مش موجودة دوس تاني', 409))
       if (row.status === 'DONE' && !(await may(row.answer ? JSON.parse(row.answer) : null))) return errors.forbidden()
-      if (row.status === 'DONE') return new Response(row.answer ?? '{"success":true,"data":null}', { status: row.httpStatus ?? 200, headers: { 'content-type': 'application/json', 'x-request-repeated': '1' } })
-      if (row.status !== 'RUNNING' || Date.now() - row.createdAt.getTime() > ALIVE_MS) return errorResponse(NOT_FINISHED, 'The first try stopped in the middle, so it may be saved. Look at the list first; if it is not there, press again · المحاولة الأولى وقفت في النص، وممكن تكون اتسجّلت. بص على القايمة الأول، ولو مش موجودة دوس تاني', 409)
+      if (row.status === 'DONE') return new Response(row.answer ?? '{"success":true,"data":null}', { status: row.httpStatus ?? 200, headers: { 'content-type': 'application/json', [REPEATED_HEADER]: '1' } })
+      if (row.status !== 'RUNNING' || Date.now() - row.createdAt.getTime() > ALIVE_MS) return over(errorResponse(NOT_FINISHED, 'The first try stopped in the middle, so it may be saved. Look at the list first; if it is not there, press again · المحاولة الأولى وقفت في النص، وممكن تكون اتسجّلت. بص على القايمة الأول، ولو مش موجودة دوس تاني', 409))
     }
     if (Date.now() >= until) return errorResponse(STILL_RUNNING, 'It is still being saved. Look at the list first, then try again in a moment · لسه بيتسجّل. بص على القايمة الأول، وجرّب تاني بعد شوية', 409)
     await sleep(row ? STEP_MS : 20)
@@ -81,7 +86,7 @@ export function withOnce<A extends [NextRequest, ...unknown[]]>(handler: (...arg
     let res: Response
     try { res = await handler(...args) } catch (e) { await stopped(); throw e }
     if (res.status >= 500) await stopped()
-    else if (!res.ok) await settle(() => prisma.requestOnce.deleteMany({ where: { key } }))
+    else if (!res.ok) { await settle(() => prisma.requestOnce.deleteMany({ where: { key } })); over(res) }
     else {
       const answer = await res.clone().json().then((j) => JSON.stringify(withoutSecrets(j)), () => null)
       await settle(() => prisma.requestOnce.updateMany({ where: { key }, data: { status: 'DONE', httpStatus: res.status, answer } }))
@@ -92,7 +97,7 @@ export function withOnce<A extends [NextRequest, ...unknown[]]>(handler: (...arg
 
 /**
  * One job at a time for a name, WITHOUT holding a connection (a named lock would, for the minutes a long send takes): a row is the
- * mark. A mark older than ALIVE_MS belongs to a run that died. The second caller waits a little, then `onBusy()` answers.
+ * mark. A running job renews its mark every minute, so a mark older than ALIVE_MS belongs to a run that died. The second caller waits a little, then `onBusy()` answers.
  */
 export async function withMark<T>(name: string, userId: string, fn: () => Promise<T>, onBusy: () => never, waitMs = 10_000): Promise<T> {
   const key = rowKey(`mark:${name}`), mine = newRequestKey(), until = Date.now() + waitMs
@@ -104,7 +109,9 @@ export async function withMark<T>(name: string, userId: string, fn: () => Promis
     if (Date.now() >= until) return onBusy()
     await sleep(STEP_MS)
   }
-  try { return await fn() } finally { await settle(() => prisma.requestOnce.deleteMany({ where: { key, bodyHash: mine } })) }
+  // a long send stays alive: without this its mark looked dead after ALIVE_MS and a second one started beside it
+  const alive = setInterval(() => { prisma.requestOnce.updateMany({ where: { key, bodyHash: mine }, data: { createdAt: new Date() } }).catch((e) => console.error('[REQUEST_ONCE]', e)) }, RENEW_MS)
+  try { return await fn() } finally { clearInterval(alive); await settle(() => prisma.requestOnce.deleteMany({ where: { key, bodyHash: mine } })) }
 }
 
 /** Daily job: answers older than two days (the browser forgot their keys a day before). */

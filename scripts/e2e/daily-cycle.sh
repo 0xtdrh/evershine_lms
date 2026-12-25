@@ -8786,6 +8786,8 @@ key26 e2e-once-0000000000000005 /api/accountant/expenses "$X26" >/dev/null; key2
 T26="{\"studentId\":\"$K26\",\"amount\":300,\"method\":\"Cash\"}"; I26W=$(M "SELECT COUNT(*) FROM WalletTopUp WHERE studentId='$K26' AND source='STAFF'")
 key26 e2e-once-0000000000000007 /api/wallet/topups "$T26" >/dev/null; key26 e2e-once-0000000000000007 /api/wallet/topups "$T26" >/dev/null
 check "an expense and a wallet top-up sent again are saved once; an equal expense on purpose is saved" "$(M "SELECT COUNT(*) FROM Expense WHERE title='E2E once expense' AND isDeleted=0")/$(M "SELECT COUNT(*)-$I26W FROM WalletTopUp WHERE studentId='$K26' AND source='STAFF'")" "2/1"
+hd26() { curl -s -o /dev/null -D - ${3:+-b "$3"} -X POST -H 'Content-Type: application/json' -H "x-request-key: $1" -d "$2" "$B/api/fees/$I26/payments" | tr -d '\r' | tr 'A-Z' 'a-z' | grep -o "^x-request-[a-z]*: 1" | cut -d: -f1; }
+check "what the browser hears: the first answer again = «repeated»; refused by the route = «ended»; signed out = neither (the key stays)" "$(hd26 e2e-once-0000000000000002 "$P26B" "$JAR")/$(hd26 e2e-once-0000000000000008 '{"amount":5000,"paymentMethod":"Cash"}' "$JAR")/$(hd26 e2e-once-0000000000000002 "$P26B")/$(n26 $I26)" "x-request-repeated/x-request-ended//3/150"
 M "UPDATE RequestOnce SET createdAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 3 DAY) WHERE \`key\`=SHA2('e2e-once-0000000000000001',256)"
 curl -s -o /dev/null -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily
 check "the daily job deletes answers older than two days, and only those" "$(M "SELECT CONCAT(SUM(\`key\`=SHA2('e2e-once-0000000000000001',256)),'/',SUM(\`key\`=SHA2('e2e-once-0000000000000002',256))) FROM RequestOnce")" "0/1"

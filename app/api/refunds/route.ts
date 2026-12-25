@@ -15,6 +15,7 @@ import { createdResponse, errorResponse, errors, successResponse } from '@/lib/a
 import { canApproveRefunds, requestRefund } from '@/lib/refunds/engine'
 import { isActivePaymentMethod } from '@/lib/fees/payment-settings'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 
 export const dynamic = 'force-dynamic'
 
@@ -97,4 +98,4 @@ async function POST_(request: NextRequest) {
 }
 
 // a03: a write into a closed month answers 409 with the reason
-export const POST = withMonthLock(POST_)
+export const POST = withOnce(withMonthLock(POST_), ({ user, body }) => (checkPermission(user.role, 'refunds', 'create') || canApproveRefunds(user.role)) && canSeeInvoice(user, String(body?.invoiceId)))

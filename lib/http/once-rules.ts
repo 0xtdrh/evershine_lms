@@ -21,11 +21,18 @@ export function newRequestKey(): string {
 }
 export const goodKey = (k: string) => /^[A-Za-z0-9-]{16,64}$/.test(k)
 
+/** the route itself answered this very press: refused, or «it may be saved, look at the list first». The next press is a new one. */
+export const ENDED_HEADER = 'x-request-ended'
+/** the answer is the one saved the first time: nothing new was recorded now */
+export const REPEATED_HEADER = 'x-request-repeated'
+
 /**
- * Did the server really answer this press? A refusal (4xx) did: the next press is a new one. No answer, a gateway that gave up
- * (408 / 5xx) or «still being saved» did not: the money may be there, so the next press keeps the key.
+ * Does the next press get a new key? A first press that was refused (4xx) saved nothing, whoever refused it. After a press whose
+ * answer never came the money may be there: only the route may end it (ENDED_HEADER). An answer from a door before the route
+ * (401 signed out, two-step sign-in, too many requests, maintenance) says nothing about the first try, so the key stays.
  */
-export const pressEnded = (status: number, code: string) => status >= 400 && status < 500 && status !== 408 && code !== STILL_RUNNING
+export const pressEnded = (a: { status: number; code: string; ended: boolean }, unanswered: boolean) =>
+  a.ended || (!unanswered && a.status >= 400 && a.status < 500 && a.status !== 408 && a.code !== STILL_RUNNING)
 
 const SECRET = /password|passcode|token|secret/i, SECRET_CASED = /(^|_)otp|Otp|OTP|[hH]ash$/
 /** The answer as it is kept for two days: nothing secret in it. */

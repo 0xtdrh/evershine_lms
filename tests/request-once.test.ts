@@ -17,7 +17,7 @@ vi.mock('@/lib/prisma', () => {
 })
 
 import { ALIVE_MS, rowKey, withMark, withOnce as once, type Replay } from '@/lib/http/once'
-import { goodKey, KEY_LIFE_MS, KEEP_DAYS, newRequestKey, ONCE_HEADER, pressEnded, withoutSecrets } from '@/lib/http/once-rules'
+import { ENDED_HEADER, goodKey, KEY_LIFE_MS, KEEP_DAYS, newRequestKey, ONCE_HEADER, pressEnded, withoutSecrets } from '@/lib/http/once-rules'
 
 const rows = h.rows as Map<string, Row>
 const may = vi.fn((_: Replay) => h.may)
@@ -55,7 +55,8 @@ describe('withOnce', () => {
     await pay(req(K)); expect(may).not.toHaveBeenCalled()
     h.may = false
     const r = await pay(req(K))
-    expect(r.status).toBe(403); expect(JSON.stringify(await r.json())).not.toContain('pay1')
+    expect(r.status).toBe(403); expect(r.headers.get(ENDED_HEADER)).toBeNull() // it IS saved: the press is not over
+    expect(JSON.stringify(await r.json())).not.toContain('pay1')
     expect(may.mock.calls[0][0]).toMatchObject({ user: { id: 'u1' }, body: { amount: 50 }, answer: { data: { id: 'pay1' } } })
     expect(rowKey('A'.repeat(32))).not.toBe(rowKey(K)); expect(saved).toBe(1)
   })
@@ -63,6 +64,8 @@ describe('withOnce', () => {
     let refuse = true
     const route = withOnce(async () => (refuse ? Response.json({ success: false, error: { code: 'OVERPAY' } }, { status: 400 }) : ok(1)))
     expect((await route(req(K))).status).toBe(400)
+    expect(rows.size).toBe(0)
+    expect((await route(req(K))).headers.get(ENDED_HEADER)).toBe('1')
     refuse = false
     expect((await route(req(K))).status).toBe(201)
   })
@@ -114,6 +117,17 @@ describe('withMark: one long job at a time', () => {
     rows.set(rowKey('mark:x'), { key: rowKey('mark:x'), userId: 'u1', route: '', bodyHash: 'dead', status: 'RUNNING', createdAt: new Date(Date.now() - ALIVE_MS - 1) })
     await withMark('x', 'u1', job, busy, 0)
   })
+  it('a job longer than ALIVE_MS keeps its mark: no second one beside it', async () => {
+    vi.useFakeTimers()
+    try {
+      let now = 0, most = 0
+      const send = (ms: number) => async () => { most = Math.max(most, ++now); await new Promise((r) => setTimeout(r, ms)); now-- }
+      const long = withMark('x', 'u1', send(ALIVE_MS * 3), busy); await vi.advanceTimersByTimeAsync(ALIVE_MS * 2)
+      await expect(withMark('x', 'u1', send(10), busy, 0)).rejects.toThrow('BUSY')
+      await vi.advanceTimersByTimeAsync(ALIVE_MS + 1000); await long
+      expect(most).toBe(1); expect(rows.size).toBe(0); expect(vi.getTimerCount()).toBe(0)
+    } finally { vi.useRealTimers() }
+  })
 })
 
 describe('once rules', () => {
@@ -123,8 +137,11 @@ describe('once rules', () => {
     expect(KEEP_DAYS * 86_400_000).toBeGreaterThan(KEY_LIFE_MS)
   })
   it('only a real refusal ends the press', () => {
-    expect([[400, 'X'], [409, 'CONFLICT'], [409, 'REQUEST_NOT_FINISHED']].map(([s, c]) => pressEnded(s as number, c as string))).toEqual([true, true, true])
-    expect([[0, 'NETWORK'], [408, 'X'], [500, 'X'], [504, 'X'], [409, 'REQUEST_RUNNING']].map(([s, c]) => pressEnded(s as number, c as string))).toEqual([false, false, false, false, false])
+    const end = (status: number, code: string, ended: boolean, unanswered: boolean) => pressEnded({ status, code, ended }, unanswered)
+    expect(end(400, 'X', false, false) && end(401, 'UNAUTHORIZED', false, false) && end(400, 'X', true, true) && end(409, 'REQUEST_NOT_FINISHED', true, true)).toBe(true)
+    // the first try got no answer: a door before the route (signed out, two-step sign-in, too many, maintenance) does not end it
+    for (const s of [401, 403, 413, 429]) expect(end(s, 'X', false, true)).toBe(false)
+    for (const [s, c] of [[0, 'NETWORK'], [408, 'X'], [500, 'X'], [504, 'X'], [409, 'REQUEST_RUNNING']] as const) expect(end(s, c, false, false)).toBe(false)
   })
   it('secrets go, «notPaid» stays (it has «otp» in it)', () => {
     expect(withoutSecrets({ notPaid: 1, otp: 2, smsOtp: 3, passwordHash: 4, list: [{ resetToken: 5, id: 6 }] })).toEqual({ notPaid: 1, list: [{ id: 6 }] })
