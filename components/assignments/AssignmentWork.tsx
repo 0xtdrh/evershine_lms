@@ -27,7 +27,7 @@ interface QView { id: string; type: string; textEn: string; textAr: string; opti
 interface Crit { id: string; titleEn: string; titleAr: string; levels: { labelEn: string; labelAr: string; points: number; descEn: string; descAr: string }[] }
 interface FileRef { publicId: string; resourceType: 'image' | 'video' | 'raw'; format?: string; bytes?: number; originalName?: string; url?: string }
 interface Data {
-  blockId: string; groupId: string; titleEn: string | null; titleAr: string | null; asParent: boolean; parentMaySubmit: boolean
+  blockId: string; groupId: string; studentId?: string; titleEn: string | null; titleAr: string | null; asParent: boolean; parentMaySubmit: boolean
   assignment: { instructionsEn: string; instructionsAr: string; kinds: string[]; questions: QView[]; scale: string; maxPoints: number; rubric: { criteria: Crit[]; kidStars: boolean } | null; gradingMode: string; finalProject: boolean; maxScore: number
     code: { language: 'python' | 'javascript' | 'arduino'; starter: string; tests: TestCase[] } | null; toolCheck: ToolCheck | null; autoCheck: boolean }
   submission: null | { status: string; attempt: number; code: string | null; codeResults: TestResult[] | null; toolResult: { ok: boolean; error?: string; detail: { id: string; kind: string; ok: boolean }[] } | null; feedbackAudio: string | null; galleryStatus: string | null; text: string | null; links: string[] | null; files: FileRef[]; answers: Record<string, Ans> | null; updatedAt?: string; score: number | null; maxScore: number | null; feedback: string | null; late: boolean; rubricScores: Record<string, number> | null; autoDetail: { id: string; correct: boolean }[] | { items?: { id: string; correct: boolean }[] } | null }
@@ -57,6 +57,8 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
   const qc = useQueryClient()
   const key = ['assignment', groupId, blockId, studentId ?? '']
   const { data, isLoading, error } = useQuery({ queryKey: key, queryFn: () => fetchApi<Data>(`/api/assignments/item?g=${groupId}&b=${blockId}${studentId ? `&s=${studentId}` : ''}`) })
+  // the child's own copy: two children on one device never see each other's words
+  const copyKey = `hw:${[groupId, blockId, data?.studentId ?? ''].join('/')}`
   const [text, setText] = useState('')
   const [links, setLinks] = useState<string[]>([])
   const [files, setFiles] = useState<FileRef[]>([])
@@ -78,7 +80,7 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
     shownFor.current = id
     setText(s?.text ?? ''); setLinks(s?.links ?? []); setFiles(s?.files ?? []); setAnswers(s?.answers ?? {}); setCode(s?.code ?? data.assignment.code?.starter ?? ''); setResults(s?.codeResults ?? null); dirty.current = false
     // 2-هـ (S2658): what was typed on this device and did not reach the server (closed too early, no internet) comes back
-    const c = !data.asParent && !['SUBMITTED', 'GRADED'].includes(s?.status ?? '') ? readWork<[string, string[], FileRef[], Record<string, Ans>, string]>(`hw:${id}`, s?.updatedAt) : null
+    const c = !data.asParent && !['SUBMITTED', 'GRADED'].includes(s?.status ?? '') ? readWork<[string, string[], FileRef[], Record<string, Ans>, string]>(copyKey, s?.updatedAt) : null
     if (c) { setText(c[0]); setLinks(c[1]); setFiles(c[2]); setAnswers(c[3]); setCode(c[4]); dirty.current = true; notify.success(L('What you wrote is back', 'اللي كتبته رجع')) }
   }, [data]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -89,7 +91,7 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
 
   // S2657: words typed while a save is on its way are not saved yet: only the save that carried what is on the screen ends «not saved»
   const now = JSON.stringify([text, links, files, answers, code]), latest = useRef(now), sent = useRef('')
-  useEffect(() => { latest.current = now; if (dirty.current) keepWork(`hw:${[groupId, blockId, studentId].join('/')}`, JSON.parse(now)) }, [now]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { latest.current = now; if (dirty.current && data && !data.asParent) keepWork(copyKey, JSON.parse(now)) }, [now]) // eslint-disable-line react-hooks/exhaustive-deps
   const save = useMutation({
     retry: retrySave,
     // its own key: a waiting save keeps its own work when the screen moves to another one; scope: one after the other, in order
@@ -104,7 +106,7 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
       return fetchApi<{ status: string; score: number | null }>('/api/assignments/item', { method: 'PUT', body: body(submit, res) })
     },
     onSuccess: (r, submit) => {
-      if (submit || sent.current === latest.current) { dirty.current = false; dropWork(`hw:${[groupId, blockId, studentId].join('/')}`) }
+      if (submit || sent.current === latest.current) { dirty.current = false; dropWork(copyKey) }
       if (submit) { notify.success(t('hw.handedIn')); setAgain(false); qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: ['my-assignments'] }); qc.invalidateQueries({ queryKey: ['my-lessons'] }); qc.invalidateQueries({ queryKey: ['lesson'] }) }
       else setSavedAt(Date.now())
     },

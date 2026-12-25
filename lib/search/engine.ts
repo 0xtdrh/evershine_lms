@@ -115,7 +115,7 @@ export async function searchEverything(user: User, raw: string, campusId?: strin
   if (can(user.role, 'teachers') && user.role !== 'TEACHER' && q.kind !== 'DOC') {
     const or = q.kind === 'PHONE' ? [{ phoneNumber: { contains: q.phone! } }] : [...containsVariants('firstName', q.text), ...containsVariants('lastName', q.text), ...(q.text.includes(' ') ? [{ AND: q.text.split(' ').map((w) => ({ OR: [...containsVariants('firstName', w), ...containsVariants('lastName', w)] })) }] : [])]
     jobs.push(prisma.teacher.findMany({ where: { AND: [{ isActive: true }, teacherWhere(places), { OR: or }] } as never, select: { id: true, firstName: true, lastName: true, designation: true }, take: PER_KIND })
-      .then((rows) => (rows as { id: string; firstName: string; lastName: string; designation: string | null }[]).map((t) => ({ kind: 'teacher' as const, id: t.id, title: `${t.firstName} ${t.lastName}`.trim(), sub: t.designation ?? undefined, href: `/dashboard/teachers/${t.id}` }))))
+      .then((rows) => (rows as { id: string; firstName: string; lastName: string; designation: string | null }[]).map((t) => ({ kind: 'teacher' as const, id: t.id, title: `${t.firstName} ${t.lastName}`.trim(), sub: t.designation ?? undefined, href: `/dashboard/teachers?q=${encodeURIComponent(`${t.firstName} ${t.lastName}`.trim())}` }))))
   }
   if (can(user.role, 'crm') && q.kind !== 'DOC') {
     jobs.push((async () => {

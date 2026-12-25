@@ -13,8 +13,9 @@ import { QuizPlayer } from '@/components/quizzes/QuizPlayer'
 const puts: { blockId: string; text: string | null; answers?: Record<string, unknown> }[] = []
 let slow = 0
 let version = 0
+let who = 'me'
 const homework = (b: string) => ({
-  blockId: b, groupId: 'g', titleEn: b, titleAr: b, asParent: false, parentMaySubmit: false, version: ++version,
+  blockId: b, groupId: 'g', studentId: who, titleEn: b, titleAr: b, asParent: false, parentMaySubmit: false, version: ++version,
   assignment: { instructionsEn: '', instructionsAr: '', kinds: ['TEXT'], questions: [], scale: 'POINTS', maxPoints: 10, rubric: null, gradingMode: 'MANUAL', finalProject: false, maxScore: 10, code: null, toolCheck: null, autoCheck: false },
   submission: { status: 'DRAFT', attempt: 0, code: null, codeResults: null, toolResult: null, feedbackAudio: null, galleryStatus: null, text: `draft ${b}`, links: [], files: [], answers: {}, autoDetail: null, score: null, feedback: null },
   dueAt: null, policy: { maxAttempts: 3, resubmit: true }, canSubmit: { ok: true, late: false }, answerKey: null, gradesHiddenUntil: null, answersAt: null,
@@ -30,7 +31,7 @@ const net = (up: boolean) => act(() => { onlineManager.setOnline(up) })
 const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
 
 beforeEach(() => {
-  puts.length = 0; slow = 0; deadline = null; queryClient.clear()
+  localStorage.clear(); puts.length = 0; slow = 0; deadline = null; queryClient.clear()
   vi.stubGlobal('fetch', vi.fn(async (u: string, o?: RequestInit) => {
     if (o?.method === 'PUT') { puts.push(JSON.parse(String(o.body))); if (slow) await new Promise((r) => setTimeout(r, slow)); return new Response(JSON.stringify({ success: true, data: { status: 'DRAFT', score: null } })) }
     return new Response(JSON.stringify({ success: true, data: u.includes('/quizzes/') ? quiz(deadline) : homework(new URL(u, 'http://x').searchParams.get('b')!) }))
@@ -49,6 +50,16 @@ describe('homework and quiz with a cut line', () => {
     expect(box().value).toBe('draft h1 and my last line')
     ui.rerender(show('h2'))
     await waitFor(() => expect(box().value).toBe('draft h2'))
+  })
+
+  it('S2658: closed too early → the words come back on this device, for this child only', async () => {
+    const ui = render(show('h1')); await waitFor(() => expect(box().value).toBe('draft h1'))
+    fireEvent.change(box(), { target: { value: 'closed too early' } }); await wait(20)
+    ui.unmount(); queryClient.clear()
+    who = 'brother'
+    const b = render(show('h1')); await waitFor(() => expect(box().value).toBe('draft h1'))
+    b.unmount(); queryClient.clear(); who = 'me'
+    render(show('h1')); await waitFor(() => expect(box().value).toBe('closed too early'))
   })
 
   it('the internet comes back while something typed is not saved: the screen is not loaded over it', async () => {

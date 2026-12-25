@@ -27,7 +27,7 @@ const posts: { classSectionId: string }[] = []
 const net = (up: boolean) => { online = up; act(() => { onlineManager.setOnline(up) }) }
 
 beforeEach(() => {
-  posts.length = 0; said.error.length = 0; online = true; queryClient.clear()
+  localStorage.clear(); posts.length = 0; said.error.length = 0; online = true; queryClient.clear()
   vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online)
   vi.stubGlobal('fetch', vi.fn(async (u: string, o?: RequestInit) => {
     if (!online) throw new TypeError('Failed to fetch')
@@ -42,7 +42,7 @@ const pick = (g: string) => fireEvent.change(screen.getByTestId('group'), { targ
 const saveButton = () => screen.getAllByRole('button').find((b) => /Save attendance|احفظ الحضور/i.test(b.textContent ?? '')) as HTMLButtonElement
 
 describe('a save pressed with no internet', () => {
-  it('group A pressed offline, group B opened, internet back: B gets nothing; the button says why and works again', async () => {
+  it('group A pressed offline, group B opened, internet back: B gets nothing; A is kept on this phone with its own children, and the button works again', async () => {
     render(<QueryClientProvider client={queryClient}><TeacherAttendancePage /></QueryClientProvider>)
     await waitFor(() => expect(screen.getByTestId('group').querySelectorAll('option').length).toBe(3))
     pick('B'); await screen.findAllByText(/Kid B/)
@@ -54,11 +54,15 @@ describe('a save pressed with no internet', () => {
     net(true)
     await act(async () => { await new Promise((r) => setTimeout(r, 80)) })
     expect(posts).toEqual([])
-    expect(said.error.join()).toMatch(/No connection|النت فاصل/)
+    // 2-هـ (S2785): kept, not refused; the band in the layout sends it (components/attendance/OfflineAttendance)
+    const kept = Object.keys(localStorage).filter((k) => k.startsWith('tn_att_pending:u1:'))
+    expect(kept).toHaveLength(1); expect(kept[0]).toContain(':A:')
+    expect(JSON.parse(JSON.parse(localStorage.getItem(kept[0])!).body)).toMatchObject({ classSectionId: 'A', records: [{ studentEnrollmentId: 'kid-A', status: 'PRESENT' }], seen: { 'kid-A': null } })
     pick('A'); await screen.findAllByText(/Kid A/)
     expect(saveButton().disabled).toBe(false)
     fireEvent.click(saveButton())
     await waitFor(() => expect(posts.map((p) => p.classSectionId)).toEqual(['A']))
+    await waitFor(() => expect(Object.keys(localStorage).filter((k) => k.startsWith('tn_att_pending:'))).toHaveLength(0)) // saved now: the older copy never goes over it
   })
 
   it('every mutation runs at once by default; only one that asks to wait may wait', async () => {
