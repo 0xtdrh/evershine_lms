@@ -14,6 +14,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { prisma } from '@/lib/prisma'
 import { setPermissionContextProvider, type PermissionContext } from '@/lib/rbac'
 import { setActorProvider } from '@/lib/audit/actor'
+import { setTxStore, type TxScope } from '@/lib/db/tx-scope'
 
 interface Store { ctx?: PermissionContext; userId?: string }
 const als = new AsyncLocalStorage<Store>()
@@ -24,6 +25,9 @@ setActorProvider(() => als.getStore()?.userId ?? null, {
   get: () => pinnedActor.getStore(),
   run: (actor, fn) => pinnedActor.run(actor, fn),
 })
+// the save the code runs in (lib/db/tx-scope.ts)
+const txScope = new AsyncLocalStorage<TxScope>()
+setTxStore({ get: () => txScope.getStore(), run: (s, fn) => txScope.run(s, fn) })
 
 const TTL_MS = 30_000
 const cache = new Map<string, { at: number; ctx: PermissionContext }>()

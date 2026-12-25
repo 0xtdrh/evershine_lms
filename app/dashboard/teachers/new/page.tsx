@@ -209,6 +209,7 @@ export default function NewTeacherPage() {
         dateOfBirth: formatToIsoNoMs(data.dateOfBirth),
         joiningDate: formatToIsoNoMs(data.joiningDate),
         classAssignments: showTeachingFields ? selectedClasses : [],
+        mustChangePassword: true, // as on «new staff»: the password typed here is for the first sign-in
       }
       await fetchApi('/api/teachers', {
         method: 'POST',

@@ -14,3 +14,6 @@ export function withPoolLimits(url: string, env: Record<string, string | undefin
   const sep = url.includes('?') ? '&' : '?'
   return `${url}${sep}connection_limit=${encodeURIComponent(limit)}&pool_timeout=${encodeURIComponent(timeout)}`
 }
+
+/** How many connections this URL allows. */
+export const poolSize = (url: string) => Number(/[?&]connection_limit=(\d+)/.exec(url)?.[1] ?? 5)

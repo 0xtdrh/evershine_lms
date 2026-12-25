@@ -210,6 +210,8 @@ export async function POST(request: NextRequest) {
         data: {
           email: data.email,
           passwordHash,
+          // like the other new staff: the password the office typed is for the first sign-in only
+          mustChangePassword: (body as { mustChangePassword?: unknown } | null)?.mustChangePassword === true,
           role: 'TEACHER',
           isActive: true,
           allLocations: !!data.allLocations,

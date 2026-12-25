@@ -7,6 +7,7 @@
  */
 
 import { Prisma, type PrismaClient } from '@prisma/client'
+import { inTx } from '../db/tx-scope'
 
 /** Tables whose changes are kept (Prisma model names). */
 export const AUDITED_MODELS = new Set([
@@ -134,7 +135,9 @@ export function withAutoAudit(base: PrismaClient, whoIsActing: () => string | nu
           if (!model || !AUDITED_MODELS.has(model) || !WRITE_OPS.has(operation)) return query(args)
           const userId = whoIsActing()
           if (!userId) return query(args)
-          const delegate = (base as unknown as Record<string, { findUnique: (a: unknown) => Promise<Record<string, unknown> | null>; findMany: (a: unknown) => Promise<Record<string, unknown>[]> }>)[lowerFirst(model)]
+          // inside a save the old values are read on the save's own connection, never on a second one (lib/db/tx-scope.ts)
+          type Reader = { findUnique: (a: unknown) => Promise<Record<string, unknown> | null>; findMany: (a: unknown) => Promise<Record<string, unknown>[]> }
+          const delegate = ((inTx() ?? base) as Record<string, Reader>)[lowerFirst(model)]
           return audited(userId, model, operation, args, query, (where) => delegate.findUnique({ where }), (where) => delegate.findMany({ where, take: MAX_ROWS }))
         },
       },
