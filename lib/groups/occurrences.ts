@@ -27,7 +27,7 @@ export async function occurrencesFor(
   where: { groupIds?: string[]; campusId?: string | null },
   from: string,
   to: string,
-  opts: { activeYearId?: string | null } = {}
+  opts: { activeYearId?: string | null; /** S2631: see GroupForCalendar.pastCycle */ pastCycle?: boolean } = {}
 ): Promise<GroupOccurrences[]> {
   const fromD = new Date(`${from}T00:00:00.000Z`)
   const groups = await prisma.classSection.findMany({
@@ -89,6 +89,7 @@ export async function occurrencesFor(
           modeOverrides: exceptions.get(g.id)?.modeOverrides ?? {},
           periods: exceptions.get(g.id)?.periods ?? [],
           extras: exceptions.get(g.id)?.extras ?? [],
+          pastCycle: opts.pastCycle,
         },
         from, to, today
       ),

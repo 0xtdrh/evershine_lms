@@ -1,6 +1,7 @@
 /**
  * Is this instructor already in another session on one real date? The weekly check (./availability.ts) reads only the fixed weekly times:
  * it does not see a cover he accepted or a session moved to that day, so two covers at the same hour both went through (S2626).
+ * A day after the group's current cycle counts too: the group goes on at its weekly times (S2631).
  * Cancelled sessions, holidays and sessions somebody else covers for him leave him free. Ask inside withInstructor().
  */
 import { prisma } from '@/lib/prisma'
@@ -23,7 +24,7 @@ export async function busyOnDate(teacherId: string, day: string, s: { time: stri
   const ids = [...new Set([...offers.map((o) => o.classSectionId).filter((id) => !covered.has(id)), ...covering])].filter((id) => id !== s.groupId)
   if (!ids.length) return null
   const [groups, own] = await Promise.all([
-    occurrencesFor({ groupIds: ids }, day, day),
+    occurrencesFor({ groupIds: ids }, day, day, { pastCycle: true }),
     prisma.classSection.findMany({ where: { id: { in: ids } }, select: { id: true, sessionMinutes: true } }),
   ])
   const minutes = new Map(own.map((g) => [g.id, g.sessionMinutes]))
@@ -34,7 +35,7 @@ export async function busyOnDate(teacherId: string, day: string, s: { time: stri
 
 /** When one session of a group is on that day (null = it has none). */
 export async function sessionTime(groupId: string, day: string): Promise<{ time: string; minutes: number | null } | null> {
-  const [[g], own] = await Promise.all([occurrencesFor({ groupIds: [groupId] }, day, day), prisma.classSection.findUnique({ where: { id: groupId }, select: { sessionMinutes: true } })])
+  const [[g], own] = await Promise.all([occurrencesFor({ groupIds: [groupId] }, day, day, { pastCycle: true }), prisma.classSection.findUnique({ where: { id: groupId }, select: { sessionMinutes: true } })])
   const o = g?.occurrences.find((x) => x.date === day && !!x.time)
   return o ? { time: o.time, minutes: own?.sessionMinutes ?? null } : null
 }
