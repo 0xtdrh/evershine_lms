@@ -1,13 +1,14 @@
 import { prisma } from '@/lib/prisma'
-import type { ClassDeliveryMode, CurriculumMode } from '@prisma/client'
+import type { ClassDeliveryMode, CurriculumMode, Prisma } from '@prisma/client'
 
-/** Auto-enroll mandatory subjects for fixed-curriculum sections */
+/** Auto-enroll mandatory subjects for fixed-curriculum sections. Inside a save pass its `tx`: the new enrolment is not visible to another connection yet, which then waits for this very save. */
 export async function autoEnrollMandatorySubjects(
   studentEnrollmentId: string,
   classSectionId: string,
-  academicYearId: string
+  academicYearId: string,
+  db: Pick<Prisma.TransactionClient, 'subjectOffering' | 'subjectEnrollment'> = prisma
 ): Promise<number> {
-  const offerings = await prisma.subjectOffering.findMany({
+  const offerings = await db.subjectOffering.findMany({
     where: {
       classSectionId,
       academicYearId,
@@ -17,7 +18,7 @@ export async function autoEnrollMandatorySubjects(
 
   let created = 0
   for (const offering of offerings) {
-    await prisma.subjectEnrollment.upsert({
+    await db.subjectEnrollment.upsert({
       where: {
         studentEnrollmentId_subjectOfferingId: {
           studentEnrollmentId,

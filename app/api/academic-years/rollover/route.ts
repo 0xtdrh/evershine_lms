@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
     })
 
     if (parsed.data.activateNewYear) {
-      await ensureSingleActiveAcademicYear(newYear.id)
+      await ensureSingleActiveAcademicYear(newYear.id, tx) // on another connection it waits for this very save
     }
 
     await tx.auditLog.create({

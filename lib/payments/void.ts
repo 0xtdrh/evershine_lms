@@ -22,7 +22,7 @@ import { canDecide, cleanVoidSettings, DEFAULT_VOID_SETTINGS, invoiceAfterVoid, 
 import { retryTx } from '@/lib/db/retry' // money deep check 28/11: a conflict at the same moment runs again instead of a 500
 
 const KEY = 'payments.void'
-export const getVoidSettings = async () => cleanVoidSettings(await getSetting<Partial<VoidSettings>>(KEY, DEFAULT_VOID_SETTINGS))
+export const getVoidSettings = async (db: Prisma.TransactionClient | typeof prisma = prisma) => cleanVoidSettings(await getSetting<Partial<VoidSettings>>(KEY, DEFAULT_VOID_SETTINGS, db))
 export async function saveVoidSettings(v: Partial<VoidSettings>, userId: string) {
   const next = cleanVoidSettings({ ...(await getVoidSettings()), ...v })
   await setSetting(KEY, next, userId)
@@ -40,7 +40,7 @@ async function problemOf(paymentId: string, db: Prisma.TransactionClient | typeo
   if (!p) return { p: null, problem: null }
   const mv = await db.moneyMovement.findUnique({ where: { feePaymentId: p.id }, select: { reconciledAt: true } })
   const problem = voidProblem({
-    settings: await getVoidSettings(), status: p.status, source: p.source, createdAt: opts.ignoreAge ? new Date() : p.createdAt, now: new Date(),
+    settings: await getVoidSettings(db), status: p.status, source: p.source, createdAt: opts.ignoreAge ? new Date() : p.createdAt, now: new Date(),
     amount: num(p.amount), invoicePaid: num(p.invoice.paidAmount), invoiceRefunded: num(p.invoice.refundedAmount), reconciled: !!mv?.reconciledAt,
   })
   return { p, problem }
