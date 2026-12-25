@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hideStudentMoney, monthBounds, payKind, preDiscountValue, slipLinesFromStatement, statementGroup, statementTotals, type StatementGroupFacts } from '@/lib/teachers/pay-statement-calc'
+import { formerDays, hideStudentMoney, monthBounds, payKind, perSessionOnly, preDiscountValue, slipLinesFromStatement, statementGroup, statementTotals, type StatementGroupFacts } from '@/lib/teachers/pay-statement-calc'
 
 const base = (over: Partial<StatementGroupFacts> = {}): StatementGroupFacts => ({
   id: 'g1', label: 'Robots 1 A', place: 'Branch', rule: { fixed: null, percent: null, perSession: 100 }, fixedCounts: false,
@@ -82,5 +82,19 @@ describe('instructor pay statement (2026-10-26)', () => {
     expect(h.total).toBe(g.total)
     // the original (finance copy) is not touched
     expect(g.students.map((s) => s.preDiscountPaid)).toEqual([850, 850])
+  })
+})
+
+describe('S2581 the group went to another instructor in the middle of the month', () => {
+  const taught = [{ groupId: 'g1', day: '2026-12-04' }, { groupId: 'g1', day: '2026-12-04' }, { groupId: 'g1', day: '2026-12-11' }, { groupId: 'mine', day: '2026-12-05' }, { groupId: 'g2', day: '2026-12-06' }]
+  it('his sessions stay on his statement; his own groups and the days he substituted are not repeated', () => {
+    const d = formerDays(taught, new Set(['mine']), [{ groupId: 'g2', day: '2026-12-06' }])
+    expect([...d.keys()]).toEqual(['g1'])
+    expect([...d.get('g1')!]).toEqual(['2026-12-04', '2026-12-11'])
+  })
+  it('is paid per session only', () => {
+    const rule = perSessionOnly({ fixed: 1000, percent: 40, perSession: 100, onlineFixed: 500, onlinePercent: 30, onlinePerSession: 80, oneToOnePerSession: null })
+    const g = statementGroup({ id: 'g1', label: 'A', place: '', former: true, rule, fixedCounts: false, students: [], adjustments: [], sessions: [{ date: '2026-12-04', n: 1, of: 4, counted: true }] })
+    expect([g.sessionAmount, g.fixedAmount, g.percentAmount, g.total]).toEqual([100, 0, 0, 100])
   })
 })

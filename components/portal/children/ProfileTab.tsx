@@ -63,7 +63,7 @@ export function ProfileTab({ k, kids }: { k: ChildKid; kids: ChildKid[] }) {
       </button>
       {k.areas.requests && (
         <button type="button" onClick={() => setPickup(true)} className={row} data-testid="open-pickup">
-          <span className="flex items-center gap-2 text-slate-700"><Baby className="h-4 w-4 text-sky-700" aria-hidden />{L('Who collects him', 'مين يستلمه')}</span>
+          <span className="flex items-center gap-2 text-slate-700"><Baby className="h-4 w-4 text-sky-700" aria-hidden />{L(k.girl ? 'Who collects her' : 'Who collects him', k.girl ? 'مين يستلمها' : 'مين يستلمه')}</span>
           <span className="text-xs font-semibold text-sky-700">{L('Edit', 'عدّل')}</span>
         </button>
       )}

@@ -18,11 +18,13 @@ interface Props {
   studentId: string
   registrationNumber: string
   enrollmentStatus: string
+  name?: string
   enrollments?: StudentEnrollmentRow[]
 }
 
 export function StudentAdminToolbar({
   studentId,
+  name,
   registrationNumber,
   enrollmentStatus,
   enrollments = [],
@@ -42,7 +44,7 @@ export function StudentAdminToolbar({
     : `/dashboard/promotions?studentId=${studentId}`
 
   const handleSuspend = async () => {
-    if (!(await ask(L(`Suspend ${registrationNumber}? Login will be disabled.`, `توقّف ${registrationNumber}؟ الدخول هيتقفل.`)))) return
+    if (!(await ask(L(`Suspend ${name ? `${name} (${registrationNumber})` : registrationNumber}? Login will be disabled.`, `توقّف ${name ? `${name} (${registrationNumber})` : registrationNumber}؟ الدخول هيتقفل.`)))) return
     setBusy(true)
     try {
       await fetchApi(`/api/students/${studentId}`, { method: 'DELETE' })

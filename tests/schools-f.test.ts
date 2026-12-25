@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allowedAbsence, bodyPeriods, bodyTeacherProblem, qualifiedFor } from '@/lib/partners/body-teacher'
+import { allowedAbsence, bodyPeriods, bodyTeacherProblem, groupsLeftOutside, qualifiedFor } from '@/lib/partners/body-teacher'
 import { paidByTechNovaBetween, paidByTechNovaOn } from '@/lib/teachers/employment'
 import { computeDeal, type Deal, type DealFacts } from '@/lib/partners/deal'
 
@@ -153,3 +153,8 @@ describe('S1131 the class list guesses the school year', () => {
   })
 })
 
+describe('S2580 giving an instructor to a partner while still teaching our groups', () => {
+  const groups = [{ name: 'Robotics A', partnerId: null }, { name: 'School 1', partnerId: 'p1' }, { name: 'Robotics A', partnerId: null }]
+  it('names the groups outside that body once', () => { expect(groupsLeftOutside(groups, 'p1')).toEqual(['Robotics A']) })
+  it('nothing to ask when the instructor becomes ours again', () => { expect(groupsLeftOutside(groups, null)).toEqual([]) })
+})

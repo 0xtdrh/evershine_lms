@@ -5,6 +5,7 @@
  * then online), the offer and its last day, book with one press (brothers → the same group), «no time suits» → the waiting
  * list, «no, thank you» with a reason, a free trial session when that is the offer, and the test first when the camp asks it.
  */
+import { firstMeetingDay } from '@/lib/groups/first-meeting'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, GraduationCap, Loader2, Rocket } from 'lucide-react'
@@ -147,7 +148,7 @@ function GroupRow({ g, onBook, busy, label }: { g: Group; onBook: () => void; bu
     <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 p-2">
       <div className="min-w-0 text-sm">
         <p className="font-medium text-slate-900">{g.online ? `🌐 ${L('Online', 'أونلاين')}` : `📍 ${g.campusName}`}{g.own ? ` · ${L('your branch', 'فرعكم')}` : ''}</p>
-        <p className="text-xs text-slate-600">{when(g)}{g.startDate ? ` · ${L('starts', 'بيبدأ')} ${dayText(g.startDate)}` : ''}{g.price != null ? ` · ${money(g.price)}` : ''}{g.free != null ? ` · ${L(`${g.free} seat(s) left`, g.free === 1 ? 'فاضل مكان واحد' : g.free === 2 ? 'فاضل مكانين' : `فاضل ${g.free} ${g.free <= 10 ? 'أماكن' : 'مكان'}`)}` : ''}</p>
+        <p className="text-xs text-slate-600">{when(g)}{g.startDate ? ` · ${L('starts', 'بيبدأ')} ${dayText(firstMeetingDay(g.startDate, g.slots))}` : ''}{g.price != null ? ` · ${money(g.price)}` : ''}{g.free != null ? ` · ${L(`${g.free} seat(s) left`, g.free === 1 ? 'فاضل مكان واحد' : g.free === 2 ? 'فاضل مكانين' : `فاضل ${g.free} ${g.free <= 10 ? 'أماكن' : 'مكان'}`)}` : ''}</p>
       </div>
       <Button size="sm" disabled={busy} onClick={onBook}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : label}</Button>
     </div>

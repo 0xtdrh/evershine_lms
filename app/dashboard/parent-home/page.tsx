@@ -113,7 +113,9 @@ function whenLabel(date: string, today: string, ar: boolean) {
   const d = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
   if (d === 0) return ar ? 'النهارده' : 'Today'
   if (d === 1) return ar ? 'بكرة' : 'Tomorrow'
-  return dayName(new Date(`${date}T00:00:00Z`).getUTCDay())
+  const day = dayName(new Date(`${date}T00:00:00Z`).getUTCDay())
+  // S2571: on a Friday «Friday 10:00» read as today, but it was next Friday (the excuse went to 1/1) — a day a week away or more carries its date
+  return d >= 6 ? `${day} ${Number(date.slice(8, 10))}/${Number(date.slice(5, 7))}` : day
 }
 
 // 7-ب: the shared bottom sheet (components/ui/bottom-sheet.tsx)

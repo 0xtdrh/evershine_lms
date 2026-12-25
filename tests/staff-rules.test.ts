@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { endServiceSchema, explain, managerProblem, matches, staffStatus, type Layers } from '@/lib/staff/rules'
+import { endServiceSchema, explain, leftBehind, managerProblem, matches, staffStatus, type Layers } from '@/lib/staff/rules'
 
 const layers = (over: Partial<Layers> = {}): Layers => ({
   role: 'SECRETARY', temporary: new Set(), person: new Map(), place: new Map(), title: null,
@@ -47,5 +47,11 @@ describe('staff — where a permission comes from (owner 4/12, piece أ)', () =>
     expect(matches('استق', ['Ali', null, 'موظف استقبال'])).toBe(true)
     expect(matches('zz', ['Ali'])).toBe(false)
     expect(matches('', ['x'])).toBe(true)
+  })
+  it('S2583: stopping someone names what stays with them', () => {
+    const h = { openTasks: 2, crmOwned: 0, groups: 1 }
+    expect(leftBehind(h)).toEqual({ groups: 1, tasks: 2, crm: 0 })
+    expect(leftBehind(h, { tasks: true, crm: true })).toEqual({ groups: 1, tasks: 0, crm: 0 })
+    expect(leftBehind(h, { tasks: true, crm: true, groups: true })).toBeNull()
   })
 })

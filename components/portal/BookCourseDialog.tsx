@@ -7,6 +7,7 @@
  * APIs GET/POST /api/guardian-portal/family/book.
  */
 
+import { firstMeetingDay } from '@/lib/groups/first-meeting'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -186,7 +187,7 @@ export function BookCourseDialog({ person, slug, link, onClose }: { person: stri
                     <button key={g.id} type="button" onClick={() => setGroup(g.id)} className={opt(group === g.id)}>
                       <b className="block text-sm">{when(g)}</b>
                       <span className="block text-xs text-slate-600">
-                        {g.startDate ? `${new Date(g.startDate).getTime() <= Date.now() ? L('started', 'بدأ') : L('starts', 'بيبدأ')} ${new Date(g.startDate).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short' })} · ` : `${L('starting soon', 'بيبدأ قريب')} · `}
+                        {g.startDate ? `${new Date(g.startDate).getTime() <= Date.now() ? L('started', 'بدأ') : L('starts', 'بيبدأ')} ${new Date(firstMeetingDay(g.startDate, g.slots)).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short' })} · ` : `${L('starting soon', 'بيبدأ قريب')} · `}
                         {g.full ? L('full — waiting list', 'كامل — قايمة انتظار') : g.free != null ? L(`${g.free} seats left`, `فاضل ${g.free} أماكن`) : L('seats available', 'فيه أماكن')}
                         {' · '}<span dir="ltr">{g.price.toLocaleString('en-US')}</span> {L('EGP', 'ج.م')}{o.level.perMonth ? ` / ${L('month', 'شهر')}` : ''}{g.installments ? ` · ${L('instalments', 'تقسيط')}` : ''}
                       </span>

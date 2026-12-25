@@ -91,3 +91,12 @@ export function matches(q: string | undefined, parts: (string | null | undefined
   if (!s) return true
   return parts.some((p) => (p ?? '').toLowerCase().includes(s))
 }
+
+/**
+ * S2583: what would stay with someone whose account stops — the question on «stop» and «end of service» named none of it, and a
+ * running group could be left with an instructor who cannot sign in. `takes` = what the chosen person takes over. Pure.
+ */
+export function leftBehind(h: { openTasks: number; crmOwned: number; groups: number }, takes: { tasks?: boolean; crm?: boolean; groups?: boolean } = {}): { groups: number; tasks: number; crm: number } | null {
+  const left = { groups: takes.groups ? 0 : h.groups, tasks: takes.tasks ? 0 : h.openTasks, crm: takes.crm ? 0 : h.crmOwned }
+  return left.groups + left.tasks + left.crm > 0 ? left : null
+}

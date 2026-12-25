@@ -341,12 +341,10 @@ ${L('Assign anyway? (Super Admin, it is logged)', 'تعيّنه برضه؟ (Supe
 
   const resetCreateForm = () => setCreateForm({ campusId: isCampusLocked ? (myCampusId ?? '') : '', batchId: '', shiftId: '', className: '', sectionName: '', trackId: '', courseId: '', levelId: '', startDate: '', requireFullPaymentToStart: false, partialPaymentCounts: false, installmentsAllowed: false, maxStudents: '' })
 
-  // Branch-scoped roles never pick a campus — it's fixed to their own.
+  // The person's own branch is chosen first. S2575: a place that came with the link («Add group» on a partner's page) is kept —
+  // it was replaced by the admin's own branch, so the partner's group was created in the branch without a word
   useEffect(() => {
-    if (isCampusLocked && myCampusId && !createForm.campusId) {
-      setCreateForm((f) => ({ ...f, campusId: myCampusId }))
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (isCampusLocked && myCampusId) setCreateForm((f) => (f.campusId ? f : { ...f, campusId: myCampusId }))
   }, [isCampusLocked, myCampusId])
 
   const createGroupMutation = useMutation({
@@ -1340,7 +1338,8 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
             <DialogTitle>{L('New group', 'جروب جديد')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            {!isCampusLocked && (
+            {/* S2575: anyone with more than one place says where the group is (only Super Admin was asked) */}
+            {(!isCampusLocked || campuses.length > 1) && (
               <Select value={createForm.campusId} onValueChange={(v) => setCreateForm({ ...createForm, campusId: v, batchId: '' })}>
                 <SelectTrigger><SelectValue placeholder={L('Branch', 'الفرع')} /></SelectTrigger>
                 <SelectContent>{campuses.map((c) => <SelectItem key={c.id} value={c.id}>{campusLabel(c)}</SelectItem>)}</SelectContent>
