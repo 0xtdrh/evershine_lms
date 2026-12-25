@@ -162,15 +162,18 @@ export async function act(user: Who, id: string, input: unknown) {
   const v = actSchema.parse(input), r = await one(user, id), edit = can(user, 'update')
   if (v.action !== 'NOTE' && !edit) no('FORBIDDEN', 'A manager does this · المدير هو اللي بيعمل دي', 403)
   if (v.action === 'NOTE' && !edit && r.createdById !== user.id) no('FORBIDDEN', 'Not allowed · مش مسموح', 403)
-  if (r.status === 'CLOSED' && v.action !== 'REOPEN') no('CLOSED', 'It is closed: open it again first · البلاغ اتقفل: افتحه تاني الأول', 409)
   const line = (kind: string, text?: string | null) => prisma.incidentNote.create({ data: { incidentId: r.id, kind, text: text || null, byUserId: user.id } })
   const working = r.status === 'OPEN' ? { status: 'FOLLOW_UP' } : {}
+  /** a change of the report itself; somebody may have closed it since it was read: it stays closed */
+  const put = (data: Prisma.IncidentUpdateManyMutationInput) => prisma.incident.updateMany({ where: { id: r.id, status: { not: 'CLOSED' } }, data })
+  const closedNow = () => no('CLOSED', 'It is closed: open it again first · البلاغ اتقفل: افتحه تاني الأول', 409)
   const kids = () => prisma.student.findMany({ where: { id: { in: r.students.map((s) => s.studentId) } }, select: { id: true, firstName: true } })
+  if (r.status === 'CLOSED' && v.action !== 'REOPEN') closedNow()
   switch (v.action) {
-    case 'NOTE': await prisma.$transaction([line('NOTE', v.text), ...(edit ? [prisma.incident.update({ where: { id: r.id }, data: working })] : [])]); break
+    case 'NOTE': await prisma.$transaction([line('NOTE', v.text), ...(edit ? [put(working)] : [])]); break
     case 'SEVERITY':
       if (v.severity === r.severity) break
-      await prisma.$transaction([prisma.incident.update({ where: { id: r.id }, data: { severity: v.severity } }), line('NOTE', `SEVERITY:${r.severity}>${v.severity}`)]);
+      await prisma.$transaction([put({ severity: v.severity }), line('NOTE', `SEVERITY:${r.severity}>${v.severity}`)]);
       // it turned out to be serious: the people in charge hear it now, not only the branch
       if (v.severity === 'SERIOUS') await ring({ id: r.id, number: r.number, kind: r.kind as Kind, severity: v.severity, campusId: r.campusId }, user.id)
       break
@@ -189,7 +192,7 @@ export async function act(user: Who, id: string, input: unknown) {
       }
       await prisma.$transaction([
         prisma.incidentStudent.update({ where: { id: s.id }, data: { toldHow: v.how, toldAt: new Date(), toldById: user.id } }),
-        line('FAMILY_TOLD', `${v.how}${v.text ? `: ${v.text}` : ''}`), prisma.incident.update({ where: { id: r.id }, data: working }),
+        line('FAMILY_TOLD', `${v.how}${v.text ? `: ${v.text}` : ''}`), put(working),
       ])
       break
     }
@@ -198,7 +201,7 @@ export async function act(user: Who, id: string, input: unknown) {
       if (!place?.partnerId) return no('NO_PARTNER', 'This is not a partner’s place · المكان ده مش بتاع شريك')
       const name = nameInside(v.text, (await kids()).map((x) => x.firstName))
       if (name) no('NAMES', `No child names to the partner: ${name} · ماينفعش اسم طفل في كلام الشريك: ${name}`)
-      await prisma.$transaction([prisma.incident.update({ where: { id: r.id }, data: { partnerToldAt: new Date(), ...working } }), line('PARTNER_TOLD', v.text)])
+      await prisma.$transaction([put({ partnerToldAt: new Date(), ...working }), line('PARTNER_TOLD', v.text)])
       const { managersOf } = await import('./partner')
       const { notifyUsers } = await import('@/lib/notifications/events')
       const k = KIND_TEXT[r.kind as Kind]
@@ -213,12 +216,14 @@ export async function act(user: Who, id: string, input: unknown) {
         // the owner of the follow-up must be able to open it
         if (!u || (seen && !seen.includes(v.ownerId)) || !(await prisma.incident.count({ where: { AND: [{ id: r.id }, await mineWhere({ id: u.id, role: String(u.role) })] } }))) no('OWNER', 'This person cannot open the report: choose a manager · الشخص ده مايقدرش يفتح البلاغ: اختار مدير')
       }
-      await prisma.$transaction([prisma.incident.update({ where: { id: r.id }, data: { status: 'FOLLOW_UP', followUpAt: v.date, ...(v.ownerId !== undefined && { ownerId: v.ownerId || null }) } }), line('FOLLOW_UP', `${v.date}${v.text ? `: ${v.text}` : ''}`)])
+      if (!(await put({ status: 'FOLLOW_UP', followUpAt: v.date, ...(v.ownerId !== undefined && { ownerId: v.ownerId || null }) })).count) closedNow()
+      await line('FOLLOW_UP', `${v.date}${v.text ? `: ${v.text}` : ''}`)
       break
     }
     case 'CLOSE': {
       if (closeProblem(r)) no('TELL_FAMILY', 'Tell the family of every child first · بلّغ أهل كل طفل الأول', 409)
-      const done = await prisma.incident.updateMany({ where: { id: r.id, status: { not: 'CLOSED' } }, data: { status: 'CLOSED', closedAt: new Date(), closedById: user.id, closeNote: v.text, followUpAt: null } })
+      // the follow-up day stays on it: opened again, it is back in the list as it was
+      const done = await put({ status: 'CLOSED', closedAt: new Date(), closedById: user.id, closeNote: v.text })
       if (done.count) await line('CLOSED', v.text)
       break
     }
