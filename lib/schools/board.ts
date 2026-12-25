@@ -425,7 +425,7 @@ async function saveOnce(user: User, id: string, v: z.infer<typeof deskSchema>) {
         ...others.map((o) => prisma.schoolDesk.update({ where: { id: o.id }, data: { ...EMPTY_DESK, codeBatch: o.codeBatch === codes ? null : o.codeBatch, schoolId: o.schoolId === schoolId ? null : o.schoolId, eventIds: Prisma.DbNull, badTimes: Prisma.DbNull } })),
         prisma.schoolDesk.update({ where: { id: base.desk.id }, data: { schoolId, codeBatch: codes, target, quietUntil, eventIds: (events ?? []) as Prisma.InputJsonValue, badTimes: (badTimes ?? []) as Prisma.InputJsonValue, ...data, ...(base.partner ? link : {}) } }),
       ])
-    } else if (base.desk) await prisma.schoolDesk.update({ where: { id: base.desk.id }, data: { ...data, ...link } })
+    } else if (base.desk) await prisma.schoolDesk.update({ where: { id: base.desk.id }, data: { ...data, ...(base.partner ? link : { partnerId: null }) } }) // its row may hang on another of its files (S2705)
     else {
       // its old settings stayed with the partner it left
       if (link.contactId) await prisma.schoolDesk.updateMany({ where: { contactId: link.contactId, partnerId: { not: null } }, data: { contactId: null } })
