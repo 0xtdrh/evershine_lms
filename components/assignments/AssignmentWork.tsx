@@ -83,12 +83,16 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
   const editable = mayAct && (status === 'TODO' || status === 'DRAFT' || status === 'RETURNED' || again) && (data?.canSubmit.ok || status === 'DRAFT' || status === 'TODO')
   const body = (submit: boolean, codeResults?: TestResult[] | null) => JSON.stringify({ groupId, blockId, studentId: studentId ?? null, text: text || null, links: links.filter(Boolean), files: files.map(({ url: _u, ...f }) => f), answers, code: data?.assignment.kinds.includes('CODE') ? code : undefined, codeResults: codeResults ?? undefined, submit })
 
+  // S2657: words typed while a save is on its way are not saved yet: only the save that carried what is on the screen ends «not saved»
+  const now = JSON.stringify([text, links, files, answers, code]), latest = useRef(now), sent = useRef('')
+  useEffect(() => { latest.current = now }, [now])
   const save = useMutation({
     retry: retrySave,
     // its own key: a waiting save keeps its own work when the screen moves to another one; scope: one after the other, in order
     mutationKey: ['homework-save', ...key], scope: { id: `homework-${key.join('/')}` },
     networkMode: 'online', // S2657: this one waits for the internet on purpose (the screen says so); always the latest answers of the same work
     mutationFn: async (submit: boolean) => {
+      sent.current = now
       // the author's code tests run in this browser right before handing in
       let res = results
       const c = data?.assignment.code
@@ -96,7 +100,7 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
       return fetchApi<{ status: string; score: number | null }>('/api/assignments/item', { method: 'PUT', body: body(submit, res) })
     },
     onSuccess: (r, submit) => {
-      dirty.current = false
+      if (submit || sent.current === latest.current) dirty.current = false
       if (submit) { notify.success(t('hw.handedIn')); setAgain(false); qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: ['my-assignments'] }); qc.invalidateQueries({ queryKey: ['my-lessons'] }); qc.invalidateQueries({ queryKey: ['lesson'] }) }
       else setSavedAt(Date.now())
     },
@@ -108,7 +112,7 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
     if (!editable || status === 'SUBMITTED' || status === 'GRADED' || !dirty.current) return
     const tm = setTimeout(() => { if (dirty.current && !save.isPending) save.mutate(false) }, 3000)
     return () => clearTimeout(tm)
-  }, [text, links, files, answers, code]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [text, links, files, answers, code, savedAt]) // eslint-disable-line react-hooks/exhaustive-deps
   const touch = <T,>(fn: (v: T) => void) => (v: T) => { dirty.current = true; fn(v) }
 
   if (isLoading) return <Loader2 className="h-5 w-5 animate-spin text-slate-400" />

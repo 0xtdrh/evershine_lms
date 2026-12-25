@@ -10,7 +10,8 @@ import { queryClient } from '@/lib/query-client'
 import { AssignmentWork } from '@/components/assignments/AssignmentWork'
 import { QuizPlayer } from '@/components/quizzes/QuizPlayer'
 
-const puts: { blockId: string; text: string | null }[] = []
+const puts: { blockId: string; text: string | null; answers?: Record<string, unknown> }[] = []
+let slow = 0
 let version = 0
 const homework = (b: string) => ({
   blockId: b, groupId: 'g', titleEn: b, titleAr: b, asParent: false, parentMaySubmit: false, version: ++version,
@@ -29,9 +30,9 @@ const net = (up: boolean) => act(() => { onlineManager.setOnline(up) })
 const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
 
 beforeEach(() => {
-  puts.length = 0; queryClient.clear()
+  puts.length = 0; slow = 0; deadline = null; queryClient.clear()
   vi.stubGlobal('fetch', vi.fn(async (u: string, o?: RequestInit) => {
-    if (o?.method === 'PUT') { puts.push(JSON.parse(String(o.body))); return new Response(JSON.stringify({ success: true, data: { status: 'DRAFT', score: null } })) }
+    if (o?.method === 'PUT') { puts.push(JSON.parse(String(o.body))); if (slow) await new Promise((r) => setTimeout(r, slow)); return new Response(JSON.stringify({ success: true, data: { status: 'DRAFT', score: null } })) }
     return new Response(JSON.stringify({ success: true, data: u.includes('/quizzes/') ? quiz(deadline) : homework(new URL(u, 'http://x').searchParams.get('b')!) }))
   }))
 })
@@ -71,6 +72,29 @@ describe('homework and quiz with a cut line', () => {
     net(true); await wait(50)
     expect(puts.map((p) => [p.blockId, p.text])).toEqual([['h1', 'draft h1']])
   })
+
+  it('words typed while the automatic save is on its way are saved after it, and a reload does not wipe them', async () => {
+    slow = 700
+    render(show('h1')); await waitFor(() => expect(box().value).toBe('draft h1'))
+    fireEvent.change(box(), { target: { value: 'line 1' } })
+    await waitFor(() => expect(puts).toHaveLength(1), { timeout: 4000 })
+    fireEvent.change(box(), { target: { value: 'line 1 line 2' } })
+    await wait(900) // the answer to the first save came
+    await act(async () => { await queryClient.refetchQueries() }); await wait(30)
+    expect(box().value).toBe('line 1 line 2')
+    await waitFor(() => expect(puts.map((p) => p.text)).toEqual(['line 1', 'line 1 line 2']), { timeout: 4000 })
+    await wait(4000); expect(puts).toHaveLength(2) // saved once, then quiet
+  }, 20_000)
+
+  it('a quiz answer changed while the automatic save is on its way is saved after it', async () => {
+    slow = 2500 // longer than the 2 s of the automatic save: its own timer finds a save running and gives up
+    render(<QueryClientProvider client={queryClient}><QuizPlayer groupId="g" blockId="q" /></QueryClientProvider>)
+    await screen.findByText('ok?')
+    const press = (re: RegExp) => fireEvent.click(screen.getAllByRole('button').find((b) => re.test(b.textContent ?? ''))!)
+    press(/true|صح/i); await waitFor(() => expect(puts).toHaveLength(1), { timeout: 3000 })
+    press(/false|غلط/i)
+    await waitFor(() => expect(puts.map((p) => p.answers)).toEqual([{ x: 'true' }, { x: 'false' }]), { timeout: 7000 })
+  }, 20_000)
 
   it('two waiting saves of the same work go one after the other', async () => {
     net(false)

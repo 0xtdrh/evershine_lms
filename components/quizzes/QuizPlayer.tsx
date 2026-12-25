@@ -197,13 +197,19 @@ export function QuizPlayer({ groupId, blockId, studentId }: { groupId: string; b
     for (const q of active?.questions ?? []) if ((q.type === 'ORDER' || q.type === 'PARSONS') && !Array.isArray(out[q.id])) out[q.id] = q.items.map((i) => i.id)
     return out
   }
+  // S2657: an answer chosen while a save is on its way is not saved yet → saved right after it
+  const latest = useRef(answers), sent = useRef<Record<string, Ans> | null>(null), [savedAt, setSavedAt] = useState(0)
+  useEffect(() => { latest.current = answers }, [answers])
   const save = useMutation({
     retry: retrySave,
     // its own key: a waiting save keeps its own work when the screen moves to another one; scope: one after the other, in order
     mutationKey: ['quiz-save', active?.id], scope: { id: `quiz-${active?.id}` },
     networkMode: 'online', // S2657: this one waits for the internet on purpose (the screen says so); always the latest answers of the same work
-    mutationFn: (submit: boolean) => fetchApi<{ status: string; score: number | null }>(`/api/quizzes/attempts/${active!.id}`, { method: 'PUT', body: JSON.stringify({ answers: submit ? fillOrders(answers) : answers, submit }) }),
-    onSuccess: (_r, submit) => { dirty.current = false; if (submit) { notify.success(t('hw.handedIn')); qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: ['my-quizzes'] }); qc.invalidateQueries({ queryKey: ['lesson'] }) } },
+    mutationFn: (submit: boolean) => {
+      sent.current = answers
+      return fetchApi<{ status: string; score: number | null }>(`/api/quizzes/attempts/${active!.id}`, { method: 'PUT', body: JSON.stringify({ answers: submit ? fillOrders(answers) : answers, submit }) })
+    },
+    onSuccess: (_r, submit) => { if (submit || sent.current === latest.current) dirty.current = false; setSavedAt(Date.now()); if (submit) { notify.success(t('hw.handedIn')); qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: ['my-quizzes'] }); qc.invalidateQueries({ queryKey: ['lesson'] }) } },
     onError: (e: Error) => { notify.error(e.message); qc.invalidateQueries({ queryKey: key }) },
   })
 
@@ -212,7 +218,7 @@ export function QuizPlayer({ groupId, blockId, studentId }: { groupId: string; b
     if (!active || !dirty.current) return
     const tm = setTimeout(() => { if (dirty.current && !save.isPending) save.mutate(false) }, 2000)
     return () => clearTimeout(tm)
-  }, [answers]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [answers, savedAt]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // server-based countdown; hand in automatically at 0
   useEffect(() => {
