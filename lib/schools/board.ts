@@ -431,6 +431,9 @@ async function saveOnce(user: User, id: string, v: z.infer<typeof deskSchema>) {
   if (Object.keys(data).length) {
     if (v.schoolId) await left({ schoolId: v.schoolId }, { schoolId: null })
     if (codeBatch) await left({ codeBatch }, { codeBatch: null })
+    if (v.addEventId) for (const d of await prisma.schoolDesk.findMany({ where: { id: { notIn: [...seen] }, eventIds: { not: Prisma.DbNull } }, select: { id: true, eventIds: true } })) {
+      if (idList(d.eventIds).includes(v.addEventId)) await prisma.schoolDesk.update({ where: { id: d.id }, data: { eventIds: idList(d.eventIds).filter((x) => x !== v.addEventId) } })
+    }
     // a partner's settings hang on the partner alone: a file that leaves it later starts with its own
     const link = base.partner ? { contactId: null, partnerId: base.partner.id } : { contactId: base.contacts[0].id, partnerId: null }
     if (base.desk && base.otherDesks.length) {
