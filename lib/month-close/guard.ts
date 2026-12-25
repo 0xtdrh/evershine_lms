@@ -7,7 +7,7 @@
  */
 
 import type { PrismaClient } from '@prisma/client'
-import { GUARDED, isLocked, latestLockedEnd, refusalMessage, rowYm, touchesClosedFields, type LockRow } from './rules'
+import { canLockYm, GUARDED, isLocked, latestLockedEnd, refusalMessage, rowYm, touchesClosedFields, type LockRow } from './rules'
 import { MonthLockedError, noteRefusal } from './refusal'
 import { inTx } from '../db/tx-scope'
 
@@ -98,10 +98,35 @@ async function campusesOf(model: string, r: Row): Promise<(string | null)[]> {
   }
 }
 
+/**
+ * Is this past month closed at this very moment (never the cache)? Inside a save the row is read with a lock (FOR UPDATE, not FOR SHARE: TiDB refuses that), so a
+ * close pressed now waits until the save ends and its report has it; without the lock the save landed in a closed month.
+ */
+async function lockedNow(ym: string): Promise<LockRow[]> {
+  const save = inTx<PrismaClient>()
+  if (!save && !base) return []
+  try {
+    if (save) return await save.$queryRaw<LockRow[]>`SELECT ym, scopeKey FROM MonthLock WHERE ym = ${ym} AND status = 'LOCKED' FOR UPDATE`
+    return await base!.monthLock.findMany({ where: { ym, status: 'LOCKED' }, select: { ym: true, scopeKey: true } })
+  } catch (e) {
+    if ((e as { code?: string }).code === 'P2021' || (e as { meta?: { code?: string } }).meta?.code === '1146') return [] // the table is not there yet
+    throw e
+  }
+}
+
+type Ask = (ym: string) => LockRow[] | Promise<LockRow[]>
+/** One write asks the database once per month, however many rows it has. */
+function askOnce(): Ask {
+  const got = new Map<string, Promise<LockRow[]>>()
+  return (ym) => { const p = got.get(ym) ?? lockedNow(ym); got.set(ym, p); return p }
+}
+
 /** Throws MonthLockedError when this row sits in a closed month. */
-async function check(model: string, row: Row, all: LockRow[]) {
+async function check(model: string, row: Row, ask: Ask) {
   const ym = rowYm(model, row)
-  if (!ym || !all.some((l) => l.ym === ym)) return
+  if (!ym || !canLockYm(ym)) return // only a month that is over can be closed: rows of today cost nothing
+  const all = await ask(ym)
+  if (!all.some((l) => l.ym === ym)) return
   const campuses = GUARDED[model].companyOnly ? [] : await campusesOf(model, row)
   if (isLocked(all, ym, campuses)) {
     const err = new MonthLockedError(ym, refusalMessage(ym))
@@ -117,7 +142,7 @@ async function check(model: string, row: Row, all: LockRow[]) {
 export async function closedMonthMessage(model: keyof typeof GUARDED, row: Row): Promise<string | null> {
   const all = await locks()
   if (!all.length) return null
-  try { await check(model, row, all); return null } catch (e) {
+  try { await check(model, row, () => all); return null } catch (e) {
     if (e instanceof MonthLockedError) return e.message
     throw e
   }
@@ -137,12 +162,25 @@ export function flatWhere(where: Row | undefined): Row {
   return out
 }
 
+/** the fields a row's branch is found by */
+const WHERE = ['invoiceId', 'studentId', 'classSectionId', 'campusId', 'fromAccountId', 'toAccountId', 'accountId', 'studentEnrollmentId', 'statementId', 'hostId']
+
 async function guarded({ model, operation, args, query }: Op): Promise<unknown> {
   const rule = model ? GUARDED[model] : undefined
   if (!model || !rule) return query(args)
+  const a = (args ?? {}) as { where?: Row; data?: Row | Row[]; create?: Row; update?: Row }
+  const ask = askOnce()
+  if (operation === 'create' || operation === 'createMany') {
+    const seen = new Set<string>()
+    for (const d of (Array.isArray(a.data) ? a.data : [a.data ?? {}]) as Row[]) {
+      const same = `${rowYm(model, d)}|${WHERE.map((f) => idOf(d, f)).join('|')}` // a list of rows of one place is asked once
+      if (!seen.has(same)) await check(model, d, ask)
+      seen.add(same)
+    }
+    return query(args)
+  }
   const all = await locks()
   if (!all.length) return query(args)
-  const a = (args ?? {}) as { where?: Row; data?: Row | Row[]; create?: Row; update?: Row }
   const end = latestLockedEnd(all)!
   const delegate = (db() as unknown as Record<string, { findMany: (x: unknown) => Promise<Row[]> }>)[lowerFirst(model)]
   // rows that are old enough to be in a closed month (a newer row can never be)
@@ -152,28 +190,22 @@ async function guarded({ model, operation, args, query }: Op): Promise<unknown> 
   }
 
   switch (operation) {
-    case 'create':
-      await check(model, (a.data ?? {}) as Row, all)
-      break
-    case 'createMany':
-      for (const d of (Array.isArray(a.data) ? a.data : [a.data ?? {}]) as Row[]) await check(model, d, all)
-      break
     case 'delete': case 'deleteMany':
-      for (const r of await oldRows(a.where)) await check(model, r, all)
+      for (const r of await oldRows(a.where)) await check(model, r, ask)
       break
     case 'update': case 'updateMany': case 'upsert': {
       const data = ((operation === 'upsert' ? a.update : a.data) ?? {}) as Row
       // invoices are updated all the time by payments / refunds: no extra read for them
       if (rule.createDeleteOnly && operation !== 'upsert') break
       const before = await oldRows(a.where)
-      if (operation === 'upsert' && !before.length && !(await delegate.findMany({ where: flatWhere(a.where), take: 1 })).length) await check(model, (a.create ?? {}) as Row, all)
+      if (operation === 'upsert' && !before.length && !(await delegate.findMany({ where: flatWhere(a.where), take: 1 })).length) await check(model, (a.create ?? {}) as Row, ask)
       if (rule.createDeleteOnly) break
-      for (const r of before) if (touchesClosedFields(model, data, r)) await check(model, r, all)
+      for (const r of before) if (touchesClosedFields(model, data, r)) await check(model, r, ask)
       // moving a row INTO a closed month (e.g. changing an expense's date back)
       const newYm = rule.dates.some((f) => data[f] !== undefined) ? rowYm(model, data) : null
-      if (newYm && all.some((l) => l.ym === newYm)) {
+      if (newYm && canLockYm(newYm)) {
         const rows = await delegate.findMany({ where: flatWhere(a.where), take: 500 })
-        for (const r of rows.length ? rows : [{}]) await check(model, { ...r, ...data }, all)
+        for (const r of rows.length ? rows : [{}]) await check(model, { ...r, ...data }, ask)
       }
       break
     }
