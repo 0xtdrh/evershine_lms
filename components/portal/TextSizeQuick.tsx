@@ -25,7 +25,7 @@ export function TextSizeQuick() {
       <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={L('Letter size', 'حجم الخط')}>
         {SIZES.map((s) => (
           <button key={s.key} type="button" role="radio" aria-checked={text === s.key} onClick={() => pick(s.key)}
-            className={`min-h-12 rounded-xl border font-semibold ${s.cls} ${text === s.key ? 'border-[#1E7FA0] bg-sky-50 text-[#14607A]' : 'border-slate-200 bg-white text-slate-700'}`}>
+            className={`min-h-12 rounded-xl border font-semibold ${s.cls} ${text === s.key ? 'border-[#1E7FA0] bg-sky-50 text-sky-800' : 'border-slate-200 bg-white text-slate-700'}`}>
             {L(s.en, s.ar)}
           </button>
         ))}
