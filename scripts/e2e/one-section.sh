@@ -9,7 +9,7 @@ a=$(grep -n '^echo "== 1\. admission"' $S | cut -d: -f1)
 for n in ${N//,/ }; do grep -qE "^(echo; )?echo \"== $n\. " $S || { echo "no section $n"; exit 1; }; done
 section() { local from to; from=$(grep -nE "^(echo; )?echo \"== $1\. " $S | cut -d: -f1); to=$(awk -v f="$from" 'NR>f && (/^(echo; )?echo "== / || /^echo "RESULT:/){print NR; exit}' $S); sed -n "$from,$((to-1))p" $S | tr -d '\r'; }
 { sed -n "1,$((a-1))p" $S | tr -d '\r'
-  for f in 'stu()' 'mkgroup()' 'mkstu()' 'login_jar()' 'secapi()' 'cairo()' 'D()' 'tapi()' 'fapi()' 'PA()' 'pay()' 'sess()' 'rec()' ; do
+  for f in 'stu()' 'mkgroup()' 'mkstu()' 'login_jar()' 'secapi()' 'cairo()' 'D()' 'tapi()' 'fapi()' 'PA()' 'pay()' 'sess()' 'rec()' 'bal()' 'code_with()' 'accapi()' ; do
     l=$(grep -n "^$f" $S | head -1 | cut -d: -f1)
     if [ "$f" = 'login_jar()' ]; then sed -n "$l,$((l+3))p" $S; else sed -n "${l}p" $S; fi
   done | tr -d '\r'
@@ -37,6 +37,9 @@ M "INSERT INTO CourseListing (id, refType, refId, slug, \`show\`, sortOrder, cre
 api POST /api/admin/setup >/dev/null; api POST /api/campuses/online >/dev/null # bookings «live online» need the online place
 NLEVEL=$(M "SELECT l.id FROM Level l JOIN AcademicSubject s ON s.id=l.subjectId WHERE s.code LIKE 'NOVA-%' ORDER BY s.code, l.\`order\` LIMIT 1")
 SA_ID=$(M "SELECT id FROM User WHERE role='SUPER_ADMIN' ORDER BY createdAt LIMIT 1"); GID=none; ST2=none; ST3=none; ACCE=refund-acc@e2e.local
+CL=$NLEVEL; PJ=$FJ; RQPJ=$FJ; LK=none
+PHF=$(mktemp); printf '\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xd9' > "$PHF"; TXF=$(mktemp); printf 'not a photo at all' > "$TXF"
+api POST /api/users/create-accountant "{\"firstName\":\"Refund\",\"lastName\":\"Accountant\",\"email\":\"$ACCE\",\"password\":\"E2eAcc12345\",\"phoneNumber\":\"01055550001\",\"campusId\":\"$CAMPUS\"}" >/dev/null
 SEED
   for n in ${N//,/ }; do section "$n"; done
   echo 'echo; echo "RESULT: $PASS passed, $FAIL failed"; [ $FAIL -eq 0 ]'
