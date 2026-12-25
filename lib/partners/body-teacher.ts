@@ -23,6 +23,12 @@ export function bodyTeacherProblem(t: { partnerId: string | null; quals: Qualifi
   return null
 }
 
+/** S2580: the running groups an instructor would be left holding outside the body she is being given to (names, for the question). Pure. */
+export function groupsLeftOutside(groups: { name: string; partnerId: string | null }[], bodyPartnerId: string | null | undefined): string[] {
+  if (!bodyPartnerId) return []
+  return [...new Set(groups.filter((g) => g.partnerId !== bodyPartnerId).map((g) => g.name))]
+}
+
 /** The body's instructor is never paid by TechNova: the employment periods the pay code reads. */
 export function bodyPeriods<T extends { employer: string; kind: string; fromDate: Date; toDate: Date | null }>(periods: T[], partnerId: string | null | undefined): T[] {
   if (!partnerId) return periods

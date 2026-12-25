@@ -24,6 +24,10 @@ Edit reason is required|اكتب سبب التعديل
 File is required|اختار ملف
 Campus assignment is required for this role|الوظيفة دي لازم يبقى ليها فرع
 Campus selection is required|اختار الفرع
+Password must be at least 10 characters|الباسورد 10 حروف على الأقل
+Qualification is required|اكتب المؤهل
+Campus is required — please select a campus|اختار الفرع
+City must be at least 2 characters|اسم المدينة قصير — حرفين على الأقل
 A bonus/deduction is already recorded for this teacher on this session|فيه مكافأة أو خصم متسجّل للمدرب على الحصة دي قبل كده
 A branch or place with this name already exists|فيه فرع أو مكان بنفس الاسم
 A campus with this code already exists|فيه فرع بنفس الكود
@@ -204,6 +208,7 @@ Invalid class section ID|الجروب ده مش مظبوط
 Invalid date format|التاريخ مش مظبوط — اختاره من النتيجة
 Invalid dates|التواريخ مش مظبوطة
 Invalid emergency contact|رقم الطوارئ مش مظبوط
+Invalid emergency contact phone number format|رقم الطوارئ مش مظبوط
 Invalid file format. Only JPG, PNG, and PDF are allowed.|نوع الملف مش مسموح: JPG أو PNG أو PDF بس.
 Invalid file format. Only PDF documents are accepted.|نوع الملف مش مسموح: PDF بس.
 Invalid form data|البيانات مش مظبوطة — راجعها
@@ -212,6 +217,7 @@ Invalid image format. Only JPEG, PNG, and GIF are accepted.|نوع الصورة 
 Invalid invoice ID|الفاتورة دي مش مظبوطة
 Invalid phone number|رقم الموبايل مش مظبوط
 Invalid phone number format|رقم الموبايل مش مظبوط
+Invalid phone number format (e.g. 01012345678)|رقم الموبايل مش مظبوط (زي 01012345678)
 Invalid request|الطلب مش مظبوط
 Invalid student ID|الطالب ده مش مظبوط
 Invoice does not have a pending proof|الفاتورة دي مالهاش إيصال مستني مراجعة
