@@ -103,6 +103,16 @@ export async function reportOptions(user: Who, q: { groupId?: string | null; nam
   return { groups: groups.map((g) => ({ id: g.id, name: groupName(g)!, place: g.campus?.name ?? '' })), places }
 }
 
+/** Who hears about it: light / medium = the branch manager of the place (the management when there is none); serious = everybody in charge at once. */
+async function ring(i: { id: string; number: string; kind: Kind; severity: string; campusId: string }, byUserId: string) {
+  const place = await prisma.campus.findUnique({ where: { id: i.campusId }, select: { name: true } })
+  const { managerUserIds, notifyUsers } = await import('@/lib/notifications/events')
+  const all = await managerUserIds(i.campusId), serious = i.severity === 'SERIOUS', k = KIND_TEXT[i.kind]
+  const branch = (await prisma.user.findMany({ where: { id: { in: all }, role: 'BRANCH_MANAGER' }, select: { id: true } })).map((u) => u.id)
+  const who = (serious || !branch.length ? all : branch).filter((id) => id !== byUserId)
+  await notifyUsers(who, 'INCIDENT_NEW', { title: `${serious ? 'SERIOUS — ' : ''}${k.en} at ${place?.name ?? ''}`, titleAr: `${serious ? 'خطيرة — ' : ''}${k.ar} في ${place?.name ?? ''}`, message: `${i.number}: open it and follow it up.`, messageAr: `${i.number}: افتحها وتابعها.`, relatedId: i.id }, { campusId: i.campusId })
+}
+
 export async function report(user: Who, input: unknown) {
   if (!can(user, 'create')) no('FORBIDDEN', 'Not allowed · مش مسموح', 403)
   const v = reportSchema.parse(input)
@@ -134,13 +144,7 @@ export async function report(user: Who, input: unknown) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002' && v.clientKey) { const again = await prisma.incident.findUnique({ where: { clientKey: v.clientKey }, select: { id: true, createdById: true } }); if (again?.createdById === user.id) return incidentView(user, again.id) }
     throw e
   }
-  const place = await prisma.campus.findUnique({ where: { id: campusId }, select: { name: true } })
-  const { managerUserIds, notifyUsers } = await import('@/lib/notifications/events')
-  const all = await managerUserIds(campusId)
-  // light / medium: the branch manager of the place (the management when there is none); serious: everybody in charge at once
-  const branch = (await prisma.user.findMany({ where: { id: { in: all }, role: 'BRANCH_MANAGER' }, select: { id: true } })).map((u) => u.id)
-  const who = (v.severity === 'SERIOUS' || !branch.length ? all : branch).filter((id) => id !== user.id), k = KIND_TEXT[v.kind]
-  await notifyUsers(who, 'INCIDENT_NEW', { title: `${v.severity === 'SERIOUS' ? 'SERIOUS — ' : ''}${k.en} at ${place?.name ?? ''}`, titleAr: `${v.severity === 'SERIOUS' ? 'خطيرة — ' : ''}${k.ar} في ${place?.name ?? ''}`, message: `${number}: open it and follow it up.`, messageAr: `${number}: افتحها وتابعها.`, relatedId: row.id }, { campusId })
+  await ring({ id: row.id, number, kind: v.kind, severity: v.severity, campusId }, user.id)
   return incidentView(user, row.id)
 }
 
@@ -154,7 +158,12 @@ export async function act(user: Who, id: string, input: unknown) {
   const kids = () => prisma.student.findMany({ where: { id: { in: r.students.map((s) => s.studentId) } }, select: { id: true, firstName: true } })
   switch (v.action) {
     case 'NOTE': await prisma.$transaction([line('NOTE', v.text), ...(edit ? [prisma.incident.update({ where: { id: r.id }, data: working })] : [])]); break
-    case 'SEVERITY': await prisma.$transaction([prisma.incident.update({ where: { id: r.id }, data: { severity: v.severity } }), line('NOTE', `SEVERITY:${r.severity}>${v.severity}`)]); break
+    case 'SEVERITY':
+      if (v.severity === r.severity) break
+      await prisma.$transaction([prisma.incident.update({ where: { id: r.id }, data: { severity: v.severity } }), line('NOTE', `SEVERITY:${r.severity}>${v.severity}`)]);
+      // it turned out to be serious: the people in charge hear it now, not only the branch
+      if (v.severity === 'SERIOUS') await ring({ id: r.id, number: r.number, kind: r.kind as Kind, severity: v.severity, campusId: r.campusId }, user.id)
+      break
     case 'TOLD': {
       const s = r.students.find((x) => x.studentId === v.studentId) ?? no('NOT_FOUND', 'Student not found · الطالب مش موجود', 404)
       if (v.how === 'APP') {
