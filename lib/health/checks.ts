@@ -6,6 +6,7 @@
 
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
+import { checkPermission } from '@/lib/rbac'
 import { queueKey } from '@/lib/waiting/queues-rules'
 import { loadPlaces, campusWhere, groupWhere, studentWhere, invoiceWhere, teacherWhere, type Places } from '@/lib/places/server'
 
@@ -23,7 +24,8 @@ const L_WEEK = 'أسبوع', L_MONTH = 'شهر'
 const sName = (s: { firstName: string; lastName: string; registrationNumber?: string | null }) => `${s.firstName} ${s.lastName}`.trim() + (s.registrationNumber ? ` (${s.registrationNumber})` : '')
 const gName = (g: { className: string; sectionName: string; campus?: { name: string } | null }) => `${g.className} ${g.sectionName}`.trim() + (g.campus ? ` — ${g.campus.name}` : '')
 
-async function run(p: Places): Promise<HealthCheck[]> {
+async function run(p: Places, role: string): Promise<HealthCheck[]> {
+  const sees = { treasury: checkPermission(role, 'treasury', 'read'), salaries: checkPermission(role, 'salaries', 'read') }
   const sw = studentWhere(p), gw = groupWhere(p)
   const activeStudent = { enrollmentStatus: 'ACTIVE' as const, ...sw }
   const activeGroup = { status: 'ACTIVE' as const, isActive: true, NOT: { kind: 'RECORDED' }, ...gw } // a02 M4: a recorded course has no instructor or schedule
@@ -208,6 +210,15 @@ async function run(p: Places): Promise<HealthCheck[]> {
       }
     }
     add({ key: 'moneyNotPlaced', severity: 'LOW', en: 'Money movements not placed in a cash box / account', ar: 'حركات فلوس مش متسجلة على خزنة / حساب', fixEn: 'Link each payment method to its account in Settings → Payments.', fixAr: 'اربط كل طريقة دفع بحسابها من الإعدادات ← الدفع.' }, n, n ? [{ id: 'routes', label: `${n}`, href: '/dashboard/admin/finance-settings#accounts' }] : [])
+    // night 25/12: «paid from» was changed after the money was booked, and moving it would change a counted box / a closed month
+    if (sees.treasury) {
+      const { paidFromToDecide, PAID_FROM_WHY } = await import('@/lib/treasury/paid-from')
+      const rows = (await paidFromToDecide()).filter((r) => (p.all || (!!r.campusId && p.campusIds.includes(r.campusId))) && (r.kind !== 'SALARY' || sees.salaries))
+      const box = new Map((rows.length ? await prisma.moneyAccount.findMany({ select: { id: true, name: true } }) : []).map((a) => [a.id, a.name]))
+      const at = (id: string | null) => (id ? box.get(id) ?? '—' : '—')
+      add({ key: 'paidFromDiffers', severity: 'MEDIUM', en: 'Expenses / salaries whose «paid from» is not the box the money left', ar: 'مصاريف أو مرتبات «اتدفعت منين» فيها غير الخزنة اللي الفلوس خرجت منها', fixEn: 'They were not moved by the system: a box was counted after them, the month is closed, or the bank matched them. Put «paid from» back as it was. If the money really left the other box, also make a transfer between the two boxes for the same amount, dated today.', fixAr: 'السيستم مانقلهاش لوحده: الخزنة اتعدّت بعدها، أو الشهر مقفول، أو البنك طابقها. رجّع «اتدفعت منين» زي ما كانت. ولو الفلوس خرجت فعلًا من الخزنة التانية، اعمل كمان تحويل بين الخزنتين بنفس المبلغ بتاريخ النهاردة.' }, rows.length,
+        rows.slice(0, SAMPLE).map((r) => ({ id: r.id, label: `${r.name} · ${r.amount} · ${at(r.fromAccountId)} → ${at(r.toAccountId)} · ${PAID_FROM_WHY[r.verdict as keyof typeof PAID_FROM_WHY].join(' / ')}`, href: r.kind === 'SALARY' ? '/dashboard/accountant/salary-slips' : '/dashboard/accountant/expenses' })))
+    }
   }
   // partners (S1125, owner 18/12): what makes a partner's statement or teaching wrong
   {
@@ -255,7 +266,7 @@ async function run(p: Places): Promise<HealthCheck[]> {
 
 export async function dataHealth(user: Who) {
   const p = await loadPlaces(user)
-  const checks = await run(p)
+  const checks = await run(p, user.role)
   const order: Record<Severity, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 }
   checks.sort((a, b) => (a.count ? 0 : 1) - (b.count ? 0 : 1) || order[a.severity] - order[b.severity])
   return { checks, problems: checks.reduce((n, c) => n + (c.count ? 1 : 0), 0) }
@@ -265,7 +276,7 @@ export async function dataHealth(user: Who) {
 export async function deskFixList(user: Who) {
   const { cached } = await import('@/lib/cache/ttl')
   return cached(`desk-fix:${user.id}`, 10 * 60_000, async () => {
-    const all = await run(await loadPlaces(user))
+    const all = await run(await loadPlaces(user), user.role)
     const checks = DESK_KEYS.map((k) => all.find((c) => c.key === k)).filter((c): c is HealthCheck => !!c)
     return { checks, problems: checks.reduce((n, c) => n + (c.count ? 1 : 0), 0), items: checks.reduce((n, c) => n + c.count, 0) }
   })

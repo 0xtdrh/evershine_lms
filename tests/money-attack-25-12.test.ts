@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { invoicePaid } from '@/lib/bookings/rules'
 import { passPaid } from '@/lib/events/pass-rules'
 import { moneyStillThere } from '@/lib/recorded/rules'
+import { paidFromVerdict, type PaidFromMovement } from '@/lib/treasury/paid-from'
 
 const src = (f: string) => readFileSync(f, 'utf8')
 
@@ -44,9 +45,39 @@ describe('cash box', () => {
     const f = src('lib/treasury/engine.ts')
     expect(f).toContain('expected: sees ? expected : null, difference: sees ? difference : null')
   })
-  it('«paid from» changed on an expense or a salary moves the money to the right box', () => {
-    const f = src('lib/treasury/sync.ts')
-    for (const s of ['e', 's']) expect(f).toContain(`SET m.method = COALESCE(NULLIF(${s}.paymentSource, ''), 'Cash'), m.accountId = NULL`)
+  describe('«paid from» changed on an expense or a salary', () => {
+    const m = (o: Partial<PaidFromMovement> = {}): PaidFromMovement => ({ date: new Date('2026-12-20T00:00:00Z'), createdAt: new Date('2026-12-20T10:00:00Z'), campusId: 'A', reconciled: false, fromAccountId: 'bank', toAccountId: 'box', ...o })
+    const count = (accountId: string, day: string, at = `${day}T18:00:00Z`) => ({ accountId, date: new Date(`${day}T00:00:00Z`), createdAt: new Date(at) })
+    const campus = new Map<string, string | null>([['bank', null], ['box', 'A'], ['other', 'B']])
+    const v = (x: PaidFromMovement, counts = [] as ReturnType<typeof count>[], locks: string[] = []) => paidFromVerdict(x, counts, new Set(locks), campus)
+    it('moves when both boxes were last counted before it', () => {
+      expect(v(m())).toBe('MOVE')
+      expect(v(m(), [count('bank', '2026-12-19'), count('box', '2026-12-19'), count('other', '2026-12-24')])).toBe('MOVE')
+    })
+    it('stays when either box was counted that day or later', () => {
+      expect(v(m(), [count('bank', '2026-12-21')])).toBe('COUNTED')
+      expect(v(m(), [count('box', '2026-12-20')])).toBe('COUNTED')
+    })
+    it('stays when it was already entered at the count, even with a later date', () => expect(v(m({ date: new Date('2026-12-25T00:00:00Z') }), [count('box', '2026-12-22')])).toBe('COUNTED'))
+    it('stays in a closed month of the company or of the branch', () => {
+      expect(v(m(), [], ['2026-12|ALL'])).toBe('CLOSED')
+      expect(v(m(), [], ['2026-12|A'])).toBe('CLOSED')
+      expect(v(m({ campusId: null }), [], ['2026-12|A'])).toBe('CLOSED')
+      expect(v(m(), [], ['2026-12|B', '2026-11|ALL'])).toBe('MOVE')
+    })
+    it('stays when the bank matched it; two methods of one box only change the word', () => {
+      expect(v(m({ reconciled: true }))).toBe('BANK')
+      expect(v(m({ toAccountId: 'bank' }), [count('bank', '2026-12-24')])).toBe('RELABEL')
+    })
+    it('a method with no box, or a movement not placed yet, asks about the one box there is', () => {
+      expect(v(m({ toAccountId: null }), [count('bank', '2026-12-21')])).toBe('COUNTED')
+      expect(v(m({ fromAccountId: null }))).toBe('MOVE')
+    })
+    it('the sync moves only through that rule and data health lists the rest', () => {
+      expect(src('lib/treasury/sync.ts')).toContain('await movePaidFrom()')
+      expect(src('lib/treasury/sync.ts')).not.toContain('paymentSource, \'\'), \'Cash\'), m.accountId')
+      expect(src('lib/health/checks.ts')).toContain('paidFromToDecide()')
+    })
   })
 })
 
