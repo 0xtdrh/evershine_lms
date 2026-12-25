@@ -75,7 +75,12 @@ export async function startTrial(parent: Parent, ref: { studentId?: string | nul
   if (st.trialUsed) throw new SalesError('TRIAL_USED', 'The free week was used before · الأسبوع المجاني اتاخد قبل كده', 409)
   if (st.active) throw new SalesError('ACTIVE', 'Already open for this child · مفتوح للطفل ده بالفعل', 409)
   const p = trialPeriod(cairoToday(), s.trialDays)
-  await prisma.dailySub.create({ data: { studentId, kind: 'TRIAL', status: 'ACTIVE', ...p, createdById: parent.id } })
+  await prisma.$transaction(async (tx) => {
+    // S2627: two parents at the same moment both passed the check above — the child's row is locked and checked again, like buy()
+    await tx.$queryRaw`SELECT id FROM Student WHERE id = ${studentId} FOR UPDATE`
+    if (await tx.dailySub.count({ where: { studentId, kind: 'TRIAL' } })) throw new SalesError('TRIAL_USED', 'The free week was used before · الأسبوع المجاني اتاخد قبل كده', 409)
+    await tx.dailySub.create({ data: { studentId, kind: 'TRIAL', status: 'ACTIVE', ...p, createdById: parent.id } })
+  })
   try {
     const g = await prisma.guardian.findUnique({ where: { id: parent.guardianId }, select: { phoneNumber: true, firstName: true, lastName: true } })
     const { touchContact } = await import('@/lib/crm/engine')
