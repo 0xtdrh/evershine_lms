@@ -183,7 +183,8 @@ export async function dispatchToRoleUsers({
       return { role: 'SUPER_ADMIN' as ValidRole, isActive: true }
     }
     if (role === 'ADMIN' && campusId) {
-      return { role: 'ADMIN' as ValidRole, isActive: true, campusId }
+      // S2697: User has no campusId (it sits on the Admin row) — the whole message failed, so nobody heard of a leave request
+      return { role: 'ADMIN' as ValidRole, isActive: true, OR: [{ allLocations: true }, { admin: { campusId } }] }
     }
     return { role: role as ValidRole, isActive: true }
   })

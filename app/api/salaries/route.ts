@@ -88,8 +88,9 @@ async function POST_(request: NextRequest) {
   if (!session?.user) return errors.unauthorized()
 
   const userRole = session.user.role as Role
-  if (!checkPermission(userRole, 'salaries', 'approve')) {
-    return errors.forbidden() // Only admin can issue salaries
+  // the slip only WAITS now (S2693), so writing it = «create», the same as the Salary slips screen; approving stays «approve»
+  if (!checkPermission(userRole, 'salaries', 'create')) {
+    return errors.forbidden()
   }
 
   let body: unknown
