@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { errorResponse, errors, successResponse } from '@/lib/api-response'
 import { requirePermission, requireSession } from '@/lib/academic/api-helpers'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
-import { resolveMarkedByTeacherId } from '@/lib/academic/attendance'
+import { creditFor } from '@/lib/attendance/session-credit'
 import { cycleFullRefusal, groupAttendanceAccess, teacherDateRefusal } from '@/lib/attendance/access'
 import type { Role } from '@prisma/client'
 
@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
       return errors.notFound('Student card is not active in this class section')
     }
 
-    const markedByTeacherId = await resolveMarkedByTeacherId(session.user.id)
+    const markedByTeacherId = await creditFor(session.user.id, classSectionId, attendanceDate.toISOString())
 
     const existing = await prisma.enrollmentAttendanceRecord.findUnique({
       where: {
