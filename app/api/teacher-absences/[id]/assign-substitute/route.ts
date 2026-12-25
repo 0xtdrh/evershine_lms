@@ -75,10 +75,11 @@ export async function POST(
   }
 
   // S2626: not somebody who teaches (or covers) at that hour that day; one request at a time for a session
-  const day = absence.date.toISOString().slice(0, 10), at = await sessionTime(parsed.data.classSectionId, day)
+  const day = absence.date.toISOString().slice(0, 10)
   const busy = () => errorResponse('BUSY', INSTRUCTOR_BUSY, 409)
   const made = await withCover(parsed.data.classSectionId, day, () => withInstructor(substitute.id, async () => {
     if (await prisma.substituteAssignment.count({ where: { classSectionId: parsed.data.classSectionId, date: absence.date, status: { not: 'DECLINED' } } })) return errors.conflict('This session already has a substitute assigned or pending')
+    const at = await sessionTime(parsed.data.classSectionId, day)
     const clash = at && await busyOnDate(substitute.id, day, { ...at, groupId: parsed.data.classSectionId })
     if (clash) return errorResponse('TEACHER_PROBLEM', busyText(clash), 409)
     return prisma.substituteAssignment.create({

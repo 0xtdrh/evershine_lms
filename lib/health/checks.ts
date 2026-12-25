@@ -6,6 +6,7 @@
 
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
+import { cairoToday } from '@/lib/dates/cairo'
 import { checkPermission } from '@/lib/rbac'
 import { queueKey } from '@/lib/waiting/queues-rules'
 import { loadPlaces, campusWhere, groupWhere, studentWhere, invoiceWhere, teacherWhere, type Places } from '@/lib/places/server'
@@ -173,6 +174,15 @@ async function run(p: Places, role: string): Promise<HealthCheck[]> {
     const ts = dup.length ? await prisma.teacher.findMany({ where: { id: { in: dup.slice(0, SAMPLE).map((d) => d.teacherId) } }, select: { id: true, firstName: true, lastName: true } }) : []
     add({ key: 'absenceDuplicate', severity: 'LOW', en: 'An instructor absence recorded twice for the same day', ar: 'غياب مدرب متسجّل مرتين لنفس اليوم', fixEn: 'Cancel the extra request on the absence requests page.', fixAr: 'الغي الطلب الزيادة من صفحة طلبات الغياب.' }, dup.length,
       dup.slice(0, SAMPLE).map((d, i) => { const t = ts.find((x) => x.id === d.teacherId); return { id: `${d.teacherId}-${i}`, label: `${t ? `${t.firstName} ${t.lastName}`.trim() : ''} · ${d.date.toLocaleDateString('en-GB', { timeZone: 'UTC' })}`, href: '/dashboard/absence-requests' } }))
+  }
+  {
+    // S2710: a One-to-One session moved back to a day it had left before (until 25/12) is on a day that is still cancelled, so nobody sees it.
+    // Only a list: the extra session came AFTER the cancelling (a session that came first and was then moved away is right as it is).
+    const off = await prisma.cancelledSession.findMany({ where: { date: { gte: new Date(`${cairoToday()}T00:00:00Z`) }, classSection: { kind: 'ONE_TO_ONE', isActive: true, ...gw } }, select: { classSectionId: true, date: true, createdAt: true, classSection: { select: { className: true, enrollments: { where: { status: 'ACTIVE' }, select: { student: { select: { firstName: true, lastName: true } } } } } } } })
+    const extra = off.length ? await prisma.extraSession.findMany({ where: { classSectionId: { in: off.map((c) => c.classSectionId) }, reason: { in: ['One-to-One postponed', 'Instructor apology'] } }, select: { classSectionId: true, date: true, time: true, createdAt: true } }) : []
+    const hidden = off.flatMap((c) => { const x = extra.find((e) => e.classSectionId === c.classSectionId && +e.date === +c.date && e.createdAt > c.createdAt); return x ? [{ ...c, time: x.time }] : [] }).sort((a, b) => +a.date - +b.date)
+    add({ key: 'oneToOneHidden', severity: 'HIGH', en: 'One-to-One sessions that were moved but are not in the timetable', ar: 'حصص One-to-One اتنقلت ومش ظاهرة في الجدول', fixEn: 'Check the day with the family and the instructor. Nothing is changed by itself.', fixAr: 'اتأكد من الميعاد مع الأهل والمدرب. مفيش حاجة بتتغير لوحدها.' }, hidden.length,
+      hidden.slice(0, SAMPLE).map((h) => ({ id: `${h.classSectionId}-${h.date.toISOString().slice(0, 10)}`, label: `${h.classSection.enrollments.map((e) => sName(e.student)).join(' + ') || h.classSection.className} · ${h.date.toLocaleDateString('en-GB', { timeZone: 'UTC' })} ${h.time}`, href: `/dashboard/groups/${h.classSectionId}` })))
   }
   {
     // S1125: a partner body's own teacher is never paid by TechNova → never «no pay rule»
