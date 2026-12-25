@@ -143,7 +143,7 @@ export default function TeacherPortalIndexPage() {
               <h1 className="mt-2 sm:mt-4 text-2xl font-semibold tracking-tight text-white sm:text-4xl">
                 {L('Welcome back,', 'أهلاً بيك تاني،')} {name}
               </h1>
-              <p className="mt-2 sm:mt-3 max-w-2xl text-xs sm:text-sm leading-relaxed text-slate-300">
+              <p className="mt-2 sm:mt-3 max-w-2xl text-xs sm:text-sm leading-relaxed text-white/75">
                 {L('Manage your classes, student progress, announcements, and requests from a single professional portal built for classroom workflows.', 'تابع جروباتك وتقدّم الطلاب والإعلانات والطلبات من مكان واحد.')}
               </p>
             </div>

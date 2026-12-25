@@ -23,8 +23,8 @@ function tokenize(line: string, lang: string): Tok[] {
     const num = rest.match(/^\d+(\.\d+)?/)
     if (num) { out.push({ t: num[0], c: 'text-sky-300' }); i += num[0].length; continue }
     const word = rest.match(/^[A-Za-z_][A-Za-z0-9_]*/)
-    if (word) { out.push({ t: word[0], c: kw.has(word[0]) ? 'text-fuchsia-300 font-semibold' : 'text-slate-100' }); i += word[0].length; continue }
-    out.push({ t: rest[0], c: rest[0] === '_' ? 'text-slate-100' : 'text-slate-300' })
+    if (word) { out.push({ t: word[0], c: kw.has(word[0]) ? 'text-fuchsia-300 font-semibold' : 'text-white/90' }); i += word[0].length; continue }
+    out.push({ t: rest[0], c: rest[0] === '_' ? 'text-white/90' : 'text-white/70' })
     i++
   }
   return out

@@ -42,7 +42,7 @@ export default function GalleryPage() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {i.image ? <Thumb src={i.image} size={400} alt={pick(i.titleEn, i.titleAr) || 'project'} className="h-48 w-full rounded-lg object-cover" />
                     : i.video ? <video src={i.video} controls controlsList="nodownload" className="h-48 w-full rounded-lg bg-black" />
-                      : i.code ? <pre dir="ltr" className="h-48 overflow-hidden rounded-lg bg-slate-900 p-2 font-mono text-[10px] text-slate-100">{i.code}</pre>
+                      : i.code ? <pre dir="ltr" className="h-48 overflow-hidden rounded-lg bg-slate-900 p-2 font-mono text-[10px] text-white/90">{i.code}</pre>
                         : <div className="flex h-48 items-center justify-center rounded-lg bg-amber-50 text-4xl">🚀</div>}
                   <p className="font-semibold text-slate-800">{pick(i.titleEn, i.titleAr) || t('hw.homework')}</p>
                   <p className="text-xs text-slate-500">{i.firstName} · {i.course} {i.level}</p>

@@ -112,7 +112,7 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
       body = <a href={d.url as string} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-indigo-600 underline"><ExternalLink className="h-4 w-4" /> {title || (d.url as string)}</a>
       break
     case 'CODE':
-      body = <pre dir="ltr" className="overflow-x-auto rounded-lg bg-slate-900 p-3 text-xs leading-relaxed text-slate-100"><code>{d.code as string}</code></pre>
+      body = <pre dir="ltr" className="overflow-x-auto rounded-lg bg-slate-900 p-3 text-xs leading-relaxed text-white/90"><code>{d.code as string}</code></pre>
       break
     case 'EMBED':
       body = <iframe loading="lazy" src={d.url as string} style={fill ? undefined : { height: Number(d.height) || 480 }} className={`w-full rounded-lg border border-slate-200 ${fill ? 'h-full' : ''}`} sandbox="allow-scripts allow-same-origin allow-popups allow-forms" allow="fullscreen" allowFullScreen title={title || 'embed'} />

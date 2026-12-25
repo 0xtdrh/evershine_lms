@@ -115,7 +115,7 @@ export function GradeDialog({ submissionId, onDone }: { submissionId: string; on
       {data.similar.length > 0 && <p className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-xs text-rose-700">{L('Looks like', 'شبه')}: {data.similar.map((x) => `${x.name} (${x.percent}%)`).join(', ')} — {L('check for copying.', 'اتأكد إنه مش منقول.')}</p>}
       {s.code && (
         <div className="space-y-1">
-          <pre dir="ltr" className="max-h-72 overflow-auto rounded-lg bg-slate-900 p-3 font-mono text-xs text-slate-100">{s.code}</pre>
+          <pre dir="ltr" className="max-h-72 overflow-auto rounded-lg bg-slate-900 p-3 font-mono text-xs text-white/90">{s.code}</pre>
           {a?.code?.tests.map((tc, i) => {
             const r2 = s.codeResults?.find((x) => x.id === tc.id)
             return <p key={tc.id} dir="ltr" className="flex items-center gap-1 text-xs">{r2?.passed ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <XCircle className="h-4 w-4 text-rose-600" />} Test {i + 1}: expected <b>{tc.expected}</b>{r2 && !r2.passed ? ` · got ${r2.output.slice(0, 80) || '—'}` : ''} ({tc.points}) <span className="text-slate-400">· {L("ran in the student's browser", 'اشتغل في متصفح الطالب')}</span></p>
