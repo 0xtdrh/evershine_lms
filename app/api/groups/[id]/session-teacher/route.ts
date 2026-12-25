@@ -79,6 +79,7 @@ async function POST_(
     if (!(await canSeeTeacher(session.user, teacher.id))) return errors.forbidden()
   }
 
+  const taught = await prisma.enrollmentAttendanceRecord.findFirst({ where: { studentEnrollment: { classSectionId: id }, attendanceDate: new Date(parsed.data.date) }, select: { taughtByTeacherId: true } })
   const result = await prisma.enrollmentAttendanceRecord.updateMany({
     where: {
       studentEnrollment: { classSectionId: id },
@@ -87,6 +88,9 @@ async function POST_(
     data: { taughtByTeacherId: parsed.data.teacherId },
   })
 
+  // rule 37: who gave the session decides who is paid for it
+  if (result.count && taught?.taughtByTeacherId !== parsed.data.teacherId)
+    await prisma.auditLog.create({ data: { userId: session.user.id, action: 'UPDATE', entityType: 'SessionTeacher', entityId: id, changes: { date: parsed.data.date, changed: { teacherId: [taught?.taughtByTeacherId ?? null, parsed.data.teacherId] } } } })
   return successResponse({ updated: result.count })
 }
 

@@ -1,3 +1,4 @@
+import { dayOrMoment } from '@/lib/validation/academic'
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
@@ -14,14 +15,8 @@ const patchSchema = z.object({
   isLocked:  z.boolean().optional(),
   // Date/name edits — only allowed on unlocked years
   name:      z.string().min(4).max(20).optional(),
-  startDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}/, 'Use YYYY-MM-DD date format')
-    .optional(),
-  endDate:   z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}/, 'Use YYYY-MM-DD date format')
-    .optional(),
+  startDate: dayOrMoment.optional(),
+  endDate:   dayOrMoment.optional(),
 })
 
 export async function PATCH(

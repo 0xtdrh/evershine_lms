@@ -6,6 +6,7 @@
  * RBAC: SUPER_ADMIN, ADMIN only.
  */
 
+import { logSensitive } from '@/lib/sensitive/engine'
 import { narrow, teacherWhere } from '@/lib/places/rules'
 import { requestPlaces } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
@@ -76,5 +77,6 @@ export async function GET(request: NextRequest) {
     subjectTeachers: t.subjects,
   }))
 
+  await logSensitive(session.user.id, 'EXPORT', null, 'instructors list') // rule 37: every export is recorded
   return successResponse(formattedTeachers)
 }

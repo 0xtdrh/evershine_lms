@@ -9,25 +9,36 @@
 import type { PrismaClient } from '@prisma/client'
 import { GUARDED, isLocked, latestLockedEnd, refusalMessage, rowYm, touchesClosedFields, type LockRow } from './rules'
 import { MonthLockedError, noteRefusal } from './refusal'
+import { inTx } from '../db/tx-scope'
 
 const TTL = 15_000
 let cache: { at: number; locks: LockRow[] } | null = null
-let reader: PrismaClient | null = null
+/** goes up with every close / reopen: an answer read before it is not kept */
+let turn = 0
+let base: PrismaClient | null = null
+/** Inside a save: the save's own connection, never a second one (lib/db/tx-scope.ts). */
+const db = () => inTx<PrismaClient>() ?? base
 
 /** Call after closing / reopening a month (this server; others see it within 15 s). */
-export function forgetLocks() { cache = null }
+export function forgetLocks() { cache = null; turn++ }
 
 async function locks(): Promise<LockRow[]> {
   if (cache && Date.now() - cache.at < TTL) return cache.locks
+  const save = inTx<PrismaClient>(), reader = save ?? base, asked = turn
   if (!reader) return []
   try {
     const rows = await reader.monthLock.findMany({ where: { status: 'LOCKED' }, select: { ym: true, scopeKey: true } })
-    cache = { at: Date.now(), locks: rows }
-  } catch {
-    // table not there yet (schema push pending) — never block writes because of the guard itself
-    cache = { at: Date.now(), locks: [] }
+    // a save sees the data as it was when the save began, maybe before a close that has just finished: its answer is for
+    // itself only. The same for an answer asked before the last forgetLocks()
+    if (!save && asked === turn) cache = { at: Date.now(), locks: rows }
+    return rows
+  } catch (e) {
+    // the table is not there yet (schema push pending) — never block writes because of the guard itself.
+    // Any other failure (no free connection…): the last known answer, else the write is refused — never «nothing is closed»
+    if ((e as { code?: string }).code === 'P2021') cache = { at: Date.now(), locks: [] }
+    else if (!cache) throw e
   }
-  return cache.locks
+  return cache!.locks
 }
 
 type Row = Record<string, unknown>
@@ -40,21 +51,21 @@ const idOf = (data: Row, field: string): string | null => {
 }
 
 async function studentCampus(id: string | null) {
-  if (!id || !reader) return null
-  return (await reader.student.findUnique({ where: { id }, select: { campusId: true } }))?.campusId ?? null
+  if (!id || !base) return null
+  return (await db()!.student.findUnique({ where: { id }, select: { campusId: true } }))?.campusId ?? null
 }
 async function invoiceCampus(id: string | null) {
-  if (!id || !reader) return null
-  const inv = await reader.feeInvoice.findUnique({ where: { id }, select: { studentId: true, classSection: { select: { campusId: true } } } })
+  if (!id || !base) return null
+  const inv = await db()!.feeInvoice.findUnique({ where: { id }, select: { studentId: true, classSection: { select: { campusId: true } } } })
   return inv ? inv.classSection?.campusId ?? (await studentCampus(inv.studentId)) : null
 }
 async function groupCampus(id: string | null) {
-  if (!id || !reader) return null
-  return (await reader.classSection.findUnique({ where: { id }, select: { campusId: true } }))?.campusId ?? null
+  if (!id || !base) return null
+  return (await db()!.classSection.findUnique({ where: { id }, select: { campusId: true } }))?.campusId ?? null
 }
 async function accountCampus(id: string | null) {
-  if (!id || !reader) return null
-  return (await reader.moneyAccount.findUnique({ where: { id }, select: { campusId: true } }))?.campusId ?? null
+  if (!id || !base) return null
+  return (await db()!.moneyAccount.findUnique({ where: { id }, select: { campusId: true } }))?.campusId ?? null
 }
 
 /** The branches a row belongs to ([] = a company row). */
@@ -70,18 +81,18 @@ async function campusesOf(model: string, r: Row): Promise<(string | null)[]> {
     case 'GroupSessionLog': return [await groupCampus(idOf(r, 'classSectionId'))]
     case 'EnrollmentAttendanceRecord': {
       const eid = idOf(r, 'studentEnrollmentId')
-      if (!eid || !reader) return [null]
-      return [await groupCampus((await reader.studentEnrollment.findUnique({ where: { id: eid }, select: { classSectionId: true } }))?.classSectionId ?? null)]
+      if (!eid || !base) return [null]
+      return [await groupCampus((await db()!.studentEnrollment.findUnique({ where: { id: eid }, select: { classSectionId: true } }))?.classSectionId ?? null)]
     }
     case 'PartnerStatementPayment': {
       const sid = idOf(r, 'statementId')
-      if (!sid || !reader) return []
-      return [(await reader.partnerStatement.findUnique({ where: { id: sid }, select: { campusId: true } }))?.campusId ?? null]
+      if (!sid || !base) return []
+      return [(await db()!.partnerStatement.findUnique({ where: { id: sid }, select: { campusId: true } }))?.campusId ?? null]
     }
     case 'EventHostPayment': {
       const hid = idOf(r, 'hostId')
-      if (!hid || !reader) return []
-      return [(await reader.eventHost.findUnique({ where: { id: hid }, select: { event: { select: { campusId: true } } } }))?.event.campusId ?? null]
+      if (!hid || !base) return []
+      return [(await db()!.eventHost.findUnique({ where: { id: hid }, select: { event: { select: { campusId: true } } } }))?.event.campusId ?? null]
     }
     default: return []
   }
@@ -133,7 +144,7 @@ async function guarded({ model, operation, args, query }: Op): Promise<unknown> 
   if (!all.length) return query(args)
   const a = (args ?? {}) as { where?: Row; data?: Row | Row[]; create?: Row; update?: Row }
   const end = latestLockedEnd(all)!
-  const delegate = (reader as unknown as Record<string, { findMany: (x: unknown) => Promise<Row[]> }>)[lowerFirst(model)]
+  const delegate = (db() as unknown as Record<string, { findMany: (x: unknown) => Promise<Row[]> }>)[lowerFirst(model)]
   // rows that are old enough to be in a closed month (a newer row can never be)
   const oldRows = async (where: Row | undefined) => {
     const or = rule.dates.map((f) => ({ [f]: { lte: end } }))
@@ -170,9 +181,9 @@ async function guarded({ model, operation, args, query }: Op): Promise<unknown> 
   return query(args)
 }
 
-/** Wraps a client so writes into a closed month are refused. `base` (plain client) is used for the guard's reads. */
-export function withMonthGuard(base: PrismaClient): PrismaClient {
-  reader = base
-  const extend = (base as unknown as { $extends: (ext: unknown) => unknown }).$extends
-  return extend.call(base, { query: { $allModels: { $allOperations: guarded } } }) as unknown as PrismaClient
+/** Wraps a client so writes into a closed month are refused. `client` (plain) is used for the guard's reads. */
+export function withMonthGuard(client: PrismaClient): PrismaClient {
+  base = client
+  const extend = (client as unknown as { $extends: (ext: unknown) => unknown }).$extends
+  return extend.call(client, { query: { $allModels: { $allOperations: guarded } } }) as unknown as PrismaClient
 }

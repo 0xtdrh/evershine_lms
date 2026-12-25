@@ -105,12 +105,13 @@ async function PATCH_(
   const waitKind = parsed.data.amount ? expenseWaitKind(Number(parsed.data.amount), session.user.role, await getTreasurySettings(), await weekTotalOf(existing.recordedByUserId ?? session.user.id, id)) : null
   const waits = parsed.data.amount ? waitKind !== null : null
 
+  const cat = parsed.data.categoryId || parsed.data.category ? await resolveExpenseCategory(parsed.data.categoryId, parsed.data.category) : null // before the save, not on a second connection inside it
   const updated = await prisma.$transaction(async (tx) => {
     const updatePayload: Prisma.ExpenseUncheckedUpdateInput = {
       ...(parsed.data.title && { title: parsed.data.title }),
       ...(parsed.data.description !== undefined && { description: parsed.data.description }),
       ...(parsed.data.amount && { amount: parsed.data.amount }),
-      ...(parsed.data.categoryId || parsed.data.category ? await (async () => { const c = await resolveExpenseCategory(parsed.data.categoryId, parsed.data.category); return c ? { category: c.category, categoryId: c.categoryId } : {} })() : {}),
+      ...(cat && { category: cat.category, categoryId: cat.categoryId }),
       ...(parsed.data.date && { date: new Date(parsed.data.date) }),
       ...(parsed.data.receiptUrl !== undefined && { receiptUrl: parsed.data.receiptUrl }),
       ...(parsed.data.notes !== undefined && { notes: parsed.data.notes }),

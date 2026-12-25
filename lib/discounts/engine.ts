@@ -44,7 +44,7 @@ export const DISCOUNT_RULE_DEFAULTS: DiscountRulesSettings = {
   earlyRenewalTypeId: null,
   birthdayTypeId: null,
 }
-export const getDiscountRules = () => getSetting<DiscountRulesSettings>('discounts.rules', DISCOUNT_RULE_DEFAULTS)
+export const getDiscountRules = (db: Db = prisma) => getSetting<DiscountRulesSettings>('discounts.rules', DISCOUNT_RULE_DEFAULTS, db)
 export const saveDiscountRules = (v: DiscountRulesSettings, userId: string) => setSetting('discounts.rules', v, userId)
 
 // ── context ─────────────────────────────────────────────────────────────────
@@ -177,7 +177,7 @@ export async function gatherCandidates(
   opts: { excludeInvoiceId?: string; now?: Date; rules?: DiscountRulesSettings } = {}
 ): Promise<DiscountCandidate[]> {
   const now = opts.now ?? new Date()
-  const rules = opts.rules ?? (await getDiscountRules())
+  const rules = opts.rules ?? (await getDiscountRules(db))
   const out: DiscountCandidate[] = []
 
   // 1. assignments
@@ -224,7 +224,7 @@ export async function computeForInvoice(
   base: number,
   opts: { excludeInvoiceId?: string; now?: Date } = {}
 ): Promise<DiscountResult> {
-  const [ctx, rules] = await Promise.all([groupContext(db, classSectionId), getDiscountRules()])
+  const [ctx, rules] = await Promise.all([groupContext(db, classSectionId), getDiscountRules(db)])
   const candidates = await gatherCandidates(db, studentId, ctx, { ...opts, rules })
   return computeDiscounts(base, candidates, rules)
 }

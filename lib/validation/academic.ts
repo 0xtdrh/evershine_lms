@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isRealDay } from '@/lib/validation/day'
 import { sessionShiftSchema } from '@/lib/validation/shift'
 
 export const deliveryModeSchema = z.enum(['PHYSICAL', 'ONLINE', 'HYBRID'])
@@ -29,10 +30,13 @@ function validateTimeOrder(
   }
 }
 
+/** «YYYY-MM-DD» or a full moment, the day must exist (31 February became 3 March). */
+export const dayOrMoment = z.string().max(40).refine((v) => isRealDay(v.slice(0, 10)) && !Number.isNaN(Date.parse(v)), 'Not a real date · التاريخ ده مش موجود')
+
 export const createAcademicYearSchema = z.object({
   name: z.string().min(4).max(20),
-  startDate: z.string().datetime().or(z.string().regex(/^\d{4}-\d{2}-\d{2}/)),
-  endDate: z.string().datetime().or(z.string().regex(/^\d{4}-\d{2}-\d{2}/)),
+  startDate: dayOrMoment,
+  endDate: dayOrMoment,
   isActive: z.boolean().optional(),
 })
 
@@ -170,7 +174,7 @@ export const createGradingSchemeSchema = z.object({
 export const createAssessmentSchema = z.object({
   gradingComponentId: z.string().cuid(),
   title: z.string().min(1).max(200),
-  dueDate: z.string().datetime().or(z.string().regex(/^\d{4}-\d{2}-\d{2}/)),
+  dueDate: dayOrMoment,
 })
 
 export const submitAssessmentScoreSchema = z.object({

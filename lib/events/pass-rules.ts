@@ -61,3 +61,6 @@ export const statusAfter = (p: { status: string; count: number; used: number }) 
 
 export const giftSchema = z.object({ eventId: z.string().min(1).max(40), forName: t(60).min(2), message: t(300).nullish() })
 export const buySchema = z.object({ packKey: z.string().max(12), memberId: z.string().max(40).nullish(), studentId: z.string().max(40).nullish() })
+
+/** A pass works while its invoice is fully paid and the money did not go back (nothing to pay = works). */
+export const passPaid = (i: { status: string; paid: number; refunded: number }) => i.status === 'PAID' && (i.paid <= 0 || i.refunded < i.paid)

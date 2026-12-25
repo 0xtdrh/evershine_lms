@@ -296,7 +296,9 @@ async function createCountOnce(user: Who, input: { accountId: string; counted: n
     const approvers = (await usersWithPermission('treasury', 'approve', acc.campusId)).filter((x) => x !== user.id)
     await notifyUsers(approvers, 'TREASURY_APPROVAL', { title: `Cash count difference: ${acc.name}`, message: `${difference} EGP`, titleAr: `فرق في جرد ${acc.name}`, messageAr: `${difference} ج.م`, relatedId: c.id })
   }
-  return { ...c, expected, difference }
+  // J01: a blind count — who may not see balances is not told the expected amount in the answer either (night 25/12)
+  const sees = checkPermission(user.role, 'treasury', 'read')
+  return { ...c, expected: sees ? expected : null, difference: sees ? difference : null }
 }
 
 /** The difference as one movement — always in the SAME transaction as the approval, so an approved count is never left without it. */

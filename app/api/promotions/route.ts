@@ -162,7 +162,8 @@ export async function POST(request: NextRequest) {
           await autoEnrollMandatorySubjects(
             toEnrollment.id,
             toSectionId,
-            targetYearId
+            targetYearId,
+            tx
           )
           toEnrollmentId = toEnrollment.id
 

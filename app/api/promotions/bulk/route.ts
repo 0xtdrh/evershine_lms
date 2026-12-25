@@ -108,7 +108,8 @@ export async function POST(request: NextRequest) {
           await autoEnrollMandatorySubjects(
             created.id,
             targetSectionId,
-            parsed.data.toAcademicYearId
+            parsed.data.toAcademicYearId,
+            tx
           )
           toEnrollmentId = created.id
         } else {
