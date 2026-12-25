@@ -12,7 +12,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { methodLabel } from '@/lib/fees/method-label'
 import { dayText, portalUrl } from './bits'
 
-interface Slip { id: string; kind: 'RECEIPT' | 'PAYOUT'; number: string | null; amount: number; method: string; paidOn: string; reference: string | null; statement: string; partner: string; received: { at: string; by: string | null; device: string | null } | null; logo: string | null }
+interface Slip { id: string; kind: 'RECEIPT' | 'PAYOUT'; number: string | null; amount: number; method: string; paidOn: string; reference: string | null; statement: string; left?: number; partner: string; received: { at: string; by: string | null; device: string | null } | null; logo: string | null }
 const egp = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج.م')}`
 const param = (k: string) => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get(k))
 
@@ -45,6 +45,7 @@ export function ReceiptPage({ id }: { id: string }) {
     [L('Day', 'اليوم'), `${dayText(d.paidOn, locale)} ${d.paidOn.slice(0, 4)}`],
     ...(d.reference ? [[L('Reference', 'رقم العملية'), d.reference] as [string, string]] : []),
     [L('Statement', 'كشف الحساب'), d.statement],
+    ...(d.left != null ? [[L('Left on the statement after it', 'الباقي على الكشف بعدها'), d.left > 0 ? egp(d.left) : L('Nothing — paid in full', 'مفيش — خالص')] as [string, string]] : []),
   ]
   return (
     <main className="keep-light mx-auto max-w-xl space-y-4 bg-white p-6 text-slate-900" data-document-page data-testid="pp-slip">

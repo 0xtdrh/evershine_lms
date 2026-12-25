@@ -61,15 +61,18 @@ export async function confirmReceived(ctx: PortalCtx, paymentId: unknown, device
 export async function paymentSlip(paymentId: string, partnerId?: string, places?: string[] | null) {
   const p = await prisma.partnerStatementPayment.findFirst({
     where: { id: paymentId, ...(partnerId && { statement: { partnerId, ...(places?.length && { campusId: { in: places } }) } }) },
-    select: { id: true, direction: true, amount: true, method: true, paidAt: true, reference: true, receiptNumber: true, receivedAt: true, receivedById: true, receivedDevice: true, statement: { select: { number: true, partnerId: true, partner: { select: { name: true } } } } },
+    select: { id: true, direction: true, amount: true, method: true, paidAt: true, reference: true, receiptNumber: true, receivedAt: true, receivedById: true, receivedDevice: true, createdAt: true, statement: { select: { number: true, partnerId: true, totalDue: true, payments: { select: { id: true, amount: true, createdAt: true } }, partner: { select: { name: true } } } } },
   })
   if (!p) return null
+  // S2653: what was left on the statement right after this payment (later payments do not change an old receipt)
+  const paidUpTo = p.statement.payments.filter((x) => x.id === p.id || x.createdAt < p.createdAt).reduce((a, x) => a + Number(x.amount), 0)
+  const left = Math.max(0, Math.round((Math.abs(Number(p.statement.totalDue)) - paidUpTo) * 100) / 100)
   const by = p.receivedById ? await prisma.user.findUnique({ where: { id: p.receivedById }, select: { displayName: true, email: true } }) : null
   const logo = await prisma.partnerLogo.findUnique({ where: { partnerId: p.statement.partnerId }, select: { updatedAt: true } })
   return {
     id: p.id, kind: p.direction === 'PARTNER_TO_TECHNOVA' ? 'RECEIPT' as const : 'PAYOUT' as const,
     number: p.receiptNumber, amount: Number(p.amount), method: p.method, paidOn: p.paidAt.toISOString().slice(0, 10), reference: p.reference,
-    statement: p.statement.number, partner: p.statement.partner?.name ?? '',
+    left, statement: p.statement.number, partner: p.statement.partner?.name ?? '',
     received: p.receivedAt ? { at: p.receivedAt.toISOString(), by: by ? (by.displayName || by.email) : null, device: p.receivedDevice } : null,
     logo: logo ? `/api/public/partner-logo/${p.statement.partnerId}?v=${logo.updatedAt.getTime()}` : null,
   }

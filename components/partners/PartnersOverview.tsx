@@ -32,6 +32,8 @@ export function PartnersOverview({ canExportMoney }: { canExportMoney: boolean }
   const tile = (label: string, value: string | number, tone = 'text-slate-900') => (
     <Card><CardContent className="p-3"><p className="text-xs text-slate-500">{label}</p><p className={`text-xl font-bold ${tone}`}>{value}</p></CardContent></Card>
   )
+  // S2651: on a phone these six are one small card, not six tiles before the work starts
+  const small = (label: string, value: string | number, tone = 'text-slate-900') => <span className="whitespace-nowrap">{label} <b className={tone}>{value}</b></span>
   const attention = [
     ...o.ending.map((e) => ({ key: `e${e.partnerId}${e.contract}`, href: `/dashboard/partners/${e.partnerId}`, text: `${e.partner}: ${e.contract} — ${e.state === 'ENDED' ? L('ended', 'انتهى') : `${L('ends in', 'بينتهي بعد')} ${L(`${e.daysLeft} days`, arCount(e.daysLeft, AR_NOUN.day))}`}` })),
     ...o.followUps.map((f) => ({ key: `f${f.id}`, href: `/dashboard/partners/${f.partnerId}`, text: `${L('Follow up', 'متابعة')} — ${f.partner}: ${f.summary.slice(0, 80)}` })),
@@ -41,7 +43,15 @@ export function PartnersOverview({ canExportMoney }: { canExportMoney: boolean }
   ]
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+      <Card className="md:hidden"><CardContent className="flex flex-wrap gap-x-4 gap-y-1 p-3 text-sm text-slate-600">
+        {small(L('Places', 'الأماكن'), o.counts.places)}
+        {small(L('Running groups', 'جروبات شغالة'), o.counts.activeGroups)}
+        {o.counts.endingContracts > 0 && small(L('Contracts ending', 'عقود قربت تنتهي'), o.counts.endingContracts, 'text-amber-600')}
+        {o.counts.followUpsDue > 0 && small(L('Follow-ups today', 'متابعات النهارده'), o.counts.followUpsDue, 'text-amber-600')}
+        {o.money && small(L('Partners owe us', 'الشركاء عليهم لينا'), money(o.money.toReceive), 'text-emerald-700')}
+        {o.money && small(L('We owe partners', 'علينا للشركاء'), money(o.money.toPay), 'text-rose-700')}
+      </CardContent></Card>
+      <div className="hidden gap-2 md:grid md:grid-cols-3 xl:grid-cols-6">
         {/* S1335 (owner 18/12): «active partners» is already the first number at the top of the screen — not repeated here */}
         {tile(L('Places', 'الأماكن'), o.counts.places)}
         {tile(L('Running groups', 'جروبات شغالة'), o.counts.activeGroups)}
