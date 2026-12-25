@@ -8741,6 +8741,19 @@ code25() { api PATCH /api/schools-board/$SC25 "$1" | jq_ "d['data']['desk']['cod
 CD25=$(api POST /api/schools-board/$SC25/code '{"batch":"E2E-NIGHT25","kind":"PERCENT","value":10}' | jq_ "bool(d['data']['code'])")
 check "S2529: the school's codes: a second group is refused while one is linked; unlinked and linked again they count as before" "$CD25/$(api POST /api/schools-board/$SC25/code '{"batch":"E2E-NIGHT25B","kind":"PERCENT","value":10}' | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM EnrolmentCode WHERE batch='E2E-NIGHT25B'")/$(row25 "r['hasCode']")/$(code25 '{"codeBatch":null}')/$(row25 "r['hasCode']")/$(code25 '{"codeBatch":"e2e-night25"}')/$(row25 "r['hasCode']")" "True/False/0/True/None/False/E2E-NIGHT25/True"
 M "INSERT INTO Campus (id, name, code, address, phone, email, principalName, isActive, createdAt, updatedAt) SELECT 'e2e-far25','E2E Far 25','FAR25',address,phone,email,principalName,1,NOW(3),NOW(3) FROM Campus WHERE id='$CAMPUS'"
+SB25=$(api POST /api/schools-board "{\"name\":\"E2E Night Second\",\"phone\":\"01066625014\",\"campusId\":\"$CAMPUS\"}" | jq_ "d['data']['id']")
+SA25=$(api POST /api/schools-board "{\"name\":\"E2E Night Third\",\"phone\":\"01066625015\",\"campusId\":\"$CAMPUS\"}" | jq_ "d['data']['id']")
+M "INSERT INTO School (id, name, \`key\`, createdAt, updatedAt) VALUES ('e2e-s2700','E2E Taken School','e2etakenschool',NOW(3),NOW(3))"
+# both requests leave from one curl, so they really arrive together
+same25() { curl -s -Z --parallel-immediate -b "$JAR" -X "$1" -H 'Content-Type: application/json' -d "$3" -o /dev/null "$B$2" --next -s -b "$JAR" -X "$1" -H 'Content-Type: application/json' -d "${5:-$3}" -o /dev/null "$B${4:-$2}"; }
+for k in $SA25 $SB25; do api PATCH /api/schools-board/$k '{"target":5}' >/dev/null; done
+same25 PATCH /api/schools-board/$SA25 '{"schoolId":"e2e-s2700"}' /api/schools-board/$SB25
+check "S2700: two schools linking the same students' school at the same moment: one gets it" "$(M "SELECT COUNT(*) FROM SchoolDesk WHERE schoolId='e2e-s2700'")" "1"
+same25 POST /api/schools-board/$SB25/code '{"batch":"E2E-TWICE-A","kind":"PERCENT","value":10}' "" '{"batch":"E2E-TWICE-B","kind":"PERCENT","value":10}'
+check "S2701: «make a code» twice at the same moment makes one code" "$(M "SELECT COUNT(*) FROM EnrolmentCode WHERE batch IN ('E2E-TWICE-A','E2E-TWICE-B')")" "1"
+S2705P=$(api POST /api/partners '{"name":"E2E Left Partner 25","kind":"SCHOOL"}' | jq_ "d['data']['id']")
+M "UPDATE SchoolDesk SET partnerId='$S2705P' WHERE contactId='${SB25#c_}'; UPDATE CrmContact SET orgName='E2E Night Second' WHERE id='${SA25#c_}'"
+check "S2705: a school with two files, the older one still on the row of a partner it left: its settings are saved" "$(api PATCH /api/schools-board/$SB25 '{"target":7}' | jq_ "d['data']['desk']['target'] if d['success'] else 'no'")" "7"
 P2703=$(api POST /api/partners '{"name":"E2E Coded Partner 25","kind":"SCHOOL"}' | jq_ "d['data']['id']")
 api POST /api/schools-board/p_$P2703/code '{"batch":"E2E-P2703","kind":"PERCENT","value":10}' >/dev/null
 M "UPDATE CrmContact SET partnerId='$P2703' WHERE id='${SC25#c_}'"
@@ -8772,6 +8785,9 @@ check "S547: no child's name goes to the partner; then its manager reads our wor
 check "S547: a follow-up day in the past is refused; today is fine" "$(api POST /api/incidents/$I25 "{\"action\":\"FOLLOW\",\"date\":\"$(D -1)\"}" | ec25)/$(api POST /api/incidents/$I25 "{\"action\":\"FOLLOW\",\"date\":\"$(D 0)\"}" | jq_ "(d['data']['status'], d['data']['due'])")" "DATE/('FOLLOW_UP', True)"
 check "S547: the second family is called, it closes, nothing changes after that until it is opened again, with its follow-up day as it was" "$(api POST /api/incidents/$I25 "{\"action\":\"TOLD\",\"studentId\":\"$K25B\",\"how\":\"CALL\"}" | jq_ "d['success']")/$(api POST /api/incidents/$I25 '{"action":"CLOSE","text":"The arm is fine"}' | jq_ "d['data']['status']")/$(api POST /api/incidents/$I25 '{"action":"NOTE","text":"late note"}' | ec25)/$(api POST /api/incidents/$I25 '{"action":"REOPEN","text":"It hurts again"}' | jq_ "(d['data']['status'], d['data']['followUpAt']=='$(D 0)', d['data']['due'])")" "True/CLOSED/CLOSED/('FOLLOW_UP', True, True)"
 check "S547: every step is kept with who did it, and the sheet of the log has no child's name" "$(M "SELECT CONCAT(SUM(byUserId='$U25'),'/',GROUP_CONCAT(kind ORDER BY createdAt)) FROM IncidentNote WHERE incidentId='$I25'")/$(curl -s -b "$JAR" "$B/api/data/incidents/export?format=json" | jq_ "(d['data']['count']>=2, 'Ziadone' in json.dumps(d))")" "2/REPORTED,NOTE,FAMILY_TOLD,PARTNER_TOLD,FOLLOW_UP,FAMILY_TOLD,CLOSED,REOPENED/(True, False)"
+S2704=$(api POST /api/incidents "{\"kind\":\"LATE_PICKUP\",\"severity\":\"LIGHT\",\"campusId\":\"$CAMPUS\",\"date\":\"$D25\",\"time\":\"13:20\",\"text\":\"Late again today\"}" | jq_ "d['data']['id']")
+same25 POST /api/incidents/$S2704 '{"action":"SEVERITY","severity":"SERIOUS"}'
+check "S2704: made serious twice at the same moment: one line" "$(M "SELECT CONCAT(severity,'/',(SELECT COUNT(*) FROM IncidentNote WHERE incidentId='$S2704' AND text LIKE 'SEVERITY:%')) FROM Incident WHERE id='$S2704'")" "SERIOUS/1"
 check "S547: a light one that turns out serious rings the whole management" "$(api POST /api/incidents/$S25 '{"action":"SEVERITY","severity":"SERIOUS"}' | jq_ "d['data']['severity']")/$(M "SELECT COUNT(*) FROM User u WHERE u.isActive=1 AND u.role IN ('SUPER_ADMIN','ADMIN') AND u.id<>(SELECT byUserId FROM IncidentNote WHERE incidentId='$S25' AND text LIKE 'SEVERITY:%' LIMIT 1) AND NOT EXISTS (SELECT 1 FROM Notification n WHERE n.userId=u.id AND n.type='INCIDENT_NEW' AND n.relatedId='$S25')")" "SERIOUS/0"
 # ── the session album (no photo keys here: the upload itself is not tried; the links are made with made-up keys in a script)
 alb25() { as25 "$1" "$2" "/api/albums/group/$G25${3:-}" "${4:-}"; }
