@@ -129,7 +129,7 @@ export function projectEnds(group: GroupForEstimate, f: EndFacts, today: string 
     const { holidays, extras, branchHolidays, onlineHolidays, modeOverrides, periods } = f.exceptions
     const nth = (n: number) => {
       if (n <= 0) return null
-      const list = upcomingSessions({ slots, from: today, count: n, holidays, extras, branchHolidays, onlineHolidays, modeOverrides, periods })
+      const list = upcomingSessions({ slots, from: cycleStart && day(cycleStart) > today ? day(cycleStart) : today, count: n, holidays, extras, branchHolidays, onlineHolidays, modeOverrides, periods })
       return list.length === n ? list[n - 1].date : null
     }
     const cycleEnd = remainingThisCycle > 0 ? nth(remainingThisCycle) : null
