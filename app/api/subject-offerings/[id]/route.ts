@@ -1,3 +1,4 @@
+import { keepLeavingRules } from '@/lib/teachers/leaving-rule'
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
@@ -32,6 +33,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   if (!parsed.success) return errors.validation(parsed.error)
 
   const updated = await prisma.$transaction(async (tx) => {
+    if (parsed.data.teacherId !== undefined) await keepLeavingRules(tx, { id }, parsed.data.teacherId ?? null, session.user.id)
     const res = await tx.subjectOffering.update({
       where: { id },
       data: parsed.data,
@@ -70,6 +72,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     await tx.timetableSlot.deleteMany({ where: { subjectOfferingId: id } })
     await tx.subjectEnrollment.deleteMany({ where: { subjectOfferingId: id } })
     
+    await keepLeavingRules(tx, { id }, null, session.user.id)
     await tx.subjectOffering.delete({ where: { id } })
 
     await tx.auditLog.create({

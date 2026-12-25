@@ -5,6 +5,7 @@
  * finish it. Rules: lib/one-to-one/rules.ts.
  */
 
+import { keepLeavingRules } from '@/lib/teachers/leaving-rule'
 import { Prisma } from '@prisma/client'
 import { bodyTeacherRefusal } from '@/lib/partners/body-teacher-engine'
 import { prisma } from '@/lib/prisma'
@@ -347,7 +348,10 @@ export async function changeOneToOne(user: Who, groupId: string, i: ChangeInput)
   await prisma.classSection.update({ where: { id: groupId }, data: { ...(i.slots && { scheduleSlots: slots as unknown as Prisma.InputJsonValue, shiftId: await resolveShiftId(null, slots) }), ...(i.minutes !== undefined && { sessionMinutes: i.minutes }) } })
   const offering = g.subjectOfferings[0]
   if ((i.teacherId || i.teacherRate !== undefined) && offering) {
-    await prisma.subjectOffering.update({ where: { id: offering.id }, data: { ...(i.teacherId && { teacherId: i.teacherId }), ...(i.teacherRate !== undefined && { overrideOneToOnePerSession: i.teacherRate }) } })
+    await prisma.$transaction(async (tx) => {
+      if (i.teacherId) await keepLeavingRules(tx, { id: offering.id }, i.teacherId, user.id)
+      await tx.subjectOffering.update({ where: { id: offering.id }, data: { ...(i.teacherId && { teacherId: i.teacherId }), ...(i.teacherRate !== undefined && { overrideOneToOnePerSession: i.teacherRate }) } })
+    })
   } else if (i.teacherId) {
     const [y, l] = await Promise.all([getActiveAcademicYear(), g.levelId ? prisma.level.findUnique({ where: { id: g.levelId }, select: { subjectId: true } }) : null])
     if (y && l) await prisma.subjectOffering.create({ data: { academicYearId: y.id, classSectionId: g.id, subjectId: l.subjectId, teacherId: i.teacherId } })

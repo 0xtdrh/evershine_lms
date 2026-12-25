@@ -4,6 +4,7 @@
  * S309 direct manager (User.managerUserId), S307 end of service (one button: stop, sign out, end temporary grants,
  * hand open tasks / CRM / groups to a chosen person — history stays).
  */
+import { keepLeavingRules } from '@/lib/teachers/leaving-rule'
 import { tellInstructors } from '@/lib/groups/instructor-changed'
 import { accountName } from '@/lib/staff/account-name'
 import { prisma } from '@/lib/prisma'
@@ -208,8 +209,11 @@ export async function endService(viewer: Who, userId: string, v: EndService) {
         crm = (await tx.crmContact.updateMany({ where: { ownerId: userId }, data: { ownerId: v.handTo } })).count
         crmTasks = (await tx.crmTask.updateMany({ where: { assignedToId: userId, doneAt: null }, data: { assignedToId: v.handTo } })).count
       }
-      if (v.moveGroups && me?.teacher && handTeacherId)
-        groups = (await tx.subjectOffering.updateMany({ where: { teacherId: me.teacher.id, classSection: { status: 'ACTIVE' } }, data: { teacherId: handTeacherId } })).count
+      if (v.moveGroups && me?.teacher && handTeacherId) {
+        const his = { teacherId: me.teacher.id, classSection: { status: 'ACTIVE' as const } }
+        await keepLeavingRules(tx, his, handTeacherId, viewer.id)
+        groups = (await tx.subjectOffering.updateMany({ where: his, data: { teacherId: handTeacherId } })).count
+      }
     }
     // people who reported to him now report to his own manager (or nobody)
     const mine = await tx.user.findUnique({ where: { id: userId }, select: { managerUserId: true } })

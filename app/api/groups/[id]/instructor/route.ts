@@ -9,6 +9,7 @@
  * a new one is created.
  */
 
+import { keepLeavingRules } from '@/lib/teachers/leaving-rule'
 import { canSeeGroup } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
@@ -78,9 +79,9 @@ export async function POST(
   })
 
   const offering = existingOffering
-    ? await prisma.subjectOffering.update({
-        where: { id: existingOffering.id },
-        data: { teacherId: parsed.data.teacherId },
+    ? await prisma.$transaction(async (tx) => {
+        await keepLeavingRules(tx, { id: existingOffering.id }, parsed.data.teacherId, session.user.id)
+        return tx.subjectOffering.update({ where: { id: existingOffering.id }, data: { teacherId: parsed.data.teacherId } })
       })
     : await prisma.subjectOffering.create({
         data: {

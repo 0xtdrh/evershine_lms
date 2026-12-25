@@ -3,6 +3,7 @@
  * (lib/teachers/pay-statement-calc.ts). Rules are explained there. Read-only.
  */
 
+import { leavingRule, RULE_FIELDS } from '@/lib/teachers/leaving-rule'
 import { prisma } from '@/lib/prisma'
 import { bodyPeriods } from '@/lib/partners/body-teacher'
 import { bodyPaidRule, paidByTechNovaBetween, paidByTechNovaOn, pickPayRule } from '@/lib/teachers/employment'
@@ -30,7 +31,8 @@ const num = (v: unknown) => (v != null ? Number(v) : null)
 /** The pay rule of one instructor in one group: group override → his rate in the group's place → his default. */
 async function ruleFor(groupId: string, campusId: string, teacherId: string, teacherDefault: PayRule, former = false): Promise<PayRule> {
   const [offering, placeRow] = await Promise.all([
-    prisma.subjectOffering.findFirst({ where: { classSectionId: groupId, ...(former ? {} : { teacherId }) }, orderBy: { createdAt: 'desc' }, select: { overrideFixedAmount: true, overridePercentOfStudentPayment: true, overridePerSessionAmount: true, overrideOnlineFixedAmount: true, overrideOnlinePercent: true, overrideOnlinePerSessionAmount: true, overrideOneToOnePerSession: true } }),
+    // a former instructor: the rule he had when he left — the group's row now belongs to someone else
+    former ? leavingRule(groupId, teacherId) : prisma.subjectOffering.findFirst({ where: { classSectionId: groupId, teacherId }, orderBy: { createdAt: 'desc' }, select: RULE_FIELDS }),
     prisma.teacherPlacePay.findUnique({ where: { teacherId_campusId: { teacherId, campusId } } }),
   ])
   const picked = pickPayRule<PayRule>(
