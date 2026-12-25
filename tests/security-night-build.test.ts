@@ -15,6 +15,8 @@ vi.mock('@/lib/contacts/contact-log', () => ({ staffNames: async () => new Map()
 vi.mock('@/lib/session-marks/engine', () => ({ placeMarks: async () => null }))
 
 import { markTeacherAttendanceSchema } from '@/lib/validation/teacher'
+import { AUDITED_MODELS } from '@/lib/audit/auto'
+import { PAY_ENTITIES, hideInChanges } from '@/lib/sensitive/audit-view'
 import { fileInFolder, photoSchema } from '@/lib/albums/rules'
 import { actSchema, reportSchema } from '@/lib/incidents/rules'
 import { codesFor, deskSchema, saveDesk, seesPartnerFile } from '@/lib/schools/board'
@@ -79,5 +81,25 @@ describe('a day must exist everywhere', () => {
   it('an instructor’s attendance', () => {
     expect(markTeacherAttendanceSchema.safeParse({ date: '2026-02-31', status: 'PRESENT' }).success).toBe(false)
     expect(markTeacherAttendanceSchema.safeParse({ date: '2026-02-28', status: 'PRESENT' }).success).toBe(true)
+  })
+})
+
+/** An instructor's rate in a group or a place is money: who changed it is kept, and whoever may not see money reads the row without it. */
+describe('instructor pay in the change log', () => {
+  it('is recorded and its amounts are hidden', () => {
+    for (const m of ['SubjectOffering', 'TeacherPlacePay', 'TeacherPayAdjustment']) expect(AUDITED_MODELS.has(m)).toBe(true)
+    const row = { teacherId: ['a', 'b'], overridePerSessionAmount: [100, 300], overrideOneToOnePerSession: [1, 2], overridePercentOfStudentPayment: [10, 20], fixedAmount: 5, perSessionAmount: 6, onlinePercent: 7, oneToOnePerSession: 8 }
+    expect(hideInChanges(row, { medical: true, phones: true, money: true })).toEqual({ teacherId: ['a', 'b'] })
+    expect(hideInChanges(row, { medical: false, phones: false, money: false })).toEqual(row)
+  })
+})
+describe('a branch manager and the salaries', () => {
+  it('reads no pay in the change log; nothing else is lost', () => {
+    expect(PAY_ENTITIES).toContain('SalarySlip')
+    const row = { netSalary: 1000, basicSalary: [1, 2], defaultPerSessionAmount: [100, 120], firstName: ['a', 'b'], totalAmount: [5, 6] }
+    expect(hideInChanges(row, { medical: false, phones: false, money: false, pay: true })).toEqual({ firstName: ['a', 'b'], totalAmount: [5, 6] })
+  })
+  it('both change-log routes ask for salaries:read', () => {
+    for (const f of ['app/api/audit-log/route.ts', 'app/api/audit-logs/route.ts']) { const s = readFileSync(f, 'utf8'); expect(s).toContain("'salaries', 'read'"); expect(s).toContain('in: PAY_ENTITIES'); expect(s).toContain('hideInChanges(') }
   })
 })

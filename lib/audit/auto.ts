@@ -20,6 +20,8 @@ export const AUDITED_MODELS = new Set([
   'GroupRule', 'WalletTopUp', 'MoneyTransfer', 'CashCount', 'Budget', 'ExpenseCategoryDef', 'JobTitle', 'JobTitlePermission', 'TemporaryGrant', 'StaffFile',
   // events batch 5: who a private event is for, its money, and what went wrong on a day
   'EventHost', 'EventHostPayment', 'EventIncident',
+  // security night 25/12: an instructor's rate in one group / one place and his bonuses changed with no trace of who did it
+  'SubjectOffering', 'TeacherPlacePay', 'TeacherPayAdjustment',
 ])
 
 const SECRET = /password|token|secret|otp|hash/i
