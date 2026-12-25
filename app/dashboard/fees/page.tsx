@@ -127,7 +127,7 @@ function CollectPaymentModal({ invoice, onClose }: CollectPaymentModalProps) {
       onClose()
       afterPayment(res?.id, res?.receiptNumber) // open / print the receipt (Settings > Payments)
     } catch (err: any) {
-      notify.error(L('Failed to record payment', 'الدفع ماتسجلش'), { description: err.message })
+      notify.error(err.message || L('Failed to record payment', 'الدفع ماتسجلش')) // no «not recorded» title: after a cut nobody knows yet
     } finally {
       setLoading(false)
     }

@@ -58,6 +58,13 @@ async function settle(write: () => Promise<unknown>) {
   }
 }
 
+/** The saved answer, or null when it cannot be opened (cut or changed in the table). */
+function opened(sent: string, sealed: string | null): string | null {
+  if (!sealed) return '{"success":true,"data":null}'
+  try { const text = unseal(sent, sealed); JSON.parse(text); return text } catch (e) { console.error('[REQUEST_ONCE] answer', e); return null }
+}
+const notFinished = () => over(errorResponse(NOT_FINISHED, 'The first try stopped in the middle, so it may be saved. Look at the list first; if it is not there, press again · المحاولة الأولى وقفت في النص، وممكن تكون اتسجّلت. بص على القايمة الأول، ولو مش موجودة دوس تاني', 409))
+
 /** null = this request is the first: run it. A Response = the answer of a repeat. */
 async function claim(sent: string, key: string, me: { userId: string; route: string; bodyHash: string }, may: (answer: unknown) => Promise<boolean>): Promise<Response | null> {
   const until = Date.now() + WAIT_MS
@@ -68,13 +75,14 @@ async function claim(sent: string, key: string, me: { userId: string; route: str
     } else {
       if (row.userId !== me.userId || row.route !== me.route || row.bodyHash !== me.bodyHash) return over(errorResponse(KEY_MISMATCH, 'The first try was sent by another account, so it may be saved already. Look at the list first; if it is not there, press again · المحاولة الأولى اتبعتت من حساب تاني، وممكن تكون اتسجّلت. بص على القايمة الأول، ولو مش موجودة دوس تاني', 409))
       if (row.status === 'DONE') {
-        const answer = row.answer ? unseal(sent, row.answer) : '{"success":true,"data":null}'
+        const answer = opened(sent, row.answer)
+        if (!answer) return notFinished() // it cannot be read again: the press ends, and the person looks at the list
         if (!(await may(JSON.parse(answer)))) return errors.forbidden()
         return new Response(answer, { status: row.httpStatus ?? 200, headers: { 'content-type': 'application/json', [REPEATED_HEADER]: '1' } })
       }
-      if (row.status !== 'RUNNING' || Date.now() - row.createdAt.getTime() > ALIVE_MS) return over(errorResponse(NOT_FINISHED, 'The first try stopped in the middle, so it may be saved. Look at the list first; if it is not there, press again · المحاولة الأولى وقفت في النص، وممكن تكون اتسجّلت. بص على القايمة الأول، ولو مش موجودة دوس تاني', 409))
+      if (row.status !== 'RUNNING' || Date.now() - row.createdAt.getTime() > ALIVE_MS) return notFinished()
     }
-    if (Date.now() >= until) return errorResponse(STILL_RUNNING, 'It is still being saved. Look at the list first, then try again in a moment · لسه بيتسجّل. بص على القايمة الأول، وجرّب تاني بعد شوية', 409)
+    if (Date.now() >= until) return errorResponse(STILL_RUNNING, 'It is still being saved. Wait a moment and press again: it will not be saved twice · لسه بيتسجّل. استنى شوية ودوس تاني: مش هتتسجّل مرتين', 409)
     await sleep(row ? STEP_MS : 20)
   }
 }

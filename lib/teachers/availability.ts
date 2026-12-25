@@ -63,9 +63,18 @@ export async function checkTeacherForGroup(teacherId: string, g: GroupRow, slots
   return `${who}: ${at} — already teaching in another branch that day (${p.other!.label}) · ${who}: ${atAr} — المدرب في فرع تاني اليوم ده (${p.other!.label})`
 }
 
-/** Is this instructor free for one session? (hours + no clash) — for substitute suggestions. */
-export async function teacherFreeFor(teacherId: string, s: { dayOfWeek: number; time: string; campusId: string; mode?: Mode; minutes?: number | null }, exceptGroupId?: string): Promise<boolean> {
+type OneSession = { dayOfWeek: number; time: string; campusId: string; mode?: Mode; minutes?: number | null }
+const oneSlot = (s: OneSession): TeachSlot => ({ groupId: '__cover__', label: '', dayOfWeek: s.dayOfWeek, time: s.time, mode: s.mode ?? 'BRANCH', campusId: s.campusId, minutes: s.minutes })
+
+/** Do his working hours cover one session on a real date? Whether another session is in the way that day: busyOnDate (S2633). */
+export async function worksAt(teacherId: string, s: Omit<OneSession, 'dayOfWeek'> & { day: string }): Promise<boolean> {
+  const [hours, settings] = await Promise.all([teacherHours(teacherId), getRoomsSettings()])
+  return hoursCover(hours, oneSlot({ ...s, dayOfWeek: new Date(`${s.day}T00:00:00Z`).getUTCDay() }), settings.sessionMinutes)
+}
+
+/** Is this instructor free every week at this time? (hours + no weekly clash) — for a new fixed time, not for one date. */
+export async function teacherFreeFor(teacherId: string, s: OneSession, exceptGroupId?: string): Promise<boolean> {
   const [hours, others, settings] = await Promise.all([teacherHours(teacherId), teacherSlots(teacherId, exceptGroupId), getRoomsSettings()])
-  const slot: TeachSlot = { groupId: '__cover__', label: '', dayOfWeek: s.dayOfWeek, time: s.time, mode: s.mode ?? 'BRANCH', campusId: s.campusId, minutes: s.minutes }
+  const slot = oneSlot(s)
   return hoursCover(hours, slot, settings.sessionMinutes) && !teachClash(slot, others, settings.sessionMinutes)
 }
