@@ -68,7 +68,7 @@ function Body({ r }: { r: Incident }) {
   })
   const open = (p: Panel, start = '') => { setPanel(p); setText(start) }
   const blocked = closeProblem(r), told = panel?.startsWith('TOLD:') ? r.students.find((s) => s.id === panel.slice(5)) : null
-  const field = (label: string, hint?: string) => <label className="block space-y-1 text-xs font-medium text-slate-600"><span>{label}</span><Textarea rows={3} dir="auto" autoFocus value={text} onChange={(e) => setText(e.target.value)} />{hint && <span className="block font-normal text-slate-500">{hint}</span>}</label>
+  const field = (label: string, hint?: string) => <label className="flex flex-col gap-1.5 text-xs font-medium text-slate-600"><span>{label}</span><Textarea rows={3} dir="auto" autoFocus value={text} onChange={(e) => setText(e.target.value)} />{hint && <span className="block font-normal text-slate-500">{hint}</span>}</label>
   const done = (label: string, body: Record<string, unknown>, off = false) => <div className="flex gap-2"><Button className="h-11 flex-[2]" disabled={off || go.isPending} onClick={() => go.mutate(body)}>{label}</Button><Button variant="outline" className="h-11 flex-1" onClick={() => setPanel(null)}>{L('Cancel', 'إلغاء')}</Button></div>
   return (
     <div className="space-y-3" data-testid="incident-sheet">
@@ -113,8 +113,8 @@ function Body({ r }: { r: Incident }) {
       {panel === 'NOTE' && <div className="space-y-2 rounded-2xl bg-slate-50 p-3.5">{field(L('Note', 'ملاحظة'))}{done(L('Add', 'ضيف'), { action: 'NOTE', text }, text.trim().length < 2)}</div>}
       {panel === 'FOLLOW' && (
         <div className="space-y-2 rounded-2xl bg-slate-50 p-3.5">
-          <div className="grid gap-2 sm:grid-cols-2"><label className="block space-y-1 text-xs font-medium text-slate-600"><span>{L('Look again on', 'نبص عليها تاني يوم')}</span><DateInput className="h-11" min={cairoToday()} value={day} onChange={(e) => setDay(e.target.value)} /></label>
-            <label className="block space-y-1 text-xs font-medium text-slate-600"><span>{L('Who', 'مين')}</span><select className={box} value={owner} onChange={(e) => setOwner(e.target.value)}><option value="">{L('The branch manager', 'مدير الفرع')}</option>{opt?.people.filter((p) => ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'].includes(p.role)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label></div>
+          <div className="grid gap-2 sm:grid-cols-2"><label className="flex flex-col gap-1.5 text-xs font-medium text-slate-600"><span>{L('Look again on', 'نبص عليها تاني يوم')}</span><DateInput className="h-11" min={cairoToday()} value={day} onChange={(e) => setDay(e.target.value)} /></label>
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-slate-600"><span>{L('Who', 'مين')}</span><select className={box} value={owner} onChange={(e) => setOwner(e.target.value)}><option value="">{L('The branch manager', 'مدير الفرع')}</option>{opt?.people.filter((p) => ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'].includes(p.role)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label></div>
           {field(L('What to do then (optional)', 'هنعمل إيه ساعتها (اختياري)'))}{done(L('Save', 'احفظ'), { action: 'FOLLOW', date: day, ownerId: owner || null, text: text || null }, !day)}
         </div>
       )}

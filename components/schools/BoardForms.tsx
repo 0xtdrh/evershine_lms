@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input'
 import type { BoardSettings } from './board-types'
 
 const box = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm'
-const lab = 'block space-y-1 text-xs font-medium text-slate-600'
+const lab = 'flex flex-col gap-1.5 text-xs font-medium text-slate-600'
 
 export function NewSchool({ open, onClose, onMade }: { open: boolean; onClose: () => void; onMade: (id: string) => void }) {
   const qc = useQueryClient()

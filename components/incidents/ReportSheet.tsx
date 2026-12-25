@@ -17,7 +17,7 @@ import { KINDS, KIND_TEXT, SEVERITIES, SEVERITY_TEXT, type Kind, type Severity }
 interface Options { groups: { id: string; name: string; place: string }[]; places: { id: string; name: string }[] }
 interface Kid { id: string; name: string }
 const box = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm'
-const lab = 'block space-y-1 text-xs font-medium text-slate-600'
+const lab = 'flex flex-col gap-1.5 text-xs font-medium text-slate-600'
 const nowTime = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' })
 const key = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
 const blank = (kind: Kind | '' = '', groupId = '') => ({ kind, severity: 'LIGHT' as Severity, groupId, campusId: '', date: cairoToday(), time: nowTime(), whereText: '', text: '', witnesses: '', action: '', thing: '', told: false, kids: [] as Kid[], clientKey: key() })
