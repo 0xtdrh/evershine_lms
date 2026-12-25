@@ -180,10 +180,10 @@ export default function TeacherHRPage() {
           ═══════════════════════════════════════════════════════════════════ */}
       {activeTab === 'checkin' && (
         <div className="space-y-5">
-          <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-sm text-indigo-850 dark:text-indigo-900 flex items-start gap-3 shadow-sm">
+          <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-sm text-indigo-900 flex items-start gap-3 shadow-sm">
             <Info className="w-5 h-5 mt-0.5 text-indigo-600 flex-shrink-0" />
             <div>
-              <p className="font-bold text-indigo-905">{L('Official HR Attendance Log', 'سجل الحضور الرسمي')}</p>
+              <p className="font-bold">{L('Official HR Attendance Log', 'سجل الحضور الرسمي')}</p>
               <p className="text-xs mt-0.5 opacity-90 leading-relaxed">
                 {L('Your attendance and check-in times are officially managed by the campus administration. Discrepancies, leaves, or corrections must be processed through your campus administrator or by submitting an application.', 'حضورك ومواعيد وصولك بتسجّلها إدارة الفرع. أي تصحيح أو إجازة بيتم عن طريق إدارة الفرع أو بطلب.')}
               </p>
