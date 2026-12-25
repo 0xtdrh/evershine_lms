@@ -99,6 +99,11 @@ describe('a branch manager and the salaries', () => {
     const row = { netSalary: 1000, basicSalary: [1, 2], defaultPerSessionAmount: [100, 120], firstName: ['a', 'b'], totalAmount: [5, 6] }
     expect(hideInChanges(row, { medical: false, phones: false, money: false, pay: true })).toEqual({ firstName: ['a', 'b'], totalAmount: [5, 6] })
   })
+  it('the rate kept when an instructor leaves a group (S2581) is hidden too, and the line has an Arabic name', () => {
+    const left = { teacherId: 'a', newTeacherId: 'b', rule: { overrideFixedAmount: 1, overridePercentOfStudentPayment: 2, overridePerSessionAmount: 3, overrideOnlineFixedAmount: 4, overrideOnlinePercent: 5, overrideOnlinePerSessionAmount: 6, overrideOneToOnePerSession: 7 } }
+    expect(hideInChanges(left, { medical: false, phones: false, money: false, pay: true })).toEqual({ teacherId: 'a', newTeacherId: 'b', rule: {} })
+    expect(readFileSync('lib/audit/labels.ts', 'utf8')).toContain("INSTRUCTOR_LEFT_GROUP: ['Instructor left the group', 'مدرب ساب الجروب'")
+  })
   it('both change-log routes ask for salaries:read', () => {
     for (const f of ['app/api/audit-log/route.ts', 'app/api/audit-logs/route.ts']) { const s = readFileSync(f, 'utf8'); expect(s).toContain("'salaries', 'read'"); expect(s).toContain('in: PAY_ENTITIES'); expect(s).toContain('hideInChanges(') }
   })

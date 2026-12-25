@@ -30,7 +30,7 @@ export const AUDIT_ACTION: Record<string, [en: string, ar: string, tone: string]
   CLOSE: ['Closed', 'قفل', 'bg-amber-50 text-amber-700 border-amber-200'], CONFIRM: ['Confirmed', 'تأكيد', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
   PUBLISH: ['Published', 'نشر', 'bg-emerald-50 text-emerald-700 border-emerald-200'], MOVE: ['Moved', 'نقل', 'bg-indigo-50 text-indigo-700 border-indigo-200'],
   VIEW_AS: ['Viewed as', 'عرض كأنه', 'bg-slate-50 text-slate-700 border-slate-200'], FORCE: ['Forced', 'بالإجبار', 'bg-amber-50 text-amber-700 border-amber-200'],
-  FORCE_TEACHER: ['Instructor forced', 'مدرب بالإجبار', 'bg-amber-50 text-amber-700 border-amber-200'], FORCE_ROOMS: ['Room forced', 'قاعة بالإجبار', 'bg-amber-50 text-amber-700 border-amber-200'],
+  INSTRUCTOR_LEFT_GROUP: ['Instructor left the group', 'مدرب ساب الجروب', 'bg-amber-50 text-amber-700 border-amber-200'], FORCE_TEACHER: ['Instructor forced', 'مدرب بالإجبار', 'bg-amber-50 text-amber-700 border-amber-200'], FORCE_ROOMS: ['Room forced', 'قاعة بالإجبار', 'bg-amber-50 text-amber-700 border-amber-200'],
   START_ANYWAY: ['Started anyway', 'بدأ بالإجبار', 'bg-amber-50 text-amber-700 border-amber-200'],
 }
 
