@@ -103,7 +103,7 @@ export function ProfileTab({ k, kids }: { k: ChildKid; kids: ChildKid[] }) {
         {album && <ChildAlbum studentId={k.id} firstName={k.firstName} />}
       </BottomSheet>
       <BottomSheet open={pickup} onClose={() => setPickup(false)} title={L(`Who collects ${k.firstName}`, `مين يستلم ${k.firstName}`)}>
-        {pickup && <PickupFamily studentId={k.id} firstName={k.firstName} />}
+        {pickup && <PickupFamily studentId={k.id} firstName={k.firstName} girl={k.girl} />}
       </BottomSheet>
       {card && <PhoneCardViewer kids={kids.map((c) => ({ id: c.id, firstName: c.firstName, canAct: c.areas.requests }))} start={k.id} onClose={() => setCard(false)} />}
     </div>

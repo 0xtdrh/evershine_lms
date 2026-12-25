@@ -15,6 +15,7 @@ import { ask } from '@/components/ui/confirm-dialog'
 import { FacePhoto } from '@/components/ui/face-photo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { StillNeeded } from '@/components/ui/still-needed'
 
 interface Data { on: boolean; maxAge: number; maxPeople: number; canWalkAlone: boolean; walksAlone: boolean; people: { id: string; name: string; relation: string; phone: string; photo: string | null }[] }
 
@@ -28,7 +29,7 @@ async function smallPhoto(file: File): Promise<string> {
   return cv.toDataURL('image/jpeg', 0.8)
 }
 
-export function PickupFamily({ studentId, firstName }: { studentId: string; firstName: string }) {
+export function PickupFamily({ studentId, firstName, girl = false }: { studentId: string; firstName: string; girl?: boolean }) {
   const qc = useQueryClient()
   const key = ['pickup-family', studentId]
   const url = `/api/guardian-portal/pickup?studentId=${studentId}`
@@ -49,7 +50,7 @@ export function PickupFamily({ studentId, firstName }: { studentId: string; firs
   if (!data.on) return <p className="text-sm text-slate-600">{L('The branch does not use pickup now.', 'الفرع مش شغّال بالاستلام دلوقتي.')}</p>
   return (
     <div className="space-y-3 text-sm" data-testid="pickup-family">
-      <p className="text-slate-600">{L(`After a branch session, ${firstName} is handed only to the parents or the people below. The desk checks the photo.`, `بعد حصة الفرع، ${firstName} بيتسلّم بس للأهل أو للناس اللي تحت. الاستقبال بيقارن بالصورة.`)}</p>
+      <p className="text-slate-600">{L(`After a branch session, ${firstName} is handed only to the parents or the people below. The desk checks the photo.`, `بعد حصة الفرع، ${firstName} ${girl ? 'بتتسلّم' : 'بيتسلّم'} بس للأهل أو للناس اللي تحت. الاستقبال بيقارن بالصورة.`)}</p>
       {data.people.map((p) => (
         <div key={p.id} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2">
           <FacePhoto src={p.photo} />
@@ -57,7 +58,7 @@ export function PickupFamily({ studentId, firstName }: { studentId: string; firs
           <button type="button" aria-label={L('Remove', 'شيله')} className="inline-flex h-10 w-10 items-center justify-center text-rose-600" onClick={async () => { if (await ask(L(`Remove ${p.name}?`, `تشيل ${p.name}؟`), { danger: true })) remove.mutate(p.id) }}><Trash2 className="h-4 w-4" /></button>
         </div>
       ))}
-      {data.people.length < data.maxPeople && !adding && <Button variant="outline" onClick={() => setAdding(true)} data-testid="pickup-add">{L('+ Someone else may collect him', '+ حد تاني يقدر يستلمه')}</Button>}
+      {data.people.length < data.maxPeople && !adding && <Button variant="outline" onClick={() => setAdding(true)} data-testid="pickup-add">{L(girl ? '+ Someone else may collect her' : '+ Someone else may collect him', girl ? '+ حد تاني يقدر يستلمها' : '+ حد تاني يقدر يستلمه')}</Button>}
       {adding && (
         <div className="space-y-2 rounded-xl border border-sky-200 bg-sky-50/50 p-3">
           <Input placeholder={L('Name', 'الاسم')} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
@@ -67,8 +68,9 @@ export function PickupFamily({ studentId, firstName }: { studentId: string; firs
           <div className="flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {f.photo && <img src={f.photo} alt="" className="h-12 w-12 rounded-xl object-cover" />}
-            <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}><Camera className="me-1 h-4 w-4" />{f.photo ? L('Change photo', 'غيّر الصورة') : L('Photo (recommended)', 'صورة (مهمة)')}</Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}><Camera className="me-1 h-4 w-4" />{f.photo ? L('Change photo', 'غيّر الصورة') : L('Photo (better with one)', 'صورة (يفضّل، علشان الاستقبال يعرفه)')}</Button>
           </div>
+          <StillNeeded items={[f.name.trim().length < 2 && L('the name', 'الاسم'), f.relation.trim().length < 2 && L('the relation', 'صلة القرابة'), f.phone.trim().length < 10 && L('the mobile', 'رقم الموبايل')]} />
           <div className="flex gap-2">
             <Button size="sm" disabled={add.isPending || f.name.trim().length < 2 || f.relation.trim().length < 2 || f.phone.trim().length < 10} onClick={() => add.mutate()}>{add.isPending && <Loader2 className="me-1 h-4 w-4 animate-spin" />}{L('Add', 'ضيف')}</Button>
             <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>{L('Cancel', 'إلغاء')}</Button>
@@ -76,8 +78,8 @@ export function PickupFamily({ studentId, firstName }: { studentId: string; firs
         </div>
       )}
       {data.canWalkAlone
-        ? <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-3"><input type="checkbox" checked={data.walksAlone} disabled={alone.isPending} onChange={(e) => alone.mutate(e.target.checked)} data-testid="pickup-alone" />{L(`${firstName} may leave alone after the session`, `${firstName} يقدر يمشي لوحده بعد الحصة`)}</label>
-        : <p className="text-xs text-slate-500">{L(`Up to ${data.maxAge} years someone must collect him.`, `لحد ${data.maxAge} سنين لازم حد يستلمه.`)}</p>}
+        ? <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-3"><input type="checkbox" checked={data.walksAlone} disabled={alone.isPending} onChange={(e) => alone.mutate(e.target.checked)} data-testid="pickup-alone" />{L(`${firstName} may leave alone after the session`, `${firstName} ${girl ? 'تقدر تمشي لوحدها' : 'يقدر يمشي لوحده'} بعد الحصة`)}</label>
+        : <p className="text-xs text-slate-500">{L(`Up to ${data.maxAge} years someone must collect ${girl ? 'her' : 'him'}.`, `لحد ${data.maxAge} سنين لازم حد ${girl ? 'يستلمها' : 'يستلمه'}.`)}</p>}
     </div>
   )
 }
