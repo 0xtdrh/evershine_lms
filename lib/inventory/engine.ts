@@ -3,6 +3,7 @@
  * history row), stock per place, session needs, the moves list, settings. Server-only. Pure rules in ./rules.ts.
  * Never touches an old table except to read names (plain ids, no FK).
  */
+import { cairoMidnight, cairoNextMidnight } from '@/lib/dates/cairo'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
@@ -391,7 +392,7 @@ export async function listMoves(places: Places, f: { campusId?: string; itemId?:
         places.all ? {} : { OR: [campusWhere(places), campusWhere(places, 'toCampusId')] },
         f.campusId ? { OR: [{ campusId: f.campusId }, { toCampusId: f.campusId }] } : {},
         f.itemId ? { itemId: f.itemId } : {}, f.kind ? { kind: f.kind } : {},
-        f.from || f.to ? { at: { ...(f.from && { gte: new Date(`${f.from}T00:00:00+02:00`) }), ...(f.to && { lte: new Date(`${f.to}T23:59:59+02:00`) }) } } : {},
+        f.from || f.to ? { at: { ...(f.from && { gte: cairoMidnight(f.from) }), ...(f.to && { lt: cairoNextMidnight(f.to) }) } } : {},
       ],
     },
     orderBy: { at: 'desc' }, take: Math.min(f.take ?? 300, 10000),

@@ -3,6 +3,7 @@
  * Nothing here runs while the keys are missing (`isAutoWhatsAppConfigured`): today's wa.me buttons stay as they are.
  * Pure rules: ./rules.ts. Design: docs/design-whatsapp-api-22-12.md.
  */
+import { cairoMonthStart, cairoToday } from '@/lib/dates/cairo'
 import { createHmac, timingSafeEqual } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
@@ -19,13 +20,9 @@ export async function saveWaSettings(v: unknown, userId: string) {
 
 export const apiBase = () => (process.env.WHATSAPP_API_BASE?.trim() || 'https://graph.facebook.com/v20.0').replace(/\/$/, '')
 
-const cairoMonthStart = (now: Date) => {
-  const ym = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit' }).format(now)
-  return new Date(`${ym}-01T00:00:00+02:00`)
-}
 /** messages that cost this month = everything that reached Meta */
 export const usedThisMonth = (now = new Date()) =>
-  prisma.whatsAppMessage.count({ where: { createdAt: { gte: cairoMonthStart(now) }, status: { in: ['SENT', 'DELIVERED', 'READ', 'FAILED'] } } })
+  prisma.whatsAppMessage.count({ where: { createdAt: { gte: cairoMonthStart(cairoToday(now).slice(0, 7)) }, status: { in: ['SENT', 'DELIVERED', 'READ', 'FAILED'] } } })
 
 /** one call to Meta; returns the message id or throws */
 async function postToMeta(to: string, text: string): Promise<string> {

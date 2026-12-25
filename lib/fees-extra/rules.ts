@@ -7,6 +7,8 @@
  * ONCE = once ever (registration), MANUAL = only when staff add it.
  */
 
+import { cairoMonthStart } from '@/lib/dates/cairo'
+
 export const FEE_FREQUENCIES = ['MONTHLY', 'PER_LEVEL', 'YEARLY', 'ONCE', 'MANUAL'] as const
 export type FeeFrequency = (typeof FEE_FREQUENCIES)[number]
 export const FEE_MODES = ['REQUIRED', 'OPTIONAL', 'EXEMPT'] as const
@@ -127,9 +129,9 @@ export const givenBack = (i: { status: string; paidAmount: number; refundedAmoun
 /** When the period of a charge ends (Cairo midnight): the month, the year; null = no end (a level, once). A fee added by hand counts for its month. */
 export function periodEnd(key: string, createdAt: Date | string): Date | null {
   const year = /^Y:(\d{4})/.exec(key)
-  if (year) return new Date(Date.UTC(Number(year[1]) + 1, 0, 1) - 2 * 3_600_000)
+  if (year) return cairoMonthStart(`${Number(year[1]) + 1}-01`)
   const month = /^(\d{4})-(\d{2})/.exec(key.startsWith('M:') ? cairoYmd(at(createdAt)) : key)
-  return month ? new Date(Date.UTC(Number(month[1]), Number(month[2]), 1) - 2 * 3_600_000) : null
+  return month ? cairoMonthStart(month[2] === '12' ? `${Number(month[1]) + 1}-01` : `${month[1]}-${String(Number(month[2]) + 1).padStart(2, '0')}`) : null
 }
 
 export interface PeriodCharge extends ChargeLite { feeTypeId: string; periodKey: string; createdAt: Date | string; invoice: ChargeLite['invoice'] & { refundedAmount: number } }

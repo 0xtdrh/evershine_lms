@@ -11,6 +11,7 @@
  * but the auth User.email change requires a separate password-verified flow.
  */
 
+import { realDay } from '@/lib/validation/day'
 import { z } from 'zod'
 import { sessionShiftSchema } from './shift'
 import { cairoToday } from '@/lib/dates/cairo'
@@ -145,9 +146,7 @@ export const teacherQuerySchema = z.object({
 // TEACHER ATTENDANCE — POST /api/teachers/[id]/attendance
 // ─────────────────────────────────────────────────────────────────────────────
 export const markTeacherAttendanceSchema = z.object({
-  date: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be in YYYY-MM-DD format')
+  date: realDay('date must be in YYYY-MM-DD format')
     .refine((v) => v <= cairoToday(), 'Attendance is recorded for today or earlier · الحضور بيتسجّل للنهارده أو قبل كده'),
   shift: sessionShiftSchema.default('MORNING'),
   // WHY: ON_LEAVE is intentionally excluded — the Prisma schema AttendanceStatus enum

@@ -2,6 +2,7 @@
  * S1287 smart trial lesson — pure rules (tests/trials.test.ts). The instructor answers 3 questions; from them the level to
  * suggest, the group to offer and the sentences of the family report are worked out here.
  */
+import { realDay } from '@/lib/validation/day'
 import { z } from 'zod'
 import { normalize } from '../support/rules'
 
@@ -10,7 +11,7 @@ export type TrialStatus = (typeof TRIAL_STATUSES)[number]
 export const FITS = ['STRONG', 'RIGHT', 'EASIER'] as const
 export type Fit = (typeof FITS)[number]
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date YYYY-MM-DD · التاريخ مش صح')
+const day = realDay('Date YYYY-MM-DD · التاريخ مش صح')
 const phone = z.string().trim().transform((s) => s.replace(/[^\d+]/g, '')).refine((s) => /^(\+?20|0)?1[0125]\d{8}$/.test(s), 'Write a mobile number · اكتب رقم موبايل')
 
 export const trialCreateSchema = z.object({

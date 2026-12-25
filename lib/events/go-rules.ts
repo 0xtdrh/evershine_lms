@@ -4,6 +4,7 @@
  * Settings come in three layers: the company (AppSetting `events.go`.company) < a branch (`.campuses[campusId]`) < the event
  * itself (`Event.goOffer`). Each layer may give only some fields; a section is merged field by field.
  */
+import { cairoDateTimeToUtc } from '@/lib/dates/cairo'
 import { z } from 'zod'
 
 const t = (n: number) => z.string().trim().max(n)
@@ -133,11 +134,11 @@ export function whoGets(c: { daysCame: number; age: number | null; isStudent: bo
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 export { addDays as goAddDays }
 
-/** When the first message goes: at the closing, or N days later at the hour (Cairo = UTC+2). */
+/** When the first message goes: at the closing, or N days later at the hour (Cairo time, summer time too). */
 export function sendAtOf(s: GoSettings, closedDay: string, now: Date): Date {
   if (s.send.when === 'CLOSE') return now
   const day = addDays(closedDay, s.send.afterDays)
-  const at = new Date(`${day}T${s.send.hour}:00+02:00`)
+  const at = cairoDateTimeToUtc(day, s.send.hour)
   return at < now ? now : at
 }
 

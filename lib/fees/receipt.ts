@@ -29,6 +29,8 @@ export interface ReceiptData {
     total: number
     paidSoFar: number
     remaining: number
+    /** given back from this invoice since (cash or to the wallet) */
+    refunded: number
     group: string | null
     course: string | null
     level: string | null
@@ -124,6 +126,7 @@ export async function buildReceipt(paymentId: string): Promise<ReceiptData | nul
       total,
       paidSoFar: round2(paidSoFar),
       remaining: round2(Math.max(0, total - paidSoFar)),
+      refunded: Number(p.invoice.refundedAmount),
       group: p.invoice.classSection ? `${p.invoice.classSection.className} ${p.invoice.classSection.sectionName}`.trim() : null,
       course: p.invoice.level?.subject?.name ?? null,
       level: p.invoice.level?.name ?? null,

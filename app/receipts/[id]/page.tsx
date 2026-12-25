@@ -148,6 +148,7 @@ function Receipt({ id }: { id: string }) {
         {r.transactionId && row('Ref.', r.transactionId)}
         {row('المدفوع لحد دلوقتي · Paid so far', money(r.invoice.paidSoFar))}
         {row('الباقي · Remaining', money(r.invoice.remaining), true)}
+        {r.invoice.refunded > 0 && r.status !== 'VOIDED' && <div className="my-1 border border-black px-1 py-0.5 font-bold">{row('رجع من الفاتورة دي بعد كده · Refunded since', money(r.invoice.refunded), true)}</div>}
         {row('استلم · Received by', r.receivedBy)}
         {r.status === 'VOIDED' && <div className="mt-2 border-2 border-black py-1 text-center font-bold" style={{ fontSize: thermal ? '15px' : '20px' }}>ملغي · CANCELLED<div style={{ fontSize: '11px', fontWeight: 'normal' }}>اتسجل بالغلط ومش محسوب · recorded by mistake, not counted</div></div>}
         {r.status !== 'COMPLETED' && r.status !== 'VOIDED' && <div className="mt-1 text-center font-bold">STATUS: {r.status}</div>}

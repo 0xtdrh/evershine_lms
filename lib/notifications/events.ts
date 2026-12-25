@@ -255,7 +255,7 @@ export async function notifyFamilies(
   studentIds: string[],
   key: EventKey,
   build: (s: { id: string; firstName: string; lastName: string; gender?: string | null }) => NotifyContent | null,
-  opts: { includeStudent?: boolean } = {}
+  opts: { includeStudent?: boolean; /** part of a message to many families: it goes through the slow queue */ bulk?: boolean } = {}
 ): Promise<number> {
   try {
     const ids = [...new Set(studentIds.filter(Boolean))]
@@ -280,7 +280,7 @@ export async function notifyFamilies(
     }
     if (rows.length) await prisma.notification.createMany({ data: rows })
     if (whatsapp.length && isAutoWhatsAppConfigured()) {
-      for (const w of whatsapp) await sendWhatsAppText(w.phone, w.text, { now: QUIET_EXEMPT.has(key), kind: MARKETING_EVENTS.has(key) ? 'MARKETING' : 'SERVICE', bulk: whatsapp.length > BULK_FROM })
+      for (const w of whatsapp) await sendWhatsAppText(w.phone, w.text, { now: QUIET_EXEMPT.has(key), kind: MARKETING_EVENTS.has(key) ? 'MARKETING' : 'SERVICE', bulk: opts.bulk || whatsapp.length > BULK_FROM })
     }
     return rows.length
   } catch (err) {

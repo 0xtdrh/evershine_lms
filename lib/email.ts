@@ -22,7 +22,12 @@ interface SendEmailParams {
 // security part 1: names and emails typed by people are escaped before they go inside the email HTML
 const escHtml = (v: string) => String(v).replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
-export async function sendEmail({ to, subject, html }: SendEmailParams) {
+/** An account made without an e-mail has a made-up address (…@technova.local): sending there only bounces and hurts our name with the mail service. */
+export const realEmails = (to: string | string[]) => (Array.isArray(to) ? to : [to]).filter((e) => !/\.local\s*$/i.test(e))
+
+export async function sendEmail({ to: all, subject, html }: SendEmailParams) {
+  const to = realEmails(all)
+  if (!to.length) return false
   const client = getResend()
   if (!client) {
     console.warn('RESEND_API_KEY missing. Email not sent:', subject)
@@ -33,7 +38,7 @@ export async function sendEmail({ to, subject, html }: SendEmailParams) {
     const from = `${process.env.RESEND_FROM_NAME} <${process.env.RESEND_FROM_EMAIL}>`
     const data = await client.emails.send({
       from,
-      to: Array.isArray(to) ? to : [to],
+      to,
       subject,
       html,
     })

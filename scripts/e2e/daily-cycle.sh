@@ -2012,6 +2012,8 @@ echo "== 46. Partners part 1 (A): special prices, deals built from pieces, class
 PS=$(api POST /api/partners '{"name":"E2E Sheraton Centre","kind":"CENTER","contactPhone":"01099990011"}' | jq_ "d['data']['id']")
 PSP=$(api POST /api/partners/$PS/places '{"name":"E2E Sheraton Place"}' | jq_ "d['data']['id']")
 GPS=$(api POST /api/groups "{\"campusId\":\"$PSP\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E Sheraton G\",\"sectionName\":\"A\",\"levelId\":\"$CL\"}" | jq_ "d['data']['id']")
+check "night 25/12: a partner with a running group is not stopped from its details form (its places stay on)" "$(api PATCH /api/partners/$PS '{"name":"E2E Sheraton Centre","kind":"CENTER","isActive":false}' | jq_ "d['success']")/$(M "SELECT isActive FROM Campus WHERE id='$PSP'")" "False/1"
+check "night 25/12: a group edited after the form was opened is not overwritten" "$(curl -s -b "$JAR" -X PATCH -H 'Content-Type: application/json' -H 'x-tn-seen: 2020-01-01T00:00:00Z' -d '{"className":"E2E old form"}' $B/api/groups/$GPS | jq_ "d['error']['code']")/$(M "SELECT className FROM ClassSection WHERE id='$GPS'")" "STALE_EDIT/E2E Sheraton G"
 api PUT /api/places/$PSP/prices "{\"items\":[{\"levelId\":\"$CL\",\"monthlyPrice\":600,\"fullLevelPrice\":600}]}" >/dev/null
 check "a place price wins over the level price" "$(api GET /api/groups/$GPS | jq_ "d['data']['effectivePrice']")" "600"
 check "the secretary cannot change a group price (money decision)" "$(secapi PATCH /api/groups/$GPS '{"priceOverride":10}' | jq_ "d['success']")" "False"
@@ -2288,6 +2290,9 @@ check "J01: her list of counts hides what the system expected" "$(secapi GET /ap
 check "J01: the manager still sees the expected amount" "$(api GET /api/treasury/counts | jq_ "[c['expected'] is not None for c in d['data'] if c['id']=='$CID'][0]")" "True"
 api PATCH /api/treasury/counts/$CID '{"action":"approve"}' >/dev/null
 check "approved → the difference is booked (box − 50)" "$(api GET /api/treasury | jq_ "round($B1 - [a['balance'] for a in d['data']['accounts'] if a['id']=='$TBOX'][0], 2)")" "50"
+# night 25/12: counted twice before anybody decided = one difference, never two
+CN1=$(secapi POST /api/treasury/counts "{\"accountId\":\"$TBOX\",\"counted\":$(python -c "print($B1-40)")}" | jq_ "d['data']['id']"); CN2=$(secapi POST /api/treasury/counts "{\"accountId\":\"$TBOX\",\"counted\":$(python -c "print($B1-40)")}" | jq_ "d['data']['id']")
+check "the older of two waiting counts cannot be approved (its difference is inside the newer one)" "$(api PATCH /api/treasury/counts/$CN1 '{"action":"approve"}' | jq_ "d['success']")/$(api PATCH /api/treasury/counts/$CN2 '{"action":"approve"}' | jq_ "d['success']")/$(api PATCH /api/treasury/counts/$CN1 '{"action":"reject"}' | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM MoneyMovement WHERE cashCountId IN ('$CN1','$CN2')")" "False/True/True/1"
 # 2026-10-24 (owner): a branch accountant deposits the branch cash in the company bank; someone who sees every place approves
 ACJ=$(mktemp); login_jar $ACCE E2eAcc12345 "$ACJ" 10.0.2.31
 check "branch accountant: the company bank is offered as a destination" "$(accapi GET /api/treasury/transfers/destinations | jq_ "any(a['id']=='$TBANK' and a['company'] for a in d['data'])")" "True"

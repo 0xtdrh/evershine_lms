@@ -3,6 +3,7 @@
  * (password chosen from a one-time link, never typed by us), sponsored seats, «the portal is asleep» (S803).
  * Callers check the permission (partners:*); this file checks that things belong to the partner they are asked for.
  */
+import { isRealDay } from '@/lib/validation/day'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { createHash, randomBytes } from 'node:crypto'
 import { hash } from '@node-rs/argon2'
@@ -428,7 +429,7 @@ export async function saveSeat(userId: string, partnerId: string, input: { stude
   const st = await prisma.student.findFirst({ where: { OR: [{ id: asked }, { registrationNumber: asked.toUpperCase() }] }, select: { id: true } })
   if (!st) return bad('Student not found · الطالب مش موجود', 'NOT_FOUND')
   const studentId = st.id
-  const DATE = /^\d{4}-\d{2}-\d{2}$/
+  const DATE = { test: isRealDay }
   const from = DATE.test(String(input.from ?? '')) ? new Date(`${input.from}T00:00:00.000Z`) : new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`)
   const to = DATE.test(String(input.to ?? '')) ? new Date(`${input.to}T00:00:00.000Z`) : null
   if (to && to < from) return bad('The end is before the start · النهاية قبل البداية')

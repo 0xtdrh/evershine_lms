@@ -1,10 +1,11 @@
 /** GET ?from&to (≤ 62 days) — event days for the groups calendar. events:read (an instructor: his own events). */
+import { isRealDay } from '@/lib/validation/day'
 import { NextRequest } from 'next/server'
 import { errors, successResponse } from '@/lib/api-response'
 import { eventsInRange } from '@/lib/events/engine'
 import { fail, staff } from '@/lib/events/http'
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/
+const DAY = { test: isRealDay }
 
 export async function GET(req: NextRequest) {
   const { error, user } = await staff('read')

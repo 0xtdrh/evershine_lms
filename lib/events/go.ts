@@ -307,7 +307,7 @@ async function choicesFor(g: Guardian, r: Row, s: GoSettings) {
   const rows = await prisma.classSection.findMany({
     where: {
       levelId: lv.id, status: 'ACTIVE', isActive: true, kind: 'GROUP',
-      AND: [{ OR: bookableGroupPlaces(g.partnerId ?? null, await partnerOnlyFor(g.partnerId)) }, ...(near ? [{ OR: near }] : []), { OR: [{ startDate: null }, { startDate: { lte: new Date(`${latest}T23:59:59+02:00`) } }] }],
+      AND: [{ OR: bookableGroupPlaces(g.partnerId ?? null, await partnerOnlyFor(g.partnerId)) }, ...(near ? [{ OR: near }] : []), { OR: [{ startDate: null }, { startDate: { lte: new Date(`${latest}T23:59:59Z`) } }] }],
     },
     select: { id: true, className: true, sectionName: true, scheduleSlots: true, startDate: true, priceOverride: true, campus: { select: { id: true, name: true, kind: true } } },
     take: 40,

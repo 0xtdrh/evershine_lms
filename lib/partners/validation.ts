@@ -1,5 +1,6 @@
 /** M1 partners — request shapes (shared by the API routes). */
 
+import { isRealDay } from '@/lib/validation/day'
 import { cairoToday } from '@/lib/dates/cairo'
 import { z } from 'zod'
 import { PARTNER_KINDS } from './rules'
@@ -26,7 +27,7 @@ export const placeSchema = z.object({
   isActive: z.boolean().optional(),
 })
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/
+const DATE = { test: isRealDay }
 export const contractSchema = z.object({
   title: z.string().trim().min(2, 'Write a title for the contract').max(200),
   startDate: z.string().regex(DATE, 'Choose the start date'),

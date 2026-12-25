@@ -66,7 +66,7 @@ export async function marksScreen(user: User, groupId: string, date: string) {
 export async function saveMarks(user: User, groupId: string, date: string, entries: { studentId: string; ticks?: unknown; face?: unknown }[]): Promise<Outcome<{ saved: number; stars: number }>> {
   if (!DAY_RE.test(date)) return fail('INVALID', 'Pick a day · اختار يوم')
   if (!(await canManageGroupLessons(user, groupId))) return fail('FORBIDDEN', 'Only the group’s instructor or a manager marks the session · المدرّس بتاع الجروب أو المدير بس اللي بيسجّل')
-  if (date > new Date(Date.now() + 2 * 3_600_000).toISOString().slice(0, 10)) return fail('INVALID', 'A future session cannot be marked · مينفعش تسجّل حصة لسه ماجتش')
+  if (date > cairoToday()) return fail('INVALID', 'A future session cannot be marked · مينفعش تسجّل حصة لسه ماجتش')
   const s = await sessionOf(groupId, date)
   const att = await prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: dateOnly(date), studentEnrollment: { classSectionId: groupId } }, select: { status: true, studentEnrollment: { select: { studentId: true } } } })
   const present = new Set(att.filter((a) => a.status !== 'ABSENT' && a.status !== 'EXCUSED').map((a) => a.studentEnrollment.studentId))

@@ -16,6 +16,7 @@
 import { hasUnsavedTyping, installTypedGuard, SESSION_HOLD_EVENT } from './ui/typed-guard'
 import { browserLang, localizeFieldMessage, localizeMessage, networkMessage, validationSummary } from './i18n/api-messages'
 import { DB_DOWN_EVENT, checkDatabaseAfterError, noteRequestWorked } from './db/health-client'
+import { REPEAT_HEADER, REPEAT_MAX_MS } from './http/repeat'
 import { announceFieldErrors } from './ui/field-errors'
 import { perfRequestEnd, perfRequestStart } from './perf/client'
 
@@ -118,6 +119,8 @@ export function signOutToLogin() {
  * a new change as usual.
  */
 const inFlight = new Map<string, Promise<any>>()
+/** Night 25/12: a change whose answer never came (the internet was cut) and when it was first sent: sending it again says so (lib/http/repeat.ts). */
+const cutOff = new Map<string, number>()
 
 /** S861: fired after any saved change (POST / PUT / PATCH / DELETE that worked). */
 export const DATA_WROTE_EVENT = 'tn-data-wrote'
@@ -129,7 +132,10 @@ function baseRequest(endpoint: string, options: RequestInit = {}): Promise<any> 
   const key = `${method} ${endpoint} ${options.body ?? ''}`
   const running = inFlight.get(key)
   if (running) return running
-  const p = sendRequest(endpoint, options).finally(() => inFlight.delete(key))
+  const now = Date.now(), before = cutOff.get(key), first = before !== undefined && now - before <= REPEAT_MAX_MS ? before : now
+  const p = sendRequest(endpoint, first === now ? options : { ...options, headers: { ...(options.headers as Record<string, string>), [REPEAT_HEADER]: String(now - first) } })
+    .then((r) => { cutOff.delete(key); return r }, (e) => { if (e instanceof ApiError && e.code === 'NETWORK') cutOff.set(key, first); else cutOff.delete(key); throw e })
+    .finally(() => inFlight.delete(key))
   inFlight.set(key, p)
   return p
 }

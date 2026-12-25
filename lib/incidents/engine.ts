@@ -7,6 +7,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { checkPermission, type Action } from '@/lib/rbac'
 import { cairoDateTimeToUtc, cairoToday } from '@/lib/dates/cairo'
+import { isRealDay } from '@/lib/validation/day'
 import { takeNumber } from '@/lib/ids/counter'
 import { canSeeGroup, canSeeStudent, loadPlaces, visibleUserIds, type Who } from '@/lib/places/server'
 import { allowsCampus, groupWhere, studentWhere } from '@/lib/places/rules'
@@ -55,11 +56,10 @@ export type IncidentView = Awaited<ReturnType<typeof dress>>[number]
 export interface IncidentFilter { status?: string; kind?: string; campusId?: string; studentId?: string; q?: string; from?: string; to?: string; id?: string }
 export async function listIncidents(user: Who, f: IncidentFilter = {}) {
   const mine = await mineWhere(user)
-  const day = /^\d{4}-\d{2}-\d{2}$/
   const where: Prisma.IncidentWhereInput = { AND: [mine,
     f.id ? { id: f.id } : {}, f.kind ? { kind: f.kind } : {}, f.campusId ? { campusId: f.campusId } : {}, f.studentId ? { students: { some: { studentId: f.studentId } } } : {},
     f.status === 'LIVE' ? { status: { not: 'CLOSED' } } : f.status ? { status: f.status } : {},
-    f.from && day.test(f.from) ? { happenedAt: { gte: cairoDateTimeToUtc(f.from, '00:00') } } : {}, f.to && day.test(f.to) ? { happenedAt: { lt: new Date(cairoDateTimeToUtc(f.to, '00:00').getTime() + 86_400_000) } } : {},
+    f.from && isRealDay(f.from) ? { happenedAt: { gte: cairoDateTimeToUtc(f.from, '00:00') } } : {}, f.to && isRealDay(f.to) ? { happenedAt: { lt: new Date(cairoDateTimeToUtc(f.to, '00:00').getTime() + 86_400_000) } } : {},
     f.q ? { OR: [{ number: { contains: f.q } }, { text: { contains: f.q } }, { thing: { contains: f.q } }] } : {},
   ] }
   const month = cairoDateTimeToUtc(`${cairoToday().slice(0, 7)}-01`, '00:00')

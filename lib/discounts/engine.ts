@@ -86,10 +86,11 @@ export function typeMatchesScope(t: Pick<TypeLike, 'scopeType' | 'scopeId'>, ctx
 export function typeIsValidNow(t: Pick<TypeLike, 'isActive' | 'validFrom' | 'validTo'>, now = new Date()): boolean {
   if (!t.isActive) return false
   if (t.validFrom && now < t.validFrom) return false
-  if (t.validTo && now > endOfDay(t.validTo)) return false
+  if (t.validTo && now >= endOfDay(t.validTo)) return false
   return true
 }
-const endOfDay = (d: Date) => new Date(new Date(d).setHours(23, 59, 59, 999))
+/** the last day is a whole Cairo day, whatever clock the server runs on (the day is stored as UTC midnight) */
+const endOfDay = (d: Date) => cairoNextMidnight(new Date(d).toISOString().slice(0, 10))
 
 // ── duration helpers ────────────────────────────────────────────────────────
 /** True if the student has no other (non-cancelled) invoice in this course. */

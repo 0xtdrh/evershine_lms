@@ -5,6 +5,7 @@
  *  - the instructor's arrival by the QR in the hall (S795) and the body's «the session happened» (S497);
  *  - money a body takes from families while the deal says the body collects: it notes it, we confirm → a normal payment + receipt.
  */
+import { isRealDay } from '@/lib/validation/day'
 import type { Prisma } from '@prisma/client'
 import { randomBytes } from 'crypto'
 import { prisma } from '@/lib/prisma'
@@ -75,7 +76,7 @@ export async function askCancel(ctx: PortalCtx, groupId: unknown, day: unknown, 
   if (!g || g.status !== 'ACTIVE') return bad('Group not found · الجروب مش موجود', 'NOT_FOUND')
   const reason = String(text ?? '').trim().slice(0, 1000)
   const today = cairoToday()
-  const d = typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) ? day : null
+  const d = typeof day === 'string' && isRealDay(day) ? day : null
   const settings = await opsSettings()
   let sessionTime: string | null = null, alreadyOff = false, recorded = false, openSame = false, approvedThisMonth = 0
   if (d) {
@@ -135,7 +136,7 @@ export async function askTeacherOff(ctx: PortalCtx, groupId: unknown, day: unkno
   if (!ctx.coops.includes('LICENCE')) return bad('Not part of your portal · مش في بوابتك', 'FORBIDDEN')
   const g = typeof groupId === 'string' ? await partnerGroup(ctx, groupId) : null
   if (!g || g.status !== 'ACTIVE') return bad('Group not found · الجروب مش موجود', 'NOT_FOUND')
-  const d = typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) ? day : null
+  const d = typeof day === 'string' && isRealDay(day) ? day : null
   if (!d) return bad('Choose the day · اختار اليوم')
   if (d < cairoToday()) return bad('That day has passed · اليوم ده عدّى', 'CONFLICT')
   if (!isAbsenceOption(option)) return bad('Choose what should happen · اختار يحصل إيه')
