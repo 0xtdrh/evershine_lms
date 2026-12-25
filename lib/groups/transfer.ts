@@ -14,6 +14,7 @@
  *    keep their share of the counted sessions only
  */
 
+import { addToNote } from '@/lib/db/note'
 import { placeInQueue } from '@/lib/waiting/engine'
 import { transferClosed } from './transfer-lock'
 import { cyclePrice } from '@/lib/pricing/group-price'
@@ -335,7 +336,7 @@ async function executeTransferUnlocked(input: ExecuteTransferInput): Promise<Exe
             totalAmount: money.newTotal,
             refundedAmount: { increment: money.credit },
             status,
-            notes: inv.notes ? `${inv.notes}\n${note}` : note,
+            notes: addToNote(inv.notes, note),
           },
         })
         if (upd.count !== 1) throw new TransferError(409, 'The old invoice was just changed; try again')

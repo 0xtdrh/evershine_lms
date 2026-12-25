@@ -4,6 +4,7 @@
  * Reject = the expense is removed (soft delete, reason kept in notes). One decision at a time (updateMany claim).
  */
 
+import { addToNote } from '@/lib/db/note'
 import { prisma } from '@/lib/prisma'
 import { allowsCampus } from '@/lib/places/rules'
 import { loadPlaces } from '@/lib/places/server'
@@ -51,7 +52,7 @@ export async function decideExpense(user: Who, id: string, approve: boolean, rea
     where: { id, isApproved: false, isDeleted: false },
     data: approve
       ? { isApproved: true, approvedBy: user.id }
-      : { isDeleted: true, approvedBy: user.id, notes: `${e.notes ? `${e.notes}\n` : ''}Rejected · اترفض: ${why}`.slice(0, 2000) },
+      : { isDeleted: true, approvedBy: user.id, notes: addToNote(e.notes, `Rejected · اترفض: ${why}`) },
   })
   if (claimed.count !== 1) throw new ExpenseDecisionError('Someone already decided this expense · حد تاني قرر في المصروف ده خلاص')
 
