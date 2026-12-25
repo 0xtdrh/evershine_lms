@@ -36,6 +36,7 @@ export async function marksScreen(user: User, groupId: string, date: string) {
   if (!DAY_RE.test(date)) return fail('INVALID', 'Pick a day · اختار يوم') as Outcome<never>
   const canEdit = await canManageGroupLessons(user, groupId)
   if (!canEdit && !(await canSeeGroup(user, groupId))) return fail('FORBIDDEN', 'Not your group · مش جروبك') as Outcome<never>
+  const asOf = new Date().toISOString() // before the rows are read: a save after this moment was not seen by this screen
   const s = await sessionOf(groupId, date)
   const att = await prisma.enrollmentAttendanceRecord.findMany({
     where: { attendanceDate: dateOnly(date), studentEnrollment: { classSectionId: groupId } },
@@ -59,11 +60,16 @@ export async function marksScreen(user: User, groupId: string, date: string) {
       }
     })
     .sort((x, y) => x.name.localeCompare(y.name))
-  return { ok: true as const, value: { ...s, canEdit, children } }
+  return { ok: true as const, value: { ...s, canEdit, asOf, children } }
 }
 
-/** Saves the marks of a session for several children at once (absent children are skipped). */
-export async function saveMarks(user: User, groupId: string, date: string, entries: { studentId: string; ticks?: unknown; face?: unknown }[]): Promise<Outcome<{ saved: number; stars: number }>> {
+/**
+ * Saves the marks of a session for several children at once (absent children are skipped).
+ * `seen` (S2656) = a copy that waited on a phone without internet, and the moment that phone last read the marks: a child somebody
+ * ELSE marked after it keeps the newer marks (counted in `newer`). His own row is his to change: it may be this same save, whose answer
+ * was lost on the way. Without `seen` the last save wins, as on any screen.
+ */
+export async function saveMarks(user: User, groupId: string, date: string, entries: { studentId: string; ticks?: unknown; face?: unknown }[], seen?: string): Promise<Outcome<{ saved: number; stars: number; newer: number; asOf: string }>> {
   if (!DAY_RE.test(date)) return fail('INVALID', 'Pick a day · اختار يوم')
   if (!(await canManageGroupLessons(user, groupId))) return fail('FORBIDDEN', 'Only the group’s instructor or a manager marks the session · المدرّس بتاع الجروب أو المدير بس اللي بيسجّل')
   if (date > cairoToday()) return fail('INVALID', 'A future session cannot be marked · مينفعش تسجّل حصة لسه ماجتش')
@@ -71,21 +77,26 @@ export async function saveMarks(user: User, groupId: string, date: string, entri
   const att = await prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: dateOnly(date), studentEnrollment: { classSectionId: groupId } }, select: { status: true, studentEnrollment: { select: { studentId: true } } } })
   const present = new Set(att.filter((a) => a.status !== 'ABSENT' && a.status !== 'EXCUSED').map((a) => a.studentEnrollment.studentId))
   if (!att.length) return fail('CONFLICT', 'Record the attendance first · سجّل الحضور الأول')
-  let saved = 0, stars = 0
+  const until = seen ? new Date(seen) : null
+  if (until && Number.isNaN(until.getTime())) return fail('INVALID', 'Reload the page · حدّث الصفحة')
+  let saved = 0, stars = 0, newer = 0
   for (const e of entries.slice(0, 60)) {
     if (!present.has(e.studentId)) continue
     const ticks = cleanTicks(e.ticks, s.marks)
     const face = cleanFace(e.face)
     const data = { sessionNumber: s.sessionNumber, curriculumSessionId: s.curriculumSessionId, ticks, marks: s.marks as unknown as object, face, markedById: user.id }
-    await prisma.sessionMarkEntry.upsert({
-      where: { classSectionId_studentId_sessionDate: { classSectionId: groupId, studentId: e.studentId, sessionDate: dateOnly(date) } },
-      create: { classSectionId: groupId, studentId: e.studentId, sessionDate: dateOnly(date), ...data },
-      update: data,
-    })
+    const child = { classSectionId: groupId, studentId: e.studentId, sessionDate: dateOnly(date) }
+    if (until) {
+      const { count } = await prisma.sessionMarkEntry.updateMany({ where: { ...child, OR: [{ updatedAt: { lte: until } }, { markedById: user.id }] }, data })
+      if (!count) try { await prisma.sessionMarkEntry.create({ data: { ...child, ...data } }) } catch (err) {
+        if ((err as { code?: string }).code !== 'P2002') throw err
+        newer++; continue // somebody else's row, newer than what the phone saw
+      }
+    } else await prisma.sessionMarkEntry.upsert({ where: { classSectionId_studentId_sessionDate: child }, create: { ...child, ...data }, update: data })
     saved++
     if (isSessionStar(ticks, s.marks) && (await giveSessionStars(groupId, e.studentId, date))) stars++
   }
-  return { ok: true, value: { saved, stars } }
+  return { ok: true, value: { saved, stars, newer, asOf: new Date().toISOString() } }
 }
 
 // ───────────────────────── S2481: passport stamps ─────────────────────────

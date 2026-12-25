@@ -7,7 +7,7 @@
  * Saved together with one button; «send to the families» tells each family only what the child did.
  * No internet (S2491): kept in this phone's storage and sent by itself when the internet is back.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
@@ -18,7 +18,7 @@ import { CheckCheck, Loader2, Send, Target } from 'lucide-react'
 
 interface Mark { key: string; ar: string; en: string; noteAr?: string; noteEn?: string }
 interface Child { studentId: string; name: string; absent: boolean; ticks: string[]; face: string | null; saved: boolean; focus: { key: string; ar: string; en: string }[] }
-interface Data { sessionNumber: number | null; titleAr: string; titleEn: string; marks: Mark[]; canEdit: boolean; children: Child[] }
+interface Data { sessionNumber: number | null; titleAr: string; titleEn: string; marks: Mark[]; canEdit: boolean; asOf?: string; children: Child[] }
 const FACES: { v: string; e: string; en: string; ar: string }[] = [
   { v: 'HAPPY', e: '😀', en: 'Liked it', ar: 'عجبه' }, { v: 'OK', e: '😐', en: 'So-so', ar: 'عادي' }, { v: 'SAD', e: '😕', en: 'Did not like it', ar: 'ماعجبوش' },
 ]
@@ -33,8 +33,10 @@ export function SessionMarksPanel({ groupId, date }: { groupId: string; date: st
   const q = useQuery({ queryKey: key, queryFn: () => fetchApi<Data>(`/api/groups/${groupId}/session-marks?date=${date}`), enabled: !!groupId && !!date, retry: false })
   const [rows, setRows] = useState<Record<string, { ticks: string[]; face: string | null }>>({})
   const [dirty, setDirty] = useState(false)
+  const seen = useRef<string | undefined>(undefined) // the server's time when this phone last read or saved the marks
   useEffect(() => {
     if (!q.data) return
+    seen.current = q.data.asOf
     // S2491: a copy waiting on this phone wins over the server (it is newer)
     const waiting = typeof localStorage !== 'undefined' ? localStorage.getItem(`tn_marks_pending:${groupId}:${date}`) : null
     if (waiting) { try { const w = JSON.parse(waiting) as { entries: { studentId: string; ticks: string[]; face: string | null }[] }; setRows(Object.fromEntries(w.entries.map((e) => [e.studentId, { ticks: e.ticks ?? [], face: e.face ?? null }]))); return } catch { /* broken copy: use the server */ } }
@@ -45,20 +47,23 @@ export function SessionMarksPanel({ groupId, date }: { groupId: string; date: st
   // S2491: no internet → kept on this phone and sent by itself when it is back (one waiting copy per group + day)
   const pendingKey = `tn_marks_pending:${groupId}:${date}`
   const [pending, setPending] = useState(false)
-  const send = (body: string) => fetchApi<{ saved: number; stars: number }>(`/api/groups/${groupId}/session-marks`, { method: 'POST', body })
+  const send = (body: string) => fetchApi<{ saved: number; stars: number; newer?: number; asOf?: string }>(`/api/groups/${groupId}/session-marks`, { method: 'POST', body })
+  const keep = (body: string) => localStorage.setItem(pendingKey, JSON.stringify({ ...JSON.parse(body), seen: seen.current }))
   const save = useMutation({
+    networkMode: 'always', // the default stops a save while offline: the button turned for ever and nothing was kept (S2656)
     mutationFn: async () => {
       const body = JSON.stringify({ date, entries: Object.entries(rows).map(([studentId, r]) => ({ studentId, ...r })) })
-      if (typeof navigator !== 'undefined' && !navigator.onLine) { localStorage.setItem(pendingKey, body); return null }
+      if (typeof navigator !== 'undefined' && !navigator.onLine) { keep(body); return null }
       try { return await send(body) } catch (e) {
         // fetchApi answers a dead connection with status 0 (Wi-Fi on but no internet: onLine still says true)
-        if (noConnection(e)) { localStorage.setItem(pendingKey, body); return null }
+        if (noConnection(e)) { keep(body); return null }
         throw e
       }
     },
     onSuccess: (r) => {
       setDirty(false)
       if (!r) { setPending(true); notify.success(L('No internet — kept on this phone, it is sent when the internet is back', 'مفيش نت — اتحفظ على الموبايل وهيتبعت لوحده لما النت يرجع')); return }
+      seen.current = r.asOf ?? seen.current
       localStorage.removeItem(pendingKey); setPending(false) // an older waiting copy must never overwrite what was just saved
       notify.success(r.stars ? L(`Saved — ${r.stars} star(s) of the session 🌟`, `اتحفظ — ${r.stars} نجم حصة 🌟`) : L('Saved', 'اتحفظ')); qc.invalidateQueries({ queryKey: key })
     },
@@ -70,7 +75,13 @@ export function SessionMarksPanel({ groupId, date }: { groupId: string; date: st
       if (!body) { setPending(false); return }
       setPending(true)
       if (!navigator.onLine) return
-      try { await send(body); localStorage.removeItem(pendingKey); setPending(false); notify.success(L('The marks kept on this phone were sent', 'العلامات اللي كانت على الموبايل اتبعتت')); qc.invalidateQueries({ queryKey: key }) } catch (e) {
+      try {
+        const r = await send(body)
+        if (localStorage.getItem(pendingKey) === body) { localStorage.removeItem(pendingKey); setPending(false) } // not a copy kept meanwhile
+        if (r.newer) notify.warning(L(`Marks sent. ${r.newer} child(ren) were marked by somebody else after you: theirs stayed`, `العلامات اتبعتت. فيه ${r.newer} طفل حد تاني علّمهم بعدك، فعلاماته هي اللي فضلت`))
+        else notify.success(L('The marks kept on this phone were sent', 'العلامات اللي كانت على الموبايل اتبعتت'))
+        qc.invalidateQueries({ queryKey: key })
+      } catch (e) {
         if (noConnection(e)) return // still no internet: try again on the next «online»
         if (e instanceof ApiError && (e.status === 401 || e.status >= 500 || e.status === 429)) return // signed out / the server is busy: not a refusal, the copy waits
         localStorage.removeItem(pendingKey); setPending(false); notify.error((e as Error).message) // refused for good: say so, do not wait for ever
@@ -82,6 +93,7 @@ export function SessionMarksPanel({ groupId, date }: { groupId: string; date: st
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingKey])
   const tell = useMutation({
+    networkMode: 'always',
     mutationFn: () => fetchApi<{ told: number; already?: number }>(`/api/groups/${groupId}/session-marks`, { method: 'POST', body: JSON.stringify({ date, tell: true }) }),
     onSuccess: (r) => notify.success(!r.told && r.already ? L('The families were already told — nothing was sent again', 'الأهالي اتبعتلهم قبل كده — مفيش حاجة اتبعتت تاني') : L(`${r.told} famil(ies) told`, `اتبعت لـ ${r.told} أسرة`)),
     onError: (e: Error) => notify.error(e.message),
