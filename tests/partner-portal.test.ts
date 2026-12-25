@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { partnerDoor, portalNeedsSignIn } from '@/lib/partner-portal/access'
 import {
   attendancePct, categoryOfKind, checkStates, checksFor, cleanCoops, cleanSwitches, COOPS, coopOfShape, portalAsleep, screensFor, shapeIsIntensive,
-  shapesFor, sleepAlertDue, trainerLabel, weekSteps, seesMoney, managesPeople, canWrite,
+  shapesFor, sleepAlertDue, trainerLabel, ownTrainerLabel, weekSteps, seesMoney, managesPeople, canWrite,
 } from '@/lib/partner-portal/rules'
 import { cleanTravel, findConflicts, travelMinutes } from '@/lib/groups/schedule-calendar'
 import { relaxForIntensive } from '@/lib/lms/gate'
@@ -81,6 +81,7 @@ describe('cleaning what comes from outside', () => {
     expect(trainerLabel('Omar', false).en).toBe('TechNova instructor')
     expect(trainerLabel('Omar', true).ar).toBe('Omar')
     expect(trainerLabel(null, true).ar).toBe('مدرب TechNova')
+    expect(ownTrainerLabel('رنا').ar).toBe('مدرّسكم: رنا') // S2572: the body's own instructor
   })
   it('attendance %', () => {
     expect(attendancePct(3, 4)).toBe(75)
