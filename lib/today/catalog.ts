@@ -56,7 +56,7 @@ export const TASKS: TaskDef[] = [
   { key: 'whatsappReplies', en: 'Family replies on WhatsApp', ar: 'ردود أهالي على الواتساب', href: '/dashboard/whatsapp?tab=inbox', roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: ['bulk_messages', 'read'] },
   { key: 'deskFixList', en: 'Data to fix this week (missing parent, wrong phone, two groups…)', ar: 'بيانات محتاجة تتصلّح الأسبوع ده (ولي أمر ناقص، تليفون غلط، جروبين…)', href: '/dashboard/data-health?desk=1', roles: ['SECRETARY'], perm: ['students', 'update'] },
   { key: 'certificatesToApprove', en: 'Certificates waiting for your approval', ar: 'شهادات مستنية موافقتك', href: '/dashboard/certificates/manage?tab=approve', urgent: false, perm: ['certificates', 'approve'] },
-  { key: 'backupCheckDue', en: 'The weekly backup restore test needs a look', ar: 'اختبار رجوع النسخة الاحتياطية الأسبوعي محتاج نظرة', href: '/dashboard/admin/backups', roles: ['SUPER_ADMIN'] },
+  { key: 'backupCheckDue', en: 'The backup needs a look: last night’s copy or its weekly restore test', ar: 'النسخة الاحتياطية محتاجة نظرة: نسخة امبارح أو اختبار الرجوع الأسبوعي', href: '/dashboard/admin/backups', roles: ['SUPER_ADMIN'] },
   { key: 'pickupWaiting', en: 'Children waiting to be collected after the session', ar: 'أطفال مستنيين حد يستلمهم بعد الحصة', href: '/dashboard/pickup', urgent: true, perm: ['attendance', 'create'] },
   { key: 'idCardsToDo', en: 'ID cards: photos from families to check + lost cards to print', ar: 'كارنيهات: صور من العائلات تتراجع + كارنيهات ضايعة تتطبع', href: '/dashboard/cards?tab=todo', urgent: false, perm: ['documents', 'create'] },
   { key: 'buildPhotos', en: '«Build it» photos to check', ar: 'صور «ابنيها» مستنية موافقتك', href: '/dashboard/assignments#build-photos' },

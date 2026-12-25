@@ -72,6 +72,7 @@ export function SessionMarksPanel({ groupId, date }: { groupId: string; date: st
       if (!navigator.onLine) return
       try { await send(body); localStorage.removeItem(pendingKey); setPending(false); notify.success(L('The marks kept on this phone were sent', 'العلامات اللي كانت على الموبايل اتبعتت')); qc.invalidateQueries({ queryKey: key }) } catch (e) {
         if (noConnection(e)) return // still no internet: try again on the next «online»
+        if (e instanceof ApiError && (e.status === 401 || e.status >= 500 || e.status === 429)) return // signed out / the server is busy: not a refusal, the copy waits
         localStorage.removeItem(pendingKey); setPending(false); notify.error((e as Error).message) // refused for good: say so, do not wait for ever
       }
     }

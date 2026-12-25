@@ -6,6 +6,7 @@
  */
 
 import { movementNote } from './salary-note'
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { withNamedLock } from '@/lib/db/named-lock'
 import { checkPermission } from '@/lib/rbac'
@@ -284,23 +285,27 @@ async function createCountOnce(user: Who, input: { accountId: string; counted: n
   const expected = await accountBalance(acc.id)
   const settings = await getTreasurySettings()
   const { difference, autoApprove } = countOutcome(expected, input.counted, settings.tolerance)
-  const c = await prisma.cashCount.create({
-    data: { accountId: acc.id, date: new Date(`${cairoToday()}T00:00:00.000Z`), expected, counted: input.counted, difference, note: input.note?.slice(0, 300) || null, status: autoApprove ? 'APPROVED' : 'PENDING', countedById: user.id, ...(autoApprove ? { approvedById: user.id, approvedAt: new Date() } : {}) },
+  const c = await prisma.$transaction(async (tx) => {
+    const row = await tx.cashCount.create({
+      data: { accountId: acc.id, date: new Date(`${cairoToday()}T00:00:00.000Z`), expected, counted: input.counted, difference, note: input.note?.slice(0, 300) || null, status: autoApprove ? 'APPROVED' : 'PENDING', countedById: user.id, ...(autoApprove ? { approvedById: user.id, approvedAt: new Date() } : {}) },
+    })
+    if (autoApprove) await postCount(row.id, tx)
+    return row
   })
-  if (autoApprove) await postCount(c.id)
-  else {
+  if (!autoApprove) {
     const approvers = (await usersWithPermission('treasury', 'approve', acc.campusId)).filter((x) => x !== user.id)
     await notifyUsers(approvers, 'TREASURY_APPROVAL', { title: `Cash count difference: ${acc.name}`, message: `${difference} EGP`, titleAr: `فرق في جرد ${acc.name}`, messageAr: `${difference} ج.م`, relatedId: c.id })
   }
   return { ...c, expected, difference }
 }
 
-async function postCount(id: string) {
-  const c = await prisma.cashCount.findUniqueOrThrow({ where: { id } })
+/** The difference as one movement — always in the SAME transaction as the approval, so an approved count is never left without it. */
+async function postCount(id: string, db: Prisma.TransactionClient) {
+  const c = await db.cashCount.findUniqueOrThrow({ where: { id } })
   const diff = num(c.difference)
   if (!diff) return
-  const acc = await prisma.moneyAccount.findUnique({ where: { id: c.accountId }, select: { campusId: true } })
-  await prisma.moneyMovement.create({ data: { accountId: c.accountId, direction: diff > 0 ? 'IN' : 'OUT', amount: Math.abs(diff), date: new Date(), kind: 'ADJUST', campusId: acc?.campusId ?? null, note: c.note ? `Count difference — ${c.note}` : 'Count difference', cashCountId: c.id } })
+  const acc = await db.moneyAccount.findUnique({ where: { id: c.accountId }, select: { campusId: true } })
+  await db.moneyMovement.create({ data: { accountId: c.accountId, direction: diff > 0 ? 'IN' : 'OUT', amount: Math.abs(diff), date: new Date(), kind: 'ADJUST', campusId: acc?.campusId ?? null, note: c.note ? `Count difference — ${c.note}` : 'Count difference', cashCountId: c.id } })
 }
 
 export async function decideCount(user: Who, id: string, action: 'approve' | 'reject') {
@@ -309,8 +314,14 @@ export async function decideCount(user: Who, id: string, action: 'approve' | 're
   if (!c || c.status !== 'PENDING') throw new TreasuryError('Nothing to decide')
   await assertAccount(user, c.accountId)
   if (c.countedById === user.id && user.role !== 'SUPER_ADMIN') throw new TreasuryError('Another person must approve your count')
-  const upd = await prisma.cashCount.updateMany({ where: { id, status: 'PENDING' }, data: { status: action === 'approve' ? 'APPROVED' : 'REJECTED', approvedById: user.id, approvedAt: new Date() } })
-  if (upd.count && action === 'approve') await postCount(id)
+  await withNamedLock(`tn-box:${c.accountId}`, async () => {
+    // night 25/12: a newer count of the same box already holds this difference — approving both would book it twice
+    if (action === 'approve' && (await prisma.cashCount.count({ where: { accountId: c.accountId, id: { not: id }, createdAt: { gt: c.createdAt }, status: { not: 'REJECTED' } } }))) throw new TreasuryError('This box was counted again after this one: decide the newer count, and refuse this one · الخزنة اتجردت تاني بعد الجرد ده: وافق على الأحدث وارفض ده')
+    await prisma.$transaction(async (tx) => {
+      const upd = await tx.cashCount.updateMany({ where: { id, status: 'PENDING' }, data: { status: action === 'approve' ? 'APPROVED' : 'REJECTED', approvedById: user.id, approvedAt: new Date() } })
+      if (upd.count && action === 'approve') await postCount(id, tx)
+    })
+  }, () => { throw new TreasuryError('This account is being used right now, try again · الحساب ده بيتحرك دلوقتي، جرّب تاني') }, 20)
 }
 
 export async function listCounts(user: Who) {

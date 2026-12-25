@@ -25,6 +25,7 @@ export async function runBackup(manual: boolean): Promise<BackupRunResult> {
     const dump = await createSqlDump({ deadlineMs: DUMP_DEADLINE_MS })
     const backup = await uploadBackup(dump.gz, backupFileName(dump.createdAt, manual))
     const deleted = await pruneBackups()
+    await (await import('./fresh')).noteBackupOk(dump.createdAt)
     if (dump.gz.length > MAX_BACKUP_BYTES * 0.75) await securityAlert('BACKUP_NEAR_LIMIT', { text: `${(dump.gz.length / 1048576).toFixed(1)} MB of ${(MAX_BACKUP_BYTES / 1048576).toFixed(1)} MB`, textAr: `${(dump.gz.length / 1048576).toFixed(1)} ميجا من ${(MAX_BACKUP_BYTES / 1048576).toFixed(1)}` })
     return {
       backup,

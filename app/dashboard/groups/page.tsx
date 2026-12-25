@@ -18,11 +18,12 @@ import { GroupBookingLink } from '@/components/groups/GroupBookingLink'
 import { GroupAwaitingPanel } from '@/components/groups/GroupAwaitingPanel'
 import { GroupStartPanel } from '@/components/groups/GroupStartPanel'
 import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
-import { useMemo, useState, useEffect, useCallback } from 'react'
+import { useMemo, useRef, useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchApi, ApiError } from '@/lib/api-client'
+import { seenHeaders } from '@/lib/http/stale-edit'
 import { CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -96,6 +97,7 @@ interface GroupDetail extends Omit<GroupSummary, 'campus' | 'level'> {
   partialPaymentCounts: boolean
   installmentsAllowed: boolean
   startForced?: boolean
+  updatedAt?: string
   startConfirmedAt?: string | null
   campus: { id: string; name: string }
   batch: { id: string; name: string }
@@ -399,8 +401,10 @@ ${L('Assign anyway? (Super Admin, it is logged)', 'تعيّنه برضه؟ (Supe
   })
   const roomsHere = placeRooms?.campus.roomMode === 'FIXED' ? placeRooms.rooms.filter((r) => r.isActive) : []
 
+  const openedAt = useRef<string | undefined>(undefined)
   const openEdit = () => {
     if (!detail) return
+    openedAt.current = detail.updatedAt
     const course = courses.find((c) => c.id === detail.course?.id)
     setEditForm({
       className: detail.className,
@@ -431,6 +435,7 @@ ${L('Assign anyway? (Super Admin, it is logged)', 'تعيّنه برضه؟ (Supe
     mutationFn: (force?: boolean) =>
       fetchApi(`/api/groups/${selectedGroupId}`, {
         method: 'PATCH',
+        headers: seenHeaders(openedAt.current), // refused if somebody changed the group since the form was opened
         body: JSON.stringify({
           className: editForm.className,
           sectionName: editForm.sectionName,

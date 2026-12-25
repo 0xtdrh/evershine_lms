@@ -5,6 +5,7 @@
  */
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
+import { BULK_FROM } from '@/lib/whatsapp/rules'
 import { requestPlaces, canSeeGroup, type Who } from '@/lib/places/server'
 import { allowsCampus, groupWhere, invoiceWhere, studentWhere } from '@/lib/places/rules'
 import { whatsappLink } from '@/lib/messages/render'
@@ -84,7 +85,7 @@ export async function sendBulk(user: Who & { id: string }, v: { kind: ListKind; 
   let sent = 0
   for (const r of rows) {
     const msg = fillText(v.text, { ...r, staff })
-    const n = await notifyFamilies([r.studentId], 'BULK_MESSAGE', () => ({ title: 'Message from TechNova', titleAr: 'رسالة من TechNova', message: msg, messageAr: msg, relatedId: r.studentId }))
+    const n = await notifyFamilies([r.studentId], 'BULK_MESSAGE', () => ({ title: 'Message from TechNova', titleAr: 'رسالة من TechNova', message: msg, messageAr: msg, relatedId: r.studentId }), { bulk: rows.length > BULK_FROM })
     await logSystemContact({ studentId: r.studentId, guardianId: r.guardianId, channel: 'WHATSAPP', reason: v.kind === 'LATE_INVOICES' ? 'PAYMENT' : v.kind === 'ABSENT_TODAY' ? 'ABSENCE' : 'OTHER', summary: `Bulk message (${v.kind}) · رسالة جماعية: ${msg}`, userId: user.id })
     if (n > 0) sent++
   }

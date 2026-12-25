@@ -6,6 +6,7 @@
  * API POST /api/public/account. A phone that already has an account is sent to sign in / reset the password.
  */
 
+import { cairoToday } from '@/lib/dates/cairo'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { signIn } from 'next-auth/react'
@@ -50,7 +51,7 @@ export default function SignupPage() {
       if (code) fetch(`/api/public/partner-code?code=${encodeURIComponent(code)}`).then((r) => r.json()).then((j) => { if (j?.success) { setPartner({ code, name: j.data.name }); if (j.data.governorate) setF((x) => (x.governorate ? x : { ...x, governorate: j.data.governorate, city: j.data.city ?? '' })) } }).catch(() => null)
     } catch { /* ignore */ }
   }, [])
-  const today = new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10)
+  const today = cairoToday()
   const checkAll = (): Record<string, string> => {
     const p: Record<string, string> = {}
     if (f.firstName.trim().length < 2) p.firstName = L('Write the first name', 'اكتب الاسم الأول')

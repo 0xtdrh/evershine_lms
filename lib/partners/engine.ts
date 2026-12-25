@@ -81,6 +81,12 @@ export async function savePartner(userId: string, id: string | null, input: Part
   if (id) {
     const before = await prisma.partner.findUnique({ where: { id } })
     if (!before) return fail('NOT_FOUND', 'Partner not found')
+    // night 25/12: «stop» on the details form stopped the places under running groups and skipped the ending steps
+    if (input.isActive === false && before.isActive) {
+      const { endingState } = await import('./health')
+      const open = (await endingState(id))?.steps.filter((s) => s.blocking && !s.done) ?? []
+      if (open.length) return fail('CONFLICT', `Finish these first (see «End the cooperation»): ${open.map((s) => s.en).join(' · ')} · خلّص دول الأول (شوف «إنهاء التعاون»): ${open.map((s) => s.ar).join(' · ')}`)
+    }
     await prisma.partner.update({ where: { id }, data })
     // a stopped partner stops its places too (they can be switched on again one by one)
     if (input.isActive === false && before.isActive) await prisma.campus.updateMany({ where: { partnerId: id }, data: { isActive: false } })

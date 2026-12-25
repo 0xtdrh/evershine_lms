@@ -7,6 +7,7 @@
  *  - RulesTab: when certificates come out / show, per company / branch / track / course / level (S694) + unpaid invoice (S691).
  */
 
+import { cairoToday } from '@/lib/dates/cairo'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -266,7 +267,7 @@ export function EventTab({ canIssue }: { canIssue: boolean }) {
   const [groupId, setGroupId] = useState('')
   const [picked, setPicked] = useState<Record<string, string>>({})
   const [name, setName] = useState('')
-  const [date, setDate] = useState(() => new Date(Date.now() + 2 * 3600_000).toISOString().slice(0, 10))
+  const [date, setDate] = useState(() => cairoToday())
   const [type, setType] = useState<'ACHIEVEMENT' | 'COMPLETION' | 'PERFORMANCE'>('ACHIEVEMENT')
   // owner 11/12: shown at once, or kept for the ceremony day
   const [when, setWhen] = useState<'NOW' | 'CEREMONY'>('NOW')

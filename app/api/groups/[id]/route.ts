@@ -7,6 +7,7 @@
  *                            Subject Offerings flow — not duplicated here.
  */
 
+import { changedSince, SEEN_HEADER, STALE_EDIT_MESSAGE } from '@/lib/http/stale-edit'
 import { offeredIn, TURN_ORDER } from '@/lib/waiting/rules'
 import { groupApplies } from '@/lib/groups/applies'
 import { PAYMENT_REASONS, seesFees, withoutFeeFields } from '@/lib/fees/hide-money'
@@ -213,6 +214,8 @@ export async function PATCH(
 
   const parsed = updateGroupSchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
+  // Q06, for groups (night 25/12): the edit form sends every field, so a second open form wiped the first one's change
+  if (changedSince(request.headers.get(SEEN_HEADER), existing.updatedAt)) return errors.staleEdit(STALE_EDIT_MESSAGE)
   // Partners part 1: changing the price is a money decision
   if (parsed.data.priceOverride !== undefined && !checkPermission(role, 'fees', 'update')) return errors.forbidden('Only finance staff may change the group price')
 

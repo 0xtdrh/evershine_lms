@@ -1,3 +1,4 @@
+import { OLD_BROWSER_SCRIPT } from "@/lib/ui/old-browser";
 import type { Metadata, Viewport } from "next";
 import { TrainingBanner } from '@/components/layout/TrainingBanner'
 import "./globals.css";
@@ -131,6 +132,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: "try{var p=localStorage.getItem('tn_palette');if(p==='dim'||p==='navy')document.documentElement.setAttribute('data-palette',p)}catch(e){}" }} />
         {/* S356 + S359: rows density, letter size and contrast this person chose on this device (lib/ui/display-prefs.ts) */}
         <script dangerouslySetInnerHTML={{ __html: DISPLAY_PREFS_SCRIPT }} />
+        {/* Night 25/12: an old phone browser shows a broken page with no reason — say it (lib/ui/old-browser.ts) */}
+        <script dangerouslySetInnerHTML={{ __html: OLD_BROWSER_SCRIPT }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

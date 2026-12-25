@@ -7,7 +7,7 @@ import { staffNames } from '@/lib/contacts/contact-log'
 import { canSeeStudent } from '@/lib/places/server'
 import { getTeacherByUserId, getTeacherClassSectionIds } from '@/lib/academic/teacher-scope'
 import { MASS_LIMITS, massAlertDue, mayReadMedical, SENSITIVE_KINDS, type SensitiveKind } from './rules'
-import { cairoMidnight, cairoToday } from '@/lib/dates/cairo'
+import { cairoMidnight, cairoNextMidnight, cairoToday } from '@/lib/dates/cairo'
 
 export async function logSensitive(viewerId: string, kind: SensitiveKind, studentId?: string | null, detail?: string | null) {
   try {
@@ -36,11 +36,10 @@ const PAGE = 50
 
 export async function sensitiveLog(f: SensitiveFilter) {
   const at: { gte?: Date; lt?: Date } = {}
-  // Cairo days: the row time is UTC, a Cairo day starts 2–3 h earlier; ±3 h is close enough for a filter
-  const day = (v: string | null | undefined) => { if (!v || !DAY.test(v)) return null; const d = new Date(`${v}T00:00:00+02:00`); return Number.isNaN(d.getTime()) ? null : d } // 2026-99-99 looks like a day but is not one
+  const day = (v: string | null | undefined) => { if (!v || !DAY.test(v)) return null; return Number.isNaN(Date.parse(`${v}T00:00:00Z`)) ? null : v } // 2026-99-99 looks like a day but is not one
   const fromDay = day(f.from), toDay = day(f.to)
-  if (fromDay) at.gte = fromDay
-  if (toDay) at.lt = new Date(toDay.getTime() + 86_400_000)
+  if (fromDay) at.gte = cairoMidnight(fromDay)
+  if (toDay) at.lt = cairoNextMidnight(toDay)
   const where = {
     ...(f.viewerId && { viewerId: f.viewerId }),
     ...(f.studentId && { studentId: f.studentId }),

@@ -30,22 +30,13 @@ import { createTeacherLateAssessment } from '@/lib/penalties/assessments'
 import type { Role, AttendanceStatus } from '@prisma/client'
 import type { SessionShift } from '@/lib/validation/shift'
 import { sheetRows } from '@/lib/excel-read'
-import { cairoToday } from '@/lib/dates/cairo'
+import { cairoDateTimeToUtc, cairoToday } from '@/lib/dates/cairo'
+import { toUtcDay } from '@/lib/data-exchange/parse'
 
 // ── Date helpers ───────────────────────────────────────────────────────────────
 
-/** Converts an Excel serial number or date string to a JS Date. */
-function parseExcelDate(val: unknown): Date | null {
-  if (!val) return null
-  if (val instanceof Date) return val
-  if (typeof val === 'number') {
-    // Excel epoch: 1899-12-30 (day 0 = Dec 30, 1899)
-    return new Date(Math.round((val - 25569) * 86400 * 1000))
-  }
-  const dateStr = String(val).trim()
-  const d = new Date(dateStr)
-  return isNaN(d.getTime()) ? null : d
-}
+/** Day first, like every other import (S2556): `new Date('12/05/2026')` read it the American way. */
+const parseExcelDate = toUtcDay
 
 /**
  * Parses an HH:MM:SS time string and merges it with a date string
@@ -57,13 +48,8 @@ function buildCheckInISO(dateStr: string, timeStr: string | null | undefined): s
   const match = cleanTime.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/)
   if (!match) return null
 
-  const hours   = parseInt(match[1], 10)
-  const minutes = parseInt(match[2], 10)
-  const seconds = match[3] ? parseInt(match[3], 10) : 0
-
-  const d = new Date(dateStr)
-  d.setHours(hours, minutes, seconds, 0)
-  return d.toISOString()
+  // the device writes Cairo time; the server may run in UTC
+  return new Date(cairoDateTimeToUtc(dateStr, `${match[1]}:${match[2]}`).getTime() + Number(match[3] ?? 0) * 1000).toISOString()
 }
 
 // ── Route ──────────────────────────────────────────────────────────────────────
