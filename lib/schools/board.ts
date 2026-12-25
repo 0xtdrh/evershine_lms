@@ -17,7 +17,7 @@ import { contractState, daysLeft } from '@/lib/partners/rules'
 import { CrmError, touchContact } from '@/lib/crm/engine'
 import { schoolKey } from './rules'
 import {
-  DEFAULT_BOARD, badTimeSchema, bestMonth, boardSettingsSchema, firstTouch, needsWorkshop, nextStepOf, readBadTimes, resultOf, stageOf, stateOf, stayed, worthOf,
+  DEFAULT_BOARD, EMPTY_DESK, badTimeSchema, deskFor, bestMonth, boardSettingsSchema, firstTouch, needsWorkshop, nextStepOf, readBadTimes, resultOf, stageOf, stateOf, stayed, worthOf,
   type BadTime, type BoardSettings, type Life, type SchoolFacts, type SchoolStage, type SchoolState, type Step, type Touch, type Worth,
 } from './board-rules'
 
@@ -58,7 +58,7 @@ type PartnerRow = Prisma.PartnerGetPayload<{ select: typeof partnerSelect }>
 type Desk = Prisma.SchoolDeskGetPayload<object>
 
 /** One school: `id` is what the address uses (c_<contact> or p_<partner>, stable: the oldest file). */
-interface Base { id: string; name: string; contacts: Contact[]; partner: PartnerRow | null; desk: Desk | null }
+interface Base { id: string; name: string; contacts: Contact[]; partner: PartnerRow | null; desk: Desk | null; /** settings of files that joined it: moved into `desk` at the next save */ otherDesks: string[] }
 
 async function allSchools(): Promise<Base[]> {
   const [contacts, partners, desks] = await Promise.all([
@@ -82,11 +82,12 @@ async function allSchools(): Promise<Base[]> {
     const row = byKey.get(k) ?? { contacts: [], partner: null }
     row.contacts.push(c); byKey.set(k, row)
   }
-  return [...byKey.values()].map((r) => ({
+  const here = new Set(partners.map((p) => p.id))
+  return [...byKey.values()].map((r) => { const own = deskFor(desks, r.partner?.id ?? null, r.contacts.map((c) => c.id), here); return {
     id: r.contacts.length ? `c_${r.contacts[0].id}` : `p_${r.partner!.id}`,
     name: r.partner?.name ?? r.contacts[0].orgName ?? r.contacts[0].name, ...r,
-    desk: desks.find((d) => (d.partnerId && d.partnerId === r.partner?.id) || (d.contactId && r.contacts.some((c) => c.id === d.contactId))) ?? null,
-  }))
+    desk: own.desk, otherDesks: own.others,
+  } })
 }
 
 /** My schools: every place = all of them; else the ones of my branches or given to me (a school with no branch waits for the management). */
@@ -338,6 +339,7 @@ export async function schoolPage(user: User, id: string) {
 
 // ── what staff set ──────────────────────────────────────────────────────────
 
+const CODES_FIRST = 'It has codes already: unlink them first · المدرسة ليها أكواد متربطة: فك ربطها الأول'
 const day = realDay()
 export const deskSchema = z.object({
   target: z.number().int().min(1).max(5000).nullable().optional(),
@@ -378,12 +380,18 @@ export async function saveDesk(user: User, id: string, input: unknown) {
       } else if (!base.contacts.length) bad('The management changes this on the partner’s page · الإدارة بتغيّرها من صفحة الشريك')
     }
   }
-  if (v.schoolId && !(await prisma.school.count({ where: { id: v.schoolId } }))) bad('School not found · المدرسة مش موجودة')
+  const mineDesks = [...(base.desk ? [base.desk.id] : []), ...base.otherDesks]
+  if (v.schoolId && v.schoolId !== base.desk?.schoolId) {
+    if (!(await prisma.school.count({ where: { id: v.schoolId } }))) bad('School not found · المدرسة مش موجودة')
+    // its students are counted for one school only
+    if (await prisma.schoolDesk.count({ where: { schoolId: v.schoolId, id: { notIn: mineDesks } } })) bad('This school of the students’ list is linked to another one here · المدرسة دي في قايمة الطلاب متربطة بمدرسة تانية هنا')
+  }
   let codeBatch = v.codeBatch
   if (codeBatch) {
     codeBatch = codeBatch.toUpperCase()
     if (!codesFor(user.role, await prisma.enrolmentCode.findMany({ where: { batch: codeBatch }, select: { kind: true }, take: 1 })).length) bad('This code group does not exist · مجموعة الأكواد دي مش موجودة')
-    if (await prisma.schoolDesk.count({ where: { codeBatch, ...(base.desk ? { id: { not: base.desk.id } } : {}) } })) bad('These codes belong to another school · الأكواد دي بتاعة مدرسة تانية')
+    if (base.desk?.codeBatch && base.desk.codeBatch !== codeBatch) bad(CODES_FIRST)
+    if (await prisma.schoolDesk.count({ where: { codeBatch, id: { notIn: mineDesks } } })) bad('These codes belong to another school · الأكواد دي بتاعة مدرسة تانية')
   }
   let eventIds: string[] | undefined
   if (v.addEventId || v.removeEventId) {
@@ -391,7 +399,7 @@ export async function saveDesk(user: User, id: string, input: unknown) {
     if (v.addEventId) {
       const e = await prisma.event.findUnique({ where: { id: v.addEventId }, select: { campusId: true } })
       if (!e || (!p.all && (!e.campusId || !p.campusIds.includes(e.campusId)))) bad('Event not found · الفعالية مش موجودة')
-      const other = (await prisma.schoolDesk.findMany({ where: { eventIds: { not: Prisma.DbNull } }, select: { id: true, eventIds: true } })).find((d) => d.id !== base.desk?.id && idList(d.eventIds).includes(v.addEventId!))
+      const other = (await prisma.schoolDesk.findMany({ where: { eventIds: { not: Prisma.DbNull } }, select: { id: true, eventIds: true } })).find((d) => !mineDesks.includes(d.id) && idList(d.eventIds).includes(v.addEventId!))
       if (other) bad('This workshop belongs to another school · الورشة دي بتاعة مدرسة تانية')
       eventIds = [...new Set([...eventIds, v.addEventId])].slice(-50)
     }
@@ -401,13 +409,24 @@ export async function saveDesk(user: User, id: string, input: unknown) {
     ...(v.badTimes && { badTimes: v.badTimes }), ...(codeBatch !== undefined && { codeBatch: codeBatch || null }), ...(eventIds && { eventIds }),
   }
   if (Object.keys(data).length) {
-    const link = { contactId: base.contacts[0]?.id ?? null, partnerId: base.partner?.id ?? null }
-    if (base.desk) await prisma.schoolDesk.update({ where: { id: base.desk.id }, data: { ...data, ...link } })
-    else await prisma.schoolDesk.create({ data: { ...link, ...data, createdById: user.id } }).catch(async (e) => {
-      // two people set the first thing at the same moment: the second one edits the row the first made
-      if (!(e instanceof Prisma.PrismaClientKnownRequestError) || e.code !== 'P2002') throw e
-      await prisma.schoolDesk.updateMany({ where: { OR: [...(link.contactId ? [{ contactId: link.contactId }] : []), ...(link.partnerId ? [{ partnerId: link.partnerId }] : [])] }, data })
-    })
+    // a partner's settings hang on the partner alone: a file that leaves it later starts with its own
+    const link = base.partner ? { contactId: null, partnerId: base.partner.id } : { contactId: base.contacts[0].id, partnerId: null }
+    if (base.desk && base.otherDesks.length) {
+      const { schoolId, codeBatch: codes, target, quietUntil, eventIds: events, badTimes } = base.desk
+      await prisma.$transaction([
+        prisma.schoolDesk.updateMany({ where: { id: { in: base.otherDesks } }, data: { ...EMPTY_DESK, eventIds: Prisma.DbNull, badTimes: Prisma.DbNull } }),
+        prisma.schoolDesk.update({ where: { id: base.desk.id }, data: { schoolId, codeBatch: codes, target, quietUntil, eventIds: (events ?? []) as Prisma.InputJsonValue, badTimes: (badTimes ?? []) as Prisma.InputJsonValue, ...data, ...(base.partner ? link : {}) } }),
+      ])
+    } else if (base.desk) await prisma.schoolDesk.update({ where: { id: base.desk.id }, data: { ...data, ...link } })
+    else {
+      // its old settings stayed with the partner it left
+      if (link.contactId) await prisma.schoolDesk.updateMany({ where: { contactId: link.contactId, partnerId: { not: null } }, data: { contactId: null } })
+      await prisma.schoolDesk.create({ data: { ...link, ...data, createdById: user.id } }).catch(async (e) => {
+        // two people set the first thing at the same moment: the second one edits the row the first made
+        if (!(e instanceof Prisma.PrismaClientKnownRequestError) || e.code !== 'P2002') throw e
+        await prisma.schoolDesk.updateMany({ where: link.partnerId ? { partnerId: link.partnerId } : { contactId: link.contactId }, data })
+      })
+    }
   }
   return schoolPage(user, id)
 }
@@ -434,6 +453,7 @@ export const schoolCodeSchema = z.object({ batch: z.string().trim().min(2).max(3
 export async function schoolCode(user: User, id: string, input: unknown) {
   const v = schoolCodeSchema.parse(input)
   const { more: { base } } = await oneSchool(user, id)
+  if (base.desk?.codeBatch) throw new CrmError('INVALID', CODES_FIRST) // else the families who used the old codes stop counting, and nobody notices
   const { batchSchema } = await import('@/lib/site/codes')
   const b = batchSchema.parse({ ...v, count: 1, expiresAt: v.expiresAt ?? null, partnerId: base.partner?.id ?? null, note: base.name.slice(0, 200) })
   if (await prisma.enrolmentCode.count({ where: { batch: b.batch.toUpperCase() } })) throw new CrmError('INVALID', 'This batch name is used · اسم المجموعة ده مستخدم')
