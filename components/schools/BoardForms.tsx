@@ -28,7 +28,7 @@ export function NewSchool({ open, onClose, onMade }: { open: boolean; onClose: (
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); add.mutate() }}>
         <label className={lab}><span>{L('School name', 'اسم المدرسة')}</span><Input autoFocus className="h-11" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></label>
         <label className={lab}><span>{L('Who we talk to', 'بنكلم مين')}</span><Input className="h-11" value={v.contactName} onChange={(e) => setV({ ...v, contactName: e.target.value })} /></label>
-        <label className={lab}><span>{L('Mobile', 'الموبايل')}</span><Input className="h-11" dir="ltr" inputMode="tel" value={v.phone} onChange={(e) => setV({ ...v, phone: e.target.value })} /></label>
+        <label className={lab}><span>{L('Mobile (needed, so we can call)', 'الموبايل (لازم، علشان نكلمهم)')}</span><Input className="h-11" dir="ltr" inputMode="tel" value={v.phone} onChange={(e) => setV({ ...v, phone: e.target.value })} /></label>
         {(data?.campuses.length ?? 0) > 1 && <label className={lab}><span>{L('Branch in charge', 'الفرع المسؤول')}</span><select className={box} value={v.campusId} onChange={(e) => setV({ ...v, campusId: e.target.value })}><option value="">{L('Choose later', 'أختار بعدين')}</option>{data!.campuses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
         <label className={lab}><span>{L('Note (optional)', 'ملاحظة (اختياري)')}</span><Input className="h-11" value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} /></label>
         <Button type="submit" className="h-11 w-full" disabled={v.name.trim().length < 2 || v.phone.trim().length < 8 || add.isPending}>{L('Add the school', 'ضيف المدرسة')}</Button>

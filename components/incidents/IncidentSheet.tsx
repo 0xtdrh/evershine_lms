@@ -9,6 +9,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { cairoToday } from '@/lib/dates/cairo'
 import { shortDay } from '@/lib/dates/session-day'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { ask } from '@/components/ui/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { DateInput } from '@/components/ui/date-input'
 import { Textarea } from '@/components/ui/textarea'
@@ -27,7 +28,7 @@ export interface Incident {
   can: { act: boolean; note: boolean }
 }
 export const SEV_TONE: Record<string, Tone> = { LIGHT: 'neutral', MEDIUM: 'wait', SERIOUS: 'bad' }
-export const whenText = (at: string, ar: boolean) => `${shortDay(cairoToday(new Date(at)), ar)}، ${new Date(at).toLocaleTimeString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' })}`
+export const whenText = (at: string, ar: boolean) => `${shortDay(cairoToday(new Date(at)), ar)}${ar ? '،' : ','} ${new Date(at).toLocaleTimeString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' })}`
 const STEP: Record<string, [string, string]> = { REPORTED: ['Reported', 'اتبلّغ'], NOTE: ['Note', 'ملاحظة'], FAMILY_TOLD: ['Family told', 'الأسرة عرفت'], PARTNER_TOLD: ['Partner told', 'الشريك عرف'], FOLLOW_UP: ['Follow-up day', 'ميعاد متابعة'], CLOSED: ['Closed', 'اتقفل'], REOPENED: ['Opened again', 'اتفتح تاني'] }
 /** codes inside a step («CALL: …», «2027-01-05: …», «SEVERITY:LIGHT>SERIOUS») in the reader's words */
 function stepText(kind: string, text: string | null, ar: boolean): string {
@@ -82,8 +83,9 @@ function Body({ r }: { r: Incident }) {
         <p className="whitespace-pre-wrap text-slate-900" dir="auto">{r.text}</p>
         {r.action && <p className="whitespace-pre-wrap" dir="auto"><b>{L('Done at once: ', 'اتعمل ساعتها: ')}</b>{r.action}</p>}
         {r.witnesses && <p><b>{L('Also saw it: ', 'شافها كمان: ')}</b>{r.witnesses}</p>}
-        <p className="text-xs text-slate-500">{L('Reported by', 'اللي بلّغ:')} {r.by}</p>
+        <p className="text-xs text-slate-500">{L('Reported by:', 'اللي بلّغ:')} {r.by}</p>
       </div>
+      {r.followUpAt && r.status !== 'CLOSED' && <p className={`rounded-xl p-2.5 text-sm font-medium ${r.due ? 'bg-rose-50 text-rose-900' : 'bg-indigo-50 text-indigo-900'}`}>{L(`Look again on ${shortDay(r.followUpAt, false)}`, `نبص عليها تاني يوم ${shortDay(r.followUpAt, true)}`)}{r.owner ? ` · ${r.owner}` : ''}</p>}
       {r.students.length > 0 && (
         <div className="rounded-2xl border border-slate-200 p-3.5">
           <p className="mb-1 text-sm font-semibold text-slate-800">{L('Families', 'الأهالي')}</p>
@@ -123,7 +125,7 @@ function Body({ r }: { r: Incident }) {
           {r.can.act && <Button variant="outline" className="h-11" onClick={() => open('FOLLOW')}>{L('Set a follow-up', 'حدّد متابعة')}</Button>}
           <Button variant="outline" className={`h-11 ${r.can.act ? '' : 'col-span-2'}`} onClick={() => open('NOTE')}>{L('Add a note', 'زوّد ملاحظة')}</Button>
           {r.can.act && r.partner && <Button variant="outline" className="h-11" onClick={() => open('PARTNER')}>{r.partnerToldAt ? L('Tell the partner more', 'بلّغ الشريك تاني') : L('Tell the partner', 'بلّغ الشريك')}</Button>}
-          {r.can.act && <select aria-label={L('How bad', 'الدرجة')} className={`${box} ${r.partner ? '' : 'col-span-2'}`} value={r.severity} disabled={go.isPending} onChange={(e) => go.mutate({ action: 'SEVERITY', severity: e.target.value })}>{SEVERITIES.map((s) => <option key={s} value={s}>{L('How bad: ', 'الدرجة: ')}{L(SEVERITY_TEXT[s].en, SEVERITY_TEXT[s].ar)}</option>)}</select>}
+          {r.can.act && <select aria-label={L('How bad', 'الدرجة')} className={`${box} ${r.partner ? '' : 'col-span-2'}`} value={r.severity} disabled={go.isPending} onChange={async (e) => { const severity = e.target.value; if (severity !== 'SERIOUS' || (await ask(L('Make it serious? The whole management is told at once.', 'تخليها خطيرة؟ الإدارة كلها هتتبلّغ على طول.')))) go.mutate({ action: 'SEVERITY', severity }) }}>{SEVERITIES.map((s) => <option key={s} value={s}>{L('How bad: ', 'الدرجة: ')}{L(SEVERITY_TEXT[s].en, SEVERITY_TEXT[s].ar)}</option>)}</select>}
           {r.can.act && <Button className="col-span-2 h-11" disabled={!!blocked} onClick={() => open('CLOSE')}>{blocked ? L('Tell the families first, then close', 'بلّغ الأهالي الأول وبعدين اقفل') : L('It is finished: close it', 'خلصت: اقفلها')}</Button>}
         </div>
       )}

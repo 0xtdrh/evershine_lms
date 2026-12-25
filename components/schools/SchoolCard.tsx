@@ -2,6 +2,7 @@
 
 /** S1726: one school on the board — where it is, what its families did, and the ONE next thing to do. */
 import { L, useI18n } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { shortDay } from '@/lib/dates/session-day'
 import { StatusPill, type Tone } from '@/components/ui/status-pill'
 import { STAGES, STAGE_TEXT, STATE_TEXT, share } from '@/lib/schools/board-rules'
@@ -60,8 +61,8 @@ export function SchoolCard({ r, onOpen }: { r: BoardRow; onOpen: () => void }) {
       {(r.came > 0 || r.usedCode > 0 || r.booked > 0) && <div className="w-full"><Funnel r={r} /></div>}
       <div className="flex w-full flex-wrap items-center gap-2 text-xs">
         {r.worth?.level === 'YES' && <StatusPill tone="good">{L('Worth a contract', 'تستاهل عقد')}{paidPct != null ? ` · ${paidPct}%` : ''}</StatusPill>}
-        {r.worth?.level === 'CLOSE' && <StatusPill tone="wait">{L(`${r.worth.need} more to pay`, `ناقص ${r.worth.need} يدفعوا`)}</StatusPill>}
-        {r.partner && r.partner.groups > 0 && <StatusPill tone="neutral">{L(`${r.partner.children} children in ${r.partner.groups} group(s)`, `${r.partner.children} طفل في ${r.partner.groups} جروب`)}</StatusPill>}
+        {r.worth?.level === 'CLOSE' && <StatusPill tone="wait">{L(`${r.worth.need} more to pay`, `ناقص ${arCount(r.worth.need, AR_NOUN.child)} يدفعوا`)}</StatusPill>}
+        {r.partner && r.partner.groups > 0 && <StatusPill tone="neutral">{L(`${r.partner.children} children in ${r.partner.groups} group(s)`, `${arCount(r.partner.children, AR_NOUN.child)} في ${arCount(r.partner.groups, AR_NOUN.group)}`)}</StatusPill>}
         {r.partner?.happyPct != null && <StatusPill tone={r.partner.happyPct >= 70 ? 'good' : 'wait'}>😀 {r.partner.happyPct}%</StatusPill>}
         {r.money && (r.money.income !== 0 || r.money.cost !== 0) && <StatusPill tone={r.money.net >= 0 ? 'good' : 'bad'}>{L('Net', 'الصافي')} {egp(r.money.net)}</StatusPill>}
       </div>
