@@ -7,6 +7,7 @@ import { errors, successResponse } from '@/lib/api-response'
 import { oneToOneError } from '@/lib/one-to-one/http'
 import { answerOffer } from '@/lib/one-to-one/requests'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 
 const schema = z.object({ accept: z.boolean() })
 
@@ -20,4 +21,4 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
   try { return successResponse(await answerOffer(session.user.id, id, parsed.data.accept)) } catch (e) { return oneToOneError(e) }
 }
 
-export const POST = withMonthLock(POST_)
+export const POST = withOnce(withMonthLock(POST_), ({ user }) => user.role === 'TEACHER')

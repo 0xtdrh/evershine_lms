@@ -8,12 +8,14 @@ import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { createdResponse, errors, successResponse } from '@/lib/api-response'
+import { getChildrenForGuardianUser } from '@/lib/academic/guardian'
 import { MODES } from '@/lib/delivery/modes'
 import type { SlotInput } from '@/lib/one-to-one/engine'
 import { oneToOneError } from '@/lib/one-to-one/http'
 import { createRequest, portalCheck, portalOptions, type RequestInput } from '@/lib/one-to-one/requests'
 import { PLANS } from '@/lib/one-to-one/rules'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 
 export const dynamic = 'force-dynamic'
 
@@ -55,4 +57,4 @@ async function POST_(request: NextRequest) {
 }
 
 // a03: it can make invoices ("assign without asking")
-export const POST = withMonthLock(POST_)
+export const POST = withOnce(withMonthLock(POST_), async ({ user, body }) => ['PARENT', 'GUARDIAN'].includes(user.role) && (await getChildrenForGuardianUser(user.id, 'REQUESTS')).some((k) => k.id === body?.studentId))

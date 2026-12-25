@@ -8,6 +8,7 @@ import { createdResponse, errors, successResponse } from '@/lib/api-response'
 import { book, familyEvents } from '@/lib/events/engine'
 import { fail, family } from '@/lib/events/http'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 
 export async function GET() {
   const { error, guardianId } = await family()
@@ -34,7 +35,7 @@ const body = z.object({
   shipping: z.object({ address: z.string().trim().max(300), phone: z.string().trim().max(20).nullish() }).nullish(),
 })
 
-export const POST = withMonthLock(async (req: NextRequest) => {
+async function POST_(req: NextRequest) {
   const { error, user, guardianId } = await family()
   if (error) return error
   const v = body.safeParse(await req.json().catch(() => null))
@@ -46,4 +47,5 @@ export const POST = withMonthLock(async (req: NextRequest) => {
       adults: v.data.adults ?? 0, source: 'FAMILY', channel: 'PORTAL', photoConsent: v.data.photoConsent ?? null, termsAccepted: !!v.data.termsAccepted, partnerOk: v.data.partnerOk ?? null, passId: v.data.passId ?? null, byUserId: user!.id,
     }), 'Booked')
   } catch (e) { return fail(e) }
-})
+}
+export const POST = withOnce(withMonthLock(POST_), async () => !(await family()).error)

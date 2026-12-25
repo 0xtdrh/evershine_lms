@@ -16,7 +16,7 @@ vi.mock('@/lib/prisma', () => {
   } } }
 })
 
-import { ALIVE_MS, rowKey, withMark, withOnce as once, type Replay } from '@/lib/http/once'
+import { ALIVE_MS, rowKey, seal, unseal, withMark, withOnce as once, type Replay } from '@/lib/http/once'
 import { ENDED_HEADER, goodKey, KEY_LIFE_MS, KEEP_DAYS, newRequestKey, ONCE_HEADER, pressEnded, withoutSecrets } from '@/lib/http/once-rules'
 
 const rows = h.rows as Map<string, Row>
@@ -37,7 +37,8 @@ describe('withOnce', () => {
     const later = await pay(req(K))
     expect(saved).toBe(1)
     for (const r of [...all, later]) { expect(r.status).toBe(201); expect((await r.json()).data).toMatchObject({ id: 'pay1', notPaid: 0 }) }
-    expect(rows.get(rowKey(K))!.answer).not.toContain('setupToken')
+    const kept = rows.get(rowKey(K))!.answer!
+    expect(kept).not.toContain('pay1'); expect(unseal(K, kept)).toContain('pay1'); expect(unseal(K, kept)).not.toContain('setupToken')
   })
   it('two equal payments with two keys, or with no key, are two payments', async () => {
     await pay(req(K)); await pay(req(K2)); await pay(req(null)); await pay(req(null))
@@ -50,6 +51,12 @@ describe('withOnce', () => {
     other.push(await pay(req(K)))
     for (const r of other) { expect(r.status).toBe(409); expect(await code(r)).toBe('REQUEST_KEY_MISMATCH') }
     expect(saved).toBe(1)
+  })
+  it('the saved answer is read only with the same key (a gift link, an event ticket)', () => {
+    const s = seal(K, '{"link":"/e/gift/abc هدية"}')
+    expect(s).not.toContain('gift'); expect(unseal(K, s)).toBe('{"link":"/e/gift/abc هدية"}')
+    expect(() => unseal(K2, s)).toThrow(); expect(() => unseal(rowKey(K), s)).toThrow()
+    expect(seal(K, 'x')).not.toBe(seal(K, 'x'))
   })
   it('rights are asked again before a saved answer is given; capital letters make another key', async () => {
     await pay(req(K)); expect(may).not.toHaveBeenCalled()

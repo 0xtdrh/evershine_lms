@@ -6,13 +6,14 @@ import { fail, family } from '@/lib/events/http'
 import { EventsError } from '@/lib/events/engine'
 import { buyGift, buyPass, familyPasses } from '@/lib/events/passes'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 
 export async function GET() {
   const { error, guardianId } = await family()
   if (error) return error
   try { return successResponse(await familyPasses(guardianId!)) } catch (e) { return fail(e) }
 }
-export const POST = withMonthLock(async (req: NextRequest) => {
+async function POST_(req: NextRequest) {
   const { error, user, guardianId } = await family()
   if (error) return error
   try {
@@ -21,4 +22,5 @@ export const POST = withMonthLock(async (req: NextRequest) => {
     if (b.action === 'GIFT') return createdResponse(await buyGift(guardianId!, user!.id, b, publicOrigin(req.headers, req.nextUrl.origin, process.env)))
     throw new EventsError('INVALID', 'Unknown action · إجراء مش معروف')
   } catch (e) { return fail(e) }
-})
+}
+export const POST = withOnce(withMonthLock(POST_), async () => !(await family()).error)

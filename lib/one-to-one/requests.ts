@@ -100,8 +100,14 @@ export async function parentRequests(userId: string) {
 
 export interface RequestInput { studentId: string; siblingId?: string | null; levelId: string; plan: Plan; sessions?: number | null; slots: SlotInput[]; preferredTeacherId?: string | null; preferGender?: 'MALE' | 'FEMALE' | null; note?: string | null }
 
-/** A parent asks for a One-to-One: refused at once when no instructor is free then. */
+/** One request at a time for a child: two parents asking at the same moment both saw «no open request» and made two. */
 export async function createRequest(userId: string, i: RequestInput) {
+  await assertChild(userId, i.studentId) // before the lock: a stranger never holds a child's lock
+  return withNamedLock(`tn-o2o-ask:${i.studentId}`, () => createRequestOnce(userId, i), () => { throw new OneToOneError('A request for this child is being sent right now, try again · فيه طلب للطفل ده بيتبعت دلوقتي، جرّب تاني', 409, 'BUSY') }, 20)
+}
+
+/** Refused at once when no instructor is free then. */
+async function createRequestOnce(userId: string, i: RequestInput) {
   const settings = await getOneToOneSettings()
   if (!settings.portalOpen) throw new OneToOneError('Booking from the portal is closed. Please call the branch. · الحجز من البوابة مقفول، كلم الفرع.', 409, 'PORTAL_CLOSED')
   const kids = await assertChild(userId, i.studentId)

@@ -4,6 +4,8 @@
  */
 import { NextRequest } from 'next/server'
 import { requireSession } from '@/lib/academic/api-helpers'
+import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 import { errors, errorResponse, successResponse } from '@/lib/api-response'
 import { rateLimit, HOUR } from '@/lib/rate-limit-db'
 import { buy, familyOffer, parentOf, SalesError, startTrial } from '@/lib/daily/sales'
@@ -17,7 +19,7 @@ export async function GET() {
   return successResponse(await familyOffer(p))
 }
 
-export async function POST(req: NextRequest) {
+async function POST_(req: NextRequest) {
   const { session, error } = await requireSession()
   if (error) return error
   const p = await parentOf(session.user.id)
@@ -38,3 +40,7 @@ export async function POST(req: NextRequest) {
     throw e
   }
 }
+export const POST = withOnce(withMonthLock(POST_), async ({ user, body }) => {
+  const p = await parentOf(user.id)
+  return !!p && (await (await import('@/lib/accounts/engine')).familyOf(p.guardianId)).some((k) => (!!body?.studentId && k.studentId === body.studentId) || (!!body?.memberId && k.memberId === body.memberId))
+})
