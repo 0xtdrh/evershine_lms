@@ -142,9 +142,23 @@ export async function cancelByParent(userId: string, id: string) {
   const r = await prisma.oneToOneRequest.findUnique({ where: { id } })
   if (!r) throw new OneToOneError('Request not found', 404)
   await assertChild(userId, r.studentId)
-  const done = await prisma.oneToOneRequest.updateMany({ where: { id, state: { in: ['OFFERED', 'NO_TEACHER'] } }, data: { state: 'CANCELLED', teacherId: null, expiresAt: null } })
-  if (!done.count) throw new OneToOneError('This request cannot be cancelled now', 409)
+  if (!(await close(id))) throw new OneToOneError('This request cannot be cancelled now · الطلب ده ماينفعش يتلغي دلوقتي', 409)
 }
+
+// ── one change at a time (S2625) ────────────────────────────────────────────────────────────────────────────
+// Booking takes a while (group, invoices). A cancel, a «no» or a passed deadline in the middle answered «done» and the booking then
+// wrote over it. Whoever changes a request holds its lock; whoever comes second sees the new state and is refused.
+// Never call advance() / finish() inside it: they take the same lock.
+
+const OPEN = { state: { in: ['OFFERED', 'NO_TEACHER'] } }
+const busy = () => { throw new OneToOneError('Being booked right now, try again · بيتحجز دلوقتي، جرّب تاني', 409, 'BUSY') }
+const holding = <T>(id: string, fn: () => Promise<T>) => withNamedLock(`tn-o2o-r:${id}`, fn, busy, 20)
+
+/** false = it was booked or closed before. */
+const close = async (id: string) => (await holding(id, () => prisma.oneToOneRequest.updateMany({ where: { id, ...OPEN }, data: { state: 'CANCELLED', teacherId: null, expiresAt: null } }))).count > 0
+
+/** Takes the offer away from this instructor (he said no, he is not free any more). false = it is not his any more. */
+const passOn = async (id: string, teacherId: string, tried: string[]) => (await holding(id, () => prisma.oneToOneRequest.updateMany({ where: { id, state: 'OFFERED', teacherId }, data: { tried: [...tried, teacherId], teacherId: null, expiresAt: null } }))).count > 0
 
 // ── the chain ───────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -158,7 +172,8 @@ async function advance(id: string, settings?: OneToOneSettings) {
   const tried = triedOf(r.tried)
   const next = nextCandidate(free, tried, r.preferredTeacherId)
   if (!next) {
-    await prisma.oneToOneRequest.update({ where: { id }, data: { state: 'NO_TEACHER', teacherId: null, expiresAt: null } })
+    const waits = await prisma.oneToOneRequest.updateMany({ where: { id, ...OPEN, teacherId: null }, data: { state: 'NO_TEACHER', expiresAt: null } })
+    if (!waits.count) return // cancelled or booked meanwhile
     const staff = await usersWithPermission('one_to_one', 'create', r.campusId)
     await notifyUsers(staff, 'ONE_TO_ONE_REQUEST', { title: 'One-to-One request needs an instructor', message: `${await levelLabel(r.levelId)} · ${WHEN(slots)}`, titleAr: 'طلب One-to-One محتاج مدرب', messageAr: `${await levelLabel(r.levelId)} · ${WHEN_AR(slots)}`, relatedId: id })
     return
@@ -172,7 +187,8 @@ async function advance(id: string, settings?: OneToOneSettings) {
     return
   }
   const expiresAt = new Date(Date.now() + s.replyHours * 3_600_000)
-  await prisma.oneToOneRequest.update({ where: { id }, data: { state: 'OFFERED', teacherId: next, expiresAt } })
+  const offered = await prisma.oneToOneRequest.updateMany({ where: { id, ...OPEN, teacherId: null }, data: { state: 'OFFERED', teacherId: next, expiresAt } })
+  if (!offered.count) return // cancelled or booked meanwhile
   const t = await prisma.teacher.findUnique({ where: { id: next }, select: { userId: true } })
   await notifyUsers([t?.userId], 'ONE_TO_ONE_OFFER', {
     title: 'New One-to-One request', message: `${await levelLabel(r.levelId)} · ${WHEN(slots)}. Please answer within ${s.replyHours} hours.`,
@@ -181,14 +197,15 @@ async function advance(id: string, settings?: OneToOneSettings) {
 }
 
 /** Book it with this instructor and tell the family. */
-async function finish(id: string, teacherId: string, actorId: string, opts: { force?: boolean; teacherRate?: number | null } = {}) {
-  const busy = () => { throw new OneToOneError('Being booked right now, try again · بيتحجز دلوقتي، جرّب تاني', 409, 'BUSY') }
-  return withNamedLock(`tn-o2o-t:${teacherId}`, () => withNamedLock(`tn-o2o-r:${id}`, () => finishOnce(id, teacherId, actorId, opts), busy, 20), busy, 20)
+type FinishOpts = { force?: boolean; teacherRate?: number | null; /** the instructor's own answer: the offer must still be his */ own?: boolean }
+async function finish(id: string, teacherId: string, actorId: string, opts: FinishOpts = {}) {
+  return withNamedLock(`tn-o2o-t:${teacherId}`, () => holding(id, () => finishOnce(id, teacherId, actorId, opts)), busy, 20)
 }
 
-async function finishOnce(id: string, teacherId: string, actorId: string, opts: { force?: boolean; teacherRate?: number | null } = {}) {
+async function finishOnce(id: string, teacherId: string, actorId: string, opts: FinishOpts = {}) {
   const r = await prisma.oneToOneRequest.findUniqueOrThrow({ where: { id } })
   if (r.state !== 'OFFERED' && r.state !== 'NO_TEACHER') throw new OneToOneError('This request is closed · الطلب ده اتقفل', 409, 'OFFER_GONE')
+  if (opts.own && r.teacherId !== teacherId) throw new OneToOneError('This offer is no longer yours · العرض ده مبقاش ليك', 409, 'OFFER_GONE')
   const ids = await studentIdsOf(r)
   const made = await createOneToOne({
     studentIds: ids, campusId: r.campusId, levelId: r.levelId, plan: r.plan as Plan, sessions: r.sessions, teacherId, teacherRate: opts.teacherRate,
@@ -209,10 +226,11 @@ async function finishOnce(id: string, teacherId: string, actorId: string, opts: 
 export async function sweepOffers() {
   const late = await prisma.oneToOneRequest.findMany({ where: { state: 'OFFERED', expiresAt: { lt: new Date() } }, select: { id: true, teacherId: true, tried: true }, take: 50 })
   for (const r of late) {
-    const moved = await prisma.oneToOneRequest.updateMany({
+    // being answered right now → left alone: the next look moves it if it is still open
+    const moved = await withNamedLock(`tn-o2o-r:${r.id}`, () => prisma.oneToOneRequest.updateMany({
       where: { id: r.id, state: 'OFFERED', teacherId: r.teacherId, expiresAt: { lt: new Date() } },
       data: { tried: [...triedOf(r.tried), ...(r.teacherId ? [r.teacherId] : [])], teacherId: null, expiresAt: null },
-    })
+    }), () => ({ count: 0 }), 0)
     if (moved.count) await advance(r.id)
   }
   return late.length
@@ -241,16 +259,14 @@ export async function answerOffer(userId: string, id: string, accept: boolean) {
   if (!t || !r || r.teacherId !== t.id || r.state !== 'OFFERED') throw new OneToOneError('This offer is no longer yours · العرض ده مبقاش ليك', 409, 'OFFER_GONE')
   if (r.expiresAt && r.expiresAt < new Date()) { await sweepOffers(); throw new OneToOneError('The time to answer has passed · وقت الرد عدّى', 409, 'OFFER_GONE') }
   if (accept) {
-    try { await finish(id, t.id, userId); return { booked: true } } catch (e) {
+    try { await finish(id, t.id, userId, { own: true }); return { booked: true } } catch (e) {
       if (!(e instanceof OneToOneError) || e.code === 'OFFER_GONE' || e.code === 'BUSY') throw e
       // he is no longer free, or the room went: pass it on and say why
-      await prisma.oneToOneRequest.update({ where: { id }, data: { tried: [...triedOf(r.tried), t.id], teacherId: null, expiresAt: null } })
-      await advance(id)
+      if (await passOn(id, t.id, triedOf(r.tried))) await advance(id)
       throw e
     }
   }
-  const moved = await prisma.oneToOneRequest.updateMany({ where: { id, state: 'OFFERED', teacherId: t.id }, data: { tried: [...triedOf(r.tried), t.id], teacherId: null, expiresAt: null } })
-  if (moved.count) await advance(id)
+  if (await passOn(id, t.id, triedOf(r.tried))) await advance(id)
   return { booked: false }
 }
 
@@ -293,7 +309,7 @@ export async function staffAssign(user: Who, id: string, teacherId: string, opts
 
 export async function staffCancel(user: Who, id: string) {
   const r = await assertStaffRequest(user, id)
-  await prisma.oneToOneRequest.update({ where: { id }, data: { state: 'CANCELLED', teacherId: null, expiresAt: null } })
+  if (!(await close(id))) throw new OneToOneError('This request is closed · الطلب ده اتقفل', 409, 'OFFER_GONE')
   await notifyFamilies(await studentIdsOf(r), 'ONE_TO_ONE_BOOKED', (s) => ({
     title: 'One-to-One request closed', message: `${s.firstName}: the request was closed. Please call the branch.`, titleAr: 'طلب One-to-One اتقفل', messageAr: `${s.firstName}: الطلب اتقفل، كلم الفرع.`, relatedId: id,
   }))
