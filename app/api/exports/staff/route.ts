@@ -5,6 +5,7 @@
  * RBAC: SUPER_ADMIN, ADMIN only.
  */
 
+import { logSensitive } from '@/lib/sensitive/engine'
 import { narrow, staffWhere } from '@/lib/places/rules'
 import { requestPlaces } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
@@ -84,5 +85,6 @@ export async function GET(request: NextRequest) {
     })),
   ]
 
+  await logSensitive(session.user.id, 'EXPORT', null, 'staff list') // rule 37: every export is recorded
   return successResponse(staffList)
 }
