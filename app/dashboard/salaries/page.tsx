@@ -291,7 +291,7 @@ export default function SalariesPage() {
                   <Button 
                     size="sm" 
                     variant="outline" 
-                    className="border-slate-350 hover:bg-slate-100 text-slate-700 font-bold h-8 text-xs"
+                    className="border-slate-300 hover:bg-slate-100 text-slate-700 font-bold h-8 text-xs"
                     onClick={() => setSelectedSlip(null)}
                   >
                     {L('Close Preview', 'اقفل المعاينة')}
@@ -431,7 +431,7 @@ export default function SalariesPage() {
                     </div>
 
                     {/* Verification Footer Disclaimer */}
-                    <div className="pt-4 border-t border-slate-200 text-center font-sans text-[8px] text-slate-450 leading-relaxed">
+                    <div className="pt-4 border-t border-slate-200 text-center font-sans text-[8px] text-slate-500 leading-relaxed">
                       This is a digitally generated, audited payroll disbursement ledger statement representing monthly salary credits. Securely issued under the TechNova finance records rules.
                     </div>
                   </div>
@@ -443,7 +443,7 @@ export default function SalariesPage() {
             /* Admin Panel: Generate Slip */
             <Card className="border border-slate-200/80 shadow-md">
               <CardHeader>
-                <CardTitle className="text-xl font-bold text-slate-850 flex items-center gap-2">
+                <CardTitle className="text-xl font-bold text-slate-800 flex items-center gap-2">
                   <Plus className="w-5 h-5 text-indigo-600" />
                   {L('Generate Salary Slip', 'اعمل قسيمة مرتب')}
                 </CardTitle>
@@ -649,7 +649,7 @@ export default function SalariesPage() {
                           <Button aria-label={L('Print', 'اطبع')} 
                             size="sm" 
                             variant="ghost" 
-                            className="h-8 w-8 p-0 text-slate-450 hover:text-indigo-600 hover:bg-indigo-50"
+                            className="h-8 w-8 p-0 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50"
                             onClick={(e) => {
                               e.stopPropagation()
                               setSelectedSlip(s)

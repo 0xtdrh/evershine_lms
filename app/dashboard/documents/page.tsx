@@ -987,7 +987,7 @@ export default function DocumentsPage() {
                   </>
                 ) : (
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between p-2.5 sm:p-3 bg-indigo-600/5 border border-indigo-150 rounded-xl gap-2">
+                    <div className="flex items-center justify-between p-2.5 sm:p-3 bg-indigo-600/5 border border-indigo-200 rounded-xl gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600 flex-shrink-0" />
                         <div className="min-w-0">
