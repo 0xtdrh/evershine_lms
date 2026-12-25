@@ -119,6 +119,9 @@ describe('money actions on one invoice wait for each other', () => {
     expect(src('app/api/accountant/fees/invoices/[invoiceId]/route.ts')).toContain('lockUnchangedInvoice(tx')
     expect(src('lib/fees/record-payment.ts')).toMatch(/totalAmount: invoice\.totalAmount, status: \{ notIn: \['CANCELLED', 'PAID'\] \}/)
   })
+  it('a payment on an invoice deleted at the same moment is refused with a message, not a 500 (S2719)', () => {
+    expect(src('lib/fees/record-payment.ts')).toMatch(/'P2003' && !\(await prisma\.feeInvoice\.count\([^\n]+\n\s+return \{ ok: false, code: 'CHANGED'/)
+  })
   it('no file cancels an invoice without looking at the money again', () => {
     const files: string[] = []
     const walk = (d: string) => { for (const n of readdirSync(d)) { const f = join(d, n); if (statSync(f).isDirectory()) walk(f); else if (/\.tsx?$/.test(n)) files.push(f) } }
