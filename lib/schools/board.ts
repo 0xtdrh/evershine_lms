@@ -16,6 +16,7 @@ import { loadPlaces, type Places } from '@/lib/places/server'
 import { contractState, daysLeft } from '@/lib/partners/rules'
 import { CrmError, touchContact } from '@/lib/crm/engine'
 import { schoolKey } from './rules'
+import { withDesks } from './desk'
 import {
   DEFAULT_BOARD, EMPTY_DESK, badTimeSchema, deskFor, bestMonth, boardSettingsSchema, firstTouch, needsWorkshop, nextStepOf, readBadTimes, resultOf, stageOf, stateOf, stayed, worthOf,
   type BadTime, type BoardSettings, type Life, type SchoolFacts, type SchoolStage, type SchoolState, type Step, type Touch, type Worth,
@@ -355,6 +356,11 @@ export const deskSchema = z.object({
 
 export async function saveDesk(user: User, id: string, input: unknown) {
   const v = deskSchema.parse(input)
+  await withDesks(() => saveOnce(user, id, v))
+  return schoolPage(user, id)
+}
+
+async function saveOnce(user: User, id: string, v: z.infer<typeof deskSchema>) {
   const { more: { base } } = await oneSchool(user, id)
   const p = await loadPlaces(user)
   const bad = (m: string): never => { throw new CrmError('INVALID', m) }
@@ -428,7 +434,6 @@ export async function saveDesk(user: User, id: string, input: unknown) {
       })
     }
   }
-  return schoolPage(user, id)
 }
 
 /** A new school from the board = a CRM file of kind SCHOOL (the same mobile = the same file, so a family's mobile is refused). */
@@ -452,6 +457,10 @@ export async function addSchool(user: User, input: unknown) {
 export const schoolCodeSchema = z.object({ batch: z.string().trim().min(2).max(30), kind: z.enum(['PERCENT', 'AMOUNT']), value: z.number().positive().max(100_000), maxUses: z.number().int().min(1).max(5000).default(200), expiresAt: day.nullable().optional() })
 export async function schoolCode(user: User, id: string, input: unknown) {
   const v = schoolCodeSchema.parse(input)
+  return withDesks(() => codeOnce(user, id, v)) // S2701: two at once made two codes, and one was linked to nobody
+}
+
+async function codeOnce(user: User, id: string, v: z.infer<typeof schoolCodeSchema>) {
   const { more: { base } } = await oneSchool(user, id)
   if (base.desk?.codeBatch) throw new CrmError('INVALID', CODES_FIRST) // else the families who used the old codes stop counting, and nobody notices
   const { batchSchema } = await import('@/lib/site/codes')
@@ -459,7 +468,7 @@ export async function schoolCode(user: User, id: string, input: unknown) {
   if (await prisma.enrolmentCode.count({ where: { batch: b.batch.toUpperCase() } })) throw new CrmError('INVALID', 'This batch name is used · اسم المجموعة ده مستخدم')
   const { createBatch } = await import('@/lib/site/codes-store')
   const made = await createBatch(user.id, b)
-  await saveDesk(user, id, { codeBatch: made.batch })
+  await saveOnce(user, id, { codeBatch: made.batch })
   return { code: made.codes[0] }
 }
 
