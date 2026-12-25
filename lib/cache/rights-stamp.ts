@@ -23,6 +23,7 @@ const RIGHTS: Record<string, string[] | true> = {
   RolePermission: true, UserPermissionOverride: true, LocationPermissionOverride: true, TemporaryGrant: true, JobTitle: true, JobTitlePermission: true,
   UserPlaceAccess: true, UserGroupAccess: true,
   SubjectOffering: ['teacherId', 'teacher'], SubstituteAssignment: true,
+  ClassSection: ['status', 'completedAt'], // a finished group leaves its instructor's list
   Campus: ['partnerId', 'partner', 'isActive'], Partner: ['leadCampusId', 'accountManagerId', 'isActive'],
 }
 

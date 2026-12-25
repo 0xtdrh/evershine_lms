@@ -11,6 +11,8 @@ describe('S2526: a right that changed reaches every copy of the server', () => {
     expect(rightsTouched('SubjectOffering', 'update', { where: { id: 'o' }, data: { teacherId: 't2' } })).toBe('*')
     expect(rightsTouched('SubjectOffering', 'update', { where: { id: 'o' }, data: { sessionPay: 10 } })).toBeNull()
     expect(rightsTouched('Secretary', 'update', { where: { id: 's' }, data: { campusId: 'c2' } })).toBe('*')
+    expect(rightsTouched('ClassSection', 'update', { where: { id: 'g' }, data: { status: 'COMPLETED' } })).toBe('*')
+    expect(rightsTouched('ClassSection', 'update', { where: { id: 'g' }, data: { className: 'x' } })).toBeNull()
     expect(rightsTouched('Student', 'delete', { where: { id: 's' } })).toBeNull()
   })
 
