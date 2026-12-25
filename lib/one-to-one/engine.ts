@@ -13,6 +13,7 @@ import { allowsCampus, canSeeGroup, canSeeStudent, groupWhere, loadPlaces, reque
 import { sessionsPerCycle } from '@/lib/groups/cycle-rules'
 import { teacherFreeFor } from '@/lib/teachers/availability'
 import { checkTeacherForGroup } from '@/lib/teachers/availability'
+import { withNamedLock } from '@/lib/db/named-lock'
 import { withInstructor } from '@/lib/teachers/instructor-lock'
 import { checkGroupSlots } from '@/lib/rooms/engine'
 import { isLevelOfferedIn, levelModes } from '@/lib/delivery/catalog'
@@ -145,8 +146,15 @@ export async function pickRooms(campusId: string, slots: SlotInput[], seats: num
  * Makes the One-to-One: every rule of the group screens first (where offered, allowed ways, rooms, the instructor's hours and clashes),
  * then group + instructor + students + invoices. Nothing is created when a rule refuses. Who may ask is checked by the caller.
  */
-/** The caller holds withInstructor(i.teacherId): the check that he is free and the booking are one step. */
-export async function createOneToOne(i: BookInput, actorId: string, opts: { sibling: boolean; force: boolean; noStudents?: boolean }) {
+/**
+ * The caller holds withInstructor(i.teacherId): the check that he is free and the booking are one step. One booking at a time in a place
+ * too (S2628): the free name and the free room are read, then taken; one child booked twice at once ended in an error.
+ */
+export async function createOneToOne(i: BookInput, actorId: string, opts: CreateOpts) {
+  return withNamedLock(`tn-o2o-place:${i.campusId}`, () => createHere(i, actorId, opts), () => { throw new OneToOneError('Another booking is being saved in this place, try again · فيه حجز تاني بيتسجّل في المكان ده، جرّب تاني', 409, 'BUSY') }, 20)
+}
+type CreateOpts = { sibling: boolean; force: boolean; noStudents?: boolean }
+async function createHere(i: BookInput, actorId: string, opts: CreateOpts) {
   const students = await prisma.student.findMany({ where: { id: { in: i.studentIds } }, select: { id: true, firstName: true, lastName: true } })
   const ordered = i.studentIds.map((id) => students.find((s) => s.id === id)).filter((s): s is (typeof students)[number] => !!s)
   const level = await prisma.level.findUnique({ where: { id: i.levelId }, select: { name: true, subjectId: true } })

@@ -51,8 +51,8 @@ async function childStudent(parent: Parent, ref: { studentId?: string | null; me
   const guardian = await prisma.guardian.findUnique({ where: { id: parent.guardianId } })
   const campus = await prisma.campus.findFirst({ where: { kind: 'MAIN', isActive: true }, orderBy: { createdAt: 'asc' }, select: { id: true } })
   if (!guardian || !campus) throw new SalesError('NO_PLACE', 'Not ready yet · لسه مش جاهز', 409)
-  const { studentFor } = await import('@/lib/bookings/engine')
-  return studentFor(person, guardian, campus.id, true)
+  const { BookingError, studentFor } = await import('@/lib/bookings/engine')
+  try { return await studentFor(person, guardian, campus.id, true) } catch (e) { throw e instanceof BookingError ? new SalesError(e.code, e.message, e.status) : e }
 }
 
 /** S1809: a child in an active group plays free — nothing to try or buy */

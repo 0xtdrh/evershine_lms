@@ -247,12 +247,36 @@ async function bookOnce(guardian: Guardian, v: BookInput, extra: { holdHours?: n
 /** Makes the real student the first time a child is booked (same fields an approved admission makes). */
 export async function studentFor(person: FamilyPerson, guardian: Guardian, campusId: string, online: boolean): Promise<string> {
   if (person.studentId) return person.studentId
+  const r = await withNamedLock('tn-new-student', () => makeStudent(person, guardian, campusId, online), () => { throw new BookingError('BUSY', 'Being saved right now, try again · بيتسجّل دلوقتي، جرّب تاني', 409) })
+  if (!r.made) return r.id
+  const { m, student } = r.made
+  // د2 (owner 5/12): the child's sign-in name, shown to the family
+  await (await import('@/lib/accounts/username-engine')).ensureUsername(student.userId, student.firstName).catch((e) => console.warn('[BOOKING] username', e))
+  // X02: the other parent of this family account follows the new child too
+  await (await import('@/lib/family/co-parents')).linkCoParents(student.id)
+  // X01 (owner 15/12): the first booking of a child who may already be a student (the other parent's account, or the branch
+  // registered him before) → the front desk hears about it at once, so the two records are merged before the first invoice
+  await warnPossibleDuplicate(student.id, m, guardian.phoneNumber, campusId).catch((e) => console.warn('[BOOKING] duplicate check', e))
+  // the friend's invite code typed at sign-up: linked to the first student (before the first invoice → the welcome discount applies)
+  const ref = await prisma.guardian.findUnique({ where: { id: guardian.id }, select: { referredBy: true } })
+  if (ref?.referredBy) {
+    const { linkReferral } = await import('@/lib/referrals/engine')
+    await linkReferral({ studentId: student.id, codeOrPhone: ref.referredBy, userId: guardian.userId }).catch((e) => console.warn('[BOOKING] referral', e))
+  }
+  return student.id
+}
+
+/**
+ * One new student at a time in the whole system (S2628): two parents signing up one child, or two families at the same moment, took the
+ * same registration number and one of them got an error. The second one reads the family again and finds the student.
+ */
+async function makeStudent(person: FamilyPerson, guardian: Guardian, campusId: string, online: boolean) {
   const m = await prisma.familyMember.findUnique({ where: { id: person.memberId! } })
   if (!m) throw new BookingError('NOT_FOUND', 'Child not found', 404)
-  if (m.studentId) return m.studentId
+  if (m.studentId) return { id: m.studentId, made: null }
   // X01 (20/12): the other parent already registered this child → the same student, never a second file
   const known = await (await import('@/lib/family/twins')).childOfPair(guardian.id, m)
-  if (known) return known
+  if (known) return { id: known, made: null }
   const reg = await nextRegistrationNumber()
   const passwordHash = await hash(reg.replace(/\//g, ''), ARGON2_OPTIONS)
   const year = Number(cairoToday().slice(0, 4))
@@ -274,20 +298,7 @@ export async function studentFor(person: FamilyPerson, guardian: Guardian, campu
     await tx.familyMember.update({ where: { id: m.id }, data: { studentId: s.id } })
     return s
   })
-  // د2 (owner 5/12): the child's sign-in name, shown to the family
-  await (await import('@/lib/accounts/username-engine')).ensureUsername(student.userId, student.firstName).catch((e) => console.warn('[BOOKING] username', e))
-  // X02: the other parent of this family account follows the new child too
-  await (await import('@/lib/family/co-parents')).linkCoParents(student.id)
-  // X01 (owner 15/12): the first booking of a child who may already be a student (the other parent's account, or the branch
-  // registered him before) → the front desk hears about it at once, so the two records are merged before the first invoice
-  await warnPossibleDuplicate(student.id, m, guardian.phoneNumber, campusId).catch((e) => console.warn('[BOOKING] duplicate check', e))
-  // the friend's invite code typed at sign-up: linked to the first student (before the first invoice → the welcome discount applies)
-  const ref = await prisma.guardian.findUnique({ where: { id: guardian.id }, select: { referredBy: true } })
-  if (ref?.referredBy) {
-    const { linkReferral } = await import('@/lib/referrals/engine')
-    await linkReferral({ studentId: student.id, codeOrPhone: ref.referredBy, userId: guardian.userId }).catch((e) => console.warn('[BOOKING] referral', e))
-  }
-  return student.id
+  return { id: student.id, made: { m, student } }
 }
 
 /** Places a booking. X07: into a group → one family at a time per group (the last seat goes to one family only). */
