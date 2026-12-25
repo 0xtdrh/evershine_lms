@@ -8773,6 +8773,8 @@ api POST /api/schools-board/p_$P2714/code '{"batch":"E2E-P2714","kind":"PERCENT"
 check "S2714: a partner that is not a school any more keeps no codes from the schools" "$(api PATCH /api/schools-board/$SB25 '{"codeBatch":"E2E-P2714"}' | jq_ "d['data']['desk']['codeBatch'] if d['success'] else 'no'")/$(M "SELECT COUNT(*) FROM SchoolDesk WHERE codeBatch='E2E-P2714'")" "E2E-P2714/1"
 P2703=$(api POST /api/partners '{"name":"E2E Coded Partner 25","kind":"SCHOOL"}' | jq_ "d['data']['id']")
 api POST /api/schools-board/p_$P2703/code '{"batch":"E2E-P2703","kind":"PERCENT","value":10}' >/dev/null
+own25() { api GET /api/schools-board/$1 | jq_ "d['data']['desk'].get('codesOwn')"; }
+check "S2760: codes made for a partner are told apart from codes linked to a school's file (the words before unlinking)" "$(own25 p_$P2703)/$(own25 $SC25)" "True/False"
 M "UPDATE CrmContact SET partnerId='$P2703' WHERE id='${SC25#c_}'"
 check "S2703: a file with its own codes joins a partner with codes: a save keeps both, names the ones not counted; unlinking the partner's brings the file's back" "$(api PATCH /api/schools-board/$SC25 '{"target":42}' | jq_ "(d['data']['desk']['codeBatch'], d['data']['desk']['otherCodes'])")/$(code25 '{"codeBatch":null}')" "('E2E-P2703', ['E2E-NIGHT25'])/E2E-NIGHT25"
 M "UPDATE CrmContact SET partnerId=NULL WHERE id='${SC25#c_}'"; M "UPDATE SchoolDesk SET codeBatch=NULL WHERE partnerId='$P2703'"

@@ -328,6 +328,7 @@ export async function schoolPage(user: User, id: string) {
     Promise.resolve(base.desk),
   ])
   const codesHidden = !!desk?.codeBatch && (await hiddenCodes(user, desk.codeBatch))
+  const codesOwn = !!desk?.codeBatch && !!base.partner && (await prisma.enrolmentCode.count({ where: { batch: desk.codeBatch, partnerId: base.partner.id } })) > 0
   return {
     row, settings, money: seesMoney(user.role),
     people: [...base.contacts.map((c) => ({ id: c.id, name: c.name, role: null as string | null, phone: c.phone, href: `/dashboard/crm/${c.id}` as string | null })), ...people.map((c) => ({ id: c.id, name: c.name, role: c.jobTitle || c.role, phone: c.phone, href: null }))]
@@ -335,7 +336,7 @@ export async function schoolPage(user: User, id: string) {
     workshops: n.workshops, codes: codesFor(user.role, n.codes),
     children: n.children.map((c) => ({ name: c.name, paid: c.paid, active: !!c.life?.active, started: c.life ? ymd(new Date(c.life.start)) : null })),
     log: [...events.map((e) => ({ id: e.id, kind: e.kind, outcome: e.outcome, text: e.note, at: e.at })), ...acts.map((a) => ({ id: a.id, kind: a.kind, outcome: null, text: a.summary, at: a.happenedAt }))].sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 20),
-    desk: { schoolId: school?.id ?? null, school: school?.name ?? null, codeBatch: desk?.codeBatch ?? null, target: desk?.target ?? null, badTimes: bad, quietUntil: desk?.quietUntil ?? null, eventIds: idList(desk?.eventIds), otherCodes: base.otherCodes, codesHidden },
+    desk: { schoolId: school?.id ?? null, school: school?.name ?? null, codeBatch: desk?.codeBatch ?? null, target: desk?.target ?? null, badTimes: bad, quietUntil: desk?.quietUntil ?? null, eventIds: idList(desk?.eventIds), otherCodes: base.otherCodes, codesHidden, codesOwn },
   }
 }
 
