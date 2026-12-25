@@ -20,6 +20,10 @@ const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient
 }
 
+// S2655 (25/12): Prisma's own limits (2 s to start, 5 s to finish) cancelled a normal save on a slow moment
+// (a group transfer on the test copy). A place that needs longer still passes its own.
+export const TX_LIMITS = { maxWait: 5_000, timeout: 15_000 }
+
 function createPrismaClient(): PrismaClient {
   const url = process.env.DATABASE_URL
 
@@ -70,7 +74,7 @@ function createPrismaClient(): PrismaClient {
       return (arg: unknown, opts?: unknown) => {
         if (typeof arg !== 'function') return tx(arg, opts)
         const actor = currentActorId()
-        return tx((t: unknown) => runWithActor(actor, () => (arg as (x: unknown) => unknown)(t)), opts)
+        return tx((t: unknown) => runWithActor(actor, () => (arg as (x: unknown) => unknown)(t)), { ...TX_LIMITS, ...(opts as object | undefined) })
       }
     },
   })
