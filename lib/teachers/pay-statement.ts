@@ -92,7 +92,7 @@ export async function teacherPayStatement(
       select: { attendanceDate: true, studentEnrollment: { select: { classSectionId: true } } },
     }),
     prisma.groupSessionLog.findMany({ where: { status: 'HELD', sessionDate: { gte: from, lt: to }, taughtByTeacherId: tId }, select: { classSectionId: true, sessionDate: true } }),
-    prisma.substituteAssignment.findMany({ where: { substituteTeacherId: tId, date: { gte: from, lt: to } }, select: { classSectionId: true, date: true } }),
+    prisma.substituteAssignment.findMany({ where: { substituteTeacherId: tId, status: 'CONFIRMED', date: { gte: from, lt: to } }, select: { classSectionId: true, date: true } }),
   ])
   const formerOf = formerDays(
     [...taughtRows.map((r) => ({ groupId: r.studentEnrollment.classSectionId, day: ymd(r.attendanceDate) })), ...taughtLogs.map((l) => ({ groupId: l.classSectionId, day: ymd(l.sessionDate) }))],
