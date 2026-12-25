@@ -18,7 +18,7 @@ const SessionReportPanel = dynamic(() => import('@/components/session-reports/Se
 import { OnlineLinkField } from '@/components/online/OnlineLinkField'
 import { useSession } from 'next-auth/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { fetchApi } from '@/lib/api-client'
+import { fetchApi, fetchDirect } from '@/lib/api-client'
 import QRScannerModal from '@/components/QRScannerModal'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -292,7 +292,7 @@ export default function TeacherAttendancePage() {
       if (!classSectionId || !date) {
         throw new Error(L('Please choose the group and the date', 'اختار الجروب والتاريخ'))
       }
-      const res = await fetch('/api/enrollment-attendance/teacher-export', {
+      const res = await fetchDirect('/api/enrollment-attendance/teacher-export', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ classSectionId, date }),

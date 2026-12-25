@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchApi } from '@/lib/api-client'
+import { fetchApi, fetchDirect } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -55,7 +55,7 @@ export function ParentWalletCard() {
       if (mode!.kind === 'topup') {
         const fd = new FormData()
         fd.append('studentId', c.studentId); fd.append('amount', String(n)); fd.append('file', file!); if (remarks) fd.append('remarks', remarks)
-        const res = await fetch('/api/guardian-portal/wallet/topups', { method: 'POST', body: fd })
+        const res = await fetchDirect('/api/guardian-portal/wallet/topups', { method: 'POST', body: fd }, 'RECEIPT')
         if (res.ok) rememberAccount(data?.accounts.find((a) => accountKey(a) === account))
         const body = await res.json().catch(() => ({}))
         if (!res.ok) throw new Error(body?.error?.message || L('Could not send the receipt', 'الإيصال ماتبعتش'))

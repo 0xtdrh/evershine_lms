@@ -22,7 +22,7 @@ import { OnlineLinkField } from '@/components/online/OnlineLinkField'
 import { useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { fetchApi } from '@/lib/api-client'
+import { fetchApi, fetchDirect } from '@/lib/api-client'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -174,7 +174,7 @@ export default function SectionAttendancePage() {
 
   const exportMutation = useMutation({
     mutationFn: async () => {
-      const response = await fetch('/api/enrollment-attendance/export', {
+      const response = await fetchDirect('/api/enrollment-attendance/export', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchApi } from '@/lib/api-client'
-import { ENDED_HEADER, MAYBE_SAVED, ONCE_HEADER, REPEATED_HEADER } from '@/lib/http/once-rules'
+import { fetchApi, fetchDirect } from '@/lib/api-client'
+import { ENDED_HEADER, MAYBE_SAVED, NOT_SENT, ONCE_HEADER, REPEATED_HEADER } from '@/lib/http/once-rules'
 import { notify } from '@/lib/notify'
 
 const ok = () => new Response(JSON.stringify({ success: true, data: { id: 'x' } }), { status: 200, headers: { 'content-type': 'application/json' } })
@@ -88,6 +88,34 @@ describe('fetchApi double click (night hunt 7/12, S477)', () => {
     await pay(60, 'i9'); expect(warn).not.toHaveBeenCalled()
     await pay(60); await pay(70); expect(warn).toHaveBeenCalledTimes(1)
     warn.mockRestore()
+  })
+
+  it('S2657: offline before the press = «not sent» and nothing goes out; after a try without an answer the old sentence and the key stay', async () => {
+    const net = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const keys: string[] = []; let next: () => Response = ok
+    const f = vi.fn(async (_u: string, o: RequestInit) => { keys.push((o.headers as Record<string, string>)[ONCE_HEADER]); return next() }); vi.stubGlobal('fetch', f)
+    const pay = (id: string, amount = 5) => fetchApi(`/api/fees/${id}/payments`, { method: 'POST', body: JSON.stringify({ amount }) }).catch((e) => e.message)
+    expect(await pay('n1')).toBe(NOT_SENT('/api/fees/n1/payments').en); expect(f).not.toHaveBeenCalled()
+    net.mockReturnValue(true); expect(await pay('n1')).toEqual({ id: 'x' }) // the internet is back, she presses again
+    // a request that went out and lost its answer
+    next = () => { throw new TypeError('Failed to fetch') }
+    expect(await pay('n2')).toBe(MAYBE_SAVED.en)
+    net.mockReturnValue(false)
+    expect(await pay('n2')).toBe(MAYBE_SAVED.en)
+    expect(await pay('n2', 6)).toBe(MAYBE_SAVED.en) // another amount: the first one may still be saved, so no «not sent»
+    net.mockReturnValue(true); next = ok; await pay('n2')
+    expect(new Set([keys[1], keys[2], keys[4]]).size).toBe(1)
+    net.mockRestore()
+  })
+
+  it('S2657: a receipt file: «not sent» only when offline; after a cut she looks before sending again', async () => {
+    const f = vi.fn(async () => { throw new TypeError('Failed to fetch') }); vi.stubGlobal('fetch', f)
+    const send = (what?: 'RECEIPT') => fetchDirect('/api/x', { method: 'POST' }, what).catch((e) => e.message)
+    expect(await send('RECEIPT')).toContain('do not know if the receipt arrived')
+    expect(await send()).toContain('No connection')
+    const net = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    expect(await send('RECEIPT')).toContain('was not sent'); expect(f).toHaveBeenCalledTimes(2)
+    net.mockRestore()
   })
 
   it('reads and edits carry no key', async () => {

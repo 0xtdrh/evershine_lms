@@ -199,6 +199,7 @@ export function QuizPlayer({ groupId, blockId, studentId }: { groupId: string; b
   }
   const save = useMutation({
     retry: retrySave,
+    networkMode: 'online', // S2657: this one waits for the internet on purpose (the screen says so); always the latest answers of the same work
     mutationFn: (submit: boolean) => fetchApi<{ status: string; score: number | null }>(`/api/quizzes/attempts/${active!.id}`, { method: 'PUT', body: JSON.stringify({ answers: submit ? fillOrders(answers) : answers, submit }) }),
     onSuccess: (_r, submit) => { dirty.current = false; if (submit) { notify.success(t('hw.handedIn')); qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: ['my-quizzes'] }); qc.invalidateQueries({ queryKey: ['lesson'] }) } },
     onError: (e: Error) => { notify.error(e.message); qc.invalidateQueries({ queryKey: key }) },
@@ -244,6 +245,7 @@ export function QuizPlayer({ groupId, blockId, studentId }: { groupId: string; b
             <Button size="sm" className="gap-1" disabled={save.isPending} onClick={async () => { if ((await ask(t('qz.confirmSubmit')))) save.mutate(true) }}><Send className="h-4 w-4" /> {t('qz.submit')}</Button>
           </span>
         </div>
+        {save.isPaused && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900" data-testid="waits-net">📶 {L('No internet. Your answers are on this screen only: do not close it. They are sent by themselves when the internet is back; then hand in.', 'مفيش نت. إجاباتك على الشاشة دي بس، ماتقفلهاش. أول ما النت يرجع بتتبعت لوحدها، وبعدها سلّم.')}</p>}
         {shown.map((q) => <QuestionCard key={q.id} q={q} n={qs.indexOf(q) + 1} total={qs.length} value={answers[q.id]} onChange={setA(q.id)} attemptId={active.id}
           hint={hints[q.id] ?? active.hints?.[q.id] ?? null}
           onHint={async () => { try { const h = await fetchApi<{ en: string; ar: string }>(`/api/quizzes/attempts/${active.id}/hint`, { method: 'POST', body: JSON.stringify({ questionId: q.id }) }); setHints((p) => ({ ...p, [q.id]: h })) } catch (e) { notify.error((e as Error).message) } }} />)}

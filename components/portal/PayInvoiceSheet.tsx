@@ -11,7 +11,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchApi } from '@/lib/api-client'
+import { fetchApi, fetchDirect } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { fmtDate, useNextPart } from '@/components/fees/InstallmentsPanel'
 import { L } from '@/lib/i18n/client'
@@ -66,7 +66,7 @@ export function PayInvoiceSheet({ invoice, open, onOpenChange }: { invoice: PayI
       const fd = new FormData()
       fd.append('studentId', invoice!.studentId); fd.append('amount', shownAmount); fd.append('invoiceId', invoice!.id); fd.append('file', file!)
       if (remarks) fd.append('remarks', remarks)
-      const res = await fetch('/api/guardian-portal/wallet/topups', { method: 'POST', body: fd })
+      const res = await fetchDirect('/api/guardian-portal/wallet/topups', { method: 'POST', body: fd }, 'RECEIPT')
       const j = await res.json().catch(() => ({}))
       if (!res.ok || j?.success === false) throw new Error(j?.error?.message || L('Could not send the receipt', 'الإيصال ماتبعتش'))
       rememberAccount(data?.accounts.find((a) => accountKey(a) === account))

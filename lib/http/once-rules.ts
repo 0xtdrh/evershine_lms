@@ -34,6 +34,10 @@ export const MAYBE_SAVED = {
   en: 'No answer came back, so we do not know yet if it was saved. Stay on this page, change nothing and press again: it will not be saved twice. If you left the page, look at the list first.',
   ar: 'الرد ماوصلش، فلسه مش عارفين اتسجّلت ولا لأ. خليك في الصفحة، ماتغيّرش حاجة، ودوس تاني: مش هتتسجّل مرتين. لو خرجت من الصفحة، بص على القايمة الأول.',
 }
+/** S2657: the phone was offline and the browser sent nothing at all — the only case where «it was not sent» is certain. */
+export const NOT_SENT = (endpoint: string) => /\/(pay|payments|pay-from-wallet|topups)$/.test(endpoint.split('?')[0])
+  ? { en: 'No internet: the payment was not sent. What you typed is still here; press again when the internet is back.', ar: 'مفيش نت، الدفعة ماتبعتتش. اللي كتبته لسه موجود، دوس تاني لما النت يرجع.' }
+  : { en: 'No internet: nothing was sent. What you typed is still here; press again when the internet is back.', ar: 'مفيش نت، ومفيش حاجة اتبعتت. اللي كتبته لسه موجود، دوس تاني لما النت يرجع.' }
 /** She corrected the amount and pressed: that is a new one, and the try before it may be saved too. */
 export const OTHER_TRY = {
   en: ['Look at the list: there may be two', (when: string) => `A try before this one, with other details (${when}), never got its answer, so it may be saved too.`],

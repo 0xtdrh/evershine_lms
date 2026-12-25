@@ -16,7 +16,7 @@
 import { hasUnsavedTyping, installTypedGuard, SESSION_HOLD_EVENT } from './ui/typed-guard'
 import { browserLang, localizeFieldMessage, localizeMessage, networkMessage, validationSummary } from './i18n/api-messages'
 import { DB_DOWN_EVENT, checkDatabaseAfterError, noteRequestWorked } from './db/health-client'
-import { ENDED_HEADER, KEY_LIFE_MS, MAYBE_SAVED, newRequestKey, ONCE_HEADER, OTHER_TRY, pressEnded, REPEATED_HEADER, savesOnce } from './http/once-rules'
+import { ENDED_HEADER, KEY_LIFE_MS, MAYBE_SAVED, newRequestKey, NOT_SENT, ONCE_HEADER, OTHER_TRY, pressEnded, REPEATED_HEADER, savesOnce } from './http/once-rules'
 import { notify } from './notify'
 import { noteServerTime } from './ui/phone-clock'
 import { announceFieldErrors } from './ui/field-errors'
@@ -136,6 +136,9 @@ function baseRequest(endpoint: string, options: RequestInit = {}): Promise<any> 
   if (running) return running
   if (method !== 'POST') return track(key, sendRequest(endpoint, options))
   const old = unanswered.get(key), kept = old && Date.now() - old.at <= KEY_LIFE_MS ? old : undefined
+  // S2657: offline before the press → do not even try, so «it was not sent» is certain. Not while an earlier try to the same place
+  // still has no answer: that one may be saved, so the old sentence and its key stay.
+  if (savesOnce(endpoint) && offline() && !waitingFor(endpoint).length) return Promise.reject(new ApiError(NOT_SENT(endpoint)[browserLang()], 0, 'NETWORK'))
   const press = kept ?? { key: newRequestKey(), at: Date.now() }, said: Said = {}
   return track(key, sendRequest(endpoint, { ...options, headers: { ...(options.headers as Record<string, string>), [ONCE_HEADER]: press.key } }, said)
     .then((r) => { unanswered.delete(key); if (kept && said.repeated) sayRepeated(kept.at); else if (savesOnce(endpoint)) sayOtherTry(endpoint); return r }, (e) => {
@@ -143,13 +146,15 @@ function baseRequest(endpoint: string, options: RequestInit = {}): Promise<any> 
       throw maybeSaved(endpoint, e) ? new ApiError(MAYBE_SAVED[browserLang()], e.status, e.code) : e
     }))
 }
+const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false
+const waitingFor = (endpoint: string) => [...unanswered].filter(([k, v]) => k.startsWith(`POST ${endpoint} `) && Date.now() - v.at <= KEY_LIFE_MS)
 /** «Try again» is not enough on a payment: the first question is «was it saved?». A reason the server knows (a closed month…) stays. */
 const maybeSaved = (endpoint: string, e: unknown): e is ApiError => e instanceof ApiError && savesOnce(endpoint)
   && (e.code === 'NETWORK' || (e.status >= 500 && ['INTERNAL_ERROR', 'UNKNOWN_ERROR'].includes(e.code)))
 const at = (t: number) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
 /** Saved now, while an earlier try to the same place with other details never got its answer: said once. */
 function sayOtherTry(endpoint: string) {
-  const others = [...unanswered].filter(([k, v]) => k.startsWith(`POST ${endpoint} `) && Date.now() - v.at <= KEY_LIFE_MS && !v.told)
+  const others = waitingFor(endpoint).filter(([, v]) => !v.told)
   if (!others.length) return
   others.forEach(([, v]) => { v.told = true })
   const [title, text] = OTHER_TRY[browserLang()]
@@ -290,6 +295,24 @@ export async function fetchPaginatedApi<T>(
   return {
     data: (json.data ?? []) as T[],
     pagination: json.pagination ?? { page: 1, limit: 50, total: 0, totalPages: 1 },
+  }
+}
+
+/**
+ * S2657: the few places that call `fetch` themselves (a file, an export). A dead connection gave the browser's own «Failed to
+ * fetch» in English. A receipt has no request key: after it went out nobody knows if it arrived, so she looks before sending again.
+ */
+export async function fetchDirect(url: string, init: RequestInit, what: 'RECEIPT' | 'FILE' = 'FILE'): Promise<Response> {
+  const lang = browserLang(), wasOffline = offline()
+  try {
+    if (wasOffline) throw new TypeError('offline')
+    return await fetch(url, init)
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e
+    if (what !== 'RECEIPT') throw new ApiError(networkMessage(lang), 0, 'NETWORK')
+    throw new ApiError(wasOffline
+      ? (lang === 'ar' ? 'مفيش نت، الإيصال ماتبعتش. اللي كتبته لسه موجود، دوس تاني لما النت يرجع.' : 'No internet: the receipt was not sent. What you typed is still here; press again when the internet is back.')
+      : (lang === 'ar' ? 'النت قطع، ومش عارفين الإيصال وصل ولا لأ. قبل ما تبعته تاني، افتح الصفحة من جديد وشوف لو مكتوب إن فيه إيصال بيتراجع.' : 'The connection was cut, so we do not know if the receipt arrived. Before sending it again, reload the page and see if a receipt is waiting to be checked.'), 0, 'NETWORK')
   }
 }
 

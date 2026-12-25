@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Circle, FileText, Paperclip, Trash2, Upload } from 'lucide-react'
-import { fetchApi } from '@/lib/api-client'
+import { fetchApi, fetchDirect } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { formatDateL } from '@/lib/i18n/money'
@@ -83,7 +83,7 @@ export function StaffFilePanel({ userId }: { userId: string }) {
     mutationFn: async (file: File) => {
       if (!DOC_TYPES.includes(file.type)) throw new Error(L('Only a photo or a PDF', 'صورة أو PDF بس'))
       if (file.size > DOC_MAX_BYTES) throw new Error(L('The file must be under 3 MB', 'الملف لازم يكون أقل من 3 ميجا'))
-      const r = await fetch(`/api/staff/${userId}/documents`, { method: 'POST', body: file, headers: { 'Content-Type': file.type, 'x-file-name': encodeURIComponent(file.name), 'x-kind': kind } })
+      const r = await fetchDirect(`/api/staff/${userId}/documents`, { method: 'POST', body: file, headers: { 'Content-Type': file.type, 'x-file-name': encodeURIComponent(file.name), 'x-kind': kind } })
       const j = await r.json().catch(() => null)
       if (!r.ok) throw new Error(j?.error?.message || j?.message || L('Upload failed', 'الرفع فشل'))
     },
