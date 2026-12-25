@@ -135,15 +135,9 @@ const moveLength = (groupId: string, fromDay: string, toDay: string) => [
  * (else BRANCH), so an ONLINE session moved to another day silently became a branch session. Quiet: no family message.
  */
 async function keepMode(groupId: string, fromDay: string, toDay: string, actorId: string) {
-  const own = await prisma.sessionModeOverride.findUnique({ where: { classSectionId_date: { classSectionId: groupId, date: date(fromDay) } }, select: { mode: true } })
-  let mode: string | null = own?.mode ?? null
-  if (!mode) {
-    const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { scheduleSlots: true } })
-    const wd = new Date(`${fromDay}T12:00:00Z`).getUTCDay()
-    const slots = Array.isArray(g?.scheduleSlots) ? (g!.scheduleSlots as { dayOfWeek?: number; mode?: string }[]) : []
-    mode = slots.find((x) => x.dayOfWeek === wd)?.mode ?? null
-  }
-  if (!mode || mode === 'BRANCH') return
+  // S2709: also a session given in the branch: the day it goes to may still be marked online from before
+  const mode = (await sessionTime(groupId, fromDay))?.mode ?? 'BRANCH'
+  if ((await sessionTime(groupId, toDay))?.mode === mode) return
   await prisma.sessionModeOverride.upsert({
     where: { classSectionId_date: { classSectionId: groupId, date: date(toDay) } },
     create: { classSectionId: groupId, date: date(toDay), mode, note: 'moved session', createdById: actorId },
