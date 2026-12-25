@@ -93,6 +93,9 @@ export default function AbsenceRequestsPage() {
   const [rejectDialogId, setRejectDialogId] = useState<string | null>(null)
   const [rejectionReason, setRejectionReason] = useState('')
   const [substituteDialogId, setSubstituteDialogId] = useState<string | null>(null)
+  // S2570: who is absent, kept when the window opens: once approved, the request leaves this list and the absent one was offered again
+  const [absentId, setAbsentId] = useState<string>()
+  const openSubstitute = (id: string) => { setAbsentId(rows.find((r) => r.id === id)?.teacher.id); setSubstituteDialogId(id) }
 
   const { data: rows = [], isLoading } = useQuery<AbsenceRow[]>({
     queryKey: ['teacher-absences', tab],
@@ -107,7 +110,7 @@ export default function AbsenceRequestsPage() {
       notify.success(vars.decision === 'APPROVE' ? L('Approved', 'اتوافق على الطلب') : L('Rejected', 'الطلب اترفض'))
       setRejectDialogId(null)
       setRejectionReason('')
-      if (vars.decision === 'APPROVE') setSubstituteDialogId(vars.id)
+      if (vars.decision === 'APPROVE') openSubstitute(vars.id)
     },
     onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to respond', 'الرد ماتسجلش'))),
   })
@@ -230,7 +233,7 @@ export default function AbsenceRequestsPage() {
                   <div className="pt-1 space-y-1">
                     {row.substitutes.length === 0 ? (
                       <div className="flex items-center gap-2">
-                        <Button size="sm" variant="outline" onClick={() => setSubstituteDialogId(row.id)}>
+                        <Button size="sm" variant="outline" onClick={() => openSubstitute(row.id)}>
                           {L('Find a substitute', 'دوّر على بديل')}
                         </Button>
                         <Button size="sm" variant="ghost" className="text-slate-500" disabled={cancelMutation.isPending} onClick={() => cancelMutation.mutate(row.id)}>
@@ -301,7 +304,7 @@ export default function AbsenceRequestsPage() {
                   ) : sg.candidates.length === 0 ? (
                     <div className="space-y-2">
                       <p className="text-xs text-rose-600">{L('No qualified instructor is free. Ask anyone you trust with it, or:', 'مفيش مدرب مؤهل وفاضي. اطلب من أي حد تثق إنه يقدر عليها، أو:')}</p>
-                      <PickInstructor disabled={assignMutation.isPending} absentId={rows.find((r) => r.id === substituteDialogId)?.teacher.id} onPick={(id) => assignMutation.mutate({ classSectionId: sg.classSectionId, substituteTeacherId: id })} />
+                      <PickInstructor disabled={assignMutation.isPending} absentId={absentId} onPick={(id) => assignMutation.mutate({ classSectionId: sg.classSectionId, substituteTeacherId: id })} />
                       <div className="flex gap-2">
                         <Button
                           size="sm" variant="outline"

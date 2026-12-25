@@ -227,7 +227,8 @@ export async function saveAttempt(studentId: string, attemptId: string, answers:
   const clean = Object.fromEntries(Object.entries(answers ?? {}).filter(([k]) => ids.has(k))) as Record<string, QuizAnswer>
   if (isExpired(a.deadlineAt, new Date())) {
     const done = await finalize(a)
-    return fail('TIME_UP', `Time is up — your answers were handed in${done.score !== null ? ` (${done.score}/${done.maxScore})` : ''}`)
+    const score = done.score !== null ? ` (${done.score}/${done.maxScore})` : ''
+    return fail('TIME_UP', `Time is up. What reached us in time was handed in${score} · الوقت خلص، واللي وصل قبل ما يخلص اتسلّم${score}`)
   }
   const put = await prisma.quizAttempt.updateMany({ where: { id: a.id, status: 'IN_PROGRESS' }, data: { answers: clean as unknown as Prisma.InputJsonValue } })
   if (put.count !== 1) return fail('LOCKED', 'This try is already handed in')
