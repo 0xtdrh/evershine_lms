@@ -29,3 +29,12 @@ describe('duplicate-student warning', () => {
     expect(duplicateLevel({ firstName: 'أحمد', lastName: 'حسن', phones: ['01199999999'] }, old)).toBeNull()
   })
 })
+
+describe('S2559: one child typed in Arabic and in English', () => {
+  const old = { firstName: 'يوسف', lastName: 'سمير', dateOfBirth: new Date('2016-05-10'), phones: ['01012345678'] }
+  it('same family phone + same birth date → staff are asked', () => expect(duplicateLevel({ firstName: 'Youssef', lastName: 'Samir', dateOfBirth: '2016-05-10', phones: ['01012345678'] }, old)).toBe('POSSIBLE'))
+  it('another birth date, or twins typed in one script → no question', () => {
+    expect(duplicateLevel({ firstName: 'Youssef', lastName: 'Samir', dateOfBirth: '2018-05-10', phones: ['01012345678'] }, old)).toBeNull()
+    expect(duplicateLevel({ firstName: 'مالك', lastName: 'سمير', dateOfBirth: '2016-05-10', phones: ['01012345678'] }, old)).toBeNull()
+  })
+})

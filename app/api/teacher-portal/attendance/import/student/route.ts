@@ -1,3 +1,4 @@
+import { toUtcDay } from '@/lib/data-exchange/parse'
 import { cairoToday } from '@/lib/dates/cairo'
 /**
  * POST /api/teacher-portal/attendance/import/student
@@ -39,15 +40,7 @@ import { syncGroupProgress } from '@/lib/groups/sync-progress'
 
 // ── Date helper ────────────────────────────────────────────────────────────────
 
-function parseExcelDate(val: unknown): Date | null {
-  if (!val) return null
-  if (val instanceof Date) return val
-  if (typeof val === 'number') {
-    return new Date(Math.round((val - 25569) * 86400 * 1000))
-  }
-  const d = new Date(String(val).trim())
-  return isNaN(d.getTime()) ? null : d
-}
+const parseExcelDate = toUtcDay // S2556: day first, like every other import (it read 12/05 as 5 December)
 
 // ── Route ──────────────────────────────────────────────────────────────────────
 

@@ -377,6 +377,114 @@ export default function SectionAttendancePage() {
       </Card>
       </motion.div>
 
+      {/* S2540 (25/12): the children come right under the group. On a phone they were under the lesson plan, the reports and the
+          Excel export, so «take attendance» opened a screen with no child on it. */}
+      {classSectionId && (
+        <motion.div variants={fadeUp(0.4)}>
+          <Card className="border border-slate-200/60 shadow-soft-md">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle className="text-base">{L('Students', 'الطلاب')}</CardTitle>
+              <CardDescription>
+                {L(`${roster?.enrollments?.length ?? 0} students`, arCount(roster?.enrollments?.length ?? 0, AR_NOUN.student))}
+                {/* follows what is marked on the screen (live test: the count did not change while marking) */}
+                {!roster?.notice && !!roster?.enrollments?.length && ` • ${L('Present', 'حاضر')}: ${Object.values(statusMap).filter((x) => x === 'PRESENT' || x === 'LATE').length}`}
+              </CardDescription>
+            </div>
+            <Button
+              className="gap-2 max-md:hidden"
+              onClick={() => void saveChecked()}
+              disabled={
+                saveMutation.isPending ||
+                !(roster?.enrollments?.length) ||
+                !!roster?.notice ||
+                !activeYear ||
+                activeYear.isLocked
+              }
+            >
+              {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : saved ? null : <Save className="w-4 h-4" />}
+              {saved ? <SavedTick label={L('Saved', 'اتحفظ')} /> : L('Save attendance', 'احفظ الحضور')}
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {isLoading ? (
+              <PageSkeleton variant="list" rows={6} title={false} />
+            ) : roster?.notice ? (
+              <AttendanceNotice notice={roster.notice} groupId={classSectionId} staff />
+            ) : !(roster?.enrollments?.length) ? (
+              <p className="text-sm text-amber-700">
+                {L('No students in this group yet. Add them from the group page.', 'مفيش طلاب في الجروب ده لسه. ضيفهم من صفحة الجروب.')}
+              </p>
+            ) : (
+              (roster?.enrollments ?? []).map((row) => {
+                const current =
+                  statusMap[row.studentEnrollmentId] ?? row.todayStatus ?? 'PRESENT'
+                return (
+                  <div
+                    key={row.studentEnrollmentId}
+                    className="flex flex-wrap items-center justify-between gap-2 border rounded-lg p-3"
+                  >
+                    <div>
+                      <p className="font-medium flex items-center gap-1.5">
+                        {row.student.firstName} {row.student.lastName}
+                        {row.isWithdrawn && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200 font-medium">
+                            {L('Excluded', 'اتشال من الجروب')}
+                          </span>
+                        )}
+                      </p>
+                      {row.attendsAs === 'ONLINE' && <p className="mt-1 text-xs font-semibold text-indigo-700">💻 {L('Attends this session online', 'بيحضر الحصة دي أونلاين')}</p>}
+                      {row.recordedWatchPercent != null && <p className="mt-1 text-xs font-semibold text-violet-700">🎬 {L(`Watched ${row.recordedWatchPercent}% of the recorded session`, `اتفرج على ${row.recordedWatchPercent}% من الحصة المسجلة`)}</p>}
+                      <PresenceInputs mode={row.attendsAs ?? roster?.sessionMode} present={current === 'PRESENT' || current === 'LATE'}
+                        value={presence[row.studentEnrollmentId] ?? { detail: row.todayDetail ?? null, minutes: row.todayMinutes ?? null }}
+                        onChange={(v) => setPresence({ ...presence, [row.studentEnrollmentId]: v })} />
+                      {row.hasMedical && <MedicalMark studentId={row.student.id} />}
+                      {row.onlineJoinedAt && <p className="mt-1 text-xs text-emerald-700">🟢 {L('Joined online', 'دخل أونلاين')} {new Date(row.onlineJoinedAt).toLocaleTimeString(L('en-GB', 'ar-EG-u-nu-latn'), { hour: '2-digit', minute: '2-digit' })}</p>}
+                      {row.excuse && (
+                        <p className={`mt-1 text-xs ${row.excuse.status === 'APPROVED' ? 'text-indigo-700' : 'text-amber-700'}`}>
+                          {row.excuse.status === 'APPROVED' ? L('Excused', 'بعذر') : L('Excuse waiting for approval', 'عذر مستني الموافقة')}: {row.excuse.reason}{row.excuse.kind === 'TECHNICAL' ? ` · ${L('technical problem', 'مشكلة تقنية')}` : ''}
+                        </p>
+                      )}
+                    </div>
+                    {/* S118 (30/11): on a phone the four buttons fill the row, thumb-sized */}
+                    <div className="flex gap-1 max-md:grid max-md:w-full max-md:grid-cols-4">
+                      {STATUS_BTNS.map((st) => (
+                        <Button
+                          key={st}
+                          size="sm"
+                          variant={current === st ? 'default' : 'outline'}
+                          aria-pressed={current === st}
+                          className="text-xs px-2 h-8 max-md:h-11 max-md:text-sm"
+                          onClick={() =>
+                            setStatusMap((m) => ({ ...m, [row.studentEnrollmentId]: st }))
+                          }
+                        >
+                          {STATUS_LABEL[st]()}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                )
+              })
+            )}
+          </CardContent>
+        </Card>
+        {/* item 4 (30/11): on a phone «save» stays at the bottom, under the thumb, above the bottom menu */}
+        {!!roster?.enrollments?.length && !roster?.notice && (
+          <div className="sticky bottom-[4.75rem] z-30 mt-3 md:hidden">
+            <Button
+              className="h-12 w-full gap-2 rounded-2xl text-base shadow-lg"
+              onClick={() => void saveChecked()}
+              disabled={saveMutation.isPending || !activeYear || activeYear.isLocked}
+            >
+              {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              {saved ? <SavedTick label={L('Saved', 'اتحفظ')} /> : <>{L('Save attendance', 'احفظ الحضور')} · {Object.values(statusMap).filter((x) => x === 'PRESENT' || x === 'LATE').length}/{roster.enrollments.length}</>}
+            </Button>
+          </div>
+        )}
+        </motion.div>
+      )}
+
       {/* Session progress + who actually taught (read-only additions) */}
       {classSectionId && sessionProgress?.hasLevel && (
         <motion.div variants={fadeUp(0.25)}>
@@ -531,112 +639,6 @@ export default function SectionAttendancePage() {
             </div>
           </CardContent>
         </Card>
-        </motion.div>
-      )}
-
-      {classSectionId && (
-        <motion.div variants={fadeUp(0.4)}>
-          <Card className="border border-slate-200/60 shadow-soft-md">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-base">{L('Students', 'الطلاب')}</CardTitle>
-              <CardDescription>
-                {L(`${roster?.enrollments?.length ?? 0} students`, arCount(roster?.enrollments?.length ?? 0, AR_NOUN.student))}
-                {/* follows what is marked on the screen (live test: the count did not change while marking) */}
-                {!roster?.notice && !!roster?.enrollments?.length && ` • ${L('Present', 'حاضر')}: ${Object.values(statusMap).filter((x) => x === 'PRESENT' || x === 'LATE').length}`}
-              </CardDescription>
-            </div>
-            <Button
-              className="gap-2 max-md:hidden"
-              onClick={() => void saveChecked()}
-              disabled={
-                saveMutation.isPending ||
-                !(roster?.enrollments?.length) ||
-                !!roster?.notice ||
-                !activeYear ||
-                activeYear.isLocked
-              }
-            >
-              {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : saved ? null : <Save className="w-4 h-4" />}
-              {saved ? <SavedTick label={L('Saved', 'اتحفظ')} /> : L('Save attendance', 'احفظ الحضور')}
-            </Button>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {isLoading ? (
-              <PageSkeleton variant="list" rows={6} title={false} />
-            ) : roster?.notice ? (
-              <AttendanceNotice notice={roster.notice} groupId={classSectionId} staff />
-            ) : !(roster?.enrollments?.length) ? (
-              <p className="text-sm text-amber-700">
-                {L('No students in this group yet. Add them from the group page.', 'مفيش طلاب في الجروب ده لسه. ضيفهم من صفحة الجروب.')}
-              </p>
-            ) : (
-              (roster?.enrollments ?? []).map((row) => {
-                const current =
-                  statusMap[row.studentEnrollmentId] ?? row.todayStatus ?? 'PRESENT'
-                return (
-                  <div
-                    key={row.studentEnrollmentId}
-                    className="flex flex-wrap items-center justify-between gap-2 border rounded-lg p-3"
-                  >
-                    <div>
-                      <p className="font-medium flex items-center gap-1.5">
-                        {row.student.firstName} {row.student.lastName}
-                        {row.isWithdrawn && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200 font-medium">
-                            {L('Excluded', 'اتشال من الجروب')}
-                          </span>
-                        )}
-                      </p>
-                      {row.attendsAs === 'ONLINE' && <p className="mt-1 text-xs font-semibold text-indigo-700">💻 {L('Attends this session online', 'بيحضر الحصة دي أونلاين')}</p>}
-                      {row.recordedWatchPercent != null && <p className="mt-1 text-xs font-semibold text-violet-700">🎬 {L(`Watched ${row.recordedWatchPercent}% of the recorded session`, `اتفرج على ${row.recordedWatchPercent}% من الحصة المسجلة`)}</p>}
-                      <PresenceInputs mode={row.attendsAs ?? roster?.sessionMode} present={current === 'PRESENT' || current === 'LATE'}
-                        value={presence[row.studentEnrollmentId] ?? { detail: row.todayDetail ?? null, minutes: row.todayMinutes ?? null }}
-                        onChange={(v) => setPresence({ ...presence, [row.studentEnrollmentId]: v })} />
-                      {row.hasMedical && <MedicalMark studentId={row.student.id} />}
-                      {row.onlineJoinedAt && <p className="mt-1 text-xs text-emerald-700">🟢 {L('Joined online', 'دخل أونلاين')} {new Date(row.onlineJoinedAt).toLocaleTimeString(L('en-GB', 'ar-EG-u-nu-latn'), { hour: '2-digit', minute: '2-digit' })}</p>}
-                      {row.excuse && (
-                        <p className={`mt-1 text-xs ${row.excuse.status === 'APPROVED' ? 'text-indigo-700' : 'text-amber-700'}`}>
-                          {row.excuse.status === 'APPROVED' ? L('Excused', 'بعذر') : L('Excuse waiting for approval', 'عذر مستني الموافقة')}: {row.excuse.reason}{row.excuse.kind === 'TECHNICAL' ? ` · ${L('technical problem', 'مشكلة تقنية')}` : ''}
-                        </p>
-                      )}
-                    </div>
-                    {/* S118 (30/11): on a phone the four buttons fill the row, thumb-sized */}
-                    <div className="flex gap-1 max-md:grid max-md:w-full max-md:grid-cols-4">
-                      {STATUS_BTNS.map((st) => (
-                        <Button
-                          key={st}
-                          size="sm"
-                          variant={current === st ? 'default' : 'outline'}
-                          aria-pressed={current === st}
-                          className="text-xs px-2 h-8 max-md:h-11 max-md:text-sm"
-                          onClick={() =>
-                            setStatusMap((m) => ({ ...m, [row.studentEnrollmentId]: st }))
-                          }
-                        >
-                          {STATUS_LABEL[st]()}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-                )
-              })
-            )}
-          </CardContent>
-        </Card>
-        {/* item 4 (30/11): on a phone «save» stays at the bottom, under the thumb, above the bottom menu */}
-        {!!roster?.enrollments?.length && !roster?.notice && (
-          <div className="sticky bottom-[4.75rem] z-30 mt-3 md:hidden">
-            <Button
-              className="h-12 w-full gap-2 rounded-2xl text-base shadow-lg"
-              onClick={() => void saveChecked()}
-              disabled={saveMutation.isPending || !activeYear || activeYear.isLocked}
-            >
-              {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              {saved ? <SavedTick label={L('Saved', 'اتحفظ')} /> : <>{L('Save attendance', 'احفظ الحضور')} · {Object.values(statusMap).filter((x) => x === 'PRESENT' || x === 'LATE').length}/{roster.enrollments.length}</>}
-            </Button>
-          </div>
-        )}
         </motion.div>
       )}
     </motion.div>

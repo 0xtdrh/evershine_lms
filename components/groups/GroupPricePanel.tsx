@@ -41,7 +41,8 @@ export function GroupPricePanel({ groupId, priceOverride, effectivePrice, unname
   const refresh = () => { qc.invalidateQueries({ queryKey: ['group-detail'] }); qc.invalidateQueries({ queryKey: ['groups'] }); qc.invalidateQueries({ queryKey: ['group-sessions', groupId] }) }
   const patch = useMutation({
     mutationFn: (body: Record<string, unknown>) => fetchApi(`/api/groups/${groupId}`, { method: 'PATCH', body: JSON.stringify(body) }),
-    onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); refresh() },
+    // S2558: nobody was told that invoices already made keep the old price
+    onSuccess: () => { notify.success(L('Saved', 'اتحفظ'), { description: L('For the next invoices. Invoices already made keep their price.', 'للفواتير الجاية. الفواتير اللي اتعملت فاضلة بسعرها.') }); refresh() },
     onError: (e: Error) => notify.error(e.message),
   })
   const { data: logs = [] } = useQuery({ queryKey: ['group-sessions', groupId], queryFn: () => fetchApi<Log[]>(`/api/groups/${groupId}/sessions`), enabled: canRecord })

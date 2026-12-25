@@ -67,6 +67,8 @@ export function foldInvoices(needs: Need[]): Need[] {
 export type KidStatusInput = {
   course: string | null
   waiting: { state: string } | null
+  /** S2552: a seat is held until the first payment (the group is known) */
+  held?: boolean
   pause: { state: string; started: boolean } | null
   due: number | null
   dueLate: boolean
@@ -86,6 +88,7 @@ export function kidStatus(k: KidStatusInput): KidStatus {
   if (k.due && k.due > 0 && k.dueLate) return { tone: 'bad', en: `${k.due} EGP overdue`, ar: `${g('عليه', 'عليها')} ${k.due} ج.م متأخرة` }
   if (k.absentMonth >= 2) return { tone: 'warn', en: `Absent ${k.absentMonth} times this month`, ar: k.absentMonth === 2 ? `${g('غاب', 'غابت')} مرتين الشهر ده` : `${g('غاب', 'غابت')} ${k.absentMonth} مرات الشهر ده` }
   if (k.homeworkOpen > 0) return { tone: 'warn', en: k.homeworkOpen === 1 ? '1 homework to do' : `${k.homeworkOpen} homework to do`, ar: k.homeworkOpen === 1 ? `${g('عليه', 'عليها')} واجب` : k.homeworkOpen === 2 ? `${g('عليه', 'عليها')} واجبين` : `${g('عليه', 'عليها')} ${k.homeworkOpen} واجبات` }
+  if (!k.course && k.held) return { tone: 'warn', en: 'Seat held — pay to confirm it', ar: g('مكانه محجوز — ادفع علشان يتأكد', 'مكانها محجوز — ادفع علشان يتأكد') }
   if (!k.course) return k.waiting ? { tone: 'info', en: 'Waiting for the group to start', ar: g('مستني الجروب يبدأ', 'مستنية الجروب يبدأ') } : { tone: 'info', en: 'Not in a group now', ar: 'مش في جروب دلوقتي' }
   return { tone: 'good', en: 'All good', ar: 'كله تمام' }
 }

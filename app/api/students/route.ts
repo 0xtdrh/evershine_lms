@@ -7,6 +7,7 @@
  * would leave an orphaned auth account with no profile.
  */
 
+import { feeStatusWhere, studentMoney } from '@/lib/students/money-summary'
 import { maskPhone, phonesHidden } from '@/lib/sensitive/rules'
 import { PAYMENT_REASONS, seesFees, withoutFeeFields } from '@/lib/fees/hide-money'
 import { duplicateMessage, findDuplicateStudents } from '@/lib/students/duplicates-server'
@@ -111,7 +112,7 @@ export async function GET(request: NextRequest) {
     ...(classId && { classId }),
     ...(section && { section }),
     ...(enrollmentStatus && { enrollmentStatus }),
-    ...(feeStatus && seesFees(session.user.role) && { feeStatus }),
+    ...(feeStatus && seesFees(session.user.role) && { AND: [feeStatusWhere(feeStatus)] }),
     ...(academicYear && { academicYear }),
     ...(houseId && { houseId }),
     ...(shift && { shift }),
@@ -187,8 +188,9 @@ export async function GET(request: NextRequest) {
     ? await lastContactByStudent(students.map((s) => s.id))
     : new Map<string, Date>()
   const money = seesFees(session.user.role)
+  const owed = money ? await studentMoney(students.map((s) => s.id)) : null // S2544: from the invoices, not the copied columns
   const hide = phonesHidden(session.user.role) // step 8: the front desk sees the number hidden (the student page has «show the number»)
-  const withContact = <T extends { id: string; phoneNumber?: string | null }>(s: T) => ({ ...(money ? s : withoutFeeFields(s)), ...(hide && { phoneNumber: maskPhone(s.phoneNumber) }), lastContactAt: lastContact.get(s.id) ?? null })
+  const withContact = <T extends { id: string; phoneNumber?: string | null }>(s: T) => ({ ...(money ? { ...s, ...owed?.get(s.id) } : withoutFeeFields(s)), ...(hide && { phoneNumber: maskPhone(s.phoneNumber) }), lastContactAt: lastContact.get(s.id) ?? null })
 
   if (includeEnrollments && students.length > 0) {
     const activeYear = await getActiveAcademicYear()

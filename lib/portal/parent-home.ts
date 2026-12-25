@@ -66,19 +66,21 @@ export async function parentHome(userId: string) {
   const answered = new Map(renewals.filter((x) => liveGroups.has(x.classSectionId) && x.status !== 'PENDING' && !stillAsked.has(x.studentId)).map((r) => [r.studentId, r.status as 'YES' | 'NO']))
   for (const r of renewals.filter((x) => liveGroups.has(x.classSectionId) && x.status === 'PENDING')) needs.push({ kind: 'RENEWAL', id: r.id, studentId: r.studentId, child: name.get(r.studentId) ?? '', early: !!r.discountAssignmentId })
   const perChild = await Promise.all(ids.map(async (id) => {
-    const [ratings, surveys, upcoming, homework, enrol] = await Promise.all([
+    const [ratings, surveys, upcoming, homework, held, enrol] = await Promise.all([
       // the parent rates sessions only for young children (older ones rate their own) — same rule as /api/ratings/parent
       isYoungChild(id).then((young) => (young ? pendingSessionRatings(id) : [])).catch(() => []),
       pendingSurveys(id).catch(() => []),
       studentUpcomingSessions(id, { days: 14, limit: 6 }).catch(() => null),
       studentAssignments(id).catch(() => []),
+      // S2552: «no group yet» stood under the welcome card of the very group whose seat is held
+      prisma.studentEnrollment.count({ where: { studentId: id, status: 'AWAITING_PAYMENT', classSection: { status: 'ACTIVE' } } }).then((n) => n > 0),
       // C03 (11/12): a live group first; a recorded course (no sessions) only when it is the child's only one
       prisma.studentEnrollment.findMany({
         where: { studentId: id, status: 'ACTIVE', classSection: { status: 'ACTIVE' } }, orderBy: { createdAt: 'desc' }, take: 10,
         select: { classSectionId: true, classSection: { select: { kind: true, currentCycleNumber: true, level: { select: { name: true, numberOfMonths: true, subject: { select: { name: true } } } } } } },
       }).then((rows) => rows.find((r) => r.classSection.kind !== 'RECORDED') ?? rows[0] ?? null),
     ])
-    return { id, ratings, surveys, upcoming, homework, enrol }
+    return { id, ratings, surveys, upcoming, homework, held, enrol }
   }))
   for (const c of perChild) {
     if (c.ratings.length) needs.push({ kind: 'RATING', id: `rate-${c.id}`, studentId: c.id, child: name.get(c.id) ?? '', count: c.ratings.length })
@@ -166,6 +168,7 @@ export async function parentHome(userId: string) {
       recordedOnly,
       cycle: prog ? { held: prog.held, per: prog.per, remaining: prog.remaining } : null,
       next: next ? { date: next.date, time: next.time, mode: next.mode, course: next.course } : null,
+      held: c.held,
       waiting: c.upcoming?.waiting?.[0] ? { state: c.upcoming.waiting[0].state, expectedStartDate: c.upcoming.waiting[0].expectedStartDate } : null,
       // X13: attendance belongs to «learning» — hidden from a parent the branch switched it off for
       attendancePct: noLearn.includes(s.id) ? null : attOf.get(s.id) ?? null,

@@ -9,7 +9,7 @@ import { FilterBar } from '@/components/ui/filter-bar'
 import { useUrlFilters } from '@/hooks/use-url-filters'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { fetchApi, ApiError } from '@/lib/api-client'
+import { fetchApi, fetchPaginatedApi, ApiError } from '@/lib/api-client'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -20,6 +20,8 @@ import { Loader2, Clock, AlertTriangle } from 'lucide-react'
 import { statusName } from '@/lib/i18n/status'
 import { sessionDay } from '@/lib/dates/session-day'
 import { L, useI18n } from '@/lib/i18n/client'
+import Link from 'next/link'
+import { useSession } from 'next-auth/react'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { StaffAbsenceForm } from '@/components/teachers/StaffAbsenceForm'
 
@@ -62,9 +64,28 @@ function isUrgent(row: AbsenceRow): boolean {
   return hoursUntilDate < 24 && hoursUntilDate > -24
 }
 
+/** S2570: «pick one yourself» had nowhere to pick from — the manager was stuck between «go on» and «cancel». */
+function PickInstructor({ disabled, onPick }: { disabled: boolean; onPick: (teacherId: string) => void }) {
+  const [id, setId] = useState('')
+  const { data } = useQuery({
+    queryKey: ['substitute-any-teacher'],
+    queryFn: () => fetchPaginatedApi<{ id: string; firstName: string; lastName: string }>('/api/teachers?limit=100&isActive=true'),
+  })
+  return (
+    <div className="flex gap-2">
+      <select value={id} onChange={(e) => setId(e.target.value)} aria-label={L('Instructor', 'المدرب')} className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-2 text-sm">
+        <option value="">{L('Choose an instructor…', 'اختار مدرب…')}</option>
+        {(data?.data ?? []).map((t) => <option key={t.id} value={t.id}>{t.firstName} {t.lastName}</option>)}
+      </select>
+      <Button size="sm" className="h-10" disabled={!id || disabled} onClick={() => onPick(id)}>{L('Ask', 'اطلب منه')}</Button>
+    </div>
+  )
+}
+
 export default function AbsenceRequestsPage() {
   useI18n() // re-render on a language switch
   const { can } = useMyPermissions()
+  const role = useSession().data?.user?.role
   const queryClient = useQueryClient()
   // S110: filters in the link (status, search by instructor, type, urgent only, dates)
   const [f, setF, resetF] = useUrlFilters({ status: 'PENDING', q: '', scope: '', urgent: '', from: '', to: '' })
@@ -147,7 +168,10 @@ export default function AbsenceRequestsPage() {
   return (
     <PageFrame width="max-w-3xl">
       <PageHeader icon={ICONS.absence} title={L('Absence Requests', 'طلبات غياب المدربين')} help={L('Teacher absence requests awaiting a decision, and their outcomes.', 'طلبات غياب المدربين المستنية قرار، ونتيجتها.')} />
-      {can('teacher_absences', 'create') && <div className="flex justify-end"><StaffAbsenceForm /></div>}
+      {/* S2567: an instructor saw the office form (pick any colleague) and it stayed grey for ever: he may only record his own */}
+      {role === 'TEACHER'
+        ? <div className="flex justify-end"><Link href="/dashboard/teacher/my-schedule" className="inline-flex min-h-10 items-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white">{L('I will be absent', 'سجّل غيابي')}</Link></div>
+        : can('teacher_absences', 'create') && <div className="flex justify-end"><StaffAbsenceForm /></div>}
 
       <FilterBar
         search={{ value: f.q, onChange: (q) => setF({ q }), placeholder: L('Search by instructor…', 'ابحث باسم المدرب…') }}
@@ -276,7 +300,8 @@ export default function AbsenceRequestsPage() {
                     <Badge variant="outline">{L('Substitute', 'البديل')} {sg.existingAssignment.status === 'CONFIRMED' ? L('confirmed', 'وافق') : L('waiting', 'لسه ماوافقش')}</Badge>
                   ) : sg.candidates.length === 0 ? (
                     <div className="space-y-2">
-                      <p className="text-xs text-rose-500">{L('No qualified & available teacher found — pick manually from Staff Directory, or:', 'مفيش مدرب مؤهل وفاضي — اختار بنفسك من دليل الموظفين، أو:')}</p>
+                      <p className="text-xs text-rose-600">{L('No qualified instructor is free. Ask anyone you trust with it, or:', 'مفيش مدرب مؤهل وفاضي. اطلب من أي حد تثق إنه يقدر عليها، أو:')}</p>
+                      <PickInstructor disabled={assignMutation.isPending} onPick={(id) => assignMutation.mutate({ classSectionId: sg.classSectionId, substituteTeacherId: id })} />
                       <div className="flex gap-2">
                         <Button
                           size="sm" variant="outline"

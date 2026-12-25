@@ -5,6 +5,7 @@
  * family (/register) and the branch desk (/dashboard/register). d4 (owner 6/12): a visitor never sees groups or prices —
  * he makes an account or asks for a call (RegisterStart). Rules: lib/register/rules.ts.
  */
+import { StillNeeded } from '@/components/ui/still-needed'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Check, ChevronDown, MapPin, Plus, Share2, Trash2, Users } from 'lucide-react'
@@ -29,7 +30,7 @@ type Path = { token: string; titleEn: string; titleAr: string; emoji: string | n
 type Person = { key: string; firstName: string; lastName: string; age: number | null; registrationNumber: string | null; path?: Path | null }
 type Kid = { person?: string; firstName: string; lastName: string; d: string; m: string; y: string; gender: '' | 'MALE' | 'FEMALE' }
 type Suggest = { age: number | null; top: Card[]; all: Card[]; courses: { slug: string; title: { en: string; ar: string } }[]; enrolled?: { slug: string; title: { en: string; ar: string } }[]; waiting?: { slug: string; title: { en: string; ar: string } }[]; branches: { id: string; name: string }[]; area?: { city: string | null; covered: boolean; branchIds: string[] } | null }
-type Done = { guardianId: string; newAccount: boolean; pay: string; holdHours: number | null; results: { child: number; ok: boolean; bookingId?: string; status?: string; error?: string }[]; refCode?: string | null; oneToOne?: { child: number; studentId: string }[] }
+type Done = { guardianId: string; newAccount: boolean; pay: string; holdHours: number | null; results: { child: number; ok: boolean; bookingId?: string; studentId?: string | null; status?: string; error?: string }[]; refCode?: string | null; oneToOne?: { child: number; studentId: string }[] }
 
 const inp = 'h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-base outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100'
 const EMPTY_KID: Kid = { firstName: '', lastName: '', d: '', m: '', y: '', gender: '' }
@@ -266,6 +267,15 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
           {(mode !== 'STAFF' || looked) && kids.length < 4 && (
             <button type="button" onClick={() => setKids([...kids, { ...EMPTY_KID }])} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-dashed border-slate-300 px-4 text-sm font-semibold text-slate-600"><Plus className="h-4 w-4" />{family?.people.length ? L('A new child', 'طفل جديد') : L('Another child', 'طفل كمان')}</button>
           )}
+          {(mode !== 'STAFF' || looked) && <StillNeeded items={[
+            !parentOk && L("the parent's name and mobile", 'اسم ولي الأمر وموبايله'),
+            !kids.length && L('choose a child', 'اختار الطفل'),
+            ...kids.flatMap((k, i) => k.person ? [] : [
+              k.firstName.trim().length < 2 && L(`name of child ${i + 1}`, kids.length > 1 ? `اسم الطفل ${i + 1}` : 'اسم الطفل'),
+              !kidDob(k) && L(`date of birth of child ${i + 1}`, kids.length > 1 ? `تاريخ ميلاد الطفل ${i + 1}` : 'تاريخ الميلاد'),
+              !k.gender && L(`boy or girl (child ${i + 1})`, kids.length > 1 ? `ولد ولا بنت (الطفل ${i + 1})` : 'ولد ولا بنت'),
+            ]),
+          ]} />}
           <button type="button" disabled={!step1Ok || busy} onClick={() => loadCards()} className="min-h-12 w-full rounded-xl bg-indigo-600 text-base font-bold text-white disabled:opacity-40">{busy ? L('Finding the best groups…', 'بندوّر على أنسب جروبات…') : L('Next: choose the course', 'التالي: اختار الكورس')}</button>
         </section>
       )}
@@ -384,6 +394,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
           ) : <div className="space-y-2">
             <p className="text-sm font-bold text-slate-700">{L('How will you pay?', 'هتدفع إزاي؟')}</p>
             {choices.includes('BRANCH') && <PayOption on={payNow === 'BRANCH'} onClick={() => setPay('BRANCH')} title={t('payTitle')} text={t('payText')} />}
+            {!choices.includes('BRANCH') && choices.includes('ACCOUNT') && <p className="text-xs text-slate-500">{L('An online or recorded course is paid from the account. To pay at the branch, register the branch group on its own.', 'الكورس الأونلاين أو المسجّل بيتدفع من الحساب. لو عايز تدفع في الفرع، سجّل جروب الفرع لوحده.')}</p>}
             {choices.includes('ACCOUNT') && (mode === 'STAFF'
               // S1107 (owner 16/12): the desk may put it on the family's account
               ? <PayOption on={payNow === 'ACCOUNT'} onClick={() => setPay('ACCOUNT')} title={L("From the family's account", 'من حساب العيلة')} text={L('The wallet pays it at once if it has the balance; otherwise the family pays the invoice from its account (they are told).', 'المحفظة بتدفع على طول لو فيها رصيد؛ وإلا العيلة بتدفع الفاتورة من حسابها (بيوصلهم إشعار).')} />
@@ -401,6 +412,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
             <input type="checkbox" className="mt-1 h-5 w-5 accent-indigo-600" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
             <span>{L('I agree to the ', 'موافق على ')}<Link href="/policies" target="_blank" className="font-semibold text-indigo-700 underline">{L('TechNova policies', 'سياسات TechNova')}</Link>{L(' (payment, refund, attendance).', ' (الدفع والاسترداد والحضور).')}</span>
           </label>
+          <StillNeeded items={[!agree && L('agree to the policies', 'علّم على الموافقة على السياسات')]} />
           <div className="flex gap-2">
             <button type="button" onClick={() => setStep(2)} className="min-h-12 rounded-xl border border-slate-200 px-4 font-semibold text-slate-700">{L('Back', 'رجوع')}</button>
             <button type="button" disabled={!agree || busy} onClick={submit} className="min-h-12 flex-1 rounded-xl bg-emerald-600 text-base font-bold text-white disabled:opacity-40">{busy ? L('Registering…', 'بنسجّل…') : L('Register', 'سجّل')}</button>
@@ -437,7 +449,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
               <button type="button" onClick={anotherChild} className="min-h-12 rounded-xl border border-emerald-300 bg-white px-5 font-semibold text-emerald-800">➕ {L('Register another child', 'سجّل ابن تاني')}</button>
             </div>
           )}
-          {mode === 'STAFF' && <div className="flex flex-wrap justify-center gap-2"><Link href="/dashboard/family-accounts?tab=bookings" className="inline-flex min-h-11 items-center rounded-xl bg-emerald-600 px-4 font-bold text-white">{L('Bookings', 'الحجوزات')}</Link><button type="button" onClick={() => window.location.reload()} className="min-h-11 rounded-xl border border-emerald-300 bg-white px-4 font-semibold text-emerald-800">{L('Register another family', 'سجّل عيلة تانية')}</button></div>}
+          {mode === 'STAFF' && <div className="flex flex-wrap justify-center gap-2">{/* S2535: the family is at the desk with the money in hand */}{done.results.filter((r) => r.ok && r.studentId && r.status === 'HOLD').map((r) => <Link key={r.bookingId} href={`/dashboard/fees?studentId=${r.studentId}&collect=1`} className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-emerald-600 px-4 font-bold text-white">💵 {L(`Take the payment for ${kidName(r.child)}`, `خد فلوس ${kidName(r.child)} دلوقتي`)}</Link>)}<Link href="/dashboard/family-accounts?tab=bookings" className="inline-flex min-h-11 items-center rounded-xl border border-emerald-300 bg-white px-4 font-semibold text-emerald-800">{L('Bookings', 'الحجوزات')}</Link><button type="button" onClick={() => window.location.reload()} className="min-h-11 rounded-xl border border-emerald-300 bg-white px-4 font-semibold text-emerald-800">{L('Register another family', 'سجّل عيلة تانية')}</button></div>}
         </section>
       )}
     </div>

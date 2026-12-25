@@ -6,6 +6,7 @@
  * Pure: no React, no Prisma (tested in tests/hub-registries.test.ts).
  */
 
+import { collectionHref } from '@/lib/navigation/collection'
 import type { AcademicResource as Resource, Action } from '@/lib/rbac'
 
 export const TASK_KEYS = [
@@ -167,4 +168,11 @@ export function tasksFor(role: string, can: (r: Resource, a: Action) => boolean)
   // final test J04 (15/11): a task opens a page, so the person also needs to READ that part — with "view renewals" switched
   // off for secretaries they still saw "parents who did not answer" (it asked for update only) and got a refusal page.
   return TASKS.filter((t) => (!t.roles || t.roles.includes(role)) && (!t.perm || (can(t.perm[0], t.perm[1]) && (t.perm[1] === 'read' || can(t.perm[0], 'read')))))
+}
+
+/** S2532: the overdue task opens the page this role is allowed to see (a secretary was sent to «no access») */
+export const taskHref = (d: Pick<TaskDef, 'key' | 'href'>, role: string | null | undefined): string => {
+  if (d.key !== 'overdueInvoices') return d.href
+  const page = collectionHref(role)
+  return page === d.href ? d.href : `${page}?status=OVERDUE`
 }

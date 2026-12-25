@@ -18,6 +18,8 @@ import { checkPermission } from '@/lib/rbac'
 import { teacherSeesOwnSlips } from '@/lib/salaries/settings'
 import { errors, successResponse, paginatedResponse, createdResponse } from '@/lib/api-response'
 import { dispatchNotification } from '@/lib/notifications/dispatch'
+import { slipForMonth } from '@/lib/salaries/from-statement'
+import { cairoToday } from '@/lib/dates/cairo'
 import { withMonthLock } from '@/lib/month-close/with-lock'
 import { qInt } from '@/lib/http/query'
 
@@ -170,6 +172,9 @@ async function POST_(req: NextRequest) {
     if (existing) {
       return errors.conflict(`A salary slip already exists for this employee for ${data.month}`)
     }
+    // S2554: «ديسمبر 2026» and «December 2026» were two different months — the same salary could go out twice
+    if (await slipForMonth(data.employeeId, cairoToday(new Date(data.salaryPeriodStart)).slice(0, 7)))
+      return errors.conflict('This person already has a salary slip that starts in this month (maybe written another way) · الموظف ده ليه قسيمة بتبدأ في نفس الشهر (ممكن اسم الشهر مكتوب بشكل تاني)')
 
     // 3. Compute additions, deductions and net salary
     let extraAdditions = 0

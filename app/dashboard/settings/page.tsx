@@ -527,7 +527,7 @@ export default function SettingsPage() {
           <h1 className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
             {L('Settings', 'الإعدادات')} <Sparkles className="w-5 h-5 text-indigo-500 animate-pulse" />
           </h1>
-          <p className="text-xs text-gray-500 font-medium">{L('Manage your personal settings and administrative controls.', 'إعدادات حسابك، وإدارة حسابات الدخول والإداريين.')}</p>
+          <p className="text-xs text-gray-500 font-medium">{L('Your account, your password and your device.', 'حسابك والباسورد والجهاز بتاعك.')}</p>
         </div>
       </div>
 
@@ -589,7 +589,7 @@ export default function SettingsPage() {
                       <Input value={session?.user?.email || ''} disabled className="bg-gray-50 text-gray-500 text-xs h-9 border-gray-200 cursor-not-allowed" />
                       <div className="flex items-center gap-1.5 mt-1 text-[10px] text-gray-400">
                         <Info className="w-3.5 h-3.5" />
-                        <span>{L('Email cannot be modified by yourself. Contact system administrator.', 'مش هتقدر تغيّر الإيميل بنفسك. كلّم الأدمن.')}</span>
+                        <span>{L('Email cannot be modified by yourself. Ask your branch.', 'الإيميل بيتغيّر من الفرع. كلّمهم.')}</span>
                       </div>
                     </div>
                     

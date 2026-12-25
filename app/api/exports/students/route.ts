@@ -11,6 +11,7 @@
  *   Neon's response window with a single optimized query.
  */
 
+import { studentMoney } from '@/lib/students/money-summary'
 import { narrow, studentWhere } from '@/lib/places/rules'
 import { requestPlaces } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
@@ -47,6 +48,7 @@ export async function GET(request: NextRequest) {
       { rollNumber: 'asc' },
     ],
     select: {
+      id: true,
       registrationNumber: true,
       rollNumber: true,
       firstName: true,
@@ -96,13 +98,15 @@ export async function GET(request: NextRequest) {
   })
 
   await logSensitive(session.user.id, 'EXPORT', null, 'students list · ' + students.length + ' rows') // step 8: every export is recorded
+  const owed = await studentMoney(students.map((s) => s.id)) // S2544
   // security night 25/12: an instructor's list has no money and no full numbers (owner rules 24/10 and 8/12)
   const shape = <T extends Record<string, unknown>>(s: T): T => {
     const noMoney = seesFees(role) ? s : withoutFeeFields(s)
     return role === 'TEACHER' ? maskStudentPhones(noMoney) : noMoney
   }
-  return successResponse(students.map(({ enrollments, ...student }) => ({
-    ...shape(student),
+  // the money is added BEFORE shape(), so it can never come back for somebody who may not see it
+  return successResponse(students.map(({ enrollments, id, ...student }) => ({
+    ...shape({ ...student, ...owed.get(id) }),
     activeEnrollments: enrollments,
   })))
 }

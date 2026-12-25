@@ -148,6 +148,7 @@ export async function staffProfile(viewer: Who, userId: string) {
 export async function setActive(viewer: Who, userId: string, active: boolean) {
   await guardTarget(viewer, userId)
   await prisma.user.update({ where: { id: userId }, data: { isActive: active, ...(active ? {} : { sessionsRevokedAt: new Date() }) } })
+  await prisma.teacher.updateMany({ where: { userId }, data: { isActive: active } }) // S2560: a stopped instructor still looked free, his groups still looked staffed
   forgetPermissionContext(userId)
   return { userId, active }
 }
@@ -195,6 +196,7 @@ export async function endService(viewer: Who, userId: string, v: EndService) {
   const now = new Date()
   const out = await prisma.$transaction(async (tx) => {
     await tx.user.update({ where: { id: userId }, data: { isActive: false, sessionsRevokedAt: now } })
+    await tx.teacher.updateMany({ where: { userId }, data: { isActive: false } }) // S2560
     const grants = await tx.temporaryGrant.updateMany({ where: { userId, revokedAt: null, endsAt: { gt: now } }, data: { revokedAt: now } })
     let tasks = 0, crm = 0, crmTasks = 0, groups = 0
     if (v.handTo) {

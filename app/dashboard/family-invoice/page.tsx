@@ -75,6 +75,13 @@ export default function FamilyInvoicePage() {
             </div>
           )}
           <FamilySheet sheet={data} />
+          {/* S2566: the secretary read «one payment, one receipt» and found no button and no reason */}
+          {!can('fees', 'update') && can('fees', 'create') && data.totals.open > 0 && (
+            <p className="rounded-2xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+              {L('One payment for the whole family is taken by the accountant or the manager. You can take each child’s payment from', 'الدفعة الواحدة للعيلة كلها بيستلمها المحاسب أو المدير. تقدر تستلم فلوس كل طفل لوحده من')}{' '}
+              <a href="/dashboard/fees" className="font-semibold underline">{L('Invoices', 'الفواتير')}</a>.
+            </p>
+          )}
           {can('fees', 'update') && data.totals.open > 0 && (
             <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3">
               <p className="text-sm font-semibold">{L('Take a payment for the family', 'استلم دفعة للعيلة')}</p>

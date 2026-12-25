@@ -53,6 +53,7 @@ interface Kid {
   id: string; firstName: string; girl?: boolean; photo: string | null; age: number | null; course: string | null; level: string | null
   month: { now: number; of: number | null } | null; cycle: { held: number; per: number; remaining: number } | null
   next: { date: string; time: string; mode: string; course: string | null } | null
+  held?: boolean
   waiting: { state: string; expectedStartDate: string | null } | null
   attendancePct: number | null; stamps: number; homeworkOpen: number; needs: number; due: number | null; newStamps: number
   pause: { state: 'ASKED' | 'FROZEN' | 'STOPPED'; from: string | null; until: string | null; backAsked: boolean; started: boolean } | null
@@ -199,6 +200,7 @@ function KidCard({ k, today, ar, cancelled, onAbsent, onRenewal, wa }: { k: Kid;
     ? (k.course ? `${k.course}${k.level ? ` · ${k.level}` : ''}` : '')
     : k.next
       ? `${L('Next session', 'الحصة الجاية')}: ${whenLabel(k.next.date, today, ar)} ${time12(k.next.time, ar)}${soon ? ` · ${soon}` : ''}${k.next.mode === 'ONLINE' ? ` · ${L('online', 'أونلاين')}` : ''}`
+      : !k.course && k.held ? L('Seat held — pay to confirm it', k.girl ? 'مكانها محجوز — ادفع علشان يتأكد' : 'مكانه محجوز — ادفع علشان يتأكد')
       : k.waiting ? L('Waiting for the group to start', k.girl ? 'مستنية الجروب يبدأ' : 'مستني الجروب يبدأ') : k.course ? L('No sessions coming', 'مفيش حصص جاية') : k.pause?.started ? '' /* U05: a frozen / stopped child is not «no group yet» — the pause line says it */ : L('No group yet', 'لسه مفيش جروب')
   // at most two badges, the most useful first (homework is not repeated when the status line already says it)
   const badges = [

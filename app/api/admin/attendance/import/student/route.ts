@@ -1,3 +1,4 @@
+import { toUtcDay } from '@/lib/data-exchange/parse'
 import { cairoToday } from '@/lib/dates/cairo'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
@@ -11,17 +12,7 @@ import { sheetRows } from '@/lib/excel-read'
 import { createStudentAbsenceAssessment } from '@/lib/penalties/assessments'
 
 // Helper to convert excel serial date or string date into JS Date
-function parseExcelDate(val: any): Date | null {
-  if (!val) return null
-  if (val instanceof Date) return val
-  if (typeof val === 'number') {
-    // Excel base date is 1899-12-30
-    return new Date(Math.round((val - 25569) * 86400 * 1000))
-  }
-  const dateStr = String(val).trim()
-  const d = new Date(dateStr)
-  return isNaN(d.getTime()) ? null : d
-}
+const parseExcelDate = toUtcDay // S2556: day first, like every other import (it read 12/05 as 5 December)
 
 export async function POST(req: NextRequest) {
   try {

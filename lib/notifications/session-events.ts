@@ -76,21 +76,27 @@ export async function notifyHoliday(campusId: string | null, days: string[], nam
       select: { id: true, campusId: true, className: true, sectionName: true, scheduleSlots: true },
     })
     const exceptions = await groupExceptions(groups, day(cairoToday()))
+    const today = cairoToday()
+    const heldToday = new Set(!upcoming.includes(today) ? [] : (await prisma.studentEnrollment.findMany({
+      where: { classSectionId: { in: groups.map((g) => g.id) }, attendanceRecords: { some: { attendanceDate: day(today) } } }, select: { classSectionId: true }, distinct: ['classSectionId'],
+    })).map((e) => `${e.classSectionId}|${today}`))
     for (const g of groups) {
       const slots = cleanSlots(g.scheduleSlots)
       const hit = upcoming.filter((d) => slots.some((s) => s.dayOfWeek === day(d).getUTCDay()))
-      if (!hit.length) continue
-      const ids = (await prisma.studentEnrollment.findMany({ where: { classSectionId: g.id, status: 'ACTIVE' }, select: { studentId: true } })).map((e) => e.studentId)
+      // S2555: a day this group still meets on (online, another group's day off) or already met on today is not «no session»
       const ex = exceptions.get(g.id)
-      const next = upcomingSessions({ slots, from: addDay(hit[hit.length - 1]), count: 1, holidays: ex?.holidays, extras: ex?.extras, branchHolidays: ex?.branchHolidays, onlineHolidays: ex?.onlineHolidays, modeOverrides: ex?.modeOverrides, periods: ex?.periods, maxDays: 120 })[0]
+      const off = hit.filter((d) => !heldToday.has(`${g.id}|${d}`) && upcomingSessions({ slots, from: d, count: 1, holidays: ex?.holidays, extras: ex?.extras, branchHolidays: ex?.branchHolidays, onlineHolidays: ex?.onlineHolidays, modeOverrides: ex?.modeOverrides, periods: ex?.periods, maxDays: 120 })[0]?.date !== d)
+      if (!off.length) continue
+      const ids = (await prisma.studentEnrollment.findMany({ where: { classSectionId: g.id, status: 'ACTIVE' }, select: { studentId: true } })).map((e) => e.studentId)
+      const next = upcomingSessions({ slots, from: addDay(off[off.length - 1]), count: 1, holidays: ex?.holidays, extras: ex?.extras, branchHolidays: ex?.branchHolidays, onlineHolidays: ex?.onlineHolidays, modeOverrides: ex?.modeOverrides, periods: ex?.periods, maxDays: 120 })[0]
       const label = `${g.className} ${g.sectionName}`.trim()
       const nextEn = next ? ` The next session is ${fmt(next.date)} at ${time12(next.time)}.` : ''
       const nextAr = next ? ` الحصة الجاية ${fmtAr(next.date)} الساعة ${time12(next.time, true)}.` : ''
       await notifyFamilies(ids, 'HOLIDAY', (s) => ({
         title: `Day off: ${name}`,
-        message: `No ${label} session on ${hit.map(fmt).join(', ')}. ${s.firstName}'s session is postponed, not lost.${nextEn}`,
+        message: `No ${label} session on ${off.map(fmt).join(', ')}. ${s.firstName}'s session is postponed, not lost.${nextEn}`,
         titleAr: `إجازة: ${name}`,
-        messageAr: `مفيش حصة ${label} يوم ${hit.map(fmtAr).join('، ')}. حصة ${s.firstName} اتأجلت ومش ضايعة.${nextAr}`,
+        messageAr: `مفيش حصة ${label} يوم ${off.map(fmtAr).join('، ')}. حصة ${s.firstName} اتأجلت ومش ضايعة.${nextAr}`,
         relatedId: g.id,
       }), { includeStudent: true })
     }

@@ -284,13 +284,13 @@ export default function TeacherHRPage() {
                     <p className="text-2xl font-bold text-red-700">{stats.absent}</p>
                     <p className="text-xs text-red-600 font-medium mt-1">{L('Absent', 'غايب')}</p>
                   </div>
-                  <div className={`border rounded-xl p-4 text-center ${graceRemaining > 0 ? 'bg-blue-50 border-blue-200' : 'bg-orange-50 border-orange-200'}`}>
+                  {!!stats.gracePassesAllowed && <div className={`border rounded-xl p-4 text-center ${graceRemaining > 0 ? 'bg-blue-50 border-blue-200' : 'bg-orange-50 border-orange-200'}`}>
                     <p className="text-2xl font-bold flex items-center justify-center gap-1">
                       {graceRemaining > 0 ? <ShieldCheck className="w-5 h-5 text-blue-600" /> : <ShieldAlert className="w-5 h-5 text-orange-600" />}
                       <span className={graceRemaining > 0 ? 'text-blue-700' : 'text-orange-700'}>{graceRemaining}</span>
                     </p>
                     <p className={`text-xs font-medium mt-1 ${graceRemaining > 0 ? 'text-blue-600' : 'text-orange-600'}`}>{L('Grace Left', 'السماح الباقي')}</p>
-                  </div>
+                  </div>}
                   <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center">
                     <p className="text-2xl font-bold text-slate-700">{egp(stats.totalPenalty)}</p>
                     <p className="text-xs text-slate-500 font-medium mt-1">{L('Total Penalty', 'إجمالي الجزاءات')}</p>
@@ -298,8 +298,9 @@ export default function TeacherHRPage() {
                 </div>
               )}
 
+              {/* S2569: with no free late day in the policy, a new instructor with no late day read «your monthly grace pass has been used» */}
               {/* ── Grace Policy Notice ───────────────────────────────── */}
-              <div className={`flex items-start gap-3 p-4 rounded-lg border text-sm ${graceRemaining > 0 ? 'bg-blue-50/50 border-blue-100 text-blue-800' : 'bg-orange-50/50 border-orange-100 text-orange-800'}`}>
+              {!!stats?.gracePassesAllowed && <div className={`flex items-start gap-3 p-4 rounded-lg border text-sm ${graceRemaining > 0 ? 'bg-blue-50/50 border-blue-100 text-blue-800' : 'bg-orange-50/50 border-orange-100 text-orange-800'}`}>
                 {graceRemaining > 0 ? <ShieldCheck className="w-5 h-5 mt-0.5 flex-shrink-0" /> : <ShieldAlert className="w-5 h-5 mt-0.5 flex-shrink-0" />}
                 <div>
                   <p className="font-semibold">{graceRemaining > 0 ? L('Grace pass available', 'عندك سماح تأخير') : L('Grace pass used', 'سماح التأخير اتستخدم')}</p>
@@ -309,7 +310,7 @@ export default function TeacherHRPage() {
                       : L('Your monthly grace pass has been used. Any further late arrivals will incur penalty deductions from your salary.', 'سماح التأخير بتاع الشهر اتستخدم. أي تأخير تاني هيتخصم من المرتب.')}
                   </p>
                 </div>
-              </div>
+              </div>}
 
               {/* ── Monthly History Table ─────────────────────────────── */}
               <Card>

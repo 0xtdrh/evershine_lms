@@ -357,7 +357,7 @@ function InquiriesTable({ searchQuery, statusFilter, page, setPage }: {
     </BottomSheet>
     <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="tn-rows-as-cards w-full text-sm">
           <thead className="bg-gray-50 border-b border-gray-200">
             <tr>
               <th className="text-start px-4 py-3 font-semibold text-gray-600">{L('Name', 'الاسم')}</th>

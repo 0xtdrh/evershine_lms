@@ -3,6 +3,7 @@
  * PATCH /api/students/[id] — update student details (Admin/Super Admin only)
  */
 
+import { studentMoney } from '@/lib/students/money-summary'
 import { studentLeft } from '@/lib/waiting/engine'
 import { PAYMENT_REASONS, seesFees, withoutFeeFields } from '@/lib/fees/hide-money'
 import { changedSince, SEEN_HEADER, STALE_EDIT_MESSAGE } from '@/lib/http/stale-edit'
@@ -103,7 +104,7 @@ export async function GET(
     ...forRole,
     enrollments: (forRole.enrollments ?? []).map((e) => ({ ...e, inMyPlaces: viewerPlaces.all || allowsGroup(viewerPlaces, { id: e.classSection.id, campusId: e.classSection.campusId }) })),
   }
-  return successResponse(seesFees(session.user.role) ? withMine : withoutFeeFields(withMine))
+  return successResponse(seesFees(session.user.role) ? { ...withMine, ...(await studentMoney([id])).get(id) } : withoutFeeFields(withMine))
 }
 
 export async function PATCH(

@@ -57,6 +57,12 @@ export function toDate(raw: Cell): string | null {
   return null
 }
 
+/** S2556 (25/12): the same cell as a UTC day. `new Date('12/05/2026')` reads it the American way (5 December, not 12 May). */
+export function toUtcDay(raw: unknown): Date | null {
+  const d = raw instanceof Date || typeof raw === 'number' || typeof raw === 'string' ? toDate(raw as Cell) : null
+  return d ? new Date(`${d}T00:00:00Z`) : null
+}
+
 /** A phone cell → digits with the leading 0 (Excel often drops it); +20 / 0020 → 0. */
 export function toPhone(raw: Cell): string | null {
   let s = westernDigits(typeof raw === 'number' ? String(Math.round(raw)) : String(raw ?? '')).replace(/[^\d+]/g, '')

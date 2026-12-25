@@ -54,7 +54,7 @@ export default function CertificateDesignerPage() {
   })
   const d = q.data
   return (
-    <PageFrame>
+    <PageFrame phoneBar>
       <PageHeader icon={Palette} title={L('Certificate designs', 'تصميم الشهادات')}
         help={L('One design per certificate type and scope. The most specific one prints: level > course > track > branch > company.', 'تصميم لكل نوع شهادة ونطاق. الأدق هو اللي بيتطبع: الليفل ← الكورس ← المسار ← الفرع ← الشركة.')}
         primary={d?.canEdit && !editing ? { label: L('New design', 'تصميم جديد'), icon: Plus, onClick: () => setEditing({ name: '', isDefault: !d?.designs.length, design: blank() }) } : undefined}
