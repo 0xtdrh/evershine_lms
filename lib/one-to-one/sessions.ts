@@ -11,8 +11,8 @@ import { withNamedLock } from '@/lib/db/named-lock'
 import { cairoDateTimeToUtc, cairoToday, arDay } from '@/lib/dates/cairo'
 import { occurrencesFor } from '@/lib/groups/occurrences'
 import { cleanSlots } from '@/lib/groups/schedule-calendar'
-import { teacherFreeFor } from '@/lib/teachers/availability'
-import { busyOnDate } from '@/lib/teachers/busy-on-date'
+import { worksAt } from '@/lib/teachers/availability'
+import { busyOnDate, sessionTime } from '@/lib/teachers/busy-on-date'
 import { INSTRUCTOR_BUSY, withCover, withInstructor } from '@/lib/teachers/instructor-lock'
 import { getChildrenForGuardianUser } from '@/lib/academic/guardian'
 import { getTeacherByUserId } from '@/lib/academic/teacher-scope'
@@ -71,8 +71,8 @@ async function placeNewSession(g: Awaited<ReturnType<typeof groupOf>>, oldDate: 
   if (newDate <= cairoToday()) throw new OneToOneError('The new date must be in the future · الميعاد الجديد لازم يكون جاي')
   if (newDate === oldDate) throw new OneToOneError('Choose another date · اختار يوم تاني')
   const teacherId = g.subjectOfferings[0]?.teacherId
-  const dayOfWeek = date(newDate).getUTCDay()
-  if (teacherId && !(await teacherFreeFor(teacherId, { dayOfWeek, time: newTime, campusId: g.campusId }, g.id))) throw new OneToOneError('The instructor is not free at this time · المدرب مش فاضي في الميعاد ده', 409, 'TEACHER_PROBLEM')
+  // S2633: one real date, so only what is really on that day is in the way (not his usual week); the session keeps its way (keepMode)
+  if (teacherId && !(await worksAt(teacherId, { day: newDate, time: newTime, campusId: g.campusId, minutes: g.sessionMinutes, mode: (await sessionTime(g.id, oldDate))?.mode }))) throw new OneToOneError('The instructor is not free at this time · المدرب مش فاضي في الميعاد ده', 409, 'TEACHER_PROBLEM')
   const clash = teacherId && await busyOnDate(teacherId, newDate, { time: newTime, minutes: g.sessionMinutes, groupId: g.id })
   if (clash) throw new OneToOneError('The instructor is not free at this time · المدرب مش فاضي في الميعاد ده', 409, 'TEACHER_PROBLEM')
   if (await prisma.extraSession.findUnique({ where: { classSectionId_date: { classSectionId: g.id, date: date(newDate) } }, select: { id: true } })) throw new OneToOneError('There is already a session that day · فيه حصة في اليوم ده', 409)
@@ -184,12 +184,13 @@ export async function assignSubstitute(user: Who, id: string, substituteId: stri
   if (!original || original === substituteId) throw new OneToOneError('Choose another instructor · اختار مدرب تاني')
   const sub = await prisma.teacher.findUnique({ where: { id: substituteId }, select: { userId: true } })
   if (!sub) throw new OneToOneError('Instructor not found', 404)
-  const slot = cleanSlots(g.scheduleSlots).find((s) => s.dayOfWeek === e.date.getUTCDay())
-  await withCover(g.id, ymd(e.date), () => withInstructor(substituteId, async () => {
+  // S2634: the hour of that very session (it may have been moved, or be inside a temporary period), not the usual weekly one
+  const day = ymd(e.date), at = await sessionTime(g.id, day)
+  await withCover(g.id, day, () => withInstructor(substituteId, async () => {
     const now = await openEvent(id)
     if (now.state !== 'OPEN' && now.state !== 'WAITING_SUB') throw new OneToOneError('This was already answered · ده اترد عليه', 409)
-    if (slot && await busyOnDate(substituteId, ymd(e.date), { time: slot.time, minutes: g.sessionMinutes, groupId: g.id })) throw new OneToOneError('This instructor is not free then · المدرب ده مش فاضي وقتها', 409, 'TEACHER_PROBLEM')
-    if (slot && !(await teacherFreeFor(substituteId, { dayOfWeek: slot.dayOfWeek, time: slot.time, campusId: g.campusId }))) throw new OneToOneError('This instructor is not free then · المدرب ده مش فاضي وقتها', 409, 'TEACHER_PROBLEM')
+    if (at && await busyOnDate(substituteId, day, { ...at, groupId: g.id })) throw new OneToOneError('This instructor is not free then · المدرب ده مش فاضي وقتها', 409, 'TEACHER_PROBLEM')
+    if (at && !(await worksAt(substituteId, { day, ...at, campusId: g.campusId }))) throw new OneToOneError('This instructor is not free then · المدرب ده مش فاضي وقتها', 409, 'TEACHER_PROBLEM')
     await prisma.$transaction(async (tx) => {
       await tx.cancelledSession.deleteMany({ where: { classSectionId: g.id, date: e.date } })
       const absence = await tx.teacherAbsence.create({ data: { teacherId: original, date: e.date, scope: 'SINGLE_SESSION', classSectionId: g.id, reason: e.note || 'One-to-One apology', status: 'APPROVED', respondedBy: user.id, respondedAt: new Date() } })
@@ -262,9 +263,9 @@ export async function staffEvents(user: Who, opts: { campusId?: string | null } 
   const rows = await prisma.oneToOneEvent.findMany({ where: { state: { in: ['OPEN', 'WAITING_SUB'] } }, orderBy: { createdAt: 'desc' }, take: 200 })
   const out = []
   for (const e of rows) {
-    const g = await prisma.classSection.findUnique({ where: { id: e.classSectionId }, select: { id: true, className: true, campusId: true, levelId: true, scheduleSlots: true } })
+    const g = await prisma.classSection.findUnique({ where: { id: e.classSectionId }, select: { id: true, className: true, campusId: true, levelId: true } })
     if (!g || !(places.all || places.campusIds.includes(g.campusId))) continue
-    out.push({ id: e.id, kind: e.kind, state: e.state, date: ymd(e.date), note: e.note, groupId: g.id, name: g.className, campusId: g.campusId, levelId: g.levelId, slots: cleanSlots(g.scheduleSlots).filter((s) => s.dayOfWeek === e.date.getUTCDay()) })
+    out.push({ id: e.id, kind: e.kind, state: e.state, date: ymd(e.date), note: e.note, groupId: g.id, name: g.className, campusId: g.campusId, levelId: g.levelId })
   }
   return out
 }

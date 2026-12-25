@@ -216,17 +216,16 @@ function RequestRow({ r, canAct, onDone, ar }: { r: Req; canAct: boolean; onDone
   )
 }
 
-interface Ev { id: string; kind: string; state: string; date: string; note: string | null; groupId: string; name: string; campusId: string; levelId: string | null; slots: { dayOfWeek: number; time: string; mode?: string }[] }
+interface Ev { id: string; kind: string; state: string; date: string; note: string | null; groupId: string; name: string; campusId: string; levelId: string | null }
 
 function EventRow({ e, onDone }: { e: Ev; onDone: () => void }) {
   const [teacherId, setTeacherId] = useState('')
   const [newDate, setNewDate] = useState('')
   const [newTime, setNewTime] = useState('16:00')
-  const slotsParam = encodeURIComponent(JSON.stringify(e.slots))
   const { data: teachers } = useQuery({
-    queryKey: ['one-to-one-teachers', e.campusId, e.levelId, slotsParam],
-    queryFn: () => fetchApi<{ id: string; name: string }[]>(`/api/one-to-one/instructors?campusId=${e.campusId}&levelId=${e.levelId}&slots=${slotsParam}`),
-    enabled: e.kind === 'APOLOGY' && !!e.levelId && e.slots.length > 0,
+    queryKey: ['one-to-one-teachers', e.campusId, e.levelId, e.groupId, e.date],
+    queryFn: () => fetchApi<{ id: string; name: string }[]>(`/api/one-to-one/instructors?campusId=${e.campusId}&levelId=${e.levelId}&groupId=${e.groupId}&date=${e.date}`),
+    enabled: e.kind === 'APOLOGY' && !!e.levelId,
   })
   const act = useMutation({
     mutationFn: (body: Record<string, unknown>) => fetchApi(`/api/one-to-one/events/${e.id}`, { method: 'PATCH', body: JSON.stringify(body) }),

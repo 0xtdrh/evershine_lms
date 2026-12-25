@@ -11,7 +11,8 @@ import { bodyTeacherRefusal } from '@/lib/partners/body-teacher-engine'
 import { prisma } from '@/lib/prisma'
 import { allowsCampus, canSeeGroup, canSeeStudent, groupWhere, loadPlaces, requestPlaces, teachersOfPlaceWhere } from '@/lib/places/server'
 import { sessionsPerCycle } from '@/lib/groups/cycle-rules'
-import { teacherFreeFor } from '@/lib/teachers/availability'
+import { teacherFreeFor, worksAt } from '@/lib/teachers/availability'
+import { busyOnDate, sessionTime } from '@/lib/teachers/busy-on-date'
 import { checkTeacherForGroup } from '@/lib/teachers/availability'
 import { INSTRUCTOR_BUSY, withInstructor, withPlace } from '@/lib/teachers/instructor-lock'
 import { checkGroupSlots } from '@/lib/rooms/engine'
@@ -77,8 +78,11 @@ export async function removePrice(user: Who, id: string) {
 
 export interface SlotInput { dayOfWeek: number; time: string; mode?: Mode; roomId?: string | null }
 
-/** Instructors of this place, qualified for the level (track, course or level) and free at every chosen time. */
-export async function instructorsFor(i: { campusId: string; levelId: string; slots: SlotInput[]; minutes?: number | null; gender?: string | null; exceptGroupId?: string }) {
+/**
+ * Instructors of this place, qualified for the level (track, course or level) and free at every chosen time.
+ * `cover` = for one session of a group on a real date (S2633): what is really on that day counts, not their usual week.
+ */
+export async function instructorsFor(i: { campusId: string; levelId: string; slots: SlotInput[]; minutes?: number | null; gender?: string | null; exceptGroupId?: string; cover?: { groupId: string; day: string } }) {
   const level = await prisma.level.findUnique({ where: { id: i.levelId }, select: { subjectId: true, subject: { select: { trackId: true } } } })
   if (!level) return []
   const qualified = await prisma.teacherQualifiedSubject.findMany({
@@ -86,12 +90,19 @@ export async function instructorsFor(i: { campusId: string; levelId: string; slo
     select: { teacherId: true },
   })
   const teachers = await prisma.teacher.findMany({
-    where: { AND: [teachersOfPlaceWhere(i.campusId), { id: { in: [...new Set(qualified.map((q) => q.teacherId))] }, isActive: true, ...(i.gender && { gender: i.gender as 'MALE' | 'FEMALE' }) }] },
+    where: { AND: [teachersOfPlaceWhere(i.campusId), { id: { in: [...new Set(qualified.map((q) => q.teacherId))] }, isActive: true, ...(i.cover && { subjectOfferings: { none: { classSectionId: i.cover.groupId } } }), ...(i.gender && { gender: i.gender as 'MALE' | 'FEMALE' }) }] },
     select: { id: true, firstName: true, lastName: true }, orderBy: { firstName: 'asc' },
   })
   const out = []
+  const at = i.cover && await sessionTime(i.cover.groupId, i.cover.day)
+  if (i.cover && !at) return []
   for (const t of teachers) {
     let free = true
+    if (i.cover && at) {
+      const { day, groupId } = i.cover
+      if (await worksAt(t.id, { day, ...at, campusId: i.campusId }) && !(await busyOnDate(t.id, day, { ...at, groupId }))) out.push({ id: t.id, name: `${t.firstName} ${t.lastName}`.trim() })
+      continue
+    }
     for (const s of i.slots) {
       if (!(await teacherFreeFor(t.id, { dayOfWeek: s.dayOfWeek, time: s.time, campusId: i.campusId, mode: s.mode, minutes: i.minutes }, i.exceptGroupId))) { free = false; break }
     }
