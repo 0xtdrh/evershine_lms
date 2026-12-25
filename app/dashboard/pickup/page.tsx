@@ -6,6 +6,7 @@
  * to a parent (recorded, the family is told). Tab settings: pickup age (owner: 8), minutes before «nobody came».
  */
 
+import { relationLabel } from '@/lib/students/relation-label'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -42,7 +43,7 @@ function Person({ p, onHand, busy, studentId, kind }: { p: Who; onHand: () => vo
       <div className="min-w-0 flex-1">
         <div className="truncate font-semibold text-slate-900">{p.name}</div>
         {p.limited && <div className="text-xs font-semibold text-rose-700" data-testid="pickup-limited">{L('The branch limited this parent — check with the manager first', 'الفرع حاطط حدود لولي الأمر ده — اتأكد من المدير الأول')}</div>}
-        <div className="flex flex-wrap items-center gap-1 text-xs text-slate-500">{p.relation}{p.phone && <> · <SensitivePhone studentId={studentId} who={kind} value={p.phone} {...(kind === 'guardian' ? { guardianId: p.id } : { personId: p.id })} /></>}</div>
+        <div className="flex flex-wrap items-center gap-1 text-xs text-slate-500">{relationLabel(p.relation, L('en', 'ar') === 'ar')}{p.phone && <> · <SensitivePhone studentId={studentId} who={kind} value={p.phone} {...(kind === 'guardian' ? { guardianId: p.id } : { personId: p.id })} /></>}</div>
       </div>
       <Button size="sm" disabled={busy} onClick={onHand} data-testid="pickup-hand">{L('Hand over', 'اتسلّم')}</Button>
     </div>
@@ -85,7 +86,7 @@ function Waiting({ r }: { r: Row }) {
         <div className="min-w-0">
           <div className="text-lg font-bold text-slate-900">{r.name}</div>
           <div className="text-xs text-slate-500">{r.group}</div>
-          <div className={`mt-0.5 inline-flex items-center gap-1 text-xs font-semibold ${r.alerted ? 'text-rose-700' : 'text-amber-700'}`}><Clock className="h-3.5 w-3.5" aria-hidden />{L(`waiting ${late} min`, `مستني من ${arCount(late, AR_NOUN.minute)}`)}</div>
+          <div className={`mt-0.5 inline-flex items-center gap-1 text-xs font-semibold ${r.alerted ? 'text-rose-700' : 'text-amber-700'}`}><Clock className="h-3.5 w-3.5" aria-hidden />{late < 1 ? L('just finished', 'لسه خالص دلوقتي') : L(`waiting ${late} min`, `مستني من ${arCount(late, AR_NOUN.minute)}`)}</div>
         </div>
       </div>
       <div className="space-y-2">

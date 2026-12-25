@@ -2,7 +2,7 @@
 
 import { useFormDraft } from '@/hooks/use-form-draft'
 import { DraftBanner, FormActionBar, SaveStatus } from '@/components/ui/form-action-bar'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { notify } from '@/lib/notify'
 import { FieldText } from '@/components/ui/field-text'
@@ -85,6 +85,11 @@ export default function NewTeacherPage() {
   const draft = useFormDraft('staff-new', { watch, setValue })
 
   const selectedCampusId = watch('campusId')
+  // S2578: «New instructor» on a partner's page opened a form that knew nothing about the partner's place
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get('campusId')
+    if (c) setValue('campusId', c, { shouldValidate: true })
+  }, [setValue])
   const selectedBatchId = watch('batchId')
   const selectedDesignation = watch('designation')
   const showTeachingFields = isTeachingDesignation(selectedDesignation)
