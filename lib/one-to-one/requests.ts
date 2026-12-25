@@ -102,9 +102,14 @@ export interface RequestInput { studentId: string; siblingId?: string | null; le
 
 /** One request at a time for a child: two parents asking at the same moment both saw «no open request» and made two. */
 export async function createRequest(userId: string, i: RequestInput) {
-  await assertChild(userId, i.studentId) // before the lock: a stranger never holds a child's lock
-  return withNamedLock(`tn-o2o-ask:${i.studentId}`, () => createRequestOnce(userId, i), () => { throw new OneToOneError('A request for this child is being sent right now, try again · فيه طلب للطفل ده بيتبعت دلوقتي، جرّب تاني', 409, 'BUSY') }, 20)
+  const kids = await assertChild(userId, i.studentId) // before the lock: a stranger never holds a child's lock
+  // a pair holds both children, always in the same order: «A with B» and «B with A» meet too
+  const ids = kidsIn(i).filter((id) => kids.some((k) => k.id === id)).sort()
+  const locked = (n: number): Promise<Awaited<ReturnType<typeof createRequestOnce>>> => (n === ids.length ? createRequestOnce(userId, i)
+    : withNamedLock(`tn-o2o-ask:${ids[n]}`, () => locked(n + 1), () => { throw new OneToOneError('A request for this child is being sent right now, try again · فيه طلب للطفل ده بيتبعت دلوقتي، جرّب تاني', 409, 'BUSY') }, 20))
+  return locked(0)
 }
+const kidsIn = (i: { studentId: string; siblingId?: string | null }) => [...new Set([i.studentId, ...(i.siblingId ? [i.siblingId] : [])])]
 
 /** Refused at once when no instructor is free then. */
 async function createRequestOnce(userId: string, i: RequestInput) {
@@ -118,7 +123,7 @@ async function createRequestOnce(userId: string, i: RequestInput) {
   const student = await prisma.student.findUnique({ where: { id: i.studentId }, select: { campusId: true } })
   if (!student) throw new OneToOneError('Student not found', 404)
   if (!pickPrice(await listPrices(i.levelId), student.campusId, i.plan, i.plan === 'SESSION' ? null : i.sessions ?? null)) throw new OneToOneError('This level has no One-to-One price for this plan · المستوى ده مالوش سعر للنظام ده', 409, 'NO_PRICE')
-  const open = await prisma.oneToOneRequest.count({ where: { studentId: i.studentId, levelId: i.levelId, state: { in: ['OFFERED', 'NO_TEACHER'] } } })
+  const open = await prisma.oneToOneRequest.count({ where: { OR: [{ studentId: { in: kidsIn(i) } }, { siblingId: { in: kidsIn(i) } }], levelId: i.levelId, state: { in: ['OFFERED', 'NO_TEACHER'] } } })
   if (open) throw new OneToOneError('A request for this level is already waiting · فيه طلب للمستوى ده مستني', 409, 'ALREADY_ASKED')
   const gender = settings.genderPreference ? i.preferGender ?? null : null
   const free = await instructorsFor({ campusId: student.campusId, levelId: i.levelId, slots: i.slots, gender })
