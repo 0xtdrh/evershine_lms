@@ -59,7 +59,7 @@ type PartnerRow = Prisma.PartnerGetPayload<{ select: typeof partnerSelect }>
 type Desk = Prisma.SchoolDeskGetPayload<object>
 
 /** One school: `id` is what the address uses (c_<contact> or p_<partner>, stable: the oldest file). */
-interface Base { id: string; name: string; contacts: Contact[]; partner: PartnerRow | null; desk: Desk | null; /** settings of files that joined it: moved into `desk` at the next save */ otherDesks: string[] }
+interface Base { id: string; name: string; contacts: Contact[]; partner: PartnerRow | null; desk: Desk | null; /** settings of files that joined it: moved into `desk` at the next save */ otherDesks: string[]; /** codes of those files that are not counted: the school has others */ otherCodes: string[] }
 
 async function allSchools(): Promise<Base[]> {
   const [contacts, partners, desks] = await Promise.all([
@@ -87,7 +87,7 @@ async function allSchools(): Promise<Base[]> {
   return [...byKey.values()].map((r) => { const own = deskFor(desks, r.partner?.id ?? null, r.contacts.map((c) => c.id), here); return {
     id: r.contacts.length ? `c_${r.contacts[0].id}` : `p_${r.partner!.id}`,
     name: r.partner?.name ?? r.contacts[0].orgName ?? r.contacts[0].name, ...r,
-    desk: own.desk, otherDesks: own.others,
+    desk: own.desk, otherDesks: own.others, otherCodes: own.otherCodes,
   } })
 }
 
@@ -334,7 +334,7 @@ export async function schoolPage(user: User, id: string) {
     workshops: n.workshops, codes: codesFor(user.role, n.codes),
     children: n.children.map((c) => ({ name: c.name, paid: c.paid, active: !!c.life?.active, started: c.life ? ymd(new Date(c.life.start)) : null })),
     log: [...events.map((e) => ({ id: e.id, kind: e.kind, outcome: e.outcome, text: e.note, at: e.at })), ...acts.map((a) => ({ id: a.id, kind: a.kind, outcome: null, text: a.summary, at: a.happenedAt }))].sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 20),
-    desk: { schoolId: school?.id ?? null, school: school?.name ?? null, codeBatch: desk?.codeBatch ?? null, target: desk?.target ?? null, badTimes: bad, quietUntil: desk?.quietUntil ?? null, eventIds: idList(desk?.eventIds) },
+    desk: { schoolId: school?.id ?? null, school: school?.name ?? null, codeBatch: desk?.codeBatch ?? null, target: desk?.target ?? null, badTimes: bad, quietUntil: desk?.quietUntil ?? null, eventIds: idList(desk?.eventIds), otherCodes: base.otherCodes },
   }
 }
 
@@ -419,8 +419,10 @@ async function saveOnce(user: User, id: string, v: z.infer<typeof deskSchema>) {
     const link = base.partner ? { contactId: null, partnerId: base.partner.id } : { contactId: base.contacts[0].id, partnerId: null }
     if (base.desk && base.otherDesks.length) {
       const { schoolId, codeBatch: codes, target, quietUntil, eventIds: events, badTimes } = base.desk
+      const others = await prisma.schoolDesk.findMany({ where: { id: { in: base.otherDesks } }, select: { id: true, codeBatch: true, schoolId: true } })
       await prisma.$transaction([
-        prisma.schoolDesk.updateMany({ where: { id: { in: base.otherDesks } }, data: { ...EMPTY_DESK, eventIds: Prisma.DbNull, badTimes: Prisma.DbNull } }),
+        // S2703: codes / a students' school that differ stay with the file (shown on the page), never dropped in silence
+        ...others.map((o) => prisma.schoolDesk.update({ where: { id: o.id }, data: { ...EMPTY_DESK, codeBatch: o.codeBatch === codes ? null : o.codeBatch, schoolId: o.schoolId === schoolId ? null : o.schoolId, eventIds: Prisma.DbNull, badTimes: Prisma.DbNull } })),
         prisma.schoolDesk.update({ where: { id: base.desk.id }, data: { schoolId, codeBatch: codes, target, quietUntil, eventIds: (events ?? []) as Prisma.InputJsonValue, badTimes: (badTimes ?? []) as Prisma.InputJsonValue, ...data, ...(base.partner ? link : {}) } }),
       ])
     } else if (base.desk) await prisma.schoolDesk.update({ where: { id: base.desk.id }, data: { ...data, ...link } })

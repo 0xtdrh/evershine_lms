@@ -47,14 +47,15 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
  * The settings of one school. A file that joined a partner (or was renamed to a school that is here already) brings its own: the
  * partner's come first, what it does not have comes from the file. A partner's settings are never also those of a file that left it.
  */
-export function deskFor<D extends DeskSet>(desks: D[], partnerId: string | null, contactIds: string[], partners: Set<string>): { desk: D | null; others: string[] } {
+export function deskFor<D extends DeskSet>(desks: D[], partnerId: string | null, contactIds: string[], partners: Set<string>): { desk: D | null; others: string[]; otherCodes: string[] } {
   const own = desks.filter((d) => (d.partnerId && partners.has(d.partnerId) ? d.partnerId === partnerId : !!d.contactId && contactIds.includes(d.contactId)))
     .sort((a, b) => Number(b.partnerId === partnerId && !!partnerId) - Number(a.partnerId === partnerId && !!partnerId))
-  if (own.length < 2) return { desk: own[0] ?? null, others: [] }
+  if (own.length < 2) return { desk: own[0] ?? null, others: [], otherCodes: [] }
   const pick = <K extends 'schoolId' | 'codeBatch' | 'target' | 'quietUntil'>(k: K) => own.find((d) => d[k] != null)?.[k] ?? null
   return {
     desk: { ...own[0], schoolId: pick('schoolId'), codeBatch: pick('codeBatch'), target: pick('target'), quietUntil: pick('quietUntil'), eventIds: [...new Set(own.flatMap((d) => list(d.eventIds)))], badTimes: own.map((d) => list(d.badTimes)).find((b) => b.length) ?? [] } as D,
     others: own.slice(1).map((d) => d.id),
+    otherCodes: [...new Set(own.flatMap((d) => (d.codeBatch && d.codeBatch !== pick('codeBatch') ? [d.codeBatch] : [])))],
   }
 }
 

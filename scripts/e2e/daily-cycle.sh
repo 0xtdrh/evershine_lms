@@ -8741,6 +8741,12 @@ code25() { api PATCH /api/schools-board/$SC25 "$1" | jq_ "d['data']['desk']['cod
 CD25=$(api POST /api/schools-board/$SC25/code '{"batch":"E2E-NIGHT25","kind":"PERCENT","value":10}' | jq_ "bool(d['data']['code'])")
 check "S2529: the school's codes: a second group is refused while one is linked; unlinked and linked again they count as before" "$CD25/$(api POST /api/schools-board/$SC25/code '{"batch":"E2E-NIGHT25B","kind":"PERCENT","value":10}' | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM EnrolmentCode WHERE batch='E2E-NIGHT25B'")/$(row25 "r['hasCode']")/$(code25 '{"codeBatch":null}')/$(row25 "r['hasCode']")/$(code25 '{"codeBatch":"e2e-night25"}')/$(row25 "r['hasCode']")" "True/False/0/True/None/False/E2E-NIGHT25/True"
 M "INSERT INTO Campus (id, name, code, address, phone, email, principalName, isActive, createdAt, updatedAt) SELECT 'e2e-far25','E2E Far 25','FAR25',address,phone,email,principalName,1,NOW(3),NOW(3) FROM Campus WHERE id='$CAMPUS'"
+P2703=$(api POST /api/partners '{"name":"E2E Coded Partner 25","kind":"SCHOOL"}' | jq_ "d['data']['id']")
+api POST /api/schools-board/p_$P2703/code '{"batch":"E2E-P2703","kind":"PERCENT","value":10}' >/dev/null
+M "UPDATE CrmContact SET partnerId='$P2703' WHERE id='${SC25#c_}'"
+check "S2703: a file with its own codes joins a partner with codes: a save keeps both, names the ones not counted; unlinking the partner's brings the file's back" "$(api PATCH /api/schools-board/$SC25 '{"target":42}' | jq_ "(d['data']['desk']['codeBatch'], d['data']['desk']['otherCodes'])")/$(code25 '{"codeBatch":null}')" "('E2E-P2703', ['E2E-NIGHT25'])/E2E-NIGHT25"
+M "UPDATE CrmContact SET partnerId=NULL WHERE id='${SC25#c_}'"; M "UPDATE SchoolDesk SET codeBatch=NULL WHERE partnerId='$P2703'"
+code25 '{"codeBatch":"E2E-NIGHT25","target":40}' >/dev/null
 P2702=$(api POST /api/partners '{"name":"E2E Short Partner 25","kind":"SCHOOL"}' | jq_ "d['data']['id']")
 M "UPDATE CrmContact SET partnerId='$P2702' WHERE id='${SC25#c_}'"
 check "S2702: the school's file joins a partner and is saved; the partner is deleted: codes and target are back with the file" "$(api PATCH /api/schools-board/$SC25 '{"target":41}' | jq_ "d['data']['desk']['target']")/$(M "SELECT COUNT(*) FROM SchoolDesk WHERE partnerId='$P2702'")/$(api DELETE /api/partners/$P2702 | jq_ "d['success']")/$(api GET /api/schools-board/$SC25 | jq_ "(d['data']['desk']['codeBatch'], d['data']['desk']['target'])")/$(M "SELECT COUNT(*) FROM CrmContact WHERE partnerId='$P2702'")" "41/1/True/('E2E-NIGHT25', 41)/0"

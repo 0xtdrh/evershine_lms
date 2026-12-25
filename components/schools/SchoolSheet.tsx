@@ -174,6 +174,7 @@ function CodePart({ f, id, edit, canMake, onSaved }: { f: SchoolFile; id: string
         </div>
       ))}
       {!f.codes.length && <p className="text-sm text-slate-500">{L('One code for its families: whoever books with it counts for the school.', 'كود واحد لعيلات المدرسة: أي حد يحجز بيه بيتحسب للمدرسة.')}</p>}
+      {f.desk.otherCodes.length > 0 && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{L('Its file had other codes before it became a partner, and they do not count here:', 'ملفها كان عليه أكواد تانية قبل ما تبقى شريك، ومش بتتحسب هنا:')} <span dir="ltr" className="font-mono">{f.desk.otherCodes.join(', ')}</span>. {L('Unlink the codes above to count these instead.', 'فك ربط الأكواد اللي فوق عشان دي تتحسب بدالها.')}</p>}
       {edit && f.desk.codeBatch && <UnlinkCode id={id} batch={f.desk.codeBatch} onSaved={onSaved} />}
       {canMake && !f.desk.codeBatch && !form && <Button variant="outline" className="h-11 w-full" onClick={() => setForm({ batch: '', kind: 'PERCENT', value: '10', maxUses: '200', expiresAt: '' })}>{L('Make a code', 'اعمل كود')}</Button>}
       {form && (

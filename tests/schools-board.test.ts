@@ -133,6 +133,12 @@ describe('the settings of a school that is linked and unlinked (S2529)', () => {
     const r = deskFor([d('f', 'c1', null, { target: 5, codeBatch: 'NILE', eventIds: ['e1'] }), d('p', null, 'p1', { target: 40, eventIds: ['e2'] })], 'p1', ['c1'], here)
     expect(r.desk).toMatchObject({ id: 'p', target: 40, codeBatch: 'NILE', eventIds: ['e2', 'e1'] })
     expect(r.others).toEqual(['f'])
+    expect(r.otherCodes).toEqual([])
+  })
+  it('both have codes: the partner\'s count, the file\'s are named (S2703)', () => {
+    const r = deskFor([d('f', 'c1', null, { codeBatch: 'OLD' }), d('p', null, 'p1', { codeBatch: 'NILE' })], 'p1', ['c1'], here)
+    expect(r.desk?.codeBatch).toBe('NILE')
+    expect(r.otherCodes).toEqual(['OLD'])
   })
   it('a file that left the partner does not take the partner\'s settings with it', () => {
     const both = [d('x', 'c1', 'p1', { codeBatch: 'NILE' })]
@@ -141,6 +147,6 @@ describe('the settings of a school that is linked and unlinked (S2529)', () => {
   })
   it('one file, one row', () => {
     const one = [d('f', 'c1', null, { target: 5 })]
-    expect(deskFor(one, null, ['c1'], here)).toEqual({ desk: one[0], others: [] })
+    expect(deskFor(one, null, ['c1'], here)).toEqual({ desk: one[0], others: [], otherCodes: [] })
   })
 })
