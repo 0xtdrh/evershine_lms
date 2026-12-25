@@ -176,7 +176,7 @@ export async function studentAssignments(studentId: string) {
 export async function studentAssignment(studentId: string, groupId: string, blockId: string) {
   const b = await prisma.curriculumBlock.findUnique({ where: { id: blockId } })
   if (!b || b.type !== 'ASSIGNMENT' || !visibleTo(b.audience, 'STUDENT')) return fail('NOT_FOUND', 'Assignment not found')
-  const access = await studentLessonAccess(studentId, groupId, b.sessionId)
+  const access = await studentLessonAccess(studentId, groupId, b.sessionId, 'OPEN')
   if (!access.ok) return fail(access.code!, access.message!)
   const data = parseAssignment(b.data)
   if (!data) return fail('NOT_FOUND', 'Assignment not found')

@@ -458,6 +458,7 @@ function View({ C, items, stats, preview, page, detail, banner, courses = [] }: 
                   ) : null}
                 {t(c.summary) ? <p className="tns-lead" style={{ marginTop: 20, whiteSpace: 'pre-line' }}>{t(c.summary)}</p> : null}
                 {c.order.map((k) => <Fragment key={k}>{section[k]}</Fragment>)}
+                {c.reviews?.length ? <><H>{locale === 'ar' ? 'رأي الأهالي' : 'What families say'}</H><div className="tns-grid" style={{ ['--min' as string]: '220px', marginTop: 16 }}>{c.reviews.map((r) => <figure key={r.id} className="tns-card" style={{ margin: 0 }}><div aria-label={`${r.stars}/5`} style={{ color: '#d97706' }}>{'★'.repeat(r.stars)}</div><blockquote style={{ margin: '8px 0' }}>{r.text}</blockquote><figcaption style={{ fontSize: 13, color: 'var(--muted)' }}>{r.by === 'PARENT' ? (locale === 'ar' ? 'ولي أمر طالب' : 'A parent') : (locale === 'ar' ? 'طالب' : 'A student')}</figcaption></figure>)}</div></> : null}
               </div>
               <aside className="tns-card" style={{ flex: '1 1 320px', minWidth: 0, position: 'sticky', top: 90 }}>
                 {ageText(c.minAge, c.maxAge, locale === 'ar') ? <p style={{ margin: 0, fontWeight: 700, color: 'var(--text)' }}>{ageText(c.minAge, c.maxAge, locale === 'ar')}</p> : null}

@@ -43,7 +43,9 @@ export async function startLive(user: Who, groupId: string, sessionId: string) {
   if (!(await stepsOf(sessionId)).length) fail('EMPTY', 'The lesson has nothing for students yet', 'الدرس لسه مفيهوش حاجة للطلاب')
   const open = await prisma.liveClass.findFirst({ where: { groupId, sessionId, ...openWhere() }, select: { id: true } })
   if (open) return { id: open.id, reopened: true }
-  await prisma.liveClass.updateMany({ where: { groupId, endedAt: null }, data: { endedAt: new Date() } })
+  const old = await prisma.liveClass.findMany({ where: { groupId, endedAt: null }, select: { id: true } })
+  await prisma.liveClass.updateMany({ where: { id: { in: old.map((o) => o.id) } }, data: { endedAt: new Date() } })
+  for (const o of old) await (await import('@/lib/lesson-plan/engine')).freezePlan(o.id)
   for (let i = 0; i < 6; i++) {
     const code = classCode(() => randomInt(0, 1_000_000) / 1_000_000) // security review 2: crypto, not Math.random
     if (await prisma.liveClass.findFirst({ where: { code, ...openWhere() }, select: { id: true } })) continue
@@ -129,6 +131,7 @@ export async function controlLive(user: Who, id: string, v: { step?: number; loc
   } else if (v.approve) await prisma.liveJoin.updateMany({ where: { liveId: id, approved: false, studentId: v.approve }, data: { approved: true } })
   if (v.refuse) await prisma.liveJoin.deleteMany({ where: { liveId: id, studentId: v.refuse, viaAccount: false } })
   await prisma.liveClass.update({ where: { id }, data: { ...data, version: { increment: 1 } } })
+  if (v.end) await (await import('@/lib/lesson-plan/engine')).freezePlan(id)
   return { ok: true }
 }
 
@@ -194,7 +197,7 @@ export async function pollScreen(displayToken: string, ip: string | null = null)
   if (!l) fail('NOT_FOUND', 'Live lesson not found', 'الحصة المباشرة مش موجودة')
   await noteRoomIp(l!.id, l!.roomIps, ip)
   const joined = await prisma.liveJoin.count({ where: { liveId: l!.id, approved: true } })
-  return { step: l!.step, locked: l!.locked, version: l!.version, ended: !!l!.endedAt, code: l!.code, joined }
+  return { step: l!.step, locked: l!.locked, version: l!.version, ended: !!l!.endedAt, code: l!.code, joined, plan: await (await import('@/lib/lesson-plan/teams')).screenPlan(l!.id) }
 }
 
 /** The whole lesson once (S233): student parts with media through the live link. For a student (approved) or the projector. */

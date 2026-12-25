@@ -11,6 +11,7 @@ import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import { isModuleOn } from '@/lib/platform/settings'
 import { visibleTo } from '@/lib/curriculum/blocks'
+import { workOf } from '@/lib/exam/engine'
 import { groupLessons, studentLessonAccess } from '@/lib/lms/engine'
 
 type User = { id: string; role: string }
@@ -80,9 +81,41 @@ export async function checkHtmlOption(user: User, input: { groupId: string; bloc
   const key = { blockId_studentId_classSectionId_itemId: { blockId: input.blockId, studentId: access.studentId, classSectionId: input.groupId, itemId: `html:${v.group}`.slice(0, 40) } }
   const shown = { q: String(input.question ?? '').slice(0, 300), a: String(input.answer ?? '').slice(0, 200) }
   const old = await prisma.videoAnswer.findUnique({ where: key })
+  const exam = (await workOf(b.sessionId)).kind === 'EXAM' // S2771: the first answer stays and nothing is said
+  if (old && exam) return { ok: true as const, value: { exam: true, ok: null, right: [], first: false } }
   if (old) await prisma.videoAnswer.update({ where: key, data: { correct: v.ok, tries: { increment: 1 } } })
   else await prisma.videoAnswer.create({ data: { blockId: input.blockId, classSectionId: input.groupId, studentId: access.studentId, itemId: `html:${v.group}`.slice(0, 40), answer: shown, correct: v.ok, firstCorrect: v.ok, points: v.ok ? 1 : 0, maxPoints: 1, tries: 1 } })
+  if (exam) return { ok: true as const, value: { exam: true, ok: null, right: [], first: true } }
   return { ok: true as const, value: { ok: v.ok, right: v.right, first: !old } }
+}
+
+/** S2771: the file's part of an exam mark (first answer of each question, kept on the server). */
+export async function examHtmlMark(blockId: string, studentId: string, groupId: string) {
+  const b = await loadBlock(blockId)
+  if (b?.type !== 'HTML') return null
+  const m = await htmlRows(b.publicId, blockId, studentId, groupId)
+  if (!m) return null
+  const { cleanAnswers } = await import('./html')
+  const data = { score: m.score, maxScore: m.max, completed: true, attempts: 1, details: cleanAnswers(m.details) as never }
+  await prisma.h5PResult.upsert({ where: { blockId_studentId_classSectionId: { blockId, studentId, classSectionId: groupId } }, create: { blockId, sessionId: b.sessionId, classSectionId: groupId, studentId, ...data }, update: data })
+  return { score: m.score, max: m.max }
+}
+/** the answers of a file whose key is on the server; null = the file has no key */
+async function htmlRows(fileId: string, blockId: string, studentId: string, groupId: string) {
+  const key = await fileKey(fileId)
+  if (!key.length) return null
+  const { keyGroups } = await import('./html-key')
+  const groups = keyGroups(key)
+  const rows = await prisma.videoAnswer.findMany({ where: { blockId, studentId, classSectionId: groupId, itemId: { startsWith: 'html:' } } })
+  return {
+    max: groups.length, score: rows.filter((r) => r.firstCorrect).length,
+    details: groups.flatMap((g) => {
+      const r = rows.find((x) => x.itemId === `html:${g}`.slice(0, 40))
+      if (!r) return []
+      const s = (r.answer ?? {}) as { q?: string; a?: string }
+      return [{ id: g, question: s.q ?? '', answer: s.a ?? '', correct: r.correct === true, firstCorrect: r.firstCorrect, tries: r.tries }]
+    }),
+  }
 }
 
 export interface ResultInput { groupId: string; blockId: string; score?: number | null; maxScore?: number | null; completed?: boolean; details?: unknown }
@@ -100,6 +133,8 @@ export async function saveResult(user: User, input: ResultInput): Promise<{ ok: 
   const access = await playAccess(user, input.blockId, input.groupId)
   if (!access.ok || !access.studentId) return { ok: false, code: access.code ?? 'FORBIDDEN', message: access.message ?? 'Only the student saves a result' }
   const b = await loadBlock(input.blockId)
+  // S2771: in an exam nothing is saved or shown here — the mark is counted when the exam ends
+  if (b && (await workOf(b.sessionId)).kind === 'EXAM') return { ok: true, score: null, max: null, server: true }
   let max = Number.isFinite(input.maxScore) && (input.maxScore as number) > 0 ? Math.min(input.maxScore as number, 10000) : null
   let score = max != null && Number.isFinite(input.score) ? Math.max(0, Math.min(input.score as number, max)) : null
   // S100 (owner 29/11): never trust the page's score blindly — an HTML file's most is the questions found at upload, a
@@ -108,20 +143,8 @@ export async function saveResult(user: User, input: ResultInput): Promise<{ ok: 
   // S108: a file whose answers are kept on the server is scored by the server (first answer of each question)
   let serverDetails: unknown[] | null = null
   if (b?.type === 'HTML' && access.studentId) {
-    const key = await fileKey(b.publicId)
-    if (key.length) {
-      const { keyGroups } = await import('./html-key')
-      const groups = keyGroups(key)
-      const rows = await prisma.videoAnswer.findMany({ where: { blockId: input.blockId, studentId: access.studentId, classSectionId: input.groupId, itemId: { startsWith: 'html:' } } })
-      max = groups.length
-      score = rows.filter((r) => r.firstCorrect).length
-      serverDetails = groups.flatMap((g) => {
-        const r = rows.find((x) => x.itemId === `html:${g}`.slice(0, 40))
-        if (!r) return []
-        const s = (r.answer ?? {}) as { q?: string; a?: string }
-        return [{ id: g, question: s.q ?? '', answer: s.a ?? '', correct: r.correct === true, firstCorrect: r.firstCorrect, tries: r.tries }]
-      })
-    }
+    const m = await htmlRows(b.publicId, input.blockId, access.studentId, input.groupId)
+    if (m) { max = m.max; score = m.score; serverDetails = m.details }
   }
   if (b?.type === 'HTML' && !serverDetails) {
     const { cleanAnswers } = await import('./html')

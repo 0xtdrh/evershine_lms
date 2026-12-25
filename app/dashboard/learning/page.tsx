@@ -8,6 +8,7 @@
 import { DailyCard } from '@/components/daily/DailyCard'
 import { NovaCard } from '@/components/nova/NovaCard'
 import { StudentWatchCard } from '@/components/videos/StudentWatchCard'
+import { ContinueCard } from '@/components/lessons/ContinueCard'
 import { JoinOnlineCard } from '@/components/online/JoinOnlineCard'
 import { UpcomingSessionsCard } from '@/components/portal/UpcomingSessionsCard'
 import { NextMonthCard } from '@/components/portal/NextMonthCard'
@@ -61,6 +62,7 @@ export default function LearningPage() {
     <div className="space-y-5" dir={dir}>
       {!isParent && <AnnouncementFeed compact />}
       {!isParent && <JoinOnlineCard />}
+      {!isParent && <ContinueCard />}
       {!isParent && <UpcomingSessionsCard />}
       {!isParent && <NovaCard />}
       {!isParent && <DailyCard self />}

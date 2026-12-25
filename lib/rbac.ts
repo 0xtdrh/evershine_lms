@@ -92,6 +92,7 @@ export type AcademicResource =
   // S141: tasks & projects — create = give tasks to others + make projects; read = see the team's tasks; update = change anyone's
   | 'work_tasks'
   | 'learning_followup'
+  | 'lesson_quality'
   | 'gamification'
   | 'nova_daily'
   | 'education_stats'
@@ -275,6 +276,7 @@ const PERMISSIONS: PermissionMap = {
     community: ['create', 'read', 'update', 'delete', 'approve'],
     work_tasks: ['create', 'read', 'update'],
     learning_followup: ['read', 'update', 'approve', 'export'],
+    lesson_quality: ['read', 'update', 'approve'],
     gamification: ['read', 'create', 'update', 'approve', 'export'],
     nova_daily: ['read', 'create', 'update', 'approve', 'export'],
     education_stats: ['read', 'update', 'export', 'approve'],
@@ -301,7 +303,7 @@ const PERMISSIONS: PermissionMap = {
     schedule_periods: ['create', 'read', 'update', 'delete'],
     wallet: ['create', 'read', 'approve'],
     absence_excuses: ['create', 'read', 'update', 'approve'],
-    ratings: ['read'],
+    ratings: ['read', 'update'],
     birthdays: ['read'],
     notification_settings: ['read', 'update'],
     complaints: ['create', 'read', 'update', 'export'],
@@ -384,6 +386,7 @@ const PERMISSIONS: PermissionMap = {
     community: ['create', 'read', 'update', 'delete', 'approve'],
     work_tasks: ['create', 'read', 'update'],
     learning_followup: ['read', 'update', 'approve', 'export'],
+    lesson_quality: ['read', 'update', 'approve'],
     gamification: ['read', 'create', 'update', 'approve', 'export'],
     nova_daily: ['read', 'create', 'update', 'approve', 'export'],
     education_stats: ['read', 'update', 'export', 'approve'],
@@ -410,7 +413,7 @@ const PERMISSIONS: PermissionMap = {
     schedule_periods: ['create', 'read', 'update', 'delete'],
     wallet: ['create', 'read', 'approve'],
     absence_excuses: ['create', 'read', 'update', 'approve'],
-    ratings: ['read'],
+    ratings: ['read', 'update'],
     birthdays: ['read'],
     notification_settings: ['read', 'update'],
     complaints: ['create', 'read', 'update', 'export'],
@@ -494,6 +497,7 @@ const PERMISSIONS: PermissionMap = {
     community: ['create', 'read', 'update'],
     work_tasks: [],
     learning_followup: [],
+    lesson_quality: [],
     gamification: ['read', 'create'],
     nova_daily: ['read', 'create'],
     education_stats: ['read'],
@@ -603,6 +607,7 @@ const PERMISSIONS: PermissionMap = {
     community: [],
     work_tasks: [],
     learning_followup: [],
+    lesson_quality: [],
     gamification: [],
     nova_daily: [],
     education_stats: [],
@@ -712,6 +717,7 @@ const PERMISSIONS: PermissionMap = {
     community: [],
     work_tasks: [],
     learning_followup: [],
+    lesson_quality: [],
     gamification: [],
     nova_daily: [],
     education_stats: [],
@@ -823,6 +829,7 @@ const PERMISSIONS: PermissionMap = {
     community: [],
     work_tasks: [],
     learning_followup: [],
+    lesson_quality: [],
     gamification: [],
     nova_daily: [],
     education_stats: [],
@@ -932,6 +939,7 @@ const PERMISSIONS: PermissionMap = {
     community: [],
     work_tasks: [],
     learning_followup: [],
+    lesson_quality: [],
     gamification: [],
     nova_daily: [],
     education_stats: [],
@@ -1045,6 +1053,7 @@ const PERMISSIONS: PermissionMap = {
     community: ['read', 'update'], // owner 2/12: the secretary reviews too (later a dedicated person via the Permissions page)
     work_tasks: [],
     learning_followup: ['read'],
+    lesson_quality: [],
     gamification: ['read'],
     nova_daily: ['read'],
     education_stats: [],
@@ -1159,6 +1168,7 @@ const PERMISSIONS: PermissionMap = {
     community: ['create', 'read', 'update'],
     work_tasks: ['create', 'read', 'update'],
     learning_followup: ['read', 'approve'],
+    lesson_quality: ['read', 'approve'],
     gamification: ['read', 'create', 'approve'],
     nova_daily: ['read'],
     education_stats: ['read', 'export', 'approve'],
@@ -1271,6 +1281,7 @@ const PERMISSIONS: PermissionMap = {
     community: ['read'],
     work_tasks: [],
     learning_followup: [],
+    lesson_quality: [],
     gamification: [],
     nova_daily: [],
     education_stats: [],
@@ -1383,6 +1394,7 @@ const PERMISSIONS: PermissionMap = {
     community: [],
     work_tasks: [],
     learning_followup: [],
+    lesson_quality: [],
     gamification: [],
     nova_daily: [],
     education_stats: [],

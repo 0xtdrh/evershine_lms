@@ -1,5 +1,6 @@
 'use client'
 
+import { CourseRatingAsk } from '@/components/ratings/CourseRatingAsk'
 import { SessionRatingForm, type AskedQuestion } from './SessionRatingForm'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -102,9 +103,10 @@ export function ParentRatingsCard() {
   // Now one line with the count; the forms open when asked (open by itself when there is only one).
   const waiting = children.reduce((n, c) => n + c.sessions.length + c.surveys.length, 0)
   const [open, setOpen] = useState(false)
-  if (!children.length) return null
+  if (!children.length) return <CourseRatingAsk />
   const shown = open || waiting <= 1
-  return (
+  return (<>
+    <CourseRatingAsk />
     <Card className="border-amber-200">
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-base"><Star className="h-5 w-5 fill-amber-400 text-amber-400" /> {L('Your opinion', 'رأيك')}
@@ -126,5 +128,5 @@ export function ParentRatingsCard() {
         ))}
       </CardContent>}
     </Card>
-  )
+  </>)
 }

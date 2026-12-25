@@ -75,7 +75,7 @@ export async function finishExpired(where: Prisma.QuizAttemptWhereInput) {
 async function context(studentId: string, groupId: string, blockId: string) {
   const qb = await loadQuizBlock(blockId)
   if (!qb) return { err: fail('NOT_FOUND', 'Quiz not found') }
-  const access = await studentLessonAccess(studentId, groupId, qb.b.sessionId)
+  const access = await studentLessonAccess(studentId, groupId, qb.b.sessionId, 'OPEN')
   if (!access.ok) return { err: fail(access.code!, access.message!) }
   await finishExpired({ blockId, studentId, classSectionId: groupId })
   const [attempts, win] = await Promise.all([
@@ -377,11 +377,13 @@ export async function quizLevelScores(studentId: string, levelId: string): Promi
   // L5: interactive (H5P / HTML) activities count in "task" like session quizzes — S100: only when the LMS setting allows,
   // and never a flagged score (FAST / MISMATCH: checked in the browser, the instructor sees the flag)
   const countActs = (await (await import('@/lib/lms/settings')).getLmsSettings()).countActivityScores !== false
-  const h5p = (countActs ? await prisma.h5PResult.findMany({ where: { studentId, classSectionId: { in: groups.map((g) => g.id) }, maxScore: { gt: 0 }, flag: null }, select: { score: true, maxScore: true } }) : [])
+  // S2771: a lecture that is an exam counts once with its own mark, whatever the activities setting says
+  const exams = await (await import('@/lib/exam/engine')).examMarks(studentId, groups.map((g) => g.id))
+  const h5p = (countActs ? await prisma.h5PResult.findMany({ where: { studentId, classSectionId: { in: groups.map((g) => g.id) }, maxScore: { gt: 0 }, flag: null, sessionId: { notIn: exams.sessionIds } }, select: { score: true, maxScore: true } }) : [])
     .filter((r) => r.score != null).map((r) => Math.round((r.score! / r.maxScore!) * 10000) / 100)
-  if (!atts.length && !h5p.length) return { task: null, mcq: null }
+  if (!atts.length && !h5p.length && !exams.percents.length) return { task: null, mcq: null }
   const blocks = await prisma.curriculumBlock.findMany({ where: { id: { in: [...new Set(atts.map((a) => a.blockId))] } }, select: { id: true, data: true } })
-  const session: number[] = [...h5p], final: number[] = []
+  const session: number[] = [...h5p, ...exams.percents], final: number[] = []
   for (const b of blocks) {
     const data = parseQuiz(b.data)
     if (!data) continue

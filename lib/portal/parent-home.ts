@@ -12,6 +12,7 @@ import { prisma } from '@/lib/prisma'
 import { getChildrenForGuardianUser } from '@/lib/academic/guardian'
 import { studentUpcomingSessions } from '@/lib/schedule/student-upcoming'
 import { cycleProgress } from '@/lib/groups/renewal'
+import { askedFamily, dueRatings } from '@/lib/course-rating/engine'
 import { isYoungChild, pendingSessionRatings, pendingSurveys } from '@/lib/ratings/engine'
 import { studentAssignments } from '@/lib/assignments/engine'
 import { cairoMonthStart, cairoToday } from '@/lib/dates/cairo'
@@ -71,7 +72,7 @@ export async function parentHome(userId: string) {
     const [ratings, surveys, upcoming, homework, held, enrol] = await Promise.all([
       // the parent rates sessions only for young children (older ones rate their own) — same rule as /api/ratings/parent
       isYoungChild(id).then((young) => (young ? pendingSessionRatings(id) : [])).catch(() => []),
-      pendingSurveys(id).catch(() => []),
+      Promise.all([pendingSurveys(id), dueRatings(id), askedFamily(id)]).then((x) => x.flat() as unknown[]).catch(() => [] as unknown[]),
       studentUpcomingSessions(id, { days: 14, limit: 6 }).catch(() => null),
       studentAssignments(id).catch(() => []),
       // S2552: «no group yet» stood under the welcome card of the very group whose seat is held

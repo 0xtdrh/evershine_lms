@@ -8,6 +8,7 @@ import { FoldSection } from '@/components/ui/fold-section'
 import { useEffect, useState } from 'react'
 import { FollowUpsWidget } from '@/components/dashboard/FollowUpsWidget'
 import { StudentPortalWalletCard } from '@/components/portal/StudentPortalWalletCard'
+import { CourseRatingAsk } from '@/components/ratings/CourseRatingAsk'
 import { StudentRatingCard } from '@/components/portal/StudentRatingCard'
 import { RoleInsights } from '@/components/dashboard/RoleInsights'
 import { TodayTasks } from '@/components/dashboard/TodayTasks'
@@ -320,6 +321,7 @@ export default function DashboardPage() {
       {!isStaffHome && role !== 'STUDENT' && <RoleInsights />}
       {show('followups') && <div style={ord('followups')}><FollowUpsWidget /></div>}
       <StudentRatingCard />
+      {role === 'STUDENT' && <CourseRatingAsk self />}
       {role === 'STUDENT' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <Card className="md:col-span-2 bg-gradient-to-br from-blue-600 to-indigo-700 text-white overflow-hidden relative">

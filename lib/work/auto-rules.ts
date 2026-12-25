@@ -65,6 +65,10 @@ export const AUTO_KINDS: AutoKind[] = [
   { key: 'INCIDENT_FOLLOW', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 24, priority: 'HIGH', en: 'Follow up an incident', ar: 'تابع حادثة', href: '/dashboard/incidents?status=DUE' },
   // S1730: a school on the board with no workshop for a long time (settings of the board) — the branch manager plans one
   { key: 'SCHOOL_QUIET', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 120, priority: 'NORMAL', en: 'A school with no workshop for a long time — plan one', ar: 'مدرسة من غير ورشة من زمان — حدّد واحدة', href: '/dashboard/schools/board?need=WORKSHOP' },
+  // 3-أ (S206): tomorrow's materials and checks, from the plan of the session → the group's instructor; late = one hour before the session
+  // S2769: a child's question under a lesson waits for its instructor; the time is the promise made to the child
+  { key: 'LESSON_QUESTION', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 24, priority: 'NORMAL', en: 'Answer the questions under the lessons', ar: 'رد على أسئلة الطلاب تحت الدروس', href: '/dashboard/lesson-questions' },
+  { key: 'LESSON_PREP', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 24, priority: 'NORMAL', en: 'Prepare the session', ar: 'جهّز الحصة', href: '/dashboard/work' },
   { key: 'EXIT_REVIEW', when: 'EVENT', role: 'ADMIN', hours: 72, priority: 'NORMAL', en: 'Many students stop at one part of a lesson — review it', ar: 'طلاب كتير بيقفوا عند جزء في درس — راجعه', href: '/dashboard/learning-follow-up?tab=exits' },
 ]
 export const autoKind = (key: string) => AUTO_KINDS.find((k) => k.key === key) ?? null

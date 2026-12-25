@@ -11,7 +11,7 @@ import type { Block } from '@/components/curriculum/BlockView'
 import { POLL_MS } from '@/lib/live/rules'
 import { Eye } from 'lucide-react'
 
-type Screen = { step: number; locked: boolean; version: number; ended: boolean; code: string; joined: number }
+type Screen = { step: number; locked: boolean; version: number; ended: boolean; code: string; joined: number; plan?: { parts: { title: string; icon: string; state: string }[]; teams: { number: number; done: number; of: number; finished: boolean }[] } | null }
 
 async function get<T>(url: string): Promise<T> {
   const r = await fetch(url, { cache: 'no-store' })
@@ -60,6 +60,8 @@ export default function LiveScreen() {
         <button type="button" onClick={() => setShowCode(!showCode)} className="rounded-xl bg-slate-100 px-4 py-2 text-lg">{L('Code', 'الكود')}: <b className="tracking-widest text-slate-900">{s.code}</b> · {s.joined} {L('in', 'دخلوا')}</button>
       </div>
       {s.locked && <div className="mb-4 flex items-center justify-center gap-3 rounded-2xl bg-indigo-700 p-4 text-2xl font-bold text-white"><Eye className="h-8 w-8" />{L('Eyes on me 👀', 'كله يبص عليّا 👀')}</div>}
+      {!!s.plan?.parts.length && <div className="mx-auto mb-4 flex max-w-5xl flex-wrap justify-center gap-2 text-lg">{s.plan.parts.map((p, i) => <span key={i} className={`rounded-full px-4 py-1 ${p.state === 'NOW' ? 'bg-indigo-600 font-bold text-white' : p.state === 'DONE' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}`}>{p.icon} {p.title}</span>)}</div>}
+      {!!s.plan?.teams.length && <div className="mx-auto mb-4 grid max-w-5xl grid-cols-2 gap-3 md:grid-cols-4">{s.plan.teams.map((t) => <div key={t.number} className={`rounded-2xl p-3 text-center text-2xl font-bold ${t.finished ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-800'}`}>{L('Team', 'فريق')} {t.number}<span className="block text-lg">{t.finished ? '🎉' : '●'.repeat(t.done) + '○'.repeat(Math.max(0, t.of - t.done))}</span></div>)}</div>}
       {showCode ? (
         <div className="flex flex-col items-center gap-4 py-8">
           <p className="text-3xl font-bold text-slate-900">{L('Join from your device', 'ادخل من جهازك')}</p>

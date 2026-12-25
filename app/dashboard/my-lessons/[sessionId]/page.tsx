@@ -14,6 +14,8 @@ import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { BlockView, Markdown, type Block } from '@/components/curriculum/BlockView'
 import { AssignmentWork } from '@/components/assignments/AssignmentWork'
+import { AskEngineer } from '@/components/ask/AskEngineer'
+import { ExamBox, type Exam } from '@/components/exam/ExamBox'
 import { FeeLockCard } from '@/components/lessons/FeeLockCard'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, ArrowRight, Check, Loader2, MessageSquareText, PartyPopper, Volume2 } from 'lucide-react'
@@ -23,6 +25,7 @@ interface Lesson {
   session: { id: string; number: number; titleEn: string; titleAr: string; missionEn?: string | null; missionAr?: string | null; objectivesEn: string | null; objectivesAr: string | null; materialsEn: string | null; materialsAr: string | null; durationMin: number | null }
   blocks: Block[]; done: string[]; notes: { id: string; body: string; url: string | null }[]
   prevId: string | null; nextId: string | null; watermark: string | null; kidMode: boolean
+  /** S2771 */ workKind?: 'EXPLAIN' | 'HOMEWORK' | 'EXAM'; exam?: Exam | null
   /** S102 */ display?: { mode: 'SCROLL' | 'STEPS' | 'PAGES'; stepGate: boolean; groups: string[][] }
 }
 
@@ -78,7 +81,7 @@ export default function LessonPage() {
   const shown = stepped ? data.blocks.filter((b) => groups[cur].includes(b.id)) : data.blocks
   // «Next» waits for the ticks on this screen (homework / quizzes are not ticked: they never block)
   const screenDone = shown.filter((b) => b.type !== 'ASSIGNMENT' && b.type !== 'QUIZ').every((b) => data.done.includes(b.id))
-  const nextBlocked = !!data.display?.stepGate && !screenDone
+  const nextBlocked = !data.exam && !!data.display?.stepGate && !screenDone
   const textOf = (b: Block) => pick(b.data.textEn as string, b.data.textAr as string)
 
   return (
@@ -106,6 +109,9 @@ export default function LessonPage() {
         </div>
       )}
 
+      {data.exam && <ExamBox exam={data.exam} sessionId={sessionId} groupId={groupId} onChange={() => { void qc.invalidateQueries({ queryKey: key }); void qc.invalidateQueries({ queryKey: ['my-lessons'] }) }} />}
+      {data.workKind === 'HOMEWORK' && <p className="rounded-xl bg-violet-50 p-3 text-sm text-violet-900">📝 {L('This lesson is a homework: answer it by yourself.', 'الدرس ده واجب: حلّه بنفسك.')}</p>}
+
       {data.notes.map((n) => (
         <div key={n.id} className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
           <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0" />
@@ -127,8 +133,8 @@ export default function LessonPage() {
           )
           return (
             <div key={b.id} className={`rounded-2xl border bg-white ${kid ? 'p-6' : 'p-4'} ${isDone ? 'border-emerald-200' : 'border-slate-200'}`}>
-              <BlockView block={b} watermark={data.watermark} groupId={groupId} />
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <BlockView block={b} watermark={data.watermark} groupId={groupId} exam={!!data.exam} />
+              {!data.exam && <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                 {b.type === 'TEXT' && textOf(b) ? (
                   <Button variant="outline" size={kid ? 'lg' : 'sm'} className="gap-1" onClick={() => speak(textOf(b), locale)}><Volume2 className="h-4 w-4" /> {t('les.listen')}</Button>
                 ) : <span />}
@@ -143,11 +149,11 @@ export default function LessonPage() {
                   <Check className="h-4 w-4" /> {isDone ? t('les.done') : t('les.markDone')}
                 </Button>
                 )}
-              </div>
+              </div>}
             </div>
           )
         })}
-        {!data.blocks.length && <p className="rounded-xl bg-sky-50 p-4 text-center text-sm text-sky-800">{L('The content of this lesson is coming soon.', 'محتوى الدرس ده جاي قريب.')}</p>}
+        {!data.blocks.length && !data.exam && <p className="rounded-xl bg-sky-50 p-4 text-center text-sm text-sky-800">{L('The content of this lesson is coming soon.', 'محتوى الدرس ده جاي قريب.')}</p>}
       </div>
 
       {stepped && (
@@ -165,7 +171,9 @@ export default function LessonPage() {
         <button type="button" className="text-xs font-medium text-indigo-600 underline" onClick={() => { setShowAll(!showAll); setStep(0) }}>{showAll ? L('One at a time', 'واحدة واحدة') : L('Show everything', 'اعرض الكل')}</button>
       )}
 
-      {allDone && <p className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 font-semibold text-emerald-700"><PartyPopper className="h-5 w-5" /> {t('les.allDone')}</p>}
+      {allDone && !data.exam && <p className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 font-semibold text-emerald-700"><PartyPopper className="h-5 w-5" /> {t('les.allDone')}</p>}
+
+      {(!stepped || cur >= groups.length - 1) && data.exam?.state !== 'RUNNING' && <AskEngineer sessionId={sessionId} groupId={groupId} kid={kid} />}
 
       {/* S102: while moving page by page, the other lessons show only on the last page (owner 29/11 UX check) */}
       {(!stepped || cur >= groups.length - 1) && <div className="flex flex-wrap justify-between gap-2">

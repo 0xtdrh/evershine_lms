@@ -53,6 +53,9 @@ async function instructors(from: Date, to: Date) {
   const level = new Map(edu.byTeacher.map((t) => [t.id, t.avg]))
   const teachers = await prisma.teacher.findMany({ where: { id: { in: perf.map((p) => p.teacher.id).concat('-') } }, select: { id: true, userId: true } })
   const userOf = new Map(teachers.map((t) => [t.id, t.userId]))
+  // 3-أ: how his live lessons followed their plan (at least three of them)
+  const plans = await prisma.liveClass.groupBy({ by: ['startedById'], where: { startedAt: { gte: from, lte: to }, planPct: { not: null } }, _avg: { planPct: true }, _count: { _all: true } })
+  const planOf = (teacherId: string) => { const x = plans.find((y) => y.startedById === userOf.get(teacherId)); return x && x._count._all >= 3 ? Math.round(x._avg.planPct ?? 0) : null }
   const rows: (Subject & { userId: string | null })[] = perf.filter((p) => p.groups.total > 0).map((p) => ({
     id: p.teacher.id, userId: userOf.get(p.teacher.id) ?? null, name: p.teacher.name, campus: p.teacher.campus,
     values: {
@@ -64,6 +67,7 @@ async function instructors(from: Date, to: Date) {
       gradeHours: p.grading.gradedInPeriod ? p.grading.averageHours : null,
       reportNotes: p.reports.total ? p.reports.withPersonalNote : null,
       studentLevel: level.get(p.teacher.id) ?? null,
+      plan: planOf(p.teacher.id),
     },
   }))
   return rankTeam(rows, TEACHER_METRICS).map((r) => ({ ...r, userId: (r as Subject & { userId?: string | null }).userId ?? null }))

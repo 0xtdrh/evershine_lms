@@ -75,7 +75,7 @@ export const READY_TITLES: { key: string; nameEn: string; nameAr: string; baseRo
     description: 'مدرب وكمان بيكتب المنهج ويراجعه ويتابع التعلّم. من غير فلوس.',
     rows: [
       { resource: 'curriculum', action: 'create', allowed: true }, { resource: 'curriculum', action: 'update', allowed: true },
-      { resource: 'learning_followup', action: 'read', allowed: true }, { resource: 'session_reports', action: 'read', allowed: true },
+      { resource: 'learning_followup', action: 'read', allowed: true }, { resource: 'lesson_quality', action: 'read', allowed: true }, { resource: 'session_reports', action: 'read', allowed: true },
     ],
   },
   {

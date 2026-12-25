@@ -51,6 +51,11 @@ export function notificationHref(type: string, relatedId: string | null | undefi
   if (type === 'TEST_RESULT') return id ? `/t/r/${id}` : null
   if (type === 'NOVA_RANK' || type === 'NOVA_CHALLENGE' || type === 'NOVA_BADGE' || type === 'NOVA_STORE') return '/dashboard'
   if (type === 'TEAM_DAY_OFF') return '/dashboard/schedule'
+  if (type === 'LESSON_RED') return id ? `/dashboard/lesson-quality?live=${id}` : '/dashboard/lesson-quality'
+  if (type === 'COURSE_WORDS') return role === 'STUDENT' ? '/dashboard' : '/dashboard/parent-home?sheet=rating'
+  if (type === 'LESSON_ASK' || type === 'LESSON_ASK_MANY') return `/dashboard/lesson-questions${type === 'LESSON_ASK_MANY' ? '?tab=most' : ''}`
+  if (type === 'LESSON_ANSWER') return id ? `/dashboard/my-lessons/${id}` : '/dashboard/my-lessons'
+  if (type === 'PRACTICE_HOME') return role === 'STUDENT' ? '/dashboard/my-lessons' : CHILD('sessions')
   if (type === 'GUIDE_ALERT') return '/dashboard/week-file?tab=alerts'
   if (type === 'KIT_RENT') return CHILD('sessions')
   if (type === 'INVENTORY_ALERT') return '/dashboard/inventory'

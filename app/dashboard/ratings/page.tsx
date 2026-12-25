@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Loader2, Star } from 'lucide-react'
 import { L, useI18n } from '@/lib/i18n/client'
 import { sessionDay } from '@/lib/dates/session-day'
+import { CourseRatingsPanel } from '@/components/ratings/CourseRatingsPanel'
 import { RatingQuestionsCard } from '@/components/ratings/RatingQuestionsCard'
 
 interface Overview {
@@ -121,6 +122,7 @@ export default function RatingsPage() {
               </CardContent>
             </Card>
           </div>
+          <CourseRatingsPanel days={days} />
           <RatingQuestionsCard averages={data.questions ?? []} />
         </>
       )}

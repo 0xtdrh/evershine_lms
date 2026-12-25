@@ -42,6 +42,7 @@ const ALLOWED: Record<string, string> = {
   'reception': 'permission + office roles only',
   'referrals/mine': 'family own',
   'staff/me/guide-read': 'staff own',
+  'course-ratings/mine': 'S2772: a parent rates for his own children, a student for himself — nobody else has a side here',
   'me/english-name': 'S1008: the person writes only their OWN English name; parents are sent to their children\'s card',
   'student-enrollments/[id]/auto-enroll-subjects': 'old template tool',
   'screens/[screen]/numbers': 'families never (staff screens); each screen then needs its list permission',

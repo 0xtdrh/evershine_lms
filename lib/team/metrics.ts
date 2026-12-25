@@ -10,6 +10,7 @@ export const TEACHER_METRICS: Metric[] = [
   { key: 'gradeHours', dir: 'LOW', en: 'Hours to grade', ar: 'ساعات التصحيح', unit: 'h' },
   { key: 'reportNotes', dir: 'HIGH', en: 'Reports with a personal note', ar: 'تقارير فيها ملاحظة شخصية', unit: '%' },
   { key: 'studentLevel', dir: 'HIGH', en: 'Level of his students', ar: 'مستوى طلابه', unit: '' },
+  { key: 'plan', dir: 'HIGH', en: 'Sessions that followed the plan', ar: 'مشي على خطة الحصة', unit: '%' },
 ]
 export const STAFF_METRICS: Metric[] = [
   { key: 'firstOnTime', dir: 'HIGH', en: 'First call on time', ar: 'أول اتصال في معاده', unit: '%' },

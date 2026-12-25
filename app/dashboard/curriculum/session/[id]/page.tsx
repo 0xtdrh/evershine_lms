@@ -5,8 +5,10 @@
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { ask } from '@/components/ui/confirm-dialog'
 import { SessionGateCard } from '@/components/curriculum/SessionGateCard'
+import { LessonPlanCard } from '@/components/lesson-plan/LessonPlanCard'
 import { SessionMarksCard } from '@/components/curriculum/SessionMarksCard'
 import { HomeActivityCard } from '@/components/curriculum/HomeActivityCard'
+import { WorkCard } from '@/components/exam/WorkCard'
 import { SessionDisplayCard } from '@/components/curriculum/SessionDisplayCard'
 import type { SessionGate } from '@/lib/lms/gate'
 import { useState } from 'react'
@@ -258,6 +260,11 @@ export default function CurriculumSessionPage() {
         </Card>
       )}
 
+      {mode !== 'STUDENT' && (data.can.edit || !!(s as { plan?: unknown }).plan) && (
+        <LessonPlanCard key={`${s.id}-plan`} sessionId={s.id} plan={(s as { plan?: unknown }).plan ?? null} duration={s.durationMin ?? null} canEdit={isEdit}
+          blocks={data.blocks.filter((b) => b.audience !== 'INSTRUCTOR').map((b) => ({ id: b.id, type: b.type, titleEn: b.titleEn ?? null, titleAr: b.titleAr ?? null }))} onSaved={refresh} />
+      )}
+      {mode !== 'STUDENT' && (data.can.edit || data.can.approve) && <WorkCard key={`${s.id}-work`} sessionId={s.id} work={(s as { work?: unknown }).work ?? null} onSaved={refresh} />}
       {mode !== 'STUDENT' && (data.can.edit || data.can.approve || !!s.marks?.length) && (
         <SessionMarksCard key={`${s.id}-marks-${JSON.stringify(s.marks ?? [])}`} sessionId={s.id} sessionNumber={s.number} marks={s.marks ?? null} canEdit={data.can.edit || data.can.approve} onSaved={refresh} />
       )}

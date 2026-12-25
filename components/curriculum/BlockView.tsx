@@ -41,7 +41,7 @@ const noMenu = (e: React.MouseEvent) => e.preventDefault()
 const FILL_TYPES = ['VIDEO', 'EMBED', 'FILE', 'TOOL']
 const ZOOM_TYPES = ['TEXT', 'CODE', 'IMAGE']
 
-export function BlockView({ block, watermark, groupId }: { block: Block; watermark?: string | null; groupId?: string | null }) {
+export function BlockView({ block, watermark, groupId, exam }: { block: Block; watermark?: string | null; groupId?: string | null; exam?: boolean }) {
   const { pick, t } = useI18n()
   const [full, setFull] = useState(false)
   const [zoom, setZoom] = useState(1)
@@ -121,7 +121,7 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
       body = <H5PFrame blockId={block.id} groupId={groupId} height={Number(d.height) || 640} />
       break
     case 'HTML':
-      body = <HtmlFrame blockId={block.id} groupId={groupId} height={Number(d.height) || 640} doneButton={d.doneButton !== false} />
+      body = <HtmlFrame blockId={block.id} groupId={groupId} height={Number(d.height) || 640} doneButton={d.doneButton !== false} exam={exam} />
       break
     case 'TOOL': {
       const name = pick(d.toolNameEn as string, d.toolNameAr as string) || (d.url as string)

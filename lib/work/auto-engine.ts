@@ -95,7 +95,7 @@ async function flushBatches() {
 }
 
 /** Make one automatic task for a thing (never twice for the same thing while it is open or done today). */
-async function makeTask(settings: AutoSettings, kind: string, ref: string, campusId: string | null, extra: { title?: string; href?: string; linkType?: string; linkId?: string; steps?: string[]; assigneeId?: string | null } = {}) {
+async function makeTask(settings: AutoSettings, kind: string, ref: string, campusId: string | null, extra: { title?: string; href?: string; linkType?: string; linkId?: string; steps?: string[]; assigneeId?: string | null; deadlineAt?: Date } = {}) {
   const k = autoKind(kind)
   const s = settings.kinds[kind]
   if (!k || !s?.on) return null
@@ -107,7 +107,7 @@ async function makeTask(settings: AutoSettings, kind: string, ref: string, campu
   const t = await prisma.workTask.create({
     data: {
       title: (extra.title ?? k.ar).slice(0, 200), notes: k.en, assigneeId, createdById: assigneeId, dueDate: cairoToday(), priority: k.priority, status: 'TODO', repeat: 'NONE',
-      autoKind: kind, sourceKey: key, campusId, href: extra.href ?? k.href, deadlineAt: new Date(Date.now() + s.hours * 3_600_000), linkType: extra.linkType ?? null, linkId: extra.linkId ?? null,
+      autoKind: kind, sourceKey: key, campusId, href: extra.href ?? k.href, deadlineAt: extra.deadlineAt ?? new Date(Date.now() + s.hours * 3_600_000), linkType: extra.linkType ?? null, linkId: extra.linkId ?? null,
       ...(extra.steps?.length && { steps: extra.steps.map((text, i) => ({ id: `s${i}`, text, done: false })) }),
     },
     select: { id: true },
@@ -249,6 +249,9 @@ export async function autoTasksSweep() {
     }
     // step 4 (owner 4/12): high risk of leaving → the secretary calls the family (one task per student per 14 days)
     if (settings.kinds.CHURN_RISK?.on) for (const x of await (await import('@/lib/churn/engine')).churnForTasks()) await want('CHURN_RISK', x.ref, x.campusId, { title: `${autoKind('CHURN_RISK')!.ar}: ${x.name}`, href: `/dashboard/students/${x.studentId}`, linkType: 'STUDENT', linkId: x.studentId })
+    if (settings.kinds.LESSON_QUESTION?.on) for (const x of await (await import('@/lib/ask/engine')).questionsForTasks()) await want('LESSON_QUESTION', x.ref, x.campusId, { title: `${autoKind('LESSON_QUESTION')!.ar}: ${x.name}`, href: '/dashboard/lesson-questions', linkType: 'GROUP', linkId: x.groupId, assigneeId: x.assigneeId, deadlineAt: x.deadlineAt })
+    // 3-أ: today's and tomorrow's planned sessions (today's stays open until its session, so it can be late)
+    if (settings.kinds.LESSON_PREP?.on) for (const d of [today, tomorrow]) for (const x of await (await import('@/lib/lesson-plan/quality')).prepTomorrow(d)) await want('LESSON_PREP', x.ref, x.campusId, { title: `${autoKind('LESSON_PREP')!.ar}: ${x.name}`, href: `/dashboard/work`, linkType: 'GROUP', linkId: x.groupId, steps: x.steps, assigneeId: x.teacherUserId, deadlineAt: x.deadlineAt })
     if (settings.kinds.EXIT_REVIEW?.on) for (const h of await (await import('@/lib/followup/exits-engine')).exitHotspots()) await want('EXIT_REVIEW', h.key, null, { title: `${autoKind('EXIT_REVIEW')!.ar}: ${h.title}`, href: h.href })
     // S2486 / S2487 (owner 24/12): the child's face — 😕 three sessions in a row → the secretary calls; a session most children disliked → review it
     if (settings.kinds.CHILD_SAD?.on) for (const x of await (await import('@/lib/session-marks/engine')).sadChildren()) await want('CHILD_SAD', x.ref, x.campusId, { title: `${autoKind('CHILD_SAD')!.ar}: ${x.name}`, href: `/dashboard/students/${x.studentId}`, linkType: 'STUDENT', linkId: x.studentId })
@@ -273,9 +276,10 @@ export async function autoTasksSweep() {
     for (const k of AUTO_KINDS) if (!ASKED_KINDS.has(k.key)) out.closed += await closeSolved(k.key, need.get(k.key) ?? new Set())
 
     // ── S172: late ones climb ──
-    const late = await prisma.workTask.findMany({ where: { autoKind: { not: null }, status: { not: 'DONE' }, deadlineAt: { lt: new Date() }, escalation: { lt: 2 } }, select: { id: true, title: true, deadlineAt: true, escalation: true, campusId: true, assigneeId: true } })
+    const late = await prisma.workTask.findMany({ where: { autoKind: { not: null }, status: { not: 'DONE' }, deadlineAt: { lt: new Date() }, escalation: { lt: 2 } }, select: { id: true, autoKind: true, title: true, deadlineAt: true, escalation: true, campusId: true, assigneeId: true } })
     for (const t of late) {
-      const level = escalationLevel(t.deadlineAt!, new Date(), settings.escalateAfterHours)
+      // a session not prepared: the branch manager hears at once (never the owner)
+      const level = t.autoKind === 'LESSON_PREP' ? 1 : escalationLevel(t.deadlineAt!, new Date(), settings.escalateAfterHours)
       if (level <= t.escalation) continue
       await prisma.workTask.update({ where: { id: t.id }, data: { escalation: level } })
       await logTask(t.id, null, 'CLIMBED', level === 1 ? 'branch manager' : 'owner')

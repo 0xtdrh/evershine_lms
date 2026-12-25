@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { L, useI18n } from '@/lib/i18n/client'
+import { TeamDevice } from '@/components/lesson-plan/TeamDevice'
 import { LiveStep } from '@/components/live/LiveStep'
 import type { Block } from '@/components/curriculum/BlockView'
 import { POLL_MS } from '@/lib/live/rules'
@@ -119,6 +120,7 @@ export default function LivePage() {
         </div>
       )}
       <div className="flex items-center justify-between text-xs text-slate-500"><span>{lesson?.title}</span><span>{(poll.step ?? 0) + 1} / {lesson?.steps.length ?? '…'}</span></div>
+      {token && <TeamDevice token={token} version={poll.version} />}
       {step ? <LiveStep block={step} /> : <Loader2 className="mx-auto h-8 w-8 animate-spin text-indigo-500" />}
       {offline && <p className="text-center text-xs text-amber-700">{L('Connection lost — trying again…', 'الاتصال فصل — بنحاول تاني…')}</p>}
       {err && <p className="text-center text-xs text-rose-600">{err}</p>}

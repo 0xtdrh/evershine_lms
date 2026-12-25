@@ -13,6 +13,8 @@ import { checkPermission } from '@/lib/rbac'
 import { isModuleOn } from '@/lib/platform/settings'
 import { visibleTo } from '@/lib/curriculum/blocks'
 import { studentLessonAccess } from '@/lib/lms/engine'
+import { workOf } from '@/lib/exam/engine'
+import { workInteractive } from '@/lib/exam/rules'
 import { fillVals, formulaValues, gradeItem, hasAnswer, parseInteractive, summarize, type Answer, type InteractiveItem, type InteractiveVideo, type StoredAnswer } from './interactive'
 
 type User = { id: string; role: string }
@@ -26,7 +28,7 @@ async function loadVideo(blockId: string) {
   return iv ? { ...b, iv } : null
 }
 
-type Who = { ok: true; studentId: string | null; preview: boolean; block: NonNullable<Awaited<ReturnType<typeof loadVideo>>> } | Fail
+type Who = { ok: true; studentId: string | null; preview: boolean; exam?: boolean; block: NonNullable<Awaited<ReturnType<typeof loadVideo>>> } | Fail
 export async function who(user: User, blockId: string, groupId: string | null): Promise<Who> {
   const block = await loadVideo(blockId)
   if (!block) return fail('NOT_FOUND', 'Interactive video not found')
@@ -37,7 +39,9 @@ export async function who(user: User, blockId: string, groupId: string | null): 
     if (!s || !visibleTo(block.audience, 'STUDENT')) return fail('FORBIDDEN', 'Not allowed')
     const a = await studentLessonAccess(s.id, groupId, block.sessionId)
     if (!a.ok) return fail(a.code ?? 'FORBIDDEN', a.message ?? 'Not allowed')
-    return { ok: true, studentId: s.id, preview: false, block }
+    // S2771: a homework never shows the right answer; an exam says nothing until its end
+    const kind = (await workOf(block.sessionId)).kind
+    return { ok: true, studentId: s.id, preview: false, exam: kind === 'EXAM', block: { ...block, iv: workInteractive(block.iv, kind) } }
   }
   if (!checkPermission(user.role as Role, 'curriculum', 'read')) return fail('FORBIDDEN', 'Not allowed')
   return { ok: true, studentId: null, preview: true, block }
@@ -87,6 +91,17 @@ async function refreshResult(iv: InteractiveVideo, block: { id: string; sessionI
   return sum
 }
 
+/** an exam's summary: which questions are answered, never how */
+const quiet = (s: ReturnType<typeof summarize>) => ({ ...s, score: 0, max: 0, percent: null, rightFirst: 0 })
+
+/** S2771: the video's part of the exam mark; also writes its H5PResult (the instructor sees every question). */
+export async function examVideoMark(blockId: string, studentId: string, groupId: string) {
+  const b = await loadVideo(blockId)
+  if (!b) return null
+  const s = await refreshResult(workInteractive(b.iv, 'EXAM'), b, studentId, groupId)
+  return s.max ? { score: s.score, max: s.max } : null
+}
+
 export interface AnswerInput { groupId?: string | null; blockId: string; itemId: string; answer?: Answer; hint?: boolean }
 
 /** Grades one answer; a student's answer is saved and the video's result updated. */
@@ -126,6 +141,12 @@ export async function answerItem(user: User, input: AnswerInput) {
   const key = { blockId_studentId_classSectionId_itemId: { blockId: input.blockId, studentId: w.studentId, classSectionId: groupId, itemId: item.id } }
   const old = await prisma.videoAnswer.findUnique({ where: key })
   const before = await prisma.videoAnswer.findMany({ where: { blockId: input.blockId, studentId: w.studentId, classSectionId: groupId } })
+  // S2771: one answer per question in an exam; nothing tells him if it was right
+  if (w.exam) {
+    if (!old) await prisma.videoAnswer.create({ data: { blockId: input.blockId, classSectionId: groupId, studentId: w.studentId, itemId: item.id, answer: input.answer as Prisma.InputJsonValue, correct: g.correct, firstCorrect: g.correct === true, points: g.points, maxPoints: g.max } }).catch((e: { code?: string }) => { if (e.code !== 'P2002') throw e })
+    const rows = await prisma.videoAnswer.findMany({ where: { blockId: input.blockId, studentId: w.studentId, classSectionId: groupId } })
+    return { ok: true as const, value: { correct: null, exam: true, onWrong: 'CONTINUE' as const, rewindTo: null, explain: null, right: null, preview: false, summary: quiet(summarize(w.block.iv, rows.map(stored))) } }
+  }
   const wasDone = summarize(w.block.iv, before.map(stored)).completed
   // the score is the FIRST try's (half after the hint); later tries are for learning (correct follows the latest answer)
   if (old && old.tries === 0) await prisma.videoAnswer.update({ where: key, data: { answer: input.answer as Prisma.InputJsonValue, correct: g.correct, firstCorrect: g.correct === true, points: g.correct === true ? Math.round(g.points * ((item.hintKeepPct ?? w.block.iv.hintKeepPct ?? 50) / 100) * 100) / 100 : 0, maxPoints: g.max, tries: 1 } })
@@ -142,6 +163,7 @@ export async function myAnswers(user: User, blockId: string, groupId: string | n
   if (!w.studentId) return { ok: true as const, value: { answers: [], summary: null, best: null } }
   const rows = await prisma.videoAnswer.findMany({ where: { blockId, studentId: w.studentId, classSectionId: groupId! } })
   const sum = summarize(w.block.iv, rows.map(stored))
+  if (w.exam) return { ok: true as const, value: { summary: quiet(sum), builds: [], best: null, answers: [] } }
   const best = await prisma.h5PResult.findUnique({ where: { blockId_studentId_classSectionId: { blockId, studentId: w.studentId, classSectionId: groupId! } }, select: { score: true, maxScore: true, completed: true } })
   return {
     ok: true as const,
@@ -168,6 +190,7 @@ export async function resetAnswers(user: User, blockId: string, groupId: string 
   const w = await who(user, blockId, groupId)
   if (!w.ok) return w
   if (!w.studentId) return { ok: true as const, value: null }
+  if (w.exam) return fail('EXAM_RUNNING', 'One try only in an exam · الامتحان محاولة واحدة')
   // item 7: a «build it» photo stays (the instructor already looked at it / will look at it)
   const builds = w.block.iv.items.filter((i) => i.qtype === 'BUILD').map((i) => i.id)
   await prisma.videoAnswer.deleteMany({ where: { blockId, studentId: w.studentId, classSectionId: groupId!, ...(builds.length && { itemId: { notIn: builds } }) } })
@@ -177,5 +200,8 @@ export async function resetAnswers(user: User, blockId: string, groupId: string 
 /** Item 7: the video's total again after an instructor approved / refused a «build it» photo. */
 export async function refreshVideoResult(blockId: string, studentId: string, groupId: string) {
   const b = await loadVideo(blockId)
-  return b ? refreshResult(b.iv, b, studentId, groupId, true) : null
+  if (!b) return null
+  const r = await refreshResult(b.iv, b, studentId, groupId, true)
+  await (await import('@/lib/exam/engine')).remarkExam(studentId, b.sessionId, groupId)
+  return r
 }

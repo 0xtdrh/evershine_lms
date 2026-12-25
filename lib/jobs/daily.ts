@@ -118,6 +118,10 @@ export async function runDailyJobs(opts: { forceSummary?: boolean } = {}) {
   // S1720 / S1725 (owner 21/12): each group's loss check (before the automatic tasks, which read it) + the monthly «record the expenses»
   await step('groupLoss', async () => (await import('@/lib/loss/engine')).lossSweep())
   await step('branchExpenses', async () => (await import('@/lib/loss/engine')).expensesReminderJob())
+  // S2771: an exam left open past its time is closed with what was answered
+  await step('lessonExams', async () => (await import('@/lib/exam/engine')).closeLateExams())
+  // 3-أ: forgotten live lessons are closed, planned sessions taught without the live screen are written down
+  await step('lessonQuality', async () => (await import('@/lib/lesson-plan/quality')).qualityDaily())
   await step('workAuto', async () => (await import('@/lib/work/auto-engine')).autoTasksSweep())
   await step('workReminders', async () => (await import('@/lib/work/extras-engine')).remindersJob())
   await step('workWeekly', async () => (await import('@/lib/work/extras-engine')).weeklySummary())

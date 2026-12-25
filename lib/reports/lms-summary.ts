@@ -28,7 +28,8 @@ export async function studentSkills(studentId: string, groupIds: string[], subje
     prisma.h5PResult.findMany({ where: { studentId, classSectionId: { in: groupIds }, maxScore: { gt: 0 } }, select: { blockId: true, score: true, maxScore: true } }),
     prisma.sessionReportStudent.findMany({ where: { studentId, report: { classSectionId: { in: groupIds }, status: 'SENT' } }, select: { skills: true } }),
   ])
-  const marked = marks.flatMap((m) => markItems(m.skills))
+  // 3-أ (S209): the stars of the practical work count on the skills of that session
+  const marked = [...marks.flatMap((m) => markItems(m.skills)), ...(await (await import('@/lib/lesson-plan/teams')).practiceItems(studentId, groupIds))]
   const blockIds = [...new Set([...atts.map((a) => a.blockId), ...subs.map((s) => s.blockId), ...acts.map((a) => a.blockId)])]
   if (!blockIds.length) { const only = skillScores(marked, skills); return { scores: only, ...strongWeak(only) } }
   const blocks = await prisma.curriculumBlock.findMany({ where: { id: { in: blockIds } }, select: { id: true, sessionId: true, data: true } })

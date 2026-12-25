@@ -20,7 +20,7 @@ import { CheckCircle2, Lightbulb, ChevronDown, ExternalLink, ListChecks, Loader2
 
 export interface VideoCtl { time(): number; duration(): number; paused(): boolean; play(): void; pause(): void; seek(t: number): void }
 type Item = StudentInteractive['items'][number] & QItem & { qtype?: string; options?: { id: string; textEn: string; textAr: string }[]; points?: number; onWrong?: string; link?: string; hasHint?: boolean; hintKeepPct?: number }
-type Reply = { correct: boolean | null; onWrong: string; rewindTo: number | null; explain: { en: string; ar: string } | null; right: { en: string; ar: string } | null; preview: boolean; summary: Summary | null }
+type Reply = { exam?: boolean; correct: boolean | null; onWrong: string; rewindTo: number | null; explain: { en: string; ar: string } | null; right: { en: string; ar: string } | null; preview: boolean; summary: Summary | null }
 type Summary = { score: number; max: number; percent: number | null; answered: number; questions: number; rightFirst: number; completed: boolean; settledIds: string[] }
 type Mine = { builds?: BuildState[]; summary: Summary | null; best: { percent: number | null } | null; answers: { itemId: string; at: number; question: { en: string; ar: string }; answer: { en: string; ar: string }; correct: boolean | null; firstCorrect: boolean; tries: number; right: { en: string; ar: string } | null; explain: { en: string; ar: string } | null }[] }
 
@@ -168,7 +168,7 @@ export function useVideoInteractions({ ctl, data, blockId, groupId, student }: {
               ) : (
                 <div className="space-y-2">
                   {reply.correct === true && <p className="flex items-center gap-1 rounded-lg bg-emerald-50 p-2 text-sm font-semibold text-emerald-700"><CheckCircle2 className="h-5 w-5" /> {L('Right!', 'صح! برافو')}</p>}
-                  {reply.correct === null && <p className="flex items-center gap-1 rounded-lg bg-sky-50 p-2 text-sm font-semibold text-sky-700"><CheckCircle2 className="h-5 w-5" /> {L('Saved — your instructor will read it.', 'اتحفظت — المدرب هيقراها.')}</p>}
+                  {reply.correct === null && <p className="flex items-center gap-1 rounded-lg bg-sky-50 p-2 text-sm font-semibold text-sky-700"><CheckCircle2 className="h-5 w-5" /> {reply.exam ? L('Your answer is saved.', 'إجابتك اتسجلت.') : L('Saved — your instructor will read it.', 'اتحفظت — المدرب هيقراها.')}</p>}
                   {reply.correct === false && <p className="flex items-center gap-1 rounded-lg bg-rose-50 p-2 text-sm font-semibold text-rose-700"><XCircle className="h-5 w-5" /> {reply.onWrong === 'RETRY' ? L('Not right — try again.', 'مش صح — جرّب تاني.') : reply.onWrong === 'REWIND' ? L('Not right — watch that part again.', 'مش صح — اتفرج على الجزء ده تاني.') : L('Not right.', 'مش صح.')}</p>}
                   {reply.right && <p className="text-sm text-slate-600">{L('The right answer:', 'الإجابة الصح:')} <b>{t(reply.right.en, reply.right.ar)}</b></p>}
                   {reply.explain && (reply.explain.en || reply.explain.ar) && <p className="whitespace-pre-line rounded-lg bg-slate-50 p-2 text-sm text-slate-700">{t(reply.explain.en, reply.explain.ar)}</p>}
