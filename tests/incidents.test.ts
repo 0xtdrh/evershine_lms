@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkPermission } from '@/lib/rbac'
-import { actSchema, closeProblem, nameInside, needsFollow, reportSchema, sameReport, timeProblem, withoutNames, type Saved } from '@/lib/incidents/rules'
+import { actSchema, closeProblem, nameInside, needsFollow, reportSchema, sameReport, savedNames, timeProblem, withoutNames, type Saved } from '@/lib/incidents/rules'
 
 const base = { kind: 'INJURY', classSectionId: 'g1', date: '2027-01-10', time: '17:30', text: 'وقع من على الكرسي' }
 const now = new Date('2027-01-10T16:00:00Z')
@@ -40,6 +40,25 @@ describe('names that must not be written', () => {
     expect(withoutNames('احمد خبط في عمر، وأَحمد عيّط', ['أحمد', 'عمر'])).toBe('… خبط في …، … عيّط')
     expect(withoutNames('عبدالرحمن وقع، وعبد الرحمن قام', ['عبد الرحمن'])).toBe('… وقع، … قام')
     expect(withoutNames('المكان عمران كله', ['عمر'])).toBe('المكان عمران كله')
+  })
+  it('S2722: other ways to write the same name are found too', () => {
+    for (const [text, name] of [['نورالدين وقع', 'نور الدين'], ['نور الدين وقع', 'نورالدين'], ['ابو بكر وقع', 'أبوبكر'], ['مومن وقع', 'مؤمن'], ['فأحمد وقع', 'أحمد'], ['ا\u0654حمد وقع', 'أحمد'], ['یوسف وقع', 'يوسف'], ['أحمد1 وقع', 'أحمد'], ['للاء قلنا', 'الاء']]) {
+      expect(nameInside(text, [name]), text).toBe(name)
+      expect(withoutNames(text, [name]), text).toContain('…')
+    }
+    expect(nameInside('عبد الرحمن وقع', savedNames({ firstName: 'عبد', lastName: 'الرحمن سامي' }))).toBe('عبد الرحمن')
+    expect(nameInside('Adam fell', savedNames({ firstName: 'آدم', lastName: 'حسن', fullNameEn: 'Adam Khaled Hassan' }))).toBe('Adam')
+  })
+  it('S2722: the family name written after the first name goes with it', () => {
+    expect(withoutNames('احمد رامي وقع', savedNames({ firstName: 'أحمد', lastName: 'رامي' }))).toBe('… وقع')
+  })
+  it('S2722: «على» and «ايه» are everyday words, not «علي» and «آية»; the file takes «على» out to be safe', () => {
+    for (const t of ['وقع على الأرض', 'وعلى فكرة هو كويس']) expect(nameInside(t, ['علي حسن']), t).toBeNull()
+    for (const t of ['مش عارفين ايه اللي حصل', 'إيه اللي حصل']) expect(nameInside(t, ['آية']), t).toBeNull()
+    expect(nameInside('علي وقع', ['علي حسن'])).toBe('علي')
+    expect(nameInside('على حسن وقع', ['علي حسن'])).toBe('علي')
+    expect(nameInside('آيه وقعت', ['آية'])).toBe('آية')
+    expect(withoutNames('على وقع', ['علي حسن'])).toBe('… وقع')
   })
   it('does not see a name inside another word', () => {
     expect(nameInside('المكان عمران كله', ['عمر'])).toBeNull()

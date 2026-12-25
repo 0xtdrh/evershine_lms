@@ -198,7 +198,8 @@ export async function exportRows(key: DatasetKey, user: Who, f: ExportFilters): 
       const { rows } = await (await import('@/lib/incidents/engine')).listIncidents(user, { campusId: f.campusId ?? undefined, from: f.from ?? undefined, to: f.to ?? undefined })
       const t = f.lang === 'en' ? 'en' as const : 'ar' as const
       // the file leaves the system: a child's name written inside the text is taken out
-      const clean = (r: (typeof rows)[number], s: string | null) => withoutNames(r.students.reduce((x, st) => x.split(st.name).join('…'), s ?? ''), r.students.map((st) => st.firstName))
+      const names = await (await import('@/lib/incidents/engine')).namesAround(rows.map((r) => r.id))
+      const clean = (r: (typeof rows)[number], s: string | null) => withoutNames(s ?? '', (names.get(r.id) ?? []).flatMap((k) => k.names))
       return rows.map((r) => ({ number: r.number, date: cairoToday(r.at), kind: KIND_TEXT[r.kind][t], severity: SEVERITY_TEXT[r.severity as 'LIGHT'][t], place: r.place, group: r.group ?? '', children: r.students.length, text: clean(r, r.text), action: clean(r, r.action), told: r.students.filter((s) => s.toldHow).length, status: ST[r.status as 'OPEN'][t], closed: clean(r, r.closeNote), by: r.by }))
     }
     case 'schoolsBoard': {

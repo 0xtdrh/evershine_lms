@@ -67,27 +67,45 @@ export const actSchema = z.discriminatedUnion('action', [
 ])
 export type Act = z.infer<typeof actSchema>
 
-/** letters only, the look-alike Arabic letters joined, so «أحمد» is found in «احمد» */
-const plain = (s: string) => s.toLowerCase().replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
-/** the words of a text with their places; «عبد الرحمن» is one word, as in «عبدالرحمن» */
-function words(s: string) {
-  const w = [...s.matchAll(/[\p{L}\p{M}\p{N}ـ]+/gu)].map((m) => ({ t: plain(m[0]), from: m.index, to: m.index + m[0].length }))
-  return w.flatMap((x, i) => {
-    if (i && /^(و|ل|ب|ول|وب)?عبد$/.test(w[i - 1].t) && x.t.startsWith('ال')) return []
-    const next = w[i + 1]
-    return /^(و|ل|ب|ول|وب)?عبد$/.test(x.t) && next?.t.startsWith('ال') ? [{ t: x.t + next.t, from: x.from, to: next.to }] : [x]
-  })
+/** letters only, the look-alike Arabic letters joined, so «أحمد» is found in «احمد», «مؤمن» in «مومن» */
+const plain = (s: string) => s.normalize('NFC').toLowerCase().replace(/[\p{M}\u200b-\u200fـ]/gu, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/[ىیئ]/g, 'ي').replace(/ؤ/g, 'و').replace(/ک/g, 'ك')
+interface Word { t: string; from: number; to: number }
+/** the words of a text with their places */
+const words = (s: string): Word[] => [...s.matchAll(/[\p{L}\p{M}\u200b-\u200fـ]+/gu)].map((m) => ({ t: plain(m[0]), from: m.index, to: m.index + m[0].length })).filter((w) => w.t)
+const PREFIX = ['', 'و', 'ل', 'ب', 'ف', 'ول', 'وب', 'فل', 'فب']
+const HALF = /^(و|ل|ب|ف|ول|وب|فل|فب)?(عبد|ابو|ام)$/
+/** «عبد الرحمن», «نور الدين», «أبو بكر»: two words that are one name, as in «عبدالرحمن» */
+const oneName = (a?: Word, b?: Word) => !!a && !!b && (HALF.test(a.t) || b.t.startsWith('ال'))
+function placesOf(text: string, name: string): Word[] {
+  const [a, b, ...more] = words(name).filter((w) => w.t.length > 1)
+  if (!a) return []
+  const keys = [...(b && HALF.test(a.t) ? [] : [a.t]), ...(oneName(a, b) ? [a.t + b.t] : [])]
+  const forms = new Set(keys.flatMap((k) => (/^[\u0600-\u06ff]/.test(k) ? [...PREFIX.map((p) => p + k), ...(k.startsWith('ال') ? [`لل${k.slice(2)}`, `ولل${k.slice(2)}`] : [])] : [k])))
+  const family = new Set([b, ...more].map((w) => w?.t))
+  const w = words(text), out: Word[] = []
+  for (let i = 0; i < w.length; i++) {
+    const two = oneName(w[i], w[i + 1]) && forms.has(w[i].t + w[i + 1].t)
+    if (!two && !forms.has(w[i].t)) continue
+    const from = w[i].from
+    if (two) i++
+    while (w[i + 1] && family.has(w[i + 1].t)) i++ // the family name after it goes with it
+    out.push({ t: '', from, to: w[i].to })
+  }
+  return out
 }
-const placesOf = (text: string, name: string) => {
-  const x = words(name)[0]?.t
-  if (!x || x.length < 2) return []
-  const forms = /^[\u0600-\u06ff]/.test(x) ? [x, `و${x}`, `ل${x}`, `ب${x}`, `ول${x}`, `وب${x}`] : [x]
-  return words(text).filter((w) => forms.includes(w.t))
+/** «على» and «ايه» are everyday words: a message is not refused for them when a child is called «علي» or «آية» */
+const EVERYDAY = /^(و|ف)?على$|^(و|ف|ب|ل)?[اإ]يه$/
+/** The first name written in a text that must not be there («وأحمد», «لأحمد» count too), as it is saved. */
+export function nameInside(text: string, names: string[]): string | null {
+  const n = names.find((x) => placesOf(text, x).some((p) => !EVERYDAY.test(text.slice(p.from, p.to))))
+  if (!n) return null
+  const [a, b] = words(n).filter((w) => w.t.length > 1)
+  return n.slice(a.from, oneName(a, b) ? b.to : a.to)
 }
-/** The first name written in a text that must not be there («وأحمد», «لأحمد» count too). */
-export const nameInside = (text: string, names: string[]): string | null => names.find((n) => placesOf(text, n).length) ?? null
-/** The same names taken out, however they were written (S2755: «احمد» stayed in the file for a child called «أحمد»). */
+/** The same names taken out, however they were written (S2755). The file leaves the system: «على» goes too when it may be «علي». */
 export const withoutNames = (text: string, names: string[]) => names.reduce((t, n) => placesOf(t, n).reverse().reduce((x, w) => `${x.slice(0, w.from)}…${x.slice(w.to)}`, t), text)
+/** Every way a child's name is saved, to look for in a text: Arabic, English, the certificate's (S2722). */
+export const savedNames = (s: { firstName: string; lastName?: string | null; fullNameAr?: string | null; fullNameEn?: string | null }) => [...new Set([`${s.firstName} ${s.lastName ?? ''}`.trim(), s.fullNameAr?.trim(), s.fullNameEn?.trim()].filter((x): x is string => !!x))]
 
 export type CloseProblem = 'TELL_FAMILY'
 /** An injury never closes before the family of every child in it knows. */

@@ -14,7 +14,7 @@ import { isRealDay } from '@/lib/validation/day'
 import { canManageGroupLessons } from '@/lib/lms/engine'
 import { canSeeGroup, canSeeStudent, loadPlaces, type Who } from '@/lib/places/server'
 import { groupWhere } from '@/lib/places/rules'
-import { nameInside } from '@/lib/incidents/rules'
+import { nameInside, savedNames } from '@/lib/incidents/rules'
 import { viewerGroups, type PortalCtx } from '@/lib/partner-portal/server'
 import { ALBUM_DEFAULTS, ALBUM_FORMATS, NO_CONSENT, PAPER, albumSettingsSchema, answersMissing, cleanConsent, combine, consentSchema, familySees, fileInFolder, marketingOk, partnerSees, photoActSchema, photoSchema, tagProblem, type AlbumSettings, type Consent } from './rules'
 
@@ -80,9 +80,9 @@ export async function paperConsent(user: Who, studentId: string, raw: unknown) {
 // ── one session ────────────────────────────────────────────────────────────
 
 async function childrenThere(groupId: string, date: string) {
-  const rows = await prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: day(date), status: { in: ['PRESENT', 'LATE'] }, studentEnrollment: { classSectionId: groupId } }, select: { studentEnrollment: { select: { student: { select: { id: true, firstName: true, lastName: true } } } } } })
+  const rows = await prisma.enrollmentAttendanceRecord.findMany({ where: { attendanceDate: day(date), status: { in: ['PRESENT', 'LATE'] }, studentEnrollment: { classSectionId: groupId } }, select: { studentEnrollment: { select: { student: { select: { id: true, firstName: true, lastName: true, fullNameAr: true, fullNameEn: true } } } } } })
   const seen = new Map(rows.map((r) => [r.studentEnrollment.student.id, r.studentEnrollment.student]))
-  return [...seen.values()].map((s) => ({ id: s.id, firstName: s.firstName, name: `${s.firstName} ${s.lastName}`.trim() })).sort((a, b) => a.name.localeCompare(b.name))
+  return [...seen.values()].map((s) => ({ id: s.id, firstName: s.firstName, name: `${s.firstName} ${s.lastName}`.trim(), saved: savedNames(s) })).sort((a, b) => a.name.localeCompare(b.name))
 }
 
 const isVideo = (m: unknown) => (m as { resourceType?: string } | null)?.resourceType === 'video'
@@ -160,7 +160,7 @@ async function savePhoto(userId: string, groupId: string, v: ReturnType<typeof p
   const ids = [...new Set(v.studentIds)], bad = tagProblem(ids, new Set(kids.map((k) => k.id)), (await consents(ids)).album)
   if (bad?.why === 'NOT_THERE') no('NOT_THERE', 'A chosen child was not in this session · فيه طفل مختار ماكانش في الحصة دي')
   if (bad) { const n = kids.find((k) => k.id === bad.id)?.firstName ?? ''; no('NO_CONSENT', `«${n}»: the family did not agree to photos, use a photo without this child · أهل «${n}» ماوافقوش على التصوير: استخدم صورة من غير الطفل ده`, 409) }
-  const named = v.caption ? nameInside(v.caption, kids.map((k) => k.firstName)) : null
+  const named = v.caption ? nameInside(v.caption, kids.flatMap((k) => k.saved)) : null
   if (named) no('NAMES', `No child names in the caption: «${named}» · من غير أسماء أطفال في الكلام: «${named}»`)
   const direct = trusted || (!s.check && !partner)
   const p = await prisma.sessionPhoto.create({ data: { classSectionId: groupId, sessionDate: day(v.date), media: v.media as Prisma.InputJsonValue, caption: v.caption || null, noFaces: v.noFaces, uploadedById: userId, status: direct ? 'APPROVED' : 'PENDING', ...(direct && { decidedById: userId, decidedAt: new Date() }), children: { create: ids.map((studentId) => ({ studentId })) } } })

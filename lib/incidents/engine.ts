@@ -11,7 +11,7 @@ import { isRealDay } from '@/lib/validation/day'
 import { takeNumber } from '@/lib/ids/counter'
 import { canSeeGroup, canSeeStudent, loadPlaces, visibleUserIds, type Who } from '@/lib/places/server'
 import { allowsCampus, groupWhere, studentWhere } from '@/lib/places/rules'
-import { KIND_TEXT, SEVERITIES, actSchema, closeProblem, nameInside, needsFollow, reportSchema, sameReport, timeProblem, type Kind, type Report } from './rules'
+import { KIND_TEXT, SEVERITIES, actSchema, closeProblem, nameInside, needsFollow, reportSchema, sameReport, savedNames, timeProblem, withoutNames, type Kind, type Report } from './rules'
 
 export class IncidentError extends Error { constructor(public code: string, message: string, public status = 400, public openId?: string) { super(message) } }
 const no = (code: string, message: string, status = 400): never => { throw new IncidentError(code, message, status) }
@@ -158,6 +158,17 @@ export async function report(user: Who, input: unknown) {
   return incidentView(user, row.id)
 }
 
+/** Every name that must not leave in the words of these reports: the children in them and the others of their groups (a report may say «زياد زقّه» without choosing زياد). */
+export async function namesAround(ids: string[]): Promise<Map<string, { id: string; names: string[] }[]>> {
+  const rows = await prisma.incident.findMany({ where: { id: { in: ids } }, select: { id: true, classSectionId: true, students: { select: { studentId: true } } } })
+  const groups = [...new Set(rows.map((r) => r.classSectionId).filter((x): x is string => !!x))]
+  const enrolled = groups.length ? await prisma.studentEnrollment.findMany({ where: { classSectionId: { in: groups } }, select: { classSectionId: true, studentId: true } }) : []
+  const inside = (r: (typeof rows)[number]) => new Set([...r.students.map((s) => s.studentId), ...enrolled.filter((e) => e.classSectionId === r.classSectionId).map((e) => e.studentId)])
+  const all = [...new Set(rows.flatMap((r) => [...inside(r)]))]
+  const kids = new Map((await prisma.student.findMany({ where: { id: { in: all } }, select: { id: true, firstName: true, lastName: true, fullNameAr: true, fullNameEn: true } })).map((s) => [s.id, { id: s.id, names: savedNames(s) }]))
+  return new Map(rows.map((r) => [r.id, [...inside(r)].flatMap((id) => kids.get(id) ?? [])]))
+}
+
 export async function act(user: Who, id: string, input: unknown) {
   const v = actSchema.parse(input), r = await one(user, id), edit = can(user, 'update')
   if (v.action !== 'NOTE' && !edit) no('FORBIDDEN', 'A manager does this · المدير هو اللي بيعمل دي', 403)
@@ -167,7 +178,7 @@ export async function act(user: Who, id: string, input: unknown) {
   /** a change of the report itself; somebody may have closed it since it was read: it stays closed */
   const put = (data: Prisma.IncidentUpdateManyMutationInput) => prisma.incident.updateMany({ where: { id: r.id, status: { not: 'CLOSED' } }, data })
   const closedNow = () => no('CLOSED', 'It is closed: open it again first · البلاغ اتقفل: افتحه تاني الأول', 409)
-  const kids = () => prisma.student.findMany({ where: { id: { in: r.students.map((s) => s.studentId) } }, select: { id: true, firstName: true } })
+  const kids = async () => (await namesAround([r.id])).get(r.id) ?? []
   if (r.status === 'CLOSED' && v.action !== 'REOPEN') closedNow()
   switch (v.action) {
     case 'NOTE': await prisma.$transaction([line('NOTE', v.text), ...(edit ? [put(working)] : [])]); break
@@ -193,7 +204,9 @@ export async function act(user: Who, id: string, input: unknown) {
         if (g?.familyMessages === false) no('SCHOOL_TELLS', 'The school talks to these families: tell the school · المدرسة هي اللي بتكلم الأهالي دي: بلّغ المدرسة', 409)
         const text = v.text ?? ''
         if (text.length < 10) no('TEXT', 'Write the message to the family · اكتب الرسالة للأهل')
-        const other = nameInside(text, (await kids()).filter((x) => x.id !== v.studentId).map((x) => x.firstName))
+        const around = await kids(), own = around.find((x) => x.id === v.studentId)?.names ?? []
+        // his own family may read his name, also when another «أحمد» is there
+        const other = nameInside(withoutNames(text, own), around.filter((x) => x.id !== v.studentId).flatMap((x) => x.names))
         if (other) no('NAMES', `Another child's name is in the message: «${other}» · اسم طفل تاني مكتوب في الرسالة: «${other}»`)
         const { notifyFamilies } = await import('@/lib/notifications/events')
         const sent = await notifyFamilies([v.studentId], 'INCIDENT_FAMILY', (st) => ({ title: `About ${st.firstName}`, titleAr: `بخصوص ${st.firstName}`, message: text, messageAr: text, relatedId: r.id }), { includeStudent: false })
@@ -208,7 +221,7 @@ export async function act(user: Who, id: string, input: unknown) {
     case 'PARTNER': {
       const place = await prisma.campus.findUnique({ where: { id: r.campusId }, select: { partnerId: true } })
       if (!place?.partnerId) return no('NO_PARTNER', 'This is not a partner’s place · المكان ده مش بتاع شريك')
-      const name = nameInside(v.text, (await kids()).map((x) => x.firstName))
+      const name = nameInside(v.text, (await kids()).flatMap((x) => x.names))
       if (name) no('NAMES', `No child names to the partner: «${name}» · ماينفعش اسم طفل في كلام الشريك: «${name}»`)
       if (!(await put({ partnerToldAt: new Date(), ...working })).count) closedNow()
       await line('PARTNER_TOLD', v.text)
