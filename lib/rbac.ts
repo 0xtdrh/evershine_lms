@@ -101,6 +101,8 @@ export type AcademicResource =
   | 'guarantee'
   // S1287 (owner 18/12): smart trial lessons (desk books, instructor answers 3 questions, family report)
   | 'trial_lessons'
+  // S547: the incident log — create = report; read = every report of my places (else only my own); update = follow up + close
+  | 'incidents'
   // S102 (owner 29/11): change how lessons are shown for a group (instructor; lockable per person / per group)
   | 'lesson_display'
   // Phase A (docs/design-phase-a.md)
@@ -279,6 +281,7 @@ const PERMISSIONS: PermissionMap = {
     bulk_messages: ['create', 'read'],
     guarantee: ['read', 'update', 'approve', 'export'],
     trial_lessons: ['create', 'read', 'update', 'delete', 'export'],
+    incidents: ['create', 'read', 'update', 'export'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: ['approve'],
@@ -385,6 +388,7 @@ const PERMISSIONS: PermissionMap = {
     bulk_messages: ['create', 'read'],
     guarantee: ['read', 'update', 'approve', 'export'],
     trial_lessons: ['create', 'read', 'update', 'delete', 'export'],
+    incidents: ['create', 'read', 'update', 'export'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: ['approve'],
@@ -492,6 +496,7 @@ const PERMISSIONS: PermissionMap = {
     bulk_messages: [],
     guarantee: [],
     trial_lessons: ['read'],
+    incidents: ['create'],
     lesson_display: ['read', 'update'],
     contact_logs: [],
     group_capacity: [],
@@ -598,6 +603,7 @@ const PERMISSIONS: PermissionMap = {
     bulk_messages: [],
     guarantee: [],
     trial_lessons: [],
+    incidents: [],
     lesson_display: [],
     contact_logs: [],
     group_capacity: [],
@@ -704,6 +710,7 @@ const PERMISSIONS: PermissionMap = {
     bulk_messages: [],
     guarantee: [],
     trial_lessons: [],
+    incidents: [],
     lesson_display: [],
     contact_logs: [],
     group_capacity: [],
@@ -812,6 +819,7 @@ const PERMISSIONS: PermissionMap = {
     bulk_messages: [],
     guarantee: ['read'],
     trial_lessons: [],
+    incidents: [],
     lesson_display: [],
     contact_logs: ['create', 'read'],
     group_capacity: [],
@@ -918,6 +926,7 @@ const PERMISSIONS: PermissionMap = {
     bulk_messages: [],
     guarantee: [],
     trial_lessons: [],
+    incidents: [],
     lesson_display: [],
     contact_logs: [],
     group_capacity: [],
@@ -1028,6 +1037,7 @@ const PERMISSIONS: PermissionMap = {
     bulk_messages: ['create', 'read'],
     guarantee: ['read'],
     trial_lessons: ['create', 'read', 'update'],
+    incidents: ['create'],
     lesson_display: [],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: [],
@@ -1139,6 +1149,7 @@ const PERMISSIONS: PermissionMap = {
     bulk_messages: ['create', 'read'],
     guarantee: ['read', 'approve'],
     trial_lessons: ['create', 'read', 'update', 'export'],
+    incidents: ['create', 'read', 'update', 'export'],
     lesson_display: ['read', 'update'],
     contact_logs: ['create', 'read', 'update'],
     group_capacity: ['approve'],
@@ -1248,6 +1259,7 @@ const PERMISSIONS: PermissionMap = {
     bulk_messages: [],
     guarantee: [],
     trial_lessons: ['create', 'read'],
+    incidents: [],
     lesson_display: [],
     contact_logs: [],
     group_capacity: [],
@@ -1357,6 +1369,7 @@ const PERMISSIONS: PermissionMap = {
     bulk_messages: [],
     guarantee: [],
     trial_lessons: [],
+    incidents: [],
     lesson_display: [],
     contact_logs: [],
     group_capacity: [],

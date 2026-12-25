@@ -12,6 +12,7 @@ import { callRoute } from '@/lib/api/call-route'
 import { NextRequest } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { cairoToday } from '@/lib/dates/cairo'
 import { loadPlaces } from '@/lib/places/server'
 import { campusWhere, groupWhere, invoiceWhere, studentWhere, teacherWhere, type Places } from '@/lib/places/rules'
 import { waitingWhere } from '@/lib/waiting/count'
@@ -21,7 +22,7 @@ import type { DatasetKey } from './registry'
 import { mayReadMedical } from '@/lib/sensitive/rules'
 
 type Who = { id: string; role: string }
-export interface ExportFilters { campusId?: string | null; from?: string | null; to?: string | null; groupId?: string | null; status?: string | null }
+export interface ExportFilters { campusId?: string | null; from?: string | null; to?: string | null; groupId?: string | null; status?: string | null; lang?: string | null }
 export type ImportOutcome = { ok: true; id?: string; note?: string } | { ok: false; reason: string }
 
 const day = (d: string) => new Date(`${d}T00:00:00.000Z`)
@@ -191,6 +192,21 @@ export async function exportRows(key: DatasetKey, user: Who, f: ExportFilters): 
       const names = new Map(accounts.map((a) => [a.id, a.name]))
       const rows = await prisma.moneyMovement.findMany({ where: { accountId: { in: accounts.map((a) => a.id) }, ...(dateRange(f) ? { date: dateRange(f) } : {}) }, orderBy: { date: 'desc' }, take: LIMIT })
       return rows.map((m) => ({ date: ymd(m.date), account: (m.accountId && names.get(m.accountId)) ?? '', direction: m.direction, amount: money(m.amount), kind: m.kind, method: m.method ?? '', note: movementNote(user.role, m.kind, m.note) ?? '' }))
+    }
+    case 'incidents': {
+      const { KIND_TEXT, SEVERITY_TEXT, STATE_TEXT: ST } = await import('@/lib/incidents/rules')
+      const { rows } = await (await import('@/lib/incidents/engine')).listIncidents(user, { campusId: f.campusId ?? undefined, from: f.from ?? undefined, to: f.to ?? undefined })
+      const t = f.lang === 'en' ? 'en' as const : 'ar' as const
+      const { nameInside } = await import('@/lib/incidents/rules')
+      // the file leaves the system: a child's name written inside the text is taken out
+      const clean = (r: (typeof rows)[number], s: string | null) => { let x = s ?? ''; for (const st of r.students) if (nameInside(x, [st.firstName])) x = x.split(st.name).join('…').split(st.firstName).join('…'); return x }
+      return rows.map((r) => ({ number: r.number, date: cairoToday(r.at), kind: KIND_TEXT[r.kind][t], severity: SEVERITY_TEXT[r.severity as 'LIGHT'][t], place: r.place, group: r.group ?? '', children: r.students.length, text: clean(r, r.text), action: clean(r, r.action), told: r.students.filter((s) => s.toldHow).length, status: ST[r.status as 'OPEN'][t], closed: clean(r, r.closeNote), by: r.by }))
+    }
+    case 'schoolsBoard': {
+      const { STAGE_TEXT, STATE_TEXT } = await import('@/lib/schools/board-rules')
+      const { rows } = await (await import('@/lib/schools/board')).schoolsBoard(user)
+      const t = f.lang === 'en' ? 'en' as const : 'ar' as const
+      return rows.map((r) => ({ name: r.name, stage: (r.state === 'OPEN' ? STAGE_TEXT[r.stage] : STATE_TEXT[r.state])[t], campus: r.campus ?? '', owner: r.owner ?? '', workshops: r.workshops, last: r.lastWorkshop ?? '', came: r.came, usedCode: r.usedCode, booked: r.booked, paid: r.paid, stayed: r.stayedOf ? r.stayed : '', next: r.step[t], income: r.money?.income ?? '', cost: r.money?.cost ?? '', net: r.money?.net ?? '' }))
     }
     case 'partners': {
       // S1121: a person who does not see every place gets only partners with a place of theirs

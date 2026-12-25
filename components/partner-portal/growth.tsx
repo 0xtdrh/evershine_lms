@@ -15,6 +15,7 @@ import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { notify } from '@/lib/notify'
 import { ASK_KINDS, ASK_LABELS, LEAD_KIND_LABELS, LEAD_STATE_LABELS, type LeadKind, type LeadState } from '@/lib/partner-portal/growth-rules'
 import { dayText, Empty, Failed, get, Loading, Num, pctTone, send } from './bits'
+import { PartnerAlbum } from './album'
 
 interface Growth {
   leads: { id: string; kind: LeadKind; child: string; className: string | null; mobile: string; state: LeadState; at: string; fromList: boolean }[]
@@ -267,6 +268,7 @@ export function ReportScreen({ as, home }: { as: string | null; home: { today: s
         <h2 className="text-lg font-bold text-slate-900">{kind === 'impact' ? L('Impact report', 'تقرير الأثر') : L('Monthly report', 'التقرير الشهري')}</h2>
         <Button variant="outline" className="pp-no-print h-10" onClick={() => window.print()}><Printer className="me-1 h-4 w-4" />{L('Print / PDF', 'اطبع / PDF')}</Button>
       </div>
+      <PartnerAlbum as={as} />
       <div className="pp-no-print flex flex-wrap gap-2">
         <select value={ym} onChange={(e) => setYm(e.target.value)} className="h-11 rounded-md border border-slate-300 bg-white px-2 text-sm">{months.map((m) => <option key={m} value={m}>{monthText(m, locale)}</option>)}</select>
         <div className="flex overflow-hidden rounded-md border border-slate-300 text-sm">

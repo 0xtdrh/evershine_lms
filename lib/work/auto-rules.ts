@@ -60,6 +60,10 @@ export const AUTO_KINDS: AutoKind[] = [
   { key: 'CHILD_SAD', when: 'EVENT', role: 'SECRETARY', hours: 48, priority: 'NORMAL', en: 'A child did not like the last 3 sessions — call the family', ar: 'طفل ماعجبتوش آخر 3 حصص — كلّم العيلة', href: '/dashboard/students' },
   { key: 'SESSION_DISLIKED', when: 'EVENT', role: 'ADMIN', hours: 120, priority: 'NORMAL', en: 'Most children did not like a session — review it in the curriculum', ar: 'أغلب الأطفال ماعجبتهمش حصة — راجعها في المنهج', href: '/dashboard/curriculum' },
   { key: 'PARTNER_QUIET', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 72, priority: 'NORMAL', en: 'A partner is going quiet — call them', ar: 'شريك بيهدى — كلّمه', href: '/dashboard/partners' },
+  // S547: an incident nobody followed (serious = at once, medium = a day, light = 3 days) or its follow-up day came
+  { key: 'INCIDENT_FOLLOW', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 24, priority: 'HIGH', en: 'Follow up an incident', ar: 'تابع حادثة', href: '/dashboard/incidents?status=DUE' },
+  // S1730: a school on the board with no workshop for a long time (settings of the board) — the branch manager plans one
+  { key: 'SCHOOL_QUIET', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 120, priority: 'NORMAL', en: 'A school with no workshop for a long time — plan one', ar: 'مدرسة من غير ورشة من زمان — حدّد واحدة', href: '/dashboard/schools/board?need=WORKSHOP' },
   { key: 'EXIT_REVIEW', when: 'EVENT', role: 'ADMIN', hours: 72, priority: 'NORMAL', en: 'Many students stop at one part of a lesson — review it', ar: 'طلاب كتير بيقفوا عند جزء في درس — راجعه', href: '/dashboard/learning-follow-up?tab=exits' },
 ]
 export const autoKind = (key: string) => AUTO_KINDS.find((k) => k.key === key) ?? null

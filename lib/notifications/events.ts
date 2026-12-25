@@ -169,6 +169,11 @@ export const NOTIFICATION_EVENTS = [
   { key: 'STAFF_CERTIFICATE', label: 'Instructor certificates', description: 'Instructor: a new certificate · managers: an instructor certificate ends soon (S714)', audience: 'STAFF' },
   { key: 'GROUP_LOSS', label: 'Group may lose money', description: 'S1720: a group with fewer students than it needs to cover its costs (red = loss, yellow = small profit) — how many it needs + what to do (owner + branch manager by default)', audience: 'STAFF' },
   { key: 'BRANCH_EXPENSES', label: 'Record the branch expenses', description: 'S1725: early in the month — a branch has no expenses recorded for last month (rent, power…), so the profit numbers look better than they are', audience: 'STAFF' },
+  { key: 'INCIDENT_NEW', label: 'New incident', description: 'S547: the branch manager of the place (a serious one: the management too) — an injury, behaviour, something broken, a late pick-up', audience: 'STAFF' },
+  { key: 'INCIDENT_PARTNER', label: 'Incident at a partner', description: 'S547: the managers and coordinators of the body — the words the manager wrote, never a child’s name', audience: 'STAFF' },
+  { key: 'INCIDENT_FAMILY', label: 'Something happened to my child', description: 'S547: the family of the child — the message the manager wrote about their own child', audience: 'PARENT' },
+  { key: 'SESSION_PHOTOS', label: 'New photos of my child', description: 'S2402: the family — once per session, when a photo their child is in was approved (only with their consent)', audience: 'PARENT' },
+  { key: 'SCHOOLS_WEEKLY', label: 'Your week', description: 'S1731: once a week — the owner: new families, bookings, money, the problems and the schools; a branch manager: the schools of the branch (never money)', audience: 'STAFF' },
   { key: 'OWNER_DIGEST', label: 'Your summary of the day', description: 'S2433: the notifications set to «the owner gets a summary only», together in one message at the end of the day', audience: 'STAFF' },
   { key: 'STUDENT_PAPER', label: 'A new paper in the file', description: 'RL06 / NG25: the office put a paper in the child\'s file and shows it to the family (signed contract, enrolment letter…)', audience: 'PARENT' },
 ] as const satisfies readonly EventDef[]

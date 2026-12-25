@@ -20,7 +20,7 @@ export interface NumberSpec {
   prefix: string
   pad: number
   /** table + column that store the number (trusted constants, never user input) */
-  table: 'FeePayment' | 'FeeInvoice' | 'WalletTopUp' | 'WalletWithdrawal' | 'Refund' | 'MoneyTransfer' | 'CrmQuote' | 'Certificate' | 'StaffCertificate' | 'PartnerPackage' | 'EventHost' | 'InvUnit' | 'PartnerStatementPayment'
+  table: 'FeePayment' | 'FeeInvoice' | 'WalletTopUp' | 'WalletWithdrawal' | 'Refund' | 'MoneyTransfer' | 'CrmQuote' | 'Certificate' | 'StaffCertificate' | 'PartnerPackage' | 'EventHost' | 'InvUnit' | 'PartnerStatementPayment' | 'Incident'
   column: 'receiptNumber' | 'challanNumber' | 'topUpNumber' | 'withdrawalNumber' | 'refundNumber' | 'number' | 'certificateNumber' | 'code'
 }
 

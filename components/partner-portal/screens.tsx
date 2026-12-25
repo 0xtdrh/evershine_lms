@@ -5,6 +5,7 @@
  * answer = the partner's ways of working + the person's role). Every screen is mobile-first and reads only its own API.
  */
 import { TimetableView } from './timetable'
+import { PartnerClassAlbum } from './album'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarClock, CheckCircle2, ChevronLeft, Circle, Copy, Link2, UserPlus, Users } from 'lucide-react'
@@ -193,6 +194,7 @@ function GroupView({ as, id, back }: { as: string | null; id: string; back: () =
               </p>
             </div>
           )}
+          <PartnerClassAlbum as={as} groupId={id} />
         </>
       )}
     </div>
