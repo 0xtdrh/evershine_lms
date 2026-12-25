@@ -71,7 +71,7 @@ export function CodeEditor({ value, onChange, disabled, language }: { value: str
           requestAnimationFrame(() => { t.selectionStart = t.selectionEnd = a + 4 })
         }}
         style={{ height: `${lines * 20 + 16}px` }}
-        className="w-full resize-none bg-transparent p-2 font-mono text-xs leading-5 text-slate-100 outline-none"
+        className="w-full resize-none bg-transparent p-2 font-mono text-xs leading-5 text-white/90 outline-none"
       />
     </div>
   )

@@ -37,7 +37,7 @@ export function CodeField({ i, patch }: { i: InteractiveItem; patch: Patch }) {
           <div dir="ltr" className="overflow-x-auto rounded-md bg-slate-900 p-1 font-mono text-xs">
             {lines.map((l, k) => {
               const on = i.lines.includes(k + 1)
-              return <button key={k} type="button" onClick={() => patch({ lines: on ? i.lines.filter((x) => x !== k + 1) : [...i.lines, k + 1].sort((a, b) => a - b) })} className={`flex min-h-7 w-full items-center gap-2 rounded px-1 text-start ${on ? 'bg-rose-600 text-white' : 'text-slate-100 hover:bg-slate-800'}`}><span className="w-5 shrink-0 text-end text-slate-400">{k + 1}</span><span className="whitespace-pre">{l || ' '}</span></button>
+              return <button key={k} type="button" onClick={() => patch({ lines: on ? i.lines.filter((x) => x !== k + 1) : [...i.lines, k + 1].sort((a, b) => a - b) })} className={`flex min-h-7 w-full items-center gap-2 rounded px-1 text-start ${on ? 'bg-rose-600 text-white' : 'text-white/90 hover:bg-slate-800'}`}><span className="w-5 shrink-0 text-end text-slate-400">{k + 1}</span><span className="whitespace-pre">{l || ' '}</span></button>
             })}
           </div>
         </div>

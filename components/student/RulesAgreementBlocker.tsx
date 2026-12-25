@@ -103,7 +103,7 @@ export function RulesAgreementBlocker() {
               <Award className="w-6 h-6 text-amber-500" />
             </div>
             <div>
-              <h2 className="text-xl sm:text-2xl font-black text-slate-100">Portal Terms &amp; Rules Agreement</h2>
+              <h2 className="text-xl sm:text-2xl font-black text-white">Portal Terms &amp; Rules Agreement</h2>
               <p className="text-slate-400 text-sm font-medium mt-1">
                 TechNova Portal First-Time Registration &amp; Policy Verification
               </p>

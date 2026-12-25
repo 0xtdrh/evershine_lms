@@ -63,7 +63,8 @@ export default function WeekPage() {
                 <div className="rounded-xl bg-slate-50 p-2"><div className="text-xl font-bold text-emerald-700">{k.homeworkDone}</div><div className="text-xs text-slate-500">{L('homework sent', 'واجب سلّمه')}</div></div>
                 <div className="rounded-xl bg-slate-50 p-2"><div className={`text-xl font-bold ${k.homeworkOpen ? 'text-amber-700' : 'text-slate-900'}`}>{k.homeworkOpen}</div><div className="text-xs text-slate-500">{L('homework left', 'واجب فاضل')}</div></div>
               </div>
-              {!k.sessions && <p className="text-sm text-slate-500">{L('No sessions this week.', 'مفيش حصص الأسبوع ده.')}</p>}
+              {/* night 25/12: it said «no sessions this week» on Friday morning, with today's session written right under it */}
+              {!k.sessions && <p className="text-sm text-slate-500">{k.next && data && k.next.date <= data.to ? L('No session held yet this week.', 'لسه مفيش حصص اتعملت الأسبوع ده.') : L('No sessions this week.', 'مفيش حصص الأسبوع ده.')}</p>}
               <div className="flex flex-wrap gap-2">
                 {k.report && <Link href={`/reports/session/${k.report.id}?student=${k.studentId}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-sky-700"><FileText className="h-4 w-4" aria-hidden />{L('Session report', 'تقرير الحصة')}</Link>}
                 {k.homeworkOpen > 0 && <Link href={`/dashboard/my-children?child=${k.studentId}&tab=level`} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-sky-700"><PencilLine className="h-4 w-4" aria-hidden />{L('Homework', 'الواجبات')}</Link>}

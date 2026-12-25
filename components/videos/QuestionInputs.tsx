@@ -24,12 +24,12 @@ export function initialAnswer(i: QItem): QAnswer {
 
 export function CodeView({ code, lang, pickLine, picked }: { code: string; lang?: string; pickLine?: (n: number) => void; picked?: number | null }) {
   return (
-    <div dir="ltr" className="max-h-64 overflow-auto rounded-lg bg-slate-900 p-2 font-mono text-xs leading-relaxed text-slate-100" aria-label={lang}>
+    <div dir="ltr" className="max-h-64 overflow-auto rounded-lg bg-slate-900 p-2 font-mono text-xs leading-relaxed text-white/90" aria-label={lang}>
       {code.split('\n').map((l, k) => {
         const on = picked === k + 1
         const inner = <><span className="w-6 shrink-0 select-none text-end text-slate-500">{k + 1}</span><span className="whitespace-pre">{l || ' '}</span></>
         return pickLine
-          ? <button key={k} type="button" onClick={() => pickLine(k + 1)} className={`flex min-h-8 w-full items-center gap-2 rounded px-1 text-start ${on ? 'bg-amber-400 text-slate-900' : 'hover:bg-slate-800'}`}>{inner}</button>
+          ? <button key={k} type="button" onClick={() => pickLine(k + 1)} className={`flex min-h-8 w-full items-center gap-2 rounded px-1 text-start ${on ? 'bg-amber-400 text-black' : 'hover:bg-slate-800'}`}>{inner}</button>
           : <div key={k} className="flex gap-2 px-1">{inner}</div>
       })}
     </div>

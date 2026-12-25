@@ -18,6 +18,7 @@ import type { SessionShift } from '@/lib/validation/shift'
 import { useSession } from 'next-auth/react'
 import { shiftName, statusName } from '@/lib/i18n/status'
 import { L, useI18n } from '@/lib/i18n/client'
+import { payMonthName } from '@/lib/i18n/labels'
 import { egp } from '@/lib/i18n/money'
 
 interface SalarySlip { id: string; month: string; netSalary: number; status: string; createdAt: string }
@@ -386,7 +387,7 @@ export default function TeacherHRPage() {
                   <TableBody>
                     {salarySlips?.map((slip) => (
                       <TableRow key={slip.id}>
-                        <TableCell className="font-medium text-gray-900">{L(slip.month, (() => { const d = new Date(`1 ${slip.month} UTC`); return isNaN(d.getTime()) ? slip.month : d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' }) })())}</TableCell>
+                        <TableCell className="font-medium text-gray-900">{L(payMonthName(slip.month, 'en'), payMonthName(slip.month, 'ar'))}</TableCell>
                         <TableCell className="text-sm text-gray-500">{new Date(slip.createdAt).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}</TableCell>
                         <TableCell><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${slip.status === 'PAID' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>{({ PAID: L('Paid', 'اتصرف'), ISSUED: L('Issued', 'اتطلعت'), CANCELLED: L('Cancelled', 'اتلغت') } as Record<string, string>)[slip.status] ?? slip.status}</span></TableCell>
                         <TableCell className="text-right font-medium text-gray-900">{egp(Number(slip.netSalary))}</TableCell>

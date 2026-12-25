@@ -198,7 +198,7 @@ export default function PassportPage() {
         </CardHeader>
         <CardContent>
           {!p.stamps.length && !p.locked.length ? <p className="text-sm text-slate-500">{L('No stamps yet — the first one comes soon!', 'لسه مفيش أختام — أول ختم جاي قريب!')}</p> : (
-            <div className={`relative grid gap-3 ${p.book?.young ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-6'}`} style={PAPER}>
+            <div className={`keep-light relative grid gap-3 ${p.book?.young ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-6'}`} style={PAPER}>
               {bookStamps.map((s) => (
                 <button key={s.id} type="button" onClick={() => setOpen(s)} className="flex flex-col items-center gap-1 rounded-xl p-1 text-center transition active:scale-95" aria-label={ar ? s.nameAr : s.nameEn}>
                   <StampBadge stamp={{ ...s, date: s.awardedAt }} ar={ar} fluid isNew={s.isNew} />
