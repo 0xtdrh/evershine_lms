@@ -13,6 +13,7 @@ import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import type { Role } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { dayOffExtras } from '@/lib/holidays/day-off'
 import { notifyHoliday } from '@/lib/notifications/session-events'
 import { errors, successResponse, createdResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
@@ -87,9 +88,12 @@ export async function POST(request: NextRequest) {
   const existing = await prisma.holiday.findMany({ where: { date: { in: days.map(day) }, campusId }, select: { date: true } })
   const taken = new Set(existing.map((e) => e.date.toISOString().slice(0, 10)))
   const fresh = days.filter((x) => !taken.has(x))
+  let closed: Awaited<ReturnType<typeof dayOffExtras>> | null = null
   if (fresh.length) {
     await prisma.holiday.createMany({ data: fresh.map((x) => ({ date: day(x), campusId, name: d.name, ...(d.appliesTo?.length ? { appliesTo: d.appliesTo } : {}), createdById: session.user.id })) })
     await notifyHoliday(campusId, fresh, d.name)
+    // S2509: the instructors and the partner hear it too, and an extra session of that day gets another day
+    closed = await dayOffExtras(campusId, fresh, d.name).catch((e) => { console.error('[DAY_OFF]', e); return null })
   }
-  return createdResponse({ added: fresh.length, skipped: days.length - fresh.length }, fresh.length ? 'Holiday added' : 'Already a holiday')
+  return createdResponse({ added: fresh.length, skipped: days.length - fresh.length, moved: closed?.moved ?? [], left: closed?.left ?? [] }, fresh.length ? 'Holiday added' : 'Already a holiday')
 }

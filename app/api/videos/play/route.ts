@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession } from '@/lib/academic/api-helpers'
 import { prisma } from '@/lib/prisma'
+import { guideFor, guideText } from '@/lib/guide-access/engine'
 import { curriculumViewer } from '@/lib/curriculum/api'
 import { getSession } from '@/lib/curriculum/engine'
 import { visibleTo } from '@/lib/curriculum/blocks'
@@ -44,6 +45,8 @@ export async function POST(request: Request) {
     const { v, err } = await curriculumViewer()
     if (err) return err
     if (!(await getSession(v!, block.sessionId))) return errors.forbidden()
+    const guide = await guideFor({ id: session.user.id, role: session.user.role }, block.sessionId)
+    if (guide && !guide.open) return errors.forbidden(guideText(guide))
     const out = await openViewing(videoId, blockId, { userId: session.user.id, studentId: null, groupId: null, device, ip, userAgent })
     return successResponse({ ...out, name: session.user.name || session.user.email || 'Staff' })
   } catch (e) { return videoError(e) }

@@ -38,6 +38,8 @@ export async function startLive(user: Who, groupId: string, sessionId: string) {
   const s = await prisma.curriculumSession.findUnique({ where: { id: sessionId }, select: { id: true, editionId: true } })
   const ed = s ? await prisma.curriculumEdition.findUnique({ where: { id: s.editionId }, select: { levelId: true, status: true } }) : null
   if (!g || !s || !ed || ed.levelId !== g.levelId || !['PUBLISHED', 'ARCHIVED'].includes(ed.status)) fail('INVALID', 'This lesson is not in the group’s published curriculum', 'الدرس ده مش في منهج الجروب المنشور')
+  const guide = await (await import('@/lib/guide-access/engine')).guideFor(user, sessionId)
+  if (guide && !guide.open) fail('GUIDE_CLOSED', 'This session is not open now', 'الحصة دي مش مفتوحة دلوقتي')
   if (!(await stepsOf(sessionId)).length) fail('EMPTY', 'The lesson has nothing for students yet', 'الدرس لسه مفيهوش حاجة للطلاب')
   const open = await prisma.liveClass.findFirst({ where: { groupId, sessionId, ...openWhere() }, select: { id: true } })
   if (open) return { id: open.id, reopened: true }

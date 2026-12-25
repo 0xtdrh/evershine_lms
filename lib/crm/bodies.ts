@@ -50,6 +50,8 @@ export const quoteExpired = (validUntil: Date | null, now: Date) => !!validUntil
 // ── family health ────────────────────────────────────────────────────────────
 
 export type HealthFacts = {
+  /** S2057: a complaint closed with a bad rating / «not solved», «not happy» after the first session, away from the platform for long */
+  badlyClosed?: boolean; guaranteeNo?: boolean; quiet?: boolean
   /** attendance % over the last 4 weeks (null = no sessions) */
   attendancePct: number | null
   /** days the oldest unpaid invoice is past due (0 = nothing overdue) */
@@ -74,6 +76,10 @@ export function familyHealth(f: HealthFacts): Health {
   if (f.overdueDays > 0) { const cut = f.overdueDays > 14 ? 25 : 10; score -= cut; reasons.push({ en: `Payment late ${f.overdueDays} days`, ar: `الدفع متأخر ${arCount(f.overdueDays, AR_NOUN.day)}` }) }
   if (f.openComplaints > 0) { score -= 20; reasons.push({ en: `${f.openComplaints} open complaint(s)`, ar: `${f.openComplaints} شكوى مفتوحة` }) }
   if (f.lowRatings > 0) { score -= 15; reasons.push({ en: 'Low rating', ar: 'تقييم ضعيف' }) }
+  // S2057: what the other screens know about the family
+  if (f.badlyClosed) { score -= 15; reasons.push({ en: 'Not happy with how a complaint was solved', ar: 'مش راضيين عن حل شكوى' }) }
+  if (f.guaranteeNo) { score -= 20; reasons.push({ en: 'Not happy after the first session', ar: 'مش مبسوطين بعد أول حصة' }) }
+  if (f.quiet) { score -= 15; reasons.push({ en: 'Stopped opening the platform', ar: 'بطّل يفتح المنصة' }) }
   if (f.renewalNo) { score -= 40; reasons.push({ en: 'Said they will not continue', ar: 'قالوا مش هيكمّلوا' }) }
   // a family that still comes to the events is closer than its numbers say; it never hides «not continuing»
   if (f.cameToEvent && score < 100) { score += 10; reasons.push({ en: 'Came to an event lately', ar: 'حضروا فعالية قريب' }) }

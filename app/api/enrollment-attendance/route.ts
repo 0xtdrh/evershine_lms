@@ -169,6 +169,11 @@ async function POST_(request: NextRequest) {
       })).map((r) => [r.studentEnrollmentId, r.status as string])
     )
 
+    // 2-هـ (S2785): a sheet kept on a phone with no internet says what it saw; somebody else marked it differently since → ask him, never overwrite
+    if (body.seen && typeof body.seen === 'object' && records.some((r) => { const now = before.get(r.studentEnrollmentId) ?? null; return now !== r.status && now !== ((body.seen as Record<string, unknown>)[r.studentEnrollmentId] ?? null) })) {
+      return errorResponse('ATT_NEWER', 'Somebody marked this session after you · حد تاني سجّل الحصة دي بعدك', 409)
+    }
+
     // a02 batch 5: how each student attended (his own way that day, else the session's) + detail / minutes
     const [sessionMode, studentModes, roomsSettings, enrolls] = await Promise.all([
       sessionModeOn(classSectionId, attendanceDate), studentModesOn(classSectionId, attendanceDate), getRoomsSettings(),

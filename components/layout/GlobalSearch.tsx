@@ -16,7 +16,7 @@ import { NAV_AR, navLabel } from '@/lib/i18n/nav'
 import { LEGACY_ITEMS, matchesSearch } from '@/lib/navigation/sections'
 import type { SideItem } from './SidebarNav'
 
-type Hit = { kind: 'screen' | 'student' | 'parent' | 'group' | 'invoice' | 'receipt' | 'partner' | 'statement' | 'event' | 'kit'; id: string; title: string; sub?: string; href: string }
+type Hit = { kind: 'screen' | 'student' | 'parent' | 'group' | 'invoice' | 'receipt' | 'partner' | 'statement' | 'event' | 'kit' | 'teacher' | 'customer' | 'certificate' | 'complaint' | 'task' | 'course'; id: string; title: string; sub?: string; href: string }
 
 const KIND: Record<Hit['kind'], { icon: React.ComponentType<{ className?: string }>; en: string; ar: string }> = {
   screen: { icon: LayoutGrid, en: 'Screens', ar: 'الشاشات' },
@@ -28,6 +28,12 @@ const KIND: Record<Hit['kind'], { icon: React.ComponentType<{ className?: string
   partner: { icon: Handshake, en: 'Partners', ar: 'الشركاء' },
   statement: { icon: FileText, en: 'Partner statements', ar: 'كشوف الشركاء' },
   event: { icon: PartyPopper, en: 'Events', ar: 'الفعاليات' },
+  teacher: { icon: User, en: 'Instructors', ar: 'المدربين' },
+  customer: { icon: Users, en: 'Customers', ar: 'العملاء' },
+  certificate: { icon: FileText, en: 'Certificates', ar: 'الشهادات' },
+  complaint: { icon: FileText, en: 'Complaints', ar: 'الشكاوى' },
+  task: { icon: LayoutGrid, en: 'My tasks', ar: 'مهامي' },
+  course: { icon: LayoutGrid, en: 'Courses', ar: 'الكورسات' },
   kit: { icon: PackageOpen, en: 'Kits & tools', ar: 'الكيتات والأدوات' },
 }
 

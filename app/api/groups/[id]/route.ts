@@ -7,6 +7,7 @@
  *                            Subject Offerings flow — not duplicated here.
  */
 
+import { clashAnswer, groupMoveClashes } from '@/lib/schedule/clash'
 import { changedSince, SEEN_HEADER, STALE_EDIT_MESSAGE } from '@/lib/http/stale-edit'
 import { offeredIn, TURN_ORDER } from '@/lib/waiting/rules'
 import { groupApplies } from '@/lib/groups/applies'
@@ -299,6 +300,12 @@ async function PATCH_(
         await prisma.auditLog.create({ data: { userId: session.user.id, action: 'FORCE_TEACHER', entityType: 'ClassSection', entityId: id, changes: { problem } } }).catch(() => undefined)
       }
     }
+  }
+
+  // S2672: some of its children have another group at the new times → their names, and go on only when the person says so
+  if (parsed.data.scheduleSlots && JSON.stringify(cleanSlots(parsed.data.scheduleSlots)) !== JSON.stringify(cleanSlots(existing.scheduleSlots))) {
+    const ask = await clashAnswer({ id: session.user.id, role }, await groupMoveClashes(id, parsed.data.scheduleSlots), (body as { goAhead?: unknown } | null)?.goAhead === true, { entityType: 'ClassSection', entityId: id })
+    if (ask) return ask
   }
 
   // Session shift follows the group's time when the schedule changes (shift is switched off in the UI).

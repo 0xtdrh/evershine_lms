@@ -27,6 +27,7 @@ const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'
 type FieldUI =
   | { key: string; t: 'bool'; label: () => string; hint: () => string }
   | { key: string; t: 'day'; label: () => string }
+  | { key: string; t: 'days'; label: () => string }
   | { key: string; t: 'months'; label: () => string }
   | { key: string; t: 'choice'; label: () => string; options: { v: string; label: () => string }[] }
 const UI_SECTIONS: { key: string; title: () => string; fields: FieldUI[] }[] = [
@@ -66,6 +67,16 @@ const UI_SECTIONS: { key: string; title: () => string; fields: FieldUI[] }[] = [
       { key: 'substitute', t: 'bool', label: () => L('Another instructor for a session', 'مدرب بديل لحصة'), hint: () => L('When a substitute accepts one of their sessions, before the session.', 'لما مدرب بديل يوافق ياخد حصة عندهم، قبل الحصة.') },
       { key: 'substituteName', t: 'bool', label: () => L('With the substitute’s first name', 'باسم المدرب البديل'), hint: () => L('So the school knows who is coming in.', 'علشان المدرسة تعرف مين اللي داخل.') },
       { key: 'whatsapp', t: 'bool', label: () => L('Also by WhatsApp', 'وكمان على الواتساب'), hint: () => L('To the managers and coordinators, when WhatsApp is connected.', 'للمديرين والمنسقين، لما الواتساب يبقى متوصّل.') },
+    ],
+  },
+  {
+    key: 'guide', title: () => L('Their teachers and our curriculum', 'مدرّسينهم والمنهج بتاعنا'),
+    fields: [
+      { key: 'window', t: 'bool', label: () => L('The guide opens around the session only', 'الدليل يفتح حوالين الحصة بس'), hint: () => L('Their teacher sees the guide some days before the session, then it closes.', 'المدرّسة تشوف دليل الحصة قبلها بأيام، وبعدها يقفل.') },
+      { key: 'oneDevice', t: 'bool', label: () => L('One device at a time', 'جهاز واحد في نفس الوقت'), hint: () => L('Signing in on a new phone signs the old one out.', 'لما تدخل من موبايل جديد، القديم بيطلع لوحده.') },
+      { key: 'before', t: 'days', label: () => L('Opens before the session by', 'يفتح قبل الحصة بـ') },
+      { key: 'after', t: 'days', label: () => L('Closes after the session by', 'يقفل بعد الحصة بـ') },
+      { key: 'weekFile', t: 'bool', label: () => L('Needs the code on the printed file', 'محتاج كود الملف المطبوع'), hint: () => L('A QR on each session’s file opens its guide once. Print them from the group: Settings tab.', 'QR على ملف كل حصة بيفتح دليلها مرة واحدة. بتتطبع من شاشة الجروب: تبويب الإعدادات.') },
     ],
   },
 ]
@@ -114,6 +125,15 @@ function Fields({ value, own, sources, kind, canEdit, onChange }: { value: Prefs
                     <label className="block text-sm font-semibold text-slate-900" htmlFor={`pref-${sec.key}-${f.key}`}>{f.label()}</label>
                     <select id={`pref-${sec.key}-${f.key}`} className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm" value={Number(v[f.key])} disabled={!canEdit} onChange={(e) => set(sec.key, f.key, Number(e.target.value))}>
                       {Array.from({ length: 10 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>{L(`Day ${d} of the month`, `يوم ${d} في الشهر`)}</option>)}
+                    </select>
+                    {tag(f.key)}
+                  </div>
+                )
+                if (f.t === 'days') return (
+                  <div key={f.key} className="rounded-lg border border-slate-200 p-3">
+                    <label className="block text-sm font-semibold text-slate-900" htmlFor={`pref-${sec.key}-${f.key}`}>{f.label()}</label>
+                    <select id={`pref-${sec.key}-${f.key}`} className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm" value={Number(v[f.key])} disabled={!canEdit || !v.window} onChange={(e) => set(sec.key, f.key, Number(e.target.value))} data-testid={`pref-${sec.key}-${f.key}`}>
+                      {Array.from({ length: 15 }, (_, d) => <option key={d} value={d}>{d === 0 ? L('The same day', 'نفس اليوم') : d === 1 ? L('1 day', 'يوم') : d === 2 ? L('2 days', 'يومين') : L(`${d} days`, d > 10 ? `${d} يوم` : `${d} أيام`)}</option>)}
                     </select>
                     {tag(f.key)}
                   </div>

@@ -1,5 +1,6 @@
 'use client'
 
+import { tellMovedExtras, type DayOffAnswer } from '@/components/schedule/day-off-told'
 import { useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -40,11 +41,11 @@ export default function HolidaysPage() {
   const [form, setForm] = useState({ date: '', toDate: '', name: '', campusId: isSuper ? 'ALL' : '' })
   const [ways, setWays] = useState<string[]>([])
   const add = useMutation({
-    mutationFn: () => fetchApi<{ added: number }>('/api/holidays', {
+    mutationFn: () => fetchApi<DayOffAnswer>('/api/holidays', {
       method: 'POST',
       body: JSON.stringify({ appliesTo: ways.length ? ways : null, date: form.date, toDate: form.toDate || null, name: form.name, campusId: form.campusId === 'ALL' ? null : form.campusId || session?.user?.campusId || null }),
     }),
-    onSuccess: (r) => { notify.success(r.added ? `${r.added} day(s) added` : L('Already a holiday', 'اليوم ده إجازة بالفعل')); setForm({ ...form, date: '', toDate: '', name: '' }); qc.invalidateQueries({ queryKey: ['holidays'] }); qc.invalidateQueries({ queryKey: ['groups-schedule'] }) },
+    onSuccess: (r) => { notify.success(r.added ? L(`${r.added} day(s) added`, `اتضاف ${r.added} يوم`) : L('Already a holiday', 'اليوم ده إجازة بالفعل')); tellMovedExtras(r); setForm({ ...form, date: '', toDate: '', name: '' }); qc.invalidateQueries({ queryKey: ['holidays'] }); qc.invalidateQueries({ queryKey: ['groups-schedule'] }) },
     onError: (e: Error) => notify.error(e.message || L('Could not add it', 'ماتضافش')),
   })
   const remove = useMutation({

@@ -86,6 +86,15 @@ export async function childClashAt(studentId: string, slots: unknown, minutes: n
   return []
 }
 
+/** S2672: a group moves to other weekly times: which of its children have another group then (their names, a warning). */
+export async function groupMoveClashes(groupId: string, slots: unknown): Promise<Clash[]> {
+  const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { sessionMinutes: true, enrollments: { where: { status: IN }, select: { studentId: true, student: { select: { firstName: true, lastName: true } } } } } })
+  if (!g) return []
+  const names: string[] = []
+  for (const e of g.enrollments) if ((await childClashAt(e.studentId, slots, g.sessionMinutes, [groupId])).length) names.push(`${e.student.firstName} ${e.student.lastName}`.trim())
+  return names.length ? [{ hard: false, text: `These children have another group at the new time: ${names.join(', ')} · الأطفال دول عندهم جروب تاني في الميعاد الجديد: ${names.join('، ')}` }] : []
+}
+
 /**
  * The answer for the screen, or null = go on. CLASH_STOP = ask a manager; CLASH_ASK = show it and send again with `goAhead`.
  * Going on is written in the change log on `entityId`.

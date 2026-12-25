@@ -254,6 +254,8 @@ export const auth = (async (...args: unknown[]) => {
 
 /** What the session keeps for a signed-in person (shared by the password and the passkey doors). */
 async function sessionUserOf(user: { id: string; email: string; role: string; mustChangePassword: boolean }, email: string, twoFactorSetup: boolean): Promise<import('next-auth').User> {
+  // 2-د (S2784): a partner's teacher on «one device»: the older devices are signed out before this session is made
+  if (user.role === 'TEACHER') await (await import('@/lib/guide-access/engine')).oneDevice({ id: user.id, role: user.role })
   // ── Profile resolution ────────────────────────────────────────────
   // WHY after password verify: the expensive profile JOIN is only paid
   // for valid logins, not for every failed attempt (which would be the

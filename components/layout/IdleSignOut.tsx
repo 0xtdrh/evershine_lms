@@ -68,7 +68,7 @@ export function IdleSignOut() {
         <p id="idle-title" className="mt-2 text-base font-bold text-slate-900">{L('Are you still here?', 'إنت لسه هنا؟')}</p>
         <p className="mt-1 text-sm text-slate-600">{L('Nothing was used for a while. For safety you will be signed out in', 'مفيش استخدام من فترة. علشان الأمان هتخرج بعد')}</p>
         <p className="my-3 font-mono text-4xl font-bold tabular-nums text-amber-600" dir="ltr" aria-live="polite">{mm}:{ss}</p>
-        <p className="mb-4 text-xs text-slate-500">{L('Anything you typed and did not save will be lost.', 'أي حاجة كتبتها ومحفظتهاش هتضيع.')}</p>
+        <p className="mb-4 text-xs text-slate-500">{L('Long texts you typed are kept on this device and offered back when you sign in again.', 'الكلام الطويل اللي كتبته هيتحفظ على الجهاز ده، وتلاقيه لما تدخل تاني.')}</p>
         <div className="flex flex-col gap-2 sm:flex-row-reverse">
           <button type="button" autoFocus onClick={stay} className="min-h-11 flex-1 rounded-xl bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700">{L('Keep me signed in', 'خليني داخل')}</button>
           <button type="button" onClick={leave} className="min-h-11 flex-1 rounded-xl border border-slate-300 px-4 text-slate-700 hover:bg-slate-50">{L('Sign out now', 'اخرج دلوقتي')}</button>

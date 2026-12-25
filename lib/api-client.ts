@@ -111,7 +111,7 @@ export function signOutToLogin() {
     const to = `/login?expired=1${why ? `&why=${why}` : ''}&callbackUrl=${back}`
     import('next-auth/react').then(({ signOut }) => signOut({ callbackUrl: to })).catch(() => { window.location.href = to })
   }
-  fetch('/api/public/session-reason', { cache: 'no-store' }).then((r) => r.json()).then((j: { why?: string | null }) => go(j?.why === 'PASSWORD_CHANGED' || j?.why === 'STOPPED' ? j.why : null)).catch(() => go(null))
+  fetch('/api/public/session-reason', { cache: 'no-store' }).then((r) => r.json()).then((j: { why?: string | null }) => go(j?.why === 'PASSWORD_CHANGED' || j?.why === 'STOPPED' || j?.why === 'OTHER_DEVICE' ? j.why : null)).catch(() => go(null))
 }
 
 /**

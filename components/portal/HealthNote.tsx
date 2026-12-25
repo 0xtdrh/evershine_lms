@@ -14,7 +14,7 @@ export function HealthField({ value, onChange, className = '' }: { value: string
   return (
     <label className="block text-sm">
       {L('Allergy or a health condition? (optional)', 'عنده حساسية أو حالة صحية؟ (اختياري)')}
-      <textarea rows={2} maxLength={HEALTH_MAX} value={value} onChange={(e) => onChange(e.target.value)} className={className} data-testid="health-field" placeholder={L('For example: peanut allergy, asthma', 'مثلًا: حساسية من الفول السوداني، ربو')} />
+      <textarea data-private rows={2} maxLength={HEALTH_MAX} value={value} onChange={(e) => onChange(e.target.value)} className={className} data-testid="health-field" placeholder={L('For example: peanut allergy, asthma', 'مثلًا: حساسية من الفول السوداني، ربو')} />
       <span className="mt-0.5 block text-xs text-slate-500">{L('Only the child\'s instructor, the front desk and the manager see it.', 'بيشوفها مدرب الطفل والسكرتارية والمدير بس.')}</span>
     </label>
   )

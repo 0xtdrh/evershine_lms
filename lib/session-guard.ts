@@ -79,14 +79,19 @@ export async function guardSession<T extends SessionLike>(session: T): Promise<T
 }
 
 /** S843 (owner 15/12): WHY a session was refused, so the sign-in page can say it («your password was changed» instead of a bare login). */
-export type RefusedWhy = 'STOPPED' | 'PASSWORD_CHANGED' | 'SIGNED_OUT' | null
+export type RefusedWhy = 'STOPPED' | 'PASSWORD_CHANGED' | 'OTHER_DEVICE' | 'SIGNED_OUT' | null
 export async function whyRefused(session: SessionLike): Promise<RefusedWhy> {
   const id = session?.user?.id
   if (!id) return null
   const live = await loadLive(id)
   if (!live) return null
   if (!live.isActive) return 'STOPPED'
-  if (live.sessionsRevokedAt && (session?.user?.loginAt ?? 0) < live.sessionsRevokedAt.getTime()) return 'PASSWORD_CHANGED'
+  if (live.sessionsRevokedAt && (session?.user?.loginAt ?? 0) < live.sessionsRevokedAt.getTime()) {
+    // 2-د: a newer sign-in on another phone did it, not a new password
+    const at = live.sessionsRevokedAt.getTime()
+    const other = await prisma.rateLimitHit.count({ where: { key: `otherdevice:${id}`, createdAt: { gte: new Date(at - 5_000), lte: new Date(at + 15_000) } } }).catch(() => 0)
+    return other ? 'OTHER_DEVICE' : 'PASSWORD_CHANGED'
+  }
   if (session?.user?.loginAt && live.signedOut?.has(session.user.loginAt)) return 'SIGNED_OUT'
   return null
 }

@@ -24,6 +24,7 @@ export const SPECS = {
   attendance: { mode: { t: 'enum', values: ATTENDANCE_MODES }, names: { t: 'bool' }, whatsapp: { t: 'bool' } },
   notices: { substitute: { t: 'bool' }, substituteName: { t: 'bool' }, whatsapp: { t: 'bool' } },
   branding: { certificates: { t: 'bool' }, reports: { t: 'bool' }, forms: { t: 'bool' } },
+  guide: { window: { t: 'bool' }, before: { t: 'int', min: 0, max: 14 }, after: { t: 'int', min: 0, max: 14 }, weekFile: { t: 'bool' }, oneDevice: { t: 'bool' } },
 } as const satisfies Record<string, Record<string, FieldSpec>>
 
 export interface ReportPrefs {
@@ -64,7 +65,18 @@ export interface BrandingPrefs {
   /** S133: the partner's logo on the forms of its places (and their answers ring its managers' bell) */
   forms: boolean
 }
-export interface PartnerPrefs { reports: ReportPrefs; attendance: AttendancePrefs; notices: NoticePrefs; branding: BrandingPrefs }
+/** 2-د: THEIR teachers and our curriculum (TechNova's own instructors are never limited) */
+export interface GuidePrefs {
+  /** S2782: a session guide opens `before` days before the session and closes `after` days after it */
+  window: boolean
+  before: number
+  after: number
+  /** S2783: the guide also needs the code on the printed file of that session */
+  weekFile: boolean
+  /** S2784: signing in on a new device signs the old one out */
+  oneDevice: boolean
+}
+export interface PartnerPrefs { reports: ReportPrefs; attendance: AttendancePrefs; notices: NoticePrefs; branding: BrandingPrefs; guide: GuidePrefs }
 export type Section = keyof PartnerPrefs
 export type Layer = { [S in Section]?: Partial<PartnerPrefs[S]> }
 
@@ -73,6 +85,7 @@ export const DEFAULT_PREFS: PartnerPrefs = {
   attendance: { mode: 'OFF', names: true, whatsapp: false },
   notices: { substitute: true, substituteName: true, whatsapp: true },
   branding: { certificates: false, reports: true, forms: true },
+  guide: { window: false, before: 2, after: 1, weekFile: false, oneDevice: false },
 }
 
 export const PARTNER_KINDS = ['SCHOOL', 'NURSERY', 'CENTER', 'ACADEMY', 'COMPANY', 'GOVERNMENT', 'NGO', 'OTHER'] as const
@@ -81,7 +94,7 @@ export type PartnerKind = (typeof PARTNER_KINDS)[number]
 /** S556: what a NEW kind of partner starts with (the company may change any of it for the kind, or for one partner). */
 export const KIND_PRESETS: Partial<Record<PartnerKind, Layer>> = {
   SCHOOL: { attendance: { mode: 'NEXT_MORNING' }, branding: { certificates: true } },
-  NURSERY: { attendance: { mode: 'AFTER_SESSION' }, branding: { certificates: true } },
+  NURSERY: { attendance: { mode: 'AFTER_SESSION' }, branding: { certificates: true }, guide: { window: true, oneDevice: true } },
 }
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})

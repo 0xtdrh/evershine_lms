@@ -6,6 +6,7 @@
  * Kid mode: one question per screen with big buttons.
  */
 
+import { dropWork, keepWork, readWork } from '@/lib/ui/work-copy'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { onlineManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -33,7 +34,7 @@ export interface PQ {
   hasHint?: boolean; hintKeepPct?: number; unit?: string; image?: string; robot?: unknown; html?: boolean; htmlHeight?: number
 }
 interface Attempt {
-  id: string; attemptNo: number; status: string; paper: boolean; deadlineAt: string | null; serverNow: string; score: number | null; maxScore: number | null
+  id: string; attemptNo: number; status: string; paper: boolean; deadlineAt: string | null; savedAt?: string; serverNow: string; score: number | null; maxScore: number | null
   feedback: string | null; questions: PQ[]; answers: Record<string, Ans>; detail: { id: string; correct: boolean; points: number; max: number }[] | null
   key: Record<string, string> | null; explain?: Record<string, { en: string; ar: string }> | null; scanFiles: { name: string; url: string }[]
   hints?: Record<string, { en: string; ar: string }>
@@ -185,7 +186,7 @@ export function QuizPlayer({ groupId, blockId, studentId }: { groupId: string; b
   const active = data?.active ?? null
   const offset = useMemo(() => (active ? new Date(active.serverNow).getTime() - Date.now() : 0), [active])
 
-  useEffect(() => { if (active) { setAnswers((active.answers as Record<string, Ans>) ?? {}); dirty.current = false; setStep(0) } }, [active?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (active) { const mine = readWork<Record<string, Ans>>(`qz:${active.id}`, active.savedAt); setAnswers(mine ?? (active.answers as Record<string, Ans>) ?? {}); dirty.current = !!mine; setStep(0) } }, [active?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const start = useMutation({
     mutationFn: () => fetchApi('/api/quizzes/item', { method: 'POST', body: JSON.stringify({ groupId, blockId }) }),
@@ -199,7 +200,7 @@ export function QuizPlayer({ groupId, blockId, studentId }: { groupId: string; b
   }
   // S2657: an answer chosen while a save is on its way is not saved yet → saved right after it
   const latest = useRef(answers), sent = useRef<Record<string, Ans> | null>(null), [savedAt, setSavedAt] = useState(0)
-  useEffect(() => { latest.current = answers }, [answers])
+  useEffect(() => { latest.current = answers; if (active && dirty.current) keepWork(`qz:${active.id}`, answers) }, [answers]) // eslint-disable-line react-hooks/exhaustive-deps
   const save = useMutation({
     retry: retrySave,
     // its own key: a waiting save keeps its own work when the screen moves to another one; scope: one after the other, in order
@@ -209,7 +210,7 @@ export function QuizPlayer({ groupId, blockId, studentId }: { groupId: string; b
       sent.current = answers
       return fetchApi<{ status: string; score: number | null }>(`/api/quizzes/attempts/${active!.id}`, { method: 'PUT', body: JSON.stringify({ answers: submit ? fillOrders(answers) : answers, submit }) })
     },
-    onSuccess: (_r, submit) => { if (submit || sent.current === latest.current) dirty.current = false; setSavedAt(Date.now()); if (submit) { notify.success(t('hw.handedIn')); qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: ['my-quizzes'] }); qc.invalidateQueries({ queryKey: ['lesson'] }) } },
+    onSuccess: (_r, submit) => { if (submit || sent.current === latest.current) { dirty.current = false; if (active) dropWork(`qz:${active.id}`) }; setSavedAt(Date.now()); if (submit) { notify.success(t('hw.handedIn')); qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: ['my-quizzes'] }); qc.invalidateQueries({ queryKey: ['lesson'] }) } },
     onError: (e: Error) => { notify.error(e.message); qc.invalidateQueries({ queryKey: key }) },
   })
 

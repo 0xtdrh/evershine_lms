@@ -105,7 +105,7 @@ function attemptForStudent(a: Prisma.QuizAttemptGetPayload<object>, data: QuizDa
   const qs = (a.questions as unknown as QuizQuestion[]) ?? []
   const done = a.status !== 'IN_PROGRESS'
   return {
-    id: a.id, attemptNo: a.attemptNo, status: a.status, paper: a.paper, startedAt: a.startedAt, deadlineAt: a.deadlineAt, submittedAt: a.submittedAt,
+    id: a.id, attemptNo: a.attemptNo, status: a.status, paper: a.paper, startedAt: a.startedAt, savedAt: a.updatedAt, deadlineAt: a.deadlineAt, submittedAt: a.submittedAt,
     serverNow: new Date(), score: a.score, maxScore: a.maxScore, feedback: done ? a.feedback : null, needsReview: a.needsReview,
     questions: a.paper ? [] : qs.map((q) => stripQuestion(q, a.id, data.shuffleOptions)),
     // S104: the hints asked in this try (shown again after a reload)

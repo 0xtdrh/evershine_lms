@@ -39,6 +39,8 @@ export async function playAccess(user: User, blockId: string, groupId: string | 
   }
   if (role === 'PARENT' || role === 'GUARDIAN') return { ok: false, code: 'FORBIDDEN', message: 'Activities are played by the student' }
   if (!checkPermission(role, 'curriculum', 'read')) return { ok: false, code: 'FORBIDDEN', message: 'Not allowed' }
+  const guide = await (await import('@/lib/guide-access/engine')).guideFor({ id: user.id, role }, b.sessionId)
+  if (guide && !guide.open) return { ok: false, code: 'GUIDE_CLOSED', message: 'This guide is not open now · الدليل ده مش مفتوح دلوقتي' }
   return { ok: true, viewer: `U-${user.id}`, publicId: b.publicId }
 }
 

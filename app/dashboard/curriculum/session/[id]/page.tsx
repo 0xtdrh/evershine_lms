@@ -13,7 +13,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchApi } from '@/lib/api-client'
+import { ApiError, fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { BLOCK_TYPES, moveInOrder, type BlockType } from '@/lib/curriculum/blocks'
@@ -185,6 +185,13 @@ export default function CurriculumSessionPage() {
   })
 
   if (isLoading) return <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+  // 2-د: a partner's teacher before / after the session's days, or without its file
+  if (error instanceof ApiError && error.code?.startsWith('GUIDE_')) return (
+    <div className="mx-auto max-w-md space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-center">
+      <p className="text-3xl" aria-hidden>🔒</p><p className="text-slate-800">{error.message}</p>
+      <Link href="/dashboard/week-file" className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 px-5 text-sm font-semibold">{L('I have a code', 'معايا كود')}</Link>
+    </div>
+  )
   if (error || !data) return <p className="text-sm text-slate-500">{(error as Error)?.message ?? L('Not found', 'مش موجود')}</p>
   const s = data.session
   const isEdit = mode === 'edit' && data.editable

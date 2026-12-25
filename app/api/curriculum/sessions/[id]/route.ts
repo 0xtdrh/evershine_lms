@@ -7,6 +7,7 @@ import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { createdResponse, errors, successResponse } from '@/lib/api-response'
 import { duplicateSession, getSession, removeSession, updateSession } from '@/lib/curriculum/engine'
+import { guideFor, guideText } from '@/lib/guide-access/engine'
 import { curriculumViewer, outcomeError, readJson } from '@/lib/curriculum/api'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -25,6 +26,9 @@ export async function GET(request: NextRequest, { params }: Ctx) {
   const as = request.nextUrl.searchParams.get('as') === 'STUDENT' ? 'STUDENT' : 'INSTRUCTOR'
   const data = await getSession(v!, id, as)
   if (!data) return errors.notFound('Session')
+  // 2-د: a partner's teacher opens it only around its day (and with the code on the printed file)
+  const guide = await guideFor({ id: v!.userId, role: String(v!.role) }, id)
+  if (guide && !guide.open) return Response.json({ success: false, error: { code: `GUIDE_${guide.why}`, message: guideText(guide) } }, { status: 403 })
   return successResponse({ ...data, can: { edit: v!.canEdit, approve: v!.canApprove } })
 }
 

@@ -30,6 +30,7 @@ export const PAPERS: Paper[] = [
   { key: 'eventPrints', group: 'EVENTS', en: 'Event sheets and cards', ar: 'ورق وكروت الفعالية', from: '/dashboard/events', qr: true },
   { key: 'idCard', group: 'LABELS', en: 'ID cards', ar: 'الكارنيهات', from: '/dashboard/cards', qr: true },
   { key: 'kitLabel', group: 'LABELS', en: 'Kit and device labels', ar: 'ملصقات الكيتات والأجهزة', from: '/dashboard/inventory', qr: true },
+  { key: 'weekFile', group: 'LABELS', en: 'Session files for a partner', ar: 'ملفات حصص الشريك', from: '/dashboard/groups', qr: true },
   { key: 'rooms', group: 'LABELS', en: 'Rooms timetable', ar: 'جدول القاعات', from: '/dashboard/schedule' },
 ]
 export const paperOf = (key: string) => PAPERS.find((p) => p.key === key)

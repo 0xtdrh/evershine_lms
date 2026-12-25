@@ -11,7 +11,8 @@ import { AttendanceNotice, type AttendanceNoticeData } from '@/components/attend
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { L } from '@/lib/i18n/client'
 import { PresenceInputs, type Presence } from '@/components/attendance/PresenceInputs'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { useSheetSave, useSheetsAhead } from '@/components/attendance/use-sheet-save'
 import dynamic from 'next/dynamic'
 // S445: the lessons and session-report panels (markdown reader etc.) load after the attendance list, not with it
 const EndSessionButton = dynamic(() => import('@/components/pickup/EndSessionButton').then((m) => m.EndSessionButton), { ssr: false })
@@ -93,6 +94,7 @@ export default function SectionAttendancePage() {
   const [shiftId, setShiftId] = useState('')
   const [statusMap, setStatusMap] = useState<Record<string, AttendanceStatus>>({})
   // a02 batch 5: online detail + minutes per student (starts from what was saved)
+  const dirty = useRef(false), shownFor = useRef('')
   const [presence, setPresence] = useState<Record<string, Presence>>({})
   const [exportStartDate, setExportStartDate] = useState(() => cairoToday(new Date(Date.now() - 7 * 86_400_000)))
   const [exportEndDate, setExportEndDate] = useState(cairoToday())
@@ -136,6 +138,8 @@ export default function SectionAttendancePage() {
     enabled: !!classSectionId,
   })
 
+  const { data: todaySheets } = useQuery({ queryKey: ['home-today-sessions', cairoToday()], queryFn: () => fetchApi<{ sessions: { groupId: string; status: string }[] }>(`/api/groups/schedule?from=${cairoToday()}&to=${cairoToday()}`), enabled: isAllowed && can('class_sections', 'read'), staleTime: 60_000 })
+  useSheetsAhead('enrollment-roster', [...new Set((todaySheets?.sessions ?? []).filter((x) => x.status !== 'CANCELLED' && x.status !== 'HOLIDAY' && x.status !== 'HELD').map((x) => x.groupId))], (id, day) => `/api/enrollment-attendance/roster?classSectionId=${id}&date=${day}`, (id, day) => [id, day, '', ''])
   const [saved, flashSaved] = useSavedFlash() // S109: «saved ✓» on the button
   // S480: a day more than 14 days ago is a late correction — ask first (the server logs who changed what)
   const saveChecked = async () => {
@@ -146,22 +150,22 @@ export default function SectionAttendancePage() {
     }
     saveMutation.mutate()
   }
+  const saveSheet = useSheetSave()
   const saveMutation = useMutation({
-    mutationFn: () =>
-      fetchApi('/api/enrollment-attendance', {
-        method: 'POST',
-        body: JSON.stringify({
-          classSectionId,
-          attendanceDate: date,
-          records: (roster?.enrollments ?? []).map((row) => ({
+    networkMode: 'always', // 2-هـ (S2785): no internet → the sheet is kept on this phone (the default would wait for ever)
+    mutationFn: () => saveSheet({
+      classSectionId, date, label: (sections ?? []).filter((x) => x.id === classSectionId).map((x) => `${x.className ?? ''} ${x.sectionName ?? ''}`.trim())[0] || L('the group', 'الجروب'),
+      seen: Object.fromEntries((roster?.enrollments ?? []).map((r) => [r.studentEnrollmentId, r.todayStatus ?? null])),
+      records: (roster?.enrollments ?? []).map((row) => ({
             studentEnrollmentId: row.studentEnrollmentId,
             status: statusMap[row.studentEnrollmentId] ?? row.todayStatus ?? 'PRESENT',
             // a02 batch 5: online detail + minutes (the server keeps only what fits the way)
             ...(presence[row.studentEnrollmentId] ?? { detail: row.todayDetail ?? null, minutes: row.todayMinutes ?? null }),
           })),
-        }),
-      }),
-    onSuccess: () => {
+    }),
+    onSuccess: (r) => {
+      dirty.current = false
+      if (r === null) { notify.success(L('No internet: the attendance is kept on this phone and is sent when it is back', 'مفيش نت: الحضور اتحفظ على الموبايل وهيتبعت لما النت يرجع'), { duration: 10_000 }); return }
       notify.success(L('Attendance saved', 'الحضور اتحفظ'))
       flashSaved()
       refetch()
@@ -270,6 +274,10 @@ export default function SectionAttendancePage() {
     for (const row of roster.enrollments) {
       next[row.studentEnrollmentId] = row.todayStatus ?? (row.excuse?.status === 'APPROVED' ? 'EXCUSED' : 'PRESENT')
     }
+    // 2-هـ: the same sheet loaded again by itself (internet back, back to this tab): marks not saved yet stay
+    const id = `${classSectionId}|${date}`
+    if (dirty.current && shownFor.current === id) { setStatusMap((m) => ({ ...next, ...m })); return }
+    shownFor.current = id; dirty.current = false
     setStatusMap(next)
     setPresence({}) // a02: a new date / group starts from what was saved
   }, [roster])
@@ -444,7 +452,7 @@ export default function SectionAttendancePage() {
                       {row.recordedWatchPercent != null && <p className="mt-1 text-xs font-semibold text-violet-700">🎬 {L(`Watched ${row.recordedWatchPercent}% of the recorded session`, `اتفرج على ${row.recordedWatchPercent}% من الحصة المسجلة`)}</p>}
                       <PresenceInputs mode={row.attendsAs ?? roster?.sessionMode} present={current === 'PRESENT' || current === 'LATE'}
                         value={presence[row.studentEnrollmentId] ?? { detail: row.todayDetail ?? null, minutes: row.todayMinutes ?? null }}
-                        onChange={(v) => setPresence({ ...presence, [row.studentEnrollmentId]: v })} />
+                        onChange={(v) => { dirty.current = true; setPresence({ ...presence, [row.studentEnrollmentId]: v }) }} />
                       {row.hasMedical && <MedicalMark studentId={row.student.id} />}
                       {row.onlineJoinedAt && <p className="mt-1 text-xs text-emerald-700">🟢 {L('Joined online', 'دخل أونلاين')} {new Date(row.onlineJoinedAt).toLocaleTimeString(L('en-GB', 'ar-EG-u-nu-latn'), { hour: '2-digit', minute: '2-digit' })}</p>}
                       {row.excuse && (
@@ -463,7 +471,7 @@ export default function SectionAttendancePage() {
                           aria-pressed={current === st}
                           className="text-xs px-2 h-8 max-md:h-11 max-md:text-sm"
                           onClick={() =>
-                            setStatusMap((m) => ({ ...m, [row.studentEnrollmentId]: st }))
+                            { dirty.current = true; setStatusMap((m) => ({ ...m, [row.studentEnrollmentId]: st })) }
                           }
                         >
                           {STATUS_LABEL[st]()}

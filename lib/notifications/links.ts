@@ -50,6 +50,8 @@ export function notificationHref(type: string, relatedId: string | null | undefi
   if (type === 'LIVE_STARTED') return '/live'
   if (type === 'TEST_RESULT') return id ? `/t/r/${id}` : null
   if (type === 'NOVA_RANK' || type === 'NOVA_CHALLENGE' || type === 'NOVA_BADGE' || type === 'NOVA_STORE') return '/dashboard'
+  if (type === 'TEAM_DAY_OFF') return '/dashboard/schedule'
+  if (type === 'GUIDE_ALERT') return '/dashboard/week-file?tab=alerts'
   if (type === 'KIT_RENT') return CHILD('sessions')
   if (type === 'INVENTORY_ALERT') return '/dashboard/inventory'
   if (type === 'WORK_TASK' || type === 'WORK_TASK_LATE') return '/dashboard/work' // S2117 (23/12): «new tasks for you today» opens the tasks

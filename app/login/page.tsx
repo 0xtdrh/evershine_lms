@@ -94,6 +94,7 @@ export default function LoginPage() {
         // S843: say WHY (password changed on another device / account stopped) — asked before the cookie was cleared (lib/api-client.ts)
         const why = sp.get('why')
         if (why === 'PASSWORD_CHANGED') setOpenError(() => () => L('You were signed out because the password of this account was changed. Sign in with the new password.', 'اتطلعت لأن باسورد الحساب اتغيّر. ادخل بالباسورد الجديد.'))
+        else if (why === 'OTHER_DEVICE') setOpenError(() => () => L('This account was opened on another device, so it closed here. If it was not you, change the password.', 'الحساب اتفتح من جهاز تاني فاتقفل هنا. لو مش إنت، غيّر الباسورد.'))
         else if (why === 'STOPPED') setOpenError(() => () => L('Your account is stopped. Please contact your manager or your branch.', 'حسابك موقوف. كلّم المدير أو الفرع.'))
         else notify.error(L('Your session ended', 'الجلسة خلصت'), { description: L('Sign in again to continue.', 'ادخل تاني علشان تكمّل.') })
       }

@@ -15,8 +15,8 @@ export type HubKey = (typeof HUB_KEYS)[number]
 export const HUBS: { key: HubKey; en: string; ar: string; items: string[] }[] = [
   { key: 'home', en: 'Home', ar: 'الرئيسية', items: ['Dashboard', 'Tasks & Projects', 'My Calendar', 'My Schedule', 'My Substitutions', 'My Certificates', 'One-to-One Requests', 'Owner Board', 'User Guide'] },
   { key: 'admissions', en: 'Customers & registration', ar: 'العملاء والتسجيل', items: ['Quick Registration', 'Customer Follow-up', 'Trial Lessons', 'Admissions', 'Family Accounts', 'Track & Placement Tests', 'Forms', 'Enrolment Codes', 'Landing Leads', 'Schools Board', 'Schools', 'School Class Lists'] },
-  { key: 'students', en: 'Students & groups', ar: 'الطلاب والجروبات', items: ['Students', 'Groups', 'Attendance', 'Student Attendance', 'My Students', 'Groups Schedule', 'Reception', 'Pickup', 'Incidents', 'Session Photos', 'Waiting List', 'Renewals', 'Who May Leave', 'Follow-ups', 'Absence Excuses', 'One-to-One', 'Holidays', 'Group Policies', 'First-Session Guarantee', 'Student Requests', 'Duplicate Students', 'Incomplete Groups', 'Birthdays', 'Attendance Report'] },
-  { key: 'learning', en: 'Learning', ar: 'التعليم', items: ['LMS', 'Nova', 'Nova Challenges', 'Nova Daily', 'Brain Gym', 'Brain Gym (family)', 'Courses', 'Level Results', 'LMS Results', 'Session Reports', 'Recorded Courses', 'Live Lessons', 'Protected Videos', 'Passport & Stamps', 'ID Cards', 'All Certificates', 'Certificate Reveal', 'Certificate Designer', 'Documents', 'Prints', 'Learning Follow-up', 'Education Stats', 'Grading Weights'] },
+  { key: 'students', en: 'Students & groups', ar: 'الطلاب والجروبات', items: ['Students', 'Groups', 'Attendance', 'Student Attendance', 'My Students', 'Groups Schedule', 'Reception', 'Pickup', 'Incidents', 'Session Photos', 'Waiting List', 'Renewals', 'Follow-ups', 'Learning Follow-up', 'Who May Leave', 'Absence Excuses', 'One-to-One', 'Holidays', 'Group Policies', 'First-Session Guarantee', 'Student Requests', 'Duplicate Students', 'Incomplete Groups', 'Birthdays', 'Attendance Report'] },
+  { key: 'learning', en: 'Learning', ar: 'التعليم', items: ['LMS', 'Nova', 'Nova Challenges', 'Nova Daily', 'Brain Gym', 'Brain Gym (family)', 'Courses', 'Level Results', 'LMS Results', 'Session Reports', 'Recorded Courses', 'Live Lessons', 'Protected Videos', 'Passport & Stamps', 'ID Cards', 'All Certificates', 'Certificate Reveal', 'Certificate Designer', 'Documents', 'Prints', 'Education Stats', 'Grading Weights'] },
   { key: 'money', en: 'Money', ar: 'الفلوس', items: ['Fee Collection', 'Fees', 'Accounting Hub', 'Accounts & Cash', 'Wallet & Top-ups', 'Family Packages', 'Discounts', 'Refunds', 'Expense Ledger', 'Month Close', 'Family Invoice', 'Closed Lessons', 'Fees & Charges', 'Payment Cancels', 'Financial Reports', 'Groups Financials'] },
   { key: 'staff', en: 'Team', ar: 'الفريق', items: ['All Staff', 'Staff Directory', 'Who Works Today', 'Leaves', 'Absence Requests', 'Payroll', 'Staff Salaries', 'Substitute Reconciliation', 'Team Needs & Goals', 'Instructor Performance', 'Team Rankings', 'My File', 'My Salary', 'HR & Salary', 'Limits & Leave Rules'] },
   { key: 'communication', en: 'Communication', ar: 'التواصل', items: ['Announcements', 'My Announcements', 'Events', 'Complaints', 'Bulk WhatsApp', 'WhatsApp Inbox', 'Community', 'Important Now', 'Referrals', 'Ratings', 'Help & FAQ'] },
@@ -32,6 +32,8 @@ export const MERGES: string[][] = [
   ['Instructor Performance', 'Team Rankings'],
   ['My File', 'My Salary', 'HR & Salary'],
   ['Attendance', 'Student Attendance'],
+  // S2069: «which families need us» = one tab; the child who went quiet and the risk list switch inside it
+  ['Follow-ups', 'Learning Follow-up', 'Who May Leave'],
   ['Level Results', 'LMS Results'],
   // S2068: Nova (points, challenges, store) and Nova Daily (brain gym) are one game for the team — one tab, switch inside
   ['Nova', 'Nova Daily'],

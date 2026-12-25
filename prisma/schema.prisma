@@ -5593,6 +5593,8 @@ model SessionReportStudent {
   /// 2026-11-09: the instructor's rating { criterionId: 1..5 }. Low ones stay with the managers until released.
   scores      Json?
   lowReleased Boolean       @default(false)
+  /// 2-د (S2782): what the child can do after this session { skillId: true = got it, false = not yet }
+  skills      Json?
   readAt      DateTime?
   parentReply String?       @db.Text
   repliedAt   DateTime?
@@ -10414,4 +10416,28 @@ model InvRentAsk {
   @@index([status, campusId])
   @@index([studentId])
   @@index([unitId, status])
+}
+
+/// 2-د (S2783): the printed file of one session of one group. Its QR (or the emergency number told by phone) opens the guide for the
+/// partner's teacher once; a second scan by someone else / for another group is counted and told to the managers.
+model WeekFile {
+  code           String    @id @db.VarChar(24)
+  classSectionId String    @db.VarChar(40)
+  sessionNumber  Int
+  /// FILE | EMERGENCY
+  kind           String    @default("FILE") @db.VarChar(10)
+  note           String?   @db.VarChar(300)
+  createdById    String    @db.VarChar(40)
+  createdAt      DateTime  @default(now())
+  openedById     String?   @db.VarChar(40)
+  openedAt       DateTime?
+  cancelledAt    DateTime?
+  wrongScans     Int       @default(0)
+  lastWrongAt    DateTime?
+  lastWrongById  String?   @db.VarChar(40)
+  /// a manager looked at the wrong scans
+  seenAt         DateTime?
+
+  @@index([classSectionId, sessionNumber])
+  @@index([lastWrongAt])
 }

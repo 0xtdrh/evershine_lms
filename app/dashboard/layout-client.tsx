@@ -115,6 +115,8 @@ import { PerfWatch } from '@/components/layout/PerfWatch'
 import { SessionExpiredHold } from '@/components/layout/SessionExpiredHold'
 import { DbDownBanner } from '@/components/layout/DbDownBanner'
 import { DownloadLinks } from '@/components/layout/DownloadLinks'
+import { OfflineAttendance } from '@/components/attendance/OfflineAttendance'
+import { KeepText } from '@/components/layout/KeepText'
 import { IdleSignOut } from '@/components/layout/IdleSignOut'
 import { ListMemory } from '@/components/layout/ListMemory'
 // S333 (speed): pieces only some people use load on their own (parents / students / staff), not with every page
@@ -645,6 +647,8 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             <DownloadLinks />
             {role && <StaffTour role={role} />}
             <IdleSignOut />
+            <OfflineAttendance />
+            <KeepText />
             {/* 2026-10-24 (owner): the template's monthly questionnaire (CompulsoryFeedbackBlocker, English, wrong month) is
                 gone for students; the student's rating of each session + the instructor comes with lib/ratings (plan). */}
             {role === 'STUDENT' && <FeeOverdueModal />}

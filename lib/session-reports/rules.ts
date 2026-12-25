@@ -12,7 +12,7 @@ import { quizScore, type SCORING } from '@/lib/quizzes/rules'
 
 export interface Phrase { id: string; en: string; ar: string }
 export interface Criterion { id: string; en: string; ar: string }
-export interface SessionReportSettings { enabled: boolean; mode: 'AUTO' | 'MANUAL'; hours: number; phrases: Phrase[]; criteria: Criterion[] }
+export interface SessionReportSettings { enabled: boolean; mode: 'AUTO' | 'MANUAL'; hours: number; phrases: Phrase[]; criteria: Criterion[]; /** 2-د: «got it / not yet» per skill after the session */ skillMarks: boolean }
 
 /** What the instructor rates for each student, 1..5 (2026-11-09). Changed in Session reports > Settings. */
 export const DEFAULT_CRITERIA: Criterion[] = [
@@ -33,7 +33,7 @@ export const DEFAULT_PHRASES: Phrase[] = [
   { id: 'improving', en: 'Improving every session', ar: 'بيتحسّن كل حصة' },
 ]
 
-export const SESSION_REPORT_DEFAULTS: SessionReportSettings = { enabled: false, mode: 'AUTO', hours: 3, phrases: DEFAULT_PHRASES, criteria: DEFAULT_CRITERIA }
+export const SESSION_REPORT_DEFAULTS: SessionReportSettings = { enabled: false, mode: 'AUTO', hours: 3, phrases: DEFAULT_PHRASES, criteria: DEFAULT_CRITERIA, skillMarks: true }
 
 export const settingsSchema = z.object({
   enabled: z.boolean(),
@@ -41,6 +41,7 @@ export const settingsSchema = z.object({
   hours: z.number().min(0).max(72),
   phrases: z.array(z.object({ id: z.string().min(1).max(40), en: z.string().trim().min(1).max(80), ar: z.string().trim().max(80) })).max(40),
   criteria: z.array(z.object({ id: z.string().min(1).max(40), en: z.string().trim().min(1).max(60), ar: z.string().trim().max(60) })).min(1).max(12).optional(),
+  skillMarks: z.boolean().optional(),
 })
 
 export const extrasSchema = z.object({
@@ -52,6 +53,7 @@ export const extrasSchema = z.object({
     phrases: z.array(z.string().max(40)).max(10).optional(),
     comment: z.string().trim().max(500).nullable().optional(),
     scores: z.record(z.string(), z.number().int().min(1).max(5)).nullable().optional(),
+    skills: z.record(z.string().max(40), z.boolean()).nullable().optional(),
   })).max(200).optional(),
 })
 

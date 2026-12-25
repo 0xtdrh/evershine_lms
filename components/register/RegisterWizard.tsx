@@ -6,6 +6,7 @@
  * he makes an account or asks for a call (RegisterStart). Rules: lib/register/rules.ts.
  */
 import { HealthField } from '@/components/portal/HealthNote'
+import { GroupFillLine } from '@/components/groups/GroupFillLine'
 import { StillNeeded } from '@/components/ui/still-needed'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -371,6 +372,7 @@ export function RegisterWizard({ mode, slug }: { mode: Mode; slug?: string | nul
                   {s.all.length > s.top.length && <button type="button" onClick={() => setMore(more === i ? null : i)} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-indigo-700"><ChevronDown className={`h-4 w-4 transition ${more === i ? 'rotate-180' : ''}`} />{more === i ? L('Fewer choices', 'اختيارات أقل') : L(`Other choices (${s.all.length - s.top.length})`, `اختيارات تانية (${s.all.length - s.top.length})`)}</button>}
                 </>
               )}
+              {mode === 'STAFF' && !solo[i] && pick[i]?.groupId && !pick[i]!.waiting && <GroupFillLine groupId={pick[i]!.groupId!} add={pick.filter((c, j) => !solo[j] && c?.groupId === pick[i]!.groupId).length} />}
               {!solo[i] && offers(pick[i]).length > 0 && (
                 <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3"><p className="text-sm font-bold text-slate-900">{L('Which package?', 'أنهي باقة؟')}</p><PackagePick offers={offers(pick[i])} value={pkg[i]} onChange={(v) => setPkg({ ...pkg, [i]: v })} /></div>
               )}

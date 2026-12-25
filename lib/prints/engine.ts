@@ -59,6 +59,7 @@ const SAMPLE: Record<string, { perm: [Resource, Action]; url: () => Promise<stri
   eventInvoice: { perm: ['events', 'read'], url: async () => { const r = await prisma.eventHost.findFirst({ orderBy: { eventId: 'desc' }, select: { eventId: true } }); return r && `/reports/event-invoice/${r.eventId}` } },
   eventPrints: { perm: ['events', 'read'], url: async () => { const r = await prisma.event.findFirst(NEWEST); return r && `/reports/event-prints/${r.id}` } },
   kitLabel: { perm: ['inventory', 'read'], url: async () => { const r = await prisma.invUnit.findFirst(NEWEST); return r && `/reports/inventory-labels?ids=${r.id}` } },
+  weekFile: { perm: ['class_sections', 'update'], url: async () => { const r = await prisma.weekFile.findFirst({ where: { kind: 'FILE', openedAt: null, cancelledAt: null }, orderBy: { createdAt: 'desc' }, select: { classSectionId: true } }); return r && `/reports/week-files/${r.classSectionId}` } },
   rooms: { perm: ['class_sections', 'read'], url: async () => '/reports/rooms' },
 }
 const aGroup = async () => (await prisma.classSection.findFirst({ where: { status: 'ACTIVE', isActive: true }, orderBy: { createdAt: 'desc' }, select: { id: true } }))?.id ?? null

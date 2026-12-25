@@ -168,6 +168,8 @@ export const NOTIFICATION_EVENTS = [
   { key: 'COMMUNITY_UPDATE', label: 'Community: your post', description: 'S144: the child’s post was shared (or not), or a question got an answer (child + family)', audience: 'PARENT' },
   { key: 'COMMUNITY_WIN', label: 'Community: challenge winner', description: 'S144: the child won a community challenge (stamp / discount)', audience: 'PARENT' },
   { key: 'KIT_RENT', label: 'The rented kit', description: 'S2768: the answer to a family that asked to keep the kit longer or told us a part is missing', audience: 'PARENT' },
+  { key: 'TEAM_DAY_OFF', label: 'Day off / closed suddenly', description: 'S2509: the instructor whose sessions fall on the day off, and the partner whose place it is', audience: 'STAFF' },
+  { key: 'GUIDE_ALERT', label: 'A session file scanned again', description: 'S2783: the code on a printed session file was scanned after someone else used it, or by the teacher of another group', audience: 'STAFF' },
   { key: 'INVENTORY_ALERT', label: 'Kits & tools stock', description: 'KITS 24/12: parts came back missing with an instructor, a unit was marked lost / damaged, and the morning stock summary (low stock, late returns, maintenance)', audience: 'STAFF' },
   { key: 'WORK_TASK', label: 'Tasks', description: 'S141: a task was given to you, a task you gave is done, or your task is late', audience: 'STAFF' },
   { key: 'WORK_TASK_LATE', label: 'Late tasks of the team', description: 'S141: managers (and the person who gave it): a task of someone in their place is late', audience: 'STAFF' },

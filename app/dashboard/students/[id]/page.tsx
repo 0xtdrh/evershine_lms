@@ -23,6 +23,7 @@ import { StudentGuardianPanel } from '@/components/students/StudentGuardianPanel
 import { StudentStopBanner, StudentStopCard } from '@/components/students/StudentStopCard'
 import { GuardianAccessPanel } from '@/components/students/GuardianAccessPanel'
 import { StudentCertificatesPanel } from '@/components/students/StudentCertificatesPanel'
+import { StudentNow } from '@/components/students/StudentNow'
 import { StudentTimelineCard } from '@/components/students/StudentTimelineCard'
 import { StudentAdminToolbar } from '@/components/students/StudentAdminToolbar'
 import { SensitivePhone } from '@/components/students/SensitivePhone'
@@ -332,6 +333,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
       </div>
 
       <StudentStopBanner studentId={student.id} />
+      {isStaff && <StudentNow studentId={student.id} />}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Left: Avatar + status */}

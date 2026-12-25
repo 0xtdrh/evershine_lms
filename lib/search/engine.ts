@@ -6,12 +6,15 @@
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import { requestPlaces, studentWhere, groupWhere, invoiceWhere, campusWhere } from '@/lib/places/server'
+import { teacherWhere } from '@/lib/places/rules'
+import { whereFor } from '@/lib/crm/engine'
+import { complaintWhere } from '@/lib/complaints/access'
 import { containsVariants, studentSearchOr } from '@/lib/students/name-search'
 import { PER_KIND, parseQuery } from './rules'
 import { maskPhone, phonesHidden } from '@/lib/sensitive/rules'
 
 type User = { id: string; role: string }
-export interface SearchHit { kind: 'student' | 'parent' | 'group' | 'invoice' | 'receipt' | 'partner' | 'statement' | 'event' | 'kit'; id: string; title: string; sub?: string; href: string }
+export interface SearchHit { kind: 'student' | 'parent' | 'group' | 'invoice' | 'receipt' | 'partner' | 'statement' | 'event' | 'kit' | 'teacher' | 'customer' | 'certificate' | 'complaint' | 'task' | 'course'; id: string; title: string; sub?: string; href: string }
 
 const can = (role: string, r: string, a = 'read') => checkPermission(role as never, r as never, a as never)
 
@@ -106,6 +109,37 @@ export async function searchEverything(user: User, raw: string, campusId?: strin
       select: { id: true, titleAr: true, days: { select: { date: true }, orderBy: { date: 'asc' }, take: 1 } }, orderBy: { createdAt: 'desc' }, take: PER_KIND,
     }).then((rows) => (rows as unknown as { id: string; titleAr: string; days: { date: string }[] }[])
       .map((e) => ({ kind: 'event' as const, id: e.id, title: e.titleAr, sub: e.days[0]?.date.split('-').reverse().join('/'), href: `/dashboard/events?id=${e.id}` }))))
+  }
+
+  // S2064 (26/12): instructors, customers, certificates, complaints, my tasks, courses — each by its own list's permission and places
+  if (can(user.role, 'teachers') && user.role !== 'TEACHER' && q.kind !== 'DOC') {
+    const or = q.kind === 'PHONE' ? [{ phoneNumber: { contains: q.phone! } }] : [...containsVariants('firstName', q.text), ...containsVariants('lastName', q.text), ...(q.text.includes(' ') ? [{ AND: q.text.split(' ').map((w) => ({ OR: [...containsVariants('firstName', w), ...containsVariants('lastName', w)] })) }] : [])]
+    jobs.push(prisma.teacher.findMany({ where: { AND: [{ isActive: true }, teacherWhere(places), { OR: or }] } as never, select: { id: true, firstName: true, lastName: true, designation: true }, take: PER_KIND })
+      .then((rows) => (rows as { id: string; firstName: string; lastName: string; designation: string | null }[]).map((t) => ({ kind: 'teacher' as const, id: t.id, title: `${t.firstName} ${t.lastName}`.trim(), sub: t.designation ?? undefined, href: `/dashboard/teachers/${t.id}` }))))
+  }
+  if (can(user.role, 'crm') && q.kind !== 'DOC') {
+    jobs.push((async () => {
+      const mine = await whereFor(user)
+      const rows = await prisma.crmContact.findMany({ where: { AND: [mine, { OR: q.kind === 'PHONE' ? [{ phone: { contains: q.phone!.replace(/^0/, '') } }] : [...containsVariants('name', q.text), ...containsVariants('orgName', q.text)] }] } as never, select: { id: true, name: true, orgName: true }, orderBy: { updatedAt: 'desc' }, take: PER_KIND }) as { id: string; name: string; orgName: string | null }[]
+      return rows.map((c) => ({ kind: 'customer' as const, id: c.id, title: c.orgName || c.name, sub: c.orgName ? c.name : undefined, href: `/dashboard/crm/${c.id}` }))
+    })())
+  }
+  if (can(user.role, 'certificates') && user.role !== 'TEACHER' && q.kind !== 'PHONE' && /\d/.test(q.text)) {
+    jobs.push(prisma.certificate.findMany({ where: { certificateNumber: { contains: q.text }, student: studentWhere(places) } as never, select: { id: true, certificateNumber: true, studentId: true, student: { select: { firstName: true, lastName: true } } }, orderBy: { createdAt: 'desc' }, take: PER_KIND })
+      .then((rows) => (rows as unknown as { id: string; certificateNumber: string; studentId: string; student: { firstName: string; lastName: string } }[]).map((c) => ({ kind: 'certificate' as const, id: c.id, title: c.certificateNumber, sub: `${c.student.firstName} ${c.student.lastName}`.trim(), href: `/dashboard/students/${c.studentId}` }))))
+  }
+  if (can(user.role, 'complaints') && user.role !== 'TEACHER' && q.kind !== 'PHONE') {
+    jobs.push(prisma.complaint.findMany({ where: { AND: [complaintWhere({ places }), { OR: q.kind === 'DOC' ? [{ number: { contains: q.text } }] : [...containsVariants('title', q.text), ...containsVariants('complainantName', q.text)] }] } as never, select: { id: true, number: true, title: true, complainantName: true }, orderBy: { createdAt: 'desc' }, take: PER_KIND })
+      .then((rows) => (rows as { id: string; number: string | null; title: string; complainantName: string }[]).map((c) => ({ kind: 'complaint' as const, id: c.id, title: c.title || c.number || '', sub: [c.number, c.complainantName].filter(Boolean).join(' · '), href: `/dashboard/complaints?status=ALL${c.number ? `&q=${encodeURIComponent(c.number)}` : ''}` }))))
+  }
+  if (q.kind === 'TEXT') {
+    // tasks: mine only (the team's are on the tasks screen)
+    jobs.push(prisma.workTask.findMany({ where: { assigneeId: user.id, OR: containsVariants('title', q.text) } as never, select: { id: true, title: true, dueDate: true, status: true }, orderBy: { updatedAt: 'desc' }, take: PER_KIND })
+      .then((rows) => (rows as { id: string; title: string; dueDate: string | null; status: string }[]).map((t) => ({ kind: 'task' as const, id: t.id, title: t.title, sub: `${t.dueDate ? t.dueDate.split('-').reverse().slice(0, 2).join('/') : ''}${t.status === 'DONE' ? ' ✓' : ''}`.trim() || undefined, href: '/dashboard/work' }))))
+    if (can(user.role, 'curriculum')) {
+      jobs.push(prisma.academicSubject.findMany({ where: { OR: containsVariants('name', q.text) } as never, select: { id: true, name: true, track: { select: { name: true } } }, take: PER_KIND })
+        .then((rows) => (rows as unknown as { id: string; name: string; track: { name: string } | null }[]).map((c) => ({ kind: 'course' as const, id: c.id, title: c.name, sub: c.track?.name, href: '/dashboard/courses' }))))
+    }
   }
 
   // KITS 24/12: a unit by its QR code, serial or short name, or the units of an item by name (places-limited; an instructor: his own)

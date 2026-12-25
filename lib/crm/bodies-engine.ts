@@ -211,7 +211,7 @@ export async function familiesHealth(user: User, onlyRisk = false, places?: Plac
     take: 3000,
   })
   const studentIds = [...new Set(enr.map((e) => e.studentId))]
-  const [att, last, overdue, complaints, ratings, renewNo, events] = await Promise.all([
+  const [att, last, overdue, complaints, ratings, renewNo, events, unhappy, noGuarantee, quiet] = await Promise.all([
     prisma.enrollmentAttendanceRecord.groupBy({ by: ['studentEnrollmentId', 'status'], where: { studentEnrollmentId: { in: enr.map((e) => e.id) }, attendanceDate: { gte: since28 } }, _count: { _all: true } }),
     prisma.enrollmentAttendanceRecord.groupBy({ by: ['studentEnrollmentId'], where: { studentEnrollmentId: { in: enr.map((e) => e.id) }, status: { in: ['PRESENT', 'LATE'] } }, _max: { attendanceDate: true } }),
     prisma.feeInvoice.groupBy({ by: ['studentId'], where: { studentId: { in: studentIds }, status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, dueDate: { lt: today } }, _min: { dueDate: true } }),
@@ -219,6 +219,9 @@ export async function familiesHealth(user: User, onlyRisk = false, places?: Plac
     prisma.sessionFeedback.groupBy({ by: ['studentId'], where: { studentId: { in: studentIds }, rating: { lte: 2 }, createdAt: { gte: since60 } }, _count: { _all: true } }),
     prisma.renewalRequest.findMany({ where: { studentId: { in: studentIds }, status: 'NO' }, select: { studentId: true } }),
     prisma.eventAttendee.findMany({ where: { studentId: { in: studentIds }, checkins: { some: { at: { gte: since60 } } } }, select: { studentId: true } }),
+    prisma.complaint.findMany({ where: { studentId: { in: studentIds }, OR: [{ handlingRating: { lte: 2 } }, { satisfied: false }], updatedAt: { gte: since60 } }, select: { studentId: true } }),
+    prisma.guaranteeAnswer.findMany({ where: { studentId: { in: studentIds }, answer: 'UNHAPPY', createdAt: { gte: since60 } }, select: { studentId: true } }),
+    prisma.learningFollowUp.findMany({ where: { studentId: { in: studentIds }, stage: { gte: 3 } }, select: { studentId: true } }),
   ])
   // one row per family (the first guardian), all its learning children together
   const fam = new Map<string, { guardianId: string; name: string; phone: string; children: Set<string>; enrolments: string[]; students: Set<string> }>()
@@ -240,6 +243,7 @@ export async function familiesHealth(user: User, onlyRisk = false, places?: Plac
       overdueDays: Number.isFinite(due) ? Math.floor((today.getTime() - due) / 86_400_000) : 0,
       openComplaints: complaints.filter((x) => x.studentId && f.students.has(x.studentId)).reduce((s, x) => s + x._count._all, 0),
       lowRatings: ratings.filter((x) => f.students.has(x.studentId)).reduce((s, x) => s + x._count._all, 0),
+      badlyClosed: unhappy.some((x) => !!x.studentId && f.students.has(x.studentId)), guaranteeNo: noGuarantee.some((x) => f.students.has(x.studentId)), quiet: quiet.some((x) => f.students.has(x.studentId)),
       renewalNo: renewNo.some((x) => f.students.has(x.studentId)),
       cameToEvent: events.some((x) => x.studentId && f.students.has(x.studentId)),
       daysSinceAttended: lastAt ? Math.floor((today.getTime() - lastAt) / 86_400_000) : null,

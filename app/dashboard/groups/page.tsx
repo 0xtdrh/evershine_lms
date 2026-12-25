@@ -48,6 +48,7 @@ import { GroupCapacityPanel, type Seats, type WaitingRow } from '@/components/gr
 import { GroupPackagePanel } from '@/components/family-packages/GroupPackagePanel'
 import { GroupPricePanel } from '@/components/groups/GroupPricePanel'
 import { GroupLossPanel } from '@/components/groups/GroupLossPanel'
+import { WeekFilesPanel } from '@/components/guide-access/WeekFilesPanel'
 import { GroupRulesPanel } from '@/components/rules/GroupRulesPanel'
 import { GroupCurriculumPicker } from '@/components/groups/GroupCurriculumPicker'
 import { GroupSessionModePanel } from '@/components/groups/GroupSessionModePanel'
@@ -440,7 +441,7 @@ ${L('Assign anyway? (Super Admin, it is logged)', 'تعيّنه برضه؟ (Supe
   })
 
   const updateGroupMutation = useMutation({
-    mutationFn: (force?: boolean) =>
+    mutationFn: (force?: { rooms?: boolean; kids?: boolean }) =>
       fetchApi(`/api/groups/${selectedGroupId}`, {
         method: 'PATCH',
         headers: seenHeaders(openedAt.current), // refused if somebody changed the group since the form was opened
@@ -454,7 +455,7 @@ ${L('Assign anyway? (Super Admin, it is logged)', 'تعيّنه برضه؟ (Supe
           requireFullPaymentToStart: editForm.requireFullPaymentToStart,
           partialPaymentCounts: editForm.partialPaymentCounts,
           installmentsAllowed: editForm.installmentsAllowed,
-          ...(force && { forceRooms: true }),
+          ...(force?.rooms && { forceRooms: true }), ...(force?.kids && { goAhead: true }),
         }),
       }),
     onSuccess: () => {
@@ -463,12 +464,17 @@ ${L('Assign anyway? (Super Admin, it is logged)', 'تعيّنه برضه؟ (Supe
       notify.success(L('Group updated', 'الجروب اتحدّث'))
       setEditOpen(false)
     },
-    onError: async (err: unknown) => {
+    onError: async (err: unknown, force) => {
+      // S2672: some of its children have another group then
+      if (err instanceof ApiError && err.code === 'CLASH_ASK' && !force?.kids) {
+        if (await ask(`${err.message}\n\n${L('Go on anyway?', 'تكمّل برضه؟')}`)) updateGroupMutation.mutate({ ...force, kids: true })
+        return
+      }
       // a02 batch 3: a room problem — only a Super Admin may go ahead anyway (it is logged)
       if (err instanceof ApiError && (err.code === 'ROOM_PROBLEM' || err.code === 'TEACHER_PROBLEM') && session?.user?.role === 'SUPER_ADMIN' && (await ask(`${err.message}
 
 ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admin، وبيتسجّل)')}`))) {
-        updateGroupMutation.mutate(true)
+        updateGroupMutation.mutate({ ...force, rooms: true })
         return
       }
       notify.error(apiErrorMessage(err, L('Failed to update group', 'الجروب ماتحفظش')))
@@ -1110,6 +1116,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                   )}
                   {applies?.beforeStart ? <GroupStartPanel key={`start-${detail.id}`} groupId={detail.id} levelId={detail.level?.id ?? null} students={detail.enrollments.filter((e) => e.status === 'ACTIVE' || e.status === 'AWAITING_PAYMENT').map((e) => ({ id: e.student.id, name: e.student.fullNameEn || `${e.student.firstName} ${e.student.lastName}` }))} can={{ update: !!myPerms?.permissions?.group_start?.includes('update'), approve: !!myPerms?.permissions?.group_start?.includes('approve'), remove: !!myPerms?.permissions?.group_start?.includes('delete') }} /> : null}
                   {detail.level && <GroupCurriculumPicker key={`cur-${detail.id}`} groupId={detail.id} canEdit={canEditGroups} />}
+                  {applies?.partnerPlace && canEditGroups ? <WeekFilesPanel key={`wk-${detail.id}`} groupId={detail.id} /> : null}
                   <GroupRulesPanel groupId={detail.id} canEditRules={!!myPerms?.permissions?.agreements?.includes('update')} />
                   {myPerms?.permissions?.family_accounts?.includes('read') && detail.status === 'ACTIVE' ? <GroupBookingLink groupId={detail.id} groupName={detail.className} /> : null}
                 </TabsContent>
@@ -1543,7 +1550,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
             </label>
           </div>
           <DialogFooter>
-            <Button disabled={updateGroupMutation.isPending} onClick={() => updateGroupMutation.mutate(false)}>
+            <Button disabled={updateGroupMutation.isPending} onClick={() => updateGroupMutation.mutate({})}>
               {updateGroupMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : L('Save changes', 'احفظ التعديلات')}
             </Button>
           </DialogFooter>

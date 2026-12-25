@@ -105,6 +105,7 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   eventSeason: async () => (await (await import('@/lib/events/template-engine')).seasonsDue()).length,
   recordedNotWatching: async (c) => (await (await import('@/lib/videos/watch-engine')).inactiveRecordedStudents(c.places.all ? {} : { campusId: { in: c.places.campusIds } })).length,
   invLowStock: async (c) => (await import('@/lib/inventory/overview')).todayLowStock(c.places),
+  guideAlerts: async (c) => (await (await import('@/lib/guide-access/engine')).wrongScans(c.places)).length,
   invRentAsks: async (c) => (await import('@/lib/inventory/overview')).todayRentAsks(c.places),
   invUnitsToFix: async (c) => (await import('@/lib/inventory/overview')).todayMissingParts(c.places),
   invMaintenance: async (c) => (await import('@/lib/inventory/overview')).todayMaintenance(c.places),

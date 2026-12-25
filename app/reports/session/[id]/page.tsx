@@ -25,6 +25,7 @@ interface Report {
   activities?: { title: string; percent: number | null; completed: boolean }[]
   nextHomework: { title: string; dueAt: string | null }[]
   star: boolean
+  skills?: { en: string; ar: string; got: boolean }[]
   phrases: { en: string; ar: string }[]
   comment: string | null
   groupNote: string | null
@@ -140,6 +141,11 @@ function ReportBody({ id }: { id: string }) {
             </Section>
           )}
 
+          {!!r.skills?.length && (
+            <div className="flex flex-wrap gap-1.5 text-xs" data-testid="report-skills">
+              {r.skills.map((s, i) => <span key={i} className={`rounded-full border px-2 py-0.5 ${s.got ? 'border-emerald-300' : 'border-amber-300'}`}>{s.got ? '✓' : '…'} {ar ? s.ar : s.en}{!s.got && ` (${ar ? 'لسه بيتعلمها' : 'still learning'})`}</span>)}
+            </div>
+          )}
           {(r.phrases.length > 0 || r.comment) && (
             <Section title={L("Instructor's note", 'كلمة المدرب')}>
               {r.phrases.length > 0 && <p className="flex flex-wrap gap-1">{r.phrases.map((p, i) => <span key={i} className="rounded-full border border-indigo-300 px-2 py-0.5 text-xs">{ar ? p.ar : p.en}</span>)}</p>}
