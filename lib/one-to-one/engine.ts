@@ -13,8 +13,7 @@ import { allowsCampus, canSeeGroup, canSeeStudent, groupWhere, loadPlaces, reque
 import { sessionsPerCycle } from '@/lib/groups/cycle-rules'
 import { teacherFreeFor } from '@/lib/teachers/availability'
 import { checkTeacherForGroup } from '@/lib/teachers/availability'
-import { withNamedLock } from '@/lib/db/named-lock'
-import { withInstructor } from '@/lib/teachers/instructor-lock'
+import { INSTRUCTOR_BUSY, withInstructor, withPlace } from '@/lib/teachers/instructor-lock'
 import { checkGroupSlots } from '@/lib/rooms/engine'
 import { isLevelOfferedIn, levelModes } from '@/lib/delivery/catalog'
 import { firstNotAllowed } from '@/lib/delivery/templates'
@@ -149,7 +148,7 @@ export async function pickRooms(campusId: string, slots: SlotInput[], seats: num
  * too (S2628): the free name and the free room are read, then taken; one child booked twice at once ended in an error.
  */
 export async function createOneToOne(i: BookInput, actorId: string, opts: CreateOpts) {
-  return withNamedLock(`tn-o2o-place:${i.campusId}`, () => createHere(i, actorId, opts), () => { throw new OneToOneError('Another booking is being saved in this place, try again · فيه حجز تاني بيتسجّل في المكان ده، جرّب تاني', 409, 'BUSY') }, 20)
+  return withPlace(i.campusId, () => createHere(i, actorId, opts), () => { throw new OneToOneError('Another booking is being saved in this place, try again · فيه حجز تاني بيتسجّل في المكان ده، جرّب تاني', 409, 'BUSY') })
 }
 type CreateOpts = { sibling: boolean; force: boolean; noStudents?: boolean }
 async function createHere(i: BookInput, actorId: string, opts: CreateOpts) {
@@ -209,7 +208,7 @@ async function createHere(i: BookInput, actorId: string, opts: CreateOpts) {
   return { groupId: group.id, amountEach: q.amount, sessions: q.sessions, sibling: opts.sibling }
 }
 
-const busy = () => { throw new OneToOneError('This instructor is being booked right now, try again · المدرب ده بيتحجز دلوقتي، جرّب تاني', 409, 'BUSY') }
+const busy = () => { throw new OneToOneError(INSTRUCTOR_BUSY, 409, 'BUSY') }
 /** Staff book a One-to-One: one student, or two siblings in the same level sharing the same session. */
 export async function book(user: Who, i: BookInput) {
   const ids = [...new Set(i.studentIds)]

@@ -16,6 +16,7 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { errorResponse, errors, successResponse } from '@/lib/api-response'
 import { checkTeacherForGroup } from '@/lib/teachers/availability'
+import { INSTRUCTOR_BUSY, withInstructor } from '@/lib/teachers/instructor-lock'
 import { bodyTeacherRefusal } from '@/lib/partners/body-teacher-engine'
 import { requireSession, requirePermission, campusScope } from '@/lib/academic/api-helpers'
 import { tellInstructors } from '@/lib/groups/instructor-changed'
@@ -24,10 +25,16 @@ import type { Role } from '@prisma/client'
 
 const bodySchema = z.object({ teacherId: z.string().min(1).nullable(), /** a02 batch 4: Super Admin goes ahead against working hours */ force: z.boolean().optional() })
 
-export async function POST(
+/** S2626: the check that he is free and the save are one step, also against a One-to-One booked at the same moment. */
+export async function POST(request: NextRequest, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
+  const teacherId = (await request.clone().json().catch(() => null) as { teacherId?: unknown } | null)?.teacherId
+  return typeof teacherId === 'string' && teacherId ? withInstructor(teacherId, () => POST_(request, ctx), () => errorResponse('BUSY', INSTRUCTOR_BUSY, 409)) : POST_(request, ctx)
+}
+
+async function POST_(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
-) {
+): Promise<Response> {
   const { session, error } = await requireSession()
   if (error || !session) return error!
   const role = session.user.role as Role
