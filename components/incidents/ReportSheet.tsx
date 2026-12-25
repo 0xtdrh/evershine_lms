@@ -79,15 +79,12 @@ export function ReportSheet({ open, onClose, onSent, groupId, kind }: { open: bo
         {v.kids.length > 0 && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={v.told} onChange={(e) => setV({ ...v, told: e.target.checked })} />{L('I told the family face to face', 'قلت لأهله وش لوش')}</label>}
         {more ? <div className="grid gap-2 sm:grid-cols-2"><label className={lab}><span>{L('Where exactly', 'فين بالظبط')}</span><Input className="h-11" value={v.whereText} onChange={(e) => setV({ ...v, whereText: e.target.value })} /></label><label className={lab}><span>{L('Who else saw it', 'مين كمان شافها')}</span><Input className="h-11" value={v.witnesses} onChange={(e) => setV({ ...v, witnesses: e.target.value })} /></label></div>
           : <button type="button" className="min-h-11 text-sm font-medium text-indigo-700" onClick={() => setMore(true)}>{L('+ Where, and who saw it', '+ فين، ومين شافها')}</button>}
-<<<<<<< HEAD
         {missing && <p className="text-center text-xs text-slate-500">{missing}</p>}
-=======
         {first && <div role="alert" className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
           <p>{send.error!.message}</p>
           {/* a new tab: what is written here stays until it is copied there */}
           <a href={`/dashboard/incidents?id=${encodeURIComponent(first)}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-xl border border-amber-300 bg-white px-4 font-medium">{L('Open the report', 'افتح البلاغ')}</a>
         </div>}
->>>>>>> claude/night-incident-same-key
         <Button type="submit" className="h-12 w-full text-base" disabled={!ready || send.isPending}>{send.isPending ? L('Sending…', 'بيتبعت…') : L('Send to the manager', 'ابعت للمدير')}</Button>
       </form>
     </BottomSheet>
