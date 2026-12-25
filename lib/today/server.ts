@@ -157,7 +157,7 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
     }
     return n
   },
-  leaves: async () => prisma.leaveRequest.count({ where: { status: 'PENDING' } }),
+  leaves: async (c) => prisma.leaveRequest.count({ where: { status: 'PENDING', ...(c.places.all ? {} : { applicantId: { in: (await prisma.user.findMany({ where: (await import('@/lib/places/rules')).userWhere(c.places, ''), select: { id: true } })).map((u) => u.id) } }) } }),
   missingAttendance: async (c) => {
     const y = addDays(c.today, -1)
     return (await c.occ()).reduce((s, g) => s + g.occurrences.filter((o) => o.date === y && o.status === 'MISSING').length, 0)

@@ -18,7 +18,7 @@ export async function GET() {
   if (error || !session) return error!
   if (PORTAL.includes(session.user.role)) return successResponse([])
   const rows = await prisma.salarySlip.findMany({
-    where: { employeeId: session.user.id, status: 'PAID', isDeleted: false, receivedAt: null },
+    where: { employeeId: session.user.id, status: 'PAID', approvalStatus: { not: 'PENDING' }, isDeleted: false, receivedAt: null },
     orderBy: { salaryPeriodStart: 'desc' }, take: 12,
     select: { id: true, month: true, netSalary: true, paymentDate: true, paymentSource: true },
   })
@@ -33,9 +33,9 @@ export async function POST(request: NextRequest) {
   if (!limited.ok) return errors.rateLimited(limited.resetAt)
   const b = ((await request.json().catch(() => null)) ?? {}) as { id?: unknown }
   const id = String(b.id ?? '')
-  const slip = await prisma.salarySlip.findFirst({ where: { id, employeeId: session.user.id, isDeleted: false }, select: { id: true, status: true, month: true, netSalary: true, employeeName: true } })
+  const slip = await prisma.salarySlip.findFirst({ where: { id, employeeId: session.user.id, isDeleted: false }, select: { id: true, status: true, approvalStatus: true, month: true, netSalary: true, employeeName: true } })
   if (!slip) return errors.notFound('Salary slip')
-  if (slip.status !== 'PAID') return errors.conflict('This slip is not paid yet · المرتب ده لسه مااتدفعش')
+  if (slip.status !== 'PAID' || slip.approvalStatus === 'PENDING') return errors.conflict('This slip is not paid yet · المرتب ده لسه مااتدفعش')
   const done = await prisma.salarySlip.updateMany({ where: { id, receivedAt: null }, data: { receivedAt: new Date(), receivedDevice: request.headers.get('user-agent')?.slice(0, 255) ?? null, receivedIp: clientIpFrom(request.headers) } })
   if (!done.count) return errors.conflict('Already confirmed · اتأكد قبل كده')
   try {

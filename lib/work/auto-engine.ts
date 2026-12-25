@@ -13,6 +13,7 @@ import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { managerUserIds, notifyUsers } from '@/lib/notifications/events'
 import { staffNames } from '@/lib/contacts/contact-log'
+import { atWork, onLeaveOn } from '@/lib/leaves/engine'
 import { logTask } from './log'
 import { DEFAULT_SHIFT_LISTS, cleanShiftList } from './more-rules'
 import { AUTO_KINDS, autoKind, escalationLevel, mergeAutoSettings, sourceKey, suggestPeople, type AutoSetting, type AutoSettings } from './auto-rules'
@@ -39,13 +40,21 @@ const PROFILE_CAMPUS = (role: string) => ({ SECRETARY: 'secretary', BRANCH_MANAG
 async function assigneeFor(s: AutoSetting, campusId: string | null): Promise<string | null> {
   if (s.assignee.kind === 'USER') {
     const u = await prisma.user.findUnique({ where: { id: s.assignee.userId }, select: { isActive: true } })
-    if (u?.isActive) return s.assignee.userId
+    // S2675: on leave today → somebody of the place's managers, not a task nobody opens for a week
+    if (u?.isActive && !(await onLeaveOn([s.assignee.userId])).size) return s.assignee.userId
   }
   const role = s.assignee.kind === 'ROLE' ? s.assignee.role : 'BRANCH_MANAGER'
   const rel = PROFILE_CAMPUS(role)
   const users = await prisma.user.findMany({ where: { isActive: true, role: role as never, ...(rel && campusId ? { [rel]: { campusId } } : {}) }, select: { id: true }, take: 50 })
   let ids = users.map((u) => u.id)
-  if (!ids.length) ids = await managerUserIds(campusId)
+  // everybody of that job is on leave (or nobody has it) → the managers
+  const away = await onLeaveOn(ids)
+  const here = ids.filter((id) => !away.has(id))
+  if (here.length) ids = here
+  else {
+    const managers = await managerUserIds(campusId)
+    ids = await atWork(managers.length ? managers : ids)
+  }
   if (!ids.length) return null
   const open = await prisma.workTask.groupBy({ by: ['assigneeId'], where: { assigneeId: { in: ids }, status: { not: 'DONE' } }, _count: { _all: true } })
   const names = await staffNames(ids)

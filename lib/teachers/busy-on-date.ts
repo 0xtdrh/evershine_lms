@@ -9,6 +9,7 @@ import { occurrencesFor } from '@/lib/groups/occurrences'
 import { getRoomsSettings } from '@/lib/rooms/engine'
 import { overlapsBy } from '@/lib/rooms/rules'
 import type { Mode } from '@/lib/delivery/modes'
+import { teacherOnLeave } from '@/lib/leaves/engine'
 
 const TAKES_TIME = ['SCHEDULED', 'NOT_STARTED', 'HELD']
 
@@ -29,6 +30,8 @@ export const AWAY = '__away__'
 export async function busyOnDate(teacherId: string, day: string, s: { time: string; minutes?: number | null; groupId: string }): Promise<string | null> {
   const date = new Date(`${day}T00:00:00Z`)
   if (await prisma.teacherAbsence.count({ where: { teacherId, date, status: 'APPROVED', OR: [{ scope: 'FULL_DAY' }, { classSectionId: s.groupId }] } })) return AWAY
+  // S2674: on an approved leave = off, also on a day he had no session of his own (then there is no absence row)
+  if (await teacherOnLeave(teacherId, day)) return AWAY
   const [offers, covers, settings] = await Promise.all([
     prisma.subjectOffering.findMany({ where: { teacherId, classSection: { isActive: true, status: 'ACTIVE' } }, select: { classSectionId: true } }),
     prisma.substituteAssignment.findMany({ where: { date, status: 'CONFIRMED', OR: [{ substituteTeacherId: teacherId }, { originalTeacherId: teacherId }] }, select: { classSectionId: true, substituteTeacherId: true } }),

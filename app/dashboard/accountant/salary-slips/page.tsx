@@ -4,6 +4,8 @@ import { useState, useMemo, useEffect } from 'react'
 import { useSession } from 'next-auth/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchPaginatedApi, fetchApi } from '@/lib/api-client'
+import type { Payable } from '@/lib/salaries/people'
+import { roleName } from '@/lib/i18n/roles'
 import { formatCurrency } from '@/lib/utils'
 import { AccessDenied } from '@/components/AccessDenied'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -90,12 +92,12 @@ function IssueSlipModal({ onClose, onSuccess, preset }: { onClose: () => void; o
   const [customFields, setCustomFields] = useState<CustomField[]>([])
   const [submitting, setSubmitting] = useState(false)
 
-  const { data: empData, isLoading: empLoading } = useQuery({
-    queryKey: ['emp-search-salary', search],
-    queryFn: () => fetchPaginatedApi<any>(`/api/teachers?limit=10&ours=1&search=${encodeURIComponent(search)}`),
-    enabled: search.length >= 2,
-  })
-  const employees = empData?.data ?? []
+  // S2676: every staff member, not only instructors (id = the instructor id when they teach, userId = the account)
+  const { data: people, isLoading: empLoading } = useQuery({ queryKey: ['payable-people'], queryFn: () => fetchApi<Payable[]>('/api/salaries?getStaff=true') })
+  const wanted = search.trim().toLowerCase()
+  const employees = (people ?? [])
+    .filter((e) => !wanted || `${e.name} ${e.designation ?? ''} ${e.employeeNumber ?? ''} ${roleName(e.role, 'ar')} ${roleName(e.role, 'en')}`.toLowerCase().includes(wanted))
+    .map((e) => ({ id: e.teacherId ?? e.id, teacherId: e.teacherId, userId: e.id, firstName: e.name, lastName: '', designation: `${e.designation ?? roleName(e.role, L('en', 'ar') === 'ar' ? 'ar' : 'en')}${e.left ? L(' — left', ' — ساب الشغل') : ''}`, employeeId: e.employeeNumber ?? '', salary: e.salary }))
 
   const addCustomField = () => setCustomFields(f => [...f, { label: '', value: 0, isDeduction: false }])
   const removeCustomField = (i: number) => setCustomFields(f => f.filter((_, idx) => idx !== i))
@@ -113,7 +115,7 @@ function IssueSlipModal({ onClose, onSuccess, preset }: { onClose: () => void; o
     return true
   }
   const pullInGroupPay = async () => {
-    const teacherId = selectedEmployee?.id
+    const teacherId = selectedEmployee?.teacherId
     if (!teacherId) return
     setIsPullingGroupPay(true)
     try {
@@ -139,7 +141,7 @@ function IssueSlipModal({ onClose, onSuccess, preset }: { onClose: () => void; o
     const q = `month=${preset.month}${preset.campusId ? `&campusId=${preset.campusId}` : ''}${preset.groupId ? `&groupId=${preset.groupId}` : ''}`
     fetchApi<PayStatement>(`/api/teachers/${preset.teacher}/pay-statement?${q}`)
       .then((st) => {
-        setSelectedEmployee({ id: st.teacher.id, userId: st.teacher.userId, firstName: st.teacher.name, lastName: '', employeeId: st.teacher.employeeId, designation: L('Instructor', 'مدرب') })
+        setSelectedEmployee({ id: st.teacher.id, teacherId: st.teacher.id, userId: st.teacher.userId, firstName: st.teacher.name, lastName: '', employeeId: st.teacher.employeeId, designation: L('Instructor', 'مدرب') })
         applyStatement(st)
       })
       .catch((e: Error) => notify.error(e.message))
@@ -201,7 +203,7 @@ function IssueSlipModal({ onClose, onSuccess, preset }: { onClose: () => void; o
                 {employees.length > 0 && (
                   <div className="border rounded-xl divide-y max-h-36 overflow-y-auto">
                     {employees.map((emp: any) => (
-                      <button key={emp.id} type="button" onClick={() => { setSelectedEmployee(emp); setSearch('') }}
+                      <button key={emp.id} type="button" onClick={() => { setSelectedEmployee(emp); if (emp.salary > 0) setBasicSalary(String(emp.salary)); setSearch('') }}
                         className="w-full text-left px-3 py-2 hover:bg-indigo-50 transition-colors flex justify-between items-center">
                         <div>
                           <p className="text-sm font-bold">{emp.firstName} {emp.lastName}</p>
@@ -261,12 +263,12 @@ function IssueSlipModal({ onClose, onSuccess, preset }: { onClose: () => void; o
             <div className="flex items-center justify-between mb-2">
               <label className="text-xs font-black uppercase text-gray-500">{L('Additions / Deductions', 'إضافات / خصومات')}</label>
               <div className="flex gap-2">
-                {selectedEmployee && (
+                {selectedEmployee?.teacherId && (
                   <Button type="button" variant="outline" size="sm" onClick={pullInGroupPay} disabled={isPullingGroupPay} className="h-7 text-xs gap-1">
                     {isPullingGroupPay ? <Loader2 className="w-3 h-3 animate-spin" /> : null} {L('Pull in group pay', 'هات أجر الجروبات')}
                   </Button>
                 )}
-                {selectedEmployee && (
+                {selectedEmployee?.teacherId && (
                   <a href={`/reports/teacher-pay/${selectedEmployee.userId ?? selectedEmployee.id}?month=${statementMonth}`} target="_blank" rel="noopener noreferrer"
                     className="inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs font-medium hover:bg-gray-50">
                     <FileText className="w-3 h-3" /> {L('Pay statement', 'كشف الأجر')}
@@ -354,7 +356,7 @@ const arMonth = (m: string) => { const d = new Date(`1 ${m} UTC`); return isNaN(
 function SlipRow({ slip }: { slip: SalarySlip }) {
   const [expanded, setExpanded] = useState(false)
   const qc = useQueryClient()
-  const decided = slip.status === 'PAID' || slip.status === 'CANCELLED' || slip.approvalStatus === 'APPROVED' || slip.approvalStatus === 'REJECTED'
+  const decided = (slip.status === 'PAID' && slip.approvalStatus !== 'PENDING') || slip.status === 'CANCELLED' || slip.approvalStatus === 'APPROVED' || slip.approvalStatus === 'REJECTED'
 
   const statusColor = slip.status === 'ISSUED'
     ? 'bg-emerald-100 text-emerald-700 border-emerald-200'

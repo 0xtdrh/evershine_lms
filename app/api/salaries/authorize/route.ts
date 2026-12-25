@@ -28,9 +28,11 @@ async function POST_(request: Request) {
     if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.flatten() }, { status: 400 })
 
     const slip = await prisma.salarySlip.findUnique({ where: { id: parsed.data.salarySlipId } })
-    if (!slip) return NextResponse.json({ success: false, error: 'Salary slip not found · القسيمة مش موجودة' }, { status: 404 })
+    if (!slip || slip.isDeleted) return NextResponse.json({ success: false, error: 'Salary slip not found · القسيمة مش موجودة' }, { status: 404 })
 
-    if (slip.issuedById === approverId) {
+    // a slip of the old screen has no issuer, only who made it
+    const issuedBy = slip.issuedById ?? slip.generatedBy
+    if (issuedBy === approverId) {
       return NextResponse.json({ success: false, error: 'Self-authorization is not allowed · ماينفعش تعتمد مرتبك بنفسك' }, { status: 400 })
     }
     // hunt 8/12: nobody approves (and so marks PAID) their OWN salary — the Super Admin's is still allowed (top of the company)
@@ -42,14 +44,12 @@ async function POST_(request: Request) {
       return NextResponse.json({ success: false, error: 'Forbidden · مالكش صلاحية هنا' }, { status: 403 })
     }
 
-    const issuer = slip.issuedById
-      ? await prisma.user.findUnique({ where: { id: slip.issuedById }, select: { role: true } })
-      : null
+    const issuer = await prisma.user.findUnique({ where: { id: issuedBy }, select: { role: true } })
 
     const authorization = await prisma.salaryAuthorization.create({
       data: {
         salarySlipId: slip.id,
-        issuerId: slip.issuedById ?? approverId,
+        issuerId: issuedBy,
         approverId,
         issuerRole: issuer?.role ?? 'UNKNOWN',
         approverRole: session.user.role,
@@ -61,7 +61,8 @@ async function POST_(request: Request) {
     // one decision only: a slip already approved / paid / cancelled is not paid again (a double tap made two authorizations
     // and moved the payment date); the authorization row above is undone when the claim fails
     const claimed = await prisma.salarySlip.updateMany({
-      where: { id: slip.id, approvalStatus: { notIn: ['APPROVED'] }, status: 'ISSUED' },
+      // S2693: slips the old screen saved as «paid» while nobody approved them can be approved now
+      where: { id: slip.id, isDeleted: false, OR: [{ status: 'ISSUED', approvalStatus: { notIn: ['APPROVED'] } }, { status: 'PAID', approvalStatus: 'PENDING' }] },
       data: {
         approvalStatus: 'APPROVED',
         approvedById: approverId,

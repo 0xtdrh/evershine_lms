@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   if (!parsed.success) return errors.validation(parsed.error)
   const { page, limit } = parsed.data
 
-  const where = { employeeId: session.user.id }
+  const where = { employeeId: session.user.id, isDeleted: false } // S2695: deleted slips were still listed
 
   const [total, salarySlips] = await prisma.$transaction([
     prisma.salarySlip.count({ where }),

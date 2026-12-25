@@ -4,6 +4,7 @@
  * temporary grant / personal exception > place > job title > Permissions page (role) > code. Super Admin = everything.
  */
 import { z } from 'zod'
+import { isRealDay } from '@/lib/validation/day'
 
 export const STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING', 'TEACHER'] as const
 export type StaffRole = (typeof STAFF_ROLES)[number]
@@ -74,6 +75,8 @@ export const endServiceSchema = z.object({
   moveTasks: z.boolean().default(true),
   moveCrm: z.boolean().default(true),
   moveGroups: z.boolean().default(false),
+  /** S2678: the last working day (YYYY-MM-DD); today or later = the account stops by itself the morning after. null = now */
+  lastDay: z.string().refine((d) => d.length === 10 && isRealDay(d), 'Not a real date · التاريخ ده مش موجود').nullish(),
 })
 export type EndService = z.infer<typeof endServiceSchema>
 

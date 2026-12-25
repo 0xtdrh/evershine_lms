@@ -156,7 +156,7 @@ export default function TeacherSalaryPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ['teacher-my-salary-slips', page],
-    queryFn: () => fetchPaginatedApi<SalarySlip>(`/api/accountant/salary-slips?limit=10&page=${page}`),
+    queryFn: () => fetchPaginatedApi<SalarySlip>(`/api/accountant/salary-slips?mine=1&limit=10&page=${page}`),
     enabled: status === 'authenticated',
   })
 

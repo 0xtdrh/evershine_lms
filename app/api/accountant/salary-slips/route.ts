@@ -16,6 +16,8 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
+import { payeeProblem } from '@/lib/salaries/people'
+import { isStaffRole } from '@/lib/staff/rules'
 import { teacherSeesOwnSlips } from '@/lib/salaries/settings'
 import { errors, successResponse, paginatedResponse, createdResponse } from '@/lib/api-response'
 import { dispatchNotification } from '@/lib/notifications/dispatch'
@@ -54,9 +56,12 @@ export async function GET(req: NextRequest) {
     if (!session?.user) return errors.unauthorized()
 
     // Anyone with salaries:read sees all slips; a teacher without it sees only their own.
+    // S2677: every other staff member sees only their own; ?mine=1 = my own, for the people who see all
+    if (!isStaffRole(session.user.role)) return errors.forbidden('Access denied.')
     const isFinance = checkPermission(session.user.role, 'salaries', 'read')
-    const isTeacher = !isFinance && session.user.role === 'TEACHER'
-    if (!isFinance && !isTeacher) {
+    const own = !isFinance || new URL(req.url).searchParams.get('mine') === '1'
+    const isTeacher = own && session.user.role === 'TEACHER'
+    if (!isFinance && !own) {
       return errors.forbidden('Access denied.')
     }
     if (isTeacher && !(await teacherSeesOwnSlips())) return errors.forbidden('Salary slips are not shown to instructors (Salary slips → settings)')
@@ -68,14 +73,14 @@ export async function GET(req: NextRequest) {
     const limit = qInt(searchParams.get('limit'), 20, 1, 100)
 
     // SECURITY: teachers can only see their own slips — ignore any employeeId param
-    const employeeId = isTeacher
+    const employeeId = own
       ? session.user.id
       : (searchParams.get('employeeId') ?? undefined)
 
     const skip = (page - 1) * limit
 
     // M0: slips of the people in the person's places
-    const visible = isTeacher ? null : await visibleUserIds(session.user)
+    const visible = own ? null : await visibleUserIds(session.user)
     const where = {
       isDeleted: false,
       ...(employeeId ? { employeeId } : {}),
@@ -133,6 +138,9 @@ async function POST_(req: NextRequest) {
     if (!employee) {
       return errors.notFound('Employee User')
     }
+
+    const problem = payeeProblem(employee)
+    if (problem) return errors.badRequest(problem)
 
     let employeeName = ''
     let employeeRole = employee.role

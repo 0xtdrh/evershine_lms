@@ -40,7 +40,7 @@ const EXPECTED: Array<[AcademicResource, Action, string[], string]> = [
   ['attendance_import', 'create', ADMINS, 'admin/attendance/import/*, templates/staff'],
   ['attendance_import', 'read', ['ADMIN', 'SUPER_ADMIN', 'TEACHER'], 'admin/attendance/templates/student'],
   ['student_transfers', 'update', ADMINS, 'admin/transfers POST (was students:update AND admin)'],
-  ['leaves', 'create', ['ACCOUNTANT', 'STUDENT', 'TEACHER'], 'leaves POST (APPLICANT_ROLES)'],
+  ['leaves', 'create', ['ACCOUNTANT', 'BRANCH_MANAGER', 'MARKETING', 'SECRETARY', 'STUDENT', 'TEACHER'], 'leaves POST: every employee asks for their own (S2673, 25/12)'],
   ['leaves', 'approve', ADMINS, 'leaves GET all, [id] PUT/DELETE (REVIEWER_ROLES)'],
   ['policies', 'read', ADMINS, 'policies GET'],
   ['policies', 'create', ADMINS, 'policies POST'],

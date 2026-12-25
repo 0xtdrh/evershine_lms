@@ -1000,7 +1000,7 @@ const PERMISSIONS: PermissionMap = {
     financial_reports: [],
     attendance_import: [],
     student_transfers: [],
-    leaves: [],
+    leaves: ['create'], // S2673: own leave requests
     policies: [],
     staff_applications: [],
     account_management: [],
@@ -1112,7 +1112,7 @@ const PERMISSIONS: PermissionMap = {
     financial_reports: [],
     attendance_import: [],
     student_transfers: [],
-    leaves: [],
+    leaves: ['create'], // S2673: own leave requests
     policies: [],
     staff_applications: [],
     account_management: [],
@@ -1222,7 +1222,7 @@ const PERMISSIONS: PermissionMap = {
     financial_reports: [],
     attendance_import: [],
     student_transfers: [],
-    leaves: [],
+    leaves: ['create'], // S2673: own leave requests
     policies: [],
     staff_applications: [],
     account_management: [],

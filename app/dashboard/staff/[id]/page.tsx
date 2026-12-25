@@ -19,6 +19,7 @@ import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { actionName, categoryName, resourceName, roleName } from '@/lib/admin/permission-labels'
 import { leftBehind, SOURCE_LABEL, type Source } from '@/lib/staff/rules'
 import { auditLine } from '@/lib/audit/labels'
+import { cairoToday } from '@/lib/dates/cairo'
 import { OnboardingPanel, StaffFilePanel } from '@/components/staff/StaffHrPanels'
 
 type Perm = { resource: string; category: string; actions: { action: string; allowed: boolean; from: Source }[] }
@@ -28,6 +29,8 @@ type P = {
   manager: { id: string; name: string } | null; reports: { id: string; name: string; role: string }[]
   primaryPlace: { id: string; name: string } | null; extraPlaces: { id: string; name: string }[]; allPlaces: boolean; teacherId: string | null
   handover: { openTasks: number; crmOwned: number; groups: number }
+  inHands: { kits: string[]; slips: { month: string; net: number | null; status: string }[]; covers: number; complaints: number }
+  lastDay: { day: string; reason: string } | null
   permissions: { role: string; title: { nameAr: string; nameEn: string } | null; titleIgnored: boolean; table: Perm[] } | null
   activity: { id: string; action: string; entityType: string; timestamp: string }[]
 }
@@ -44,6 +47,14 @@ const leftText = (l: ReturnType<typeof leftBehind>) => {
   return ` ${L(`Still with them and nobody takes over: ${en}.`, `لسه معاه ومحدش هيستلم: ${arabic}.`)}`
 }
 
+/** S2678: what the person still holds, one line each ([] = nothing). */
+const heldLines = (h: P['inHands']): string[] => [
+  h.kits.length > 0 && L(`Kits to take back: ${h.kits.join(', ')}`, `كيتات ترجع منه: ${h.kits.join('، ')}`),
+  h.slips.length > 0 && L(`Salary slips not paid yet: ${h.slips.map((s) => `${s.month}${s.net == null ? '' : ` (${s.net} EGP)`}`).join(', ')}`, `قسايم مرتب لسه مااتدفعتش: ${h.slips.map((s) => `${s.month}${s.net == null ? '' : ` (${s.net} ج.م)`}`).join('، ')}`),
+  h.covers > 0 && L(`${h.covers} session(s) they promised to cover will need another substitute`, `${arCount(h.covers, AR_NOUN.session)} كان هيغطيها مكان حد، وهتحتاج بديل تاني`),
+  h.complaints > 0 && L(`Open complaints they answer: ${h.complaints}`, `شكاوى مفتوحة هو المسؤول عنها: ${h.complaints}`),
+].filter((x): x is string => !!x)
+
 export default function StaffProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   const ar = useI18n().locale === 'ar'
@@ -54,7 +65,7 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
   const canAct = sa || can('account_management', 'update')
   const [onlyFrom, setOnlyFrom] = useState<'ALL' | 'SPECIAL'>('SPECIAL')
   const [ending, setEnding] = useState(false)
-  const [end, setEnd] = useState({ reason: '', handTo: '', moveTasks: true, moveCrm: true, moveGroups: false })
+  const [end, setEnd] = useState({ reason: '', handTo: '', moveTasks: true, moveCrm: true, moveGroups: false, lastDay: '' })
 
   const { data: p, error } = useQuery({ queryKey: ['staff-one', id], queryFn: () => fetchApi<P>(`/api/staff/${id}`) })
   const { data: others } = useQuery({ queryKey: ['staff', 'status=ACTIVE'], queryFn: () => fetchApi<S[]>('/api/staff?status=ACTIVE'), enabled: canAct })
@@ -64,9 +75,10 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
   const act = useMutation({ mutationFn: (action: string) => fetchApi(`/api/staff/${id}/actions`, { method: 'POST', body: JSON.stringify({ action }) }), onSuccess: () => { notify.success(L('Done', 'تمام')); refresh() }, onError: err })
   const manager = useMutation({ mutationFn: (managerId: string | null) => fetchApi(`/api/staff/${id}/manager`, { method: 'PUT', body: JSON.stringify({ managerId }) }), onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); refresh() }, onError: err })
   const title = useMutation({ mutationFn: (titleId: string | null) => fetchApi(`/api/users/${id}/job-title`, { method: 'PUT', body: JSON.stringify({ titleId }) }), onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); refresh() }, onError: err })
+  const stay = useMutation({ mutationFn: () => fetchApi(`/api/staff/${id}/end-service`, { method: 'DELETE' }), onSuccess: () => { notify.success(L('Done', 'تمام')); refresh() }, onError: err })
   const endService = useMutation({
-    mutationFn: () => fetchApi<{ tasks: number; crm: number; crmTasks: number; groups: number; grants: number }>(`/api/staff/${id}/end-service`, { method: 'POST', body: JSON.stringify({ ...end, handTo: end.handTo || null }) }),
-    onSuccess: (r) => { notify.success(L(`Service ended. Moved: ${r.tasks} tasks, ${r.crm + r.crmTasks} CRM, ${r.groups} groups.`, `الخدمة اتنهت. اتنقل: ${arCount(r.tasks, AR_NOUN.task)}، ${r.crm + r.crmTasks} CRM، ${arCount(r.groups, AR_NOUN.group)}.`)); setEnding(false); refresh() },
+    mutationFn: () => fetchApi<{ planned?: string; tasks: number; crm: number; crmTasks: number; groups: number; grants: number }>(`/api/staff/${id}/end-service`, { method: 'POST', body: JSON.stringify({ ...end, handTo: end.handTo || null, lastDay: end.lastDay || null }) }),
+    onSuccess: (r) => { notify.success(r.planned ? L(`Saved. The account stops by itself after ${r.planned}.`, `اتحفظ. الحساب هيقف لوحده بعد يوم ${r.planned}.`) : L(`Service ended. Moved: ${r.tasks} tasks, ${r.crm + r.crmTasks} CRM, ${r.groups} groups.`, `الخدمة اتنهت. اتنقل: ${arCount(r.tasks, AR_NOUN.task)}، ${r.crm + r.crmTasks} CRM، ${arCount(r.groups, AR_NOUN.group)}.`)); setEnding(false); refresh() },
     onError: err,
   })
 
@@ -83,6 +95,7 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
   if (error) return <p className="p-6 text-center text-sm text-rose-700">{(error as Error).message}</p>
   if (!p) return <p className="p-6 text-center text-sm text-slate-500">{L('Loading…', 'بيحمّل…')}</p>
   const self = session?.user?.id === p.id
+  const held = heldLines(p.inHands)
   const fitTitles = (titles ?? []).filter((t) => t.isActive && t.baseRole === p.role)
   const handCandidates = (others ?? []).filter((o) => o.id !== p.id)
   const left = leftBehind(p.handover, end.handTo ? { tasks: end.moveTasks, crm: end.moveCrm, groups: end.moveGroups } : {})
@@ -120,6 +133,13 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
         )}
       </section>
 
+      {p.lastDay && (
+        <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900" data-testid="staff-last-day">
+          <p><b>{L('Last working day', 'آخر يوم شغل')}: {p.lastDay.day}</b> — {p.lastDay.reason}. {L('The account stops by itself after it.', 'الحساب هيقف لوحده بعده.')}</p>
+          {canAct && !self && <button type="button" disabled={stay.isPending} onClick={async () => { if (await ask(L('They stay? The last day is removed.', 'هيكمّل معانا؟ آخر يوم هيتشال.'))) stay.mutate() }} className="min-h-11 rounded-xl border border-amber-300 bg-white px-3">{L('They stay', 'هيكمّل')}</button>}
+        </section>
+      )}
+
       {ending && (
         <section className="space-y-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm" data-testid="staff-end-form">
           <p className="font-semibold text-rose-900">{L('End of service — one step', 'إنهاء خدمة — خطوة واحدة')}</p>
@@ -136,9 +156,13 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
               {p.teacherId && <label className="flex items-center gap-1"><input type="checkbox" className="h-5 w-5" checked={end.moveGroups} onChange={(e) => setEnd({ ...end, moveGroups: e.target.checked })} />{L(`Active groups (${p.handover.groups}) — the new person must be an instructor`, `الجروبات الشغّالة (${p.handover.groups}) — اللي هيستلم لازم يكون مدرب`)}</label>}
             </div>
           )}
+          <label className="block text-xs text-rose-800">{L('Last working day (empty = stop now)', 'آخر يوم شغل (سيبه فاضي = يقف دلوقتي)')}
+            <input type="date" className="mt-1 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm" value={end.lastDay} min={cairoToday()} onChange={(e) => setEnd({ ...end, lastDay: e.target.value })} />
+          </label>
+          {held.length > 0 && <ul className="list-disc space-y-0.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 ps-7 text-amber-900" data-testid="staff-in-hands">{held.map((x) => <li key={x}>{x}</li>)}</ul>}
           {left && <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900" data-testid="staff-left-behind">⚠{leftText(left)}</p>}
           <div className="flex gap-2">
-            <button type="button" disabled={end.reason.trim().length < 3 || endService.isPending} onClick={async () => { if (await ask(L(`End ${p.name}'s service now?`, `تنهي خدمة ${p.name} دلوقتي؟`) + leftText(left), { yes: L('End service', 'إنهاء الخدمة') })) endService.mutate() }} className="min-h-11 rounded-xl bg-rose-600 px-4 font-semibold text-white disabled:opacity-50">{L('End service', 'إنهاء الخدمة')}</button>
+            <button type="button" disabled={end.reason.trim().length < 3 || endService.isPending} onClick={async () => { if (await ask((end.lastDay ? L(`${p.name}'s last working day is ${end.lastDay}?`, `آخر يوم شغل لـ ${p.name} هو ${end.lastDay}؟`) : L(`End ${p.name}'s service now?`, `تنهي خدمة ${p.name} دلوقتي؟`)) + leftText(left), { yes: L('End service', 'إنهاء الخدمة') })) endService.mutate() }} className="min-h-11 rounded-xl bg-rose-600 px-4 font-semibold text-white disabled:opacity-50">{L('End service', 'إنهاء الخدمة')}</button>
             <button type="button" onClick={() => setEnding(false)} className="min-h-11 rounded-xl border border-slate-200 bg-white px-4">{L('Cancel', 'إلغاء')}</button>
           </div>
         </section>

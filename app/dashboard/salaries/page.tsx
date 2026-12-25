@@ -58,8 +58,10 @@ interface StaffMember {
   id: string
   name: string
   role: string
-  designation: string
+  designation: string | null
   salary: number
+  teacherId: string | null
+  left: boolean
 }
 
 export default function SalariesPage() {
@@ -128,7 +130,7 @@ export default function SalariesPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['salaries'] })
       notify.success(L('Salary Slip Generated', 'القسيمة اتعملت'), {
-        description: L('The slip is saved.', 'القسيمة اتحفظت.'),
+        description: L('Waiting for a second person to approve and pay it (Salary slips).', 'مستنية حد تاني يعتمدها ويصرفها من «قسايم المرتبات».'),
       })
       setEmployeeId('')
       setBasicSalary('')
@@ -146,7 +148,7 @@ export default function SalariesPage() {
     setEmployeeId(empId)
     const selectedEmp = staff.find(s => s.id === empId)
     if (selectedEmp) {
-      setBasicSalary(selectedEmp.salary.toString())
+      setBasicSalary(selectedEmp.salary > 0 || selectedEmp.teacherId ? selectedEmp.salary.toString() : '')
     }
   }
 
@@ -462,12 +464,12 @@ export default function SalariesPage() {
                       onValueChange={handleEmployeeChange}
                     >
                       <SelectTrigger className="border-slate-300/80 bg-white">
-                        <SelectValue placeholder={L('Select teacher or accountant...', 'اختار مدرب أو محاسب...')} />
+                        <SelectValue placeholder={L('Select a staff member…', 'اختار الموظف…')} />
                       </SelectTrigger>
                       <SelectContent>
                         {staff.map((s) => (
                           <SelectItem key={s.id} value={s.id}>
-                            {s.name} ({s.designation || s.role})
+                            {s.name} ({s.designation || roleName(s.role, locale === 'ar' ? 'ar' : 'en')}{s.left ? L(' — left', ' — ساب الشغل') : ''})
                           </SelectItem>
                         ))}
                       </SelectContent>

@@ -10,11 +10,14 @@ import type { Role } from '@prisma/client'
 import { slipForMonth } from '@/lib/salaries/from-statement'
 import { withMonthLock } from '@/lib/month-close/with-lock'
 import { canSeeUser, visibleUserIds } from '@/lib/places/server'
+import { payablePeople, payeeProblem } from '@/lib/salaries/people'
+import { teacherSeesOwnSlips } from '@/lib/salaries/settings'
+import { isStaffRole } from '@/lib/staff/rules'
 
 const createSalarySchema = z.object({
   employeeId: z.string(),
   month: z.string().min(2),
-  basicSalary: z.coerce.number().positive().max(1_000_000),
+  basicSalary: z.coerce.number().nonnegative().max(1_000_000), // 0 = paid per session / %, like the other salary screen
   allowances: z.coerce.number().nonnegative().max(1_000_000).default(0),
   deductions: z.coerce.number().nonnegative().max(1_000_000).default(0),
   notes: z.string().max(SHORT_MAX, SHORT_TOO_LONG).optional(),
@@ -22,8 +25,9 @@ const createSalarySchema = z.object({
 
 function salaryPeriodFromMonth(month: string): { start: Date; end: Date } {
   const parsed = new Date(`${month} 1`)
-  const start = Number.isNaN(parsed.getTime()) ? new Date() : new Date(parsed.getFullYear(), parsed.getMonth(), 1)
-  const end = new Date(start.getFullYear(), start.getMonth() + 1, 0)
+  const at = Number.isNaN(parsed.getTime()) ? new Date() : parsed
+  const start = new Date(Date.UTC(at.getFullYear(), at.getMonth(), 1)) // UTC like the other salary screen: in Cairo it was saved as the last day of the month before
+  const end = new Date(Date.UTC(at.getFullYear(), at.getMonth() + 1, 0, 23, 59, 59))
   return { start, end }
 }
 
@@ -46,50 +50,9 @@ export async function GET(request: NextRequest) {
 
   // Admin utility: load list of active staff to generate a salary slip
   if (getStaff === 'true') {
-    if (!checkPermission(userRole, 'salaries', 'approve')) return errors.forbidden()
-
-    const [teachers, accountants] = await prisma.$transaction([
-      prisma.teacher.findMany({
-        // S1118 (owner 18/12): a partner body's own teacher is never paid by TechNova → not offered for a salary slip
-        where: { isActive: true, partnerId: null },
-        select: {
-          userId: true,
-          firstName: true,
-          lastName: true,
-          designation: true,
-          monthlySalary: true,
-        },
-      }),
-      prisma.accountant.findMany({
-        where: { isActive: true },
-        select: {
-          userId: true,
-          firstName: true,
-          lastName: true,
-        },
-      }),
-    ])
-
-    const seen = await visibleUserIds(session.user)
-    const mine = <T extends { userId: string }>(rows: T[]) => (seen ? rows.filter((r) => seen.includes(r.userId)) : rows)
-    const staff = [
-      ...mine(teachers).map(t => ({
-        id: t.userId,
-        name: `${t.firstName} ${t.lastName}`,
-        role: 'TEACHER' as Role,
-        designation: t.designation,
-        salary: t.monthlySalary ? Number(t.monthlySalary) : 0,
-      })),
-      ...mine(accountants).map(a => ({
-        id: a.userId,
-        name: `${a.firstName} ${a.lastName}`,
-        role: 'ACCOUNTANT' as Role,
-        designation: 'Account Manager',
-        salary: 45000, // accountant default
-      })),
-    ]
-
-    return successResponse(staff)
+    // the people who write slips pick from the same list (S2676)
+    if (!checkPermission(userRole, 'salaries', 'approve') && !checkPermission(userRole, 'salaries', 'create')) return errors.forbidden()
+    return successResponse(await payablePeople(session.user))
   }
 
   let where: any = {}
@@ -100,7 +63,8 @@ export async function GET(request: NextRequest) {
   if (checkPermission(userRole, 'salaries', 'approve') || checkPermission(userRole, 'salaries', 'read')) {
     const seen = await visibleUserIds(session.user)
     where = seen ? { isDeleted: false, employeeId: { in: seen } } : { isDeleted: false }
-  } else if (userRole === 'TEACHER' || userRole === 'ACCOUNTANT') {
+  } else if (isStaffRole(userRole)) {
+    if (userRole === 'TEACHER' && !(await teacherSeesOwnSlips())) return errors.forbidden('Salary slips are not shown to instructors (Salary slips → settings)')
     where = { employeeId: session.user.id, isDeleted: false }
   } else {
     return errors.forbidden() // Students/Parents cannot access salaries
@@ -146,9 +110,9 @@ async function POST_(request: NextRequest) {
     include: { teacher: true, accountant: true },
   })
 
-  if (!employeeUser || (employeeUser.role !== 'TEACHER' && employeeUser.role !== 'ACCOUNTANT')) {
-    return errors.notFound('Selected Staff Member')
-  }
+  if (!employeeUser) return errors.notFound('Selected Staff Member')
+  const problem = payeeProblem(employeeUser)
+  if (problem) return errors.badRequest(problem)
   if (!(await canSeeUser(session.user, employeeId))) return errors.forbidden()
 
   let employeeName = 'Employee'
@@ -156,6 +120,8 @@ async function POST_(request: NextRequest) {
     employeeName = `${employeeUser.teacher.firstName} ${employeeUser.teacher.lastName}`
   } else if (employeeUser.accountant) {
     employeeName = `${employeeUser.accountant.firstName} ${employeeUser.accountant.lastName}`
+  } else {
+    employeeName = (await (await import('@/lib/contacts/contact-log')).staffNames([employeeId])).get(employeeId) ?? 'Employee'
   }
 
   const existingSlip = await prisma.salarySlip.findFirst({
@@ -171,7 +137,7 @@ async function POST_(request: NextRequest) {
   }
   // S2554: the same month written another way is the same month
   const from = salaryPeriodFromMonth(month).start
-  if (await slipForMonth(employeeId, `${from.getFullYear()}-${String(from.getMonth() + 1).padStart(2, '0')}`))
+  if (await slipForMonth(employeeId, from.toISOString().slice(0, 7)))
     return errors.conflict('This person already has a salary slip for this month (maybe written another way) · الموظف ده ليه قسيمة في نفس الشهر (ممكن اسم الشهر مكتوب بشكل تاني)')
 
   const totalAdditions = basicSalary + allowances
@@ -181,6 +147,8 @@ async function POST_(request: NextRequest) {
   if (netSalary < 0) {
     return errors.badRequest('Net salary cannot be negative. Adjust basic salary, allowances, or deductions.')
   }
+
+  if (totalAdditions <= 0) return errors.badRequest('The slip is empty: add a basic salary or allowances · القسيمة فاضية: اكتب أساسي أو إضافات')
 
   const { start, end } = salaryPeriodFromMonth(month)
 
@@ -201,7 +169,12 @@ async function POST_(request: NextRequest) {
       totalAdditions,
       totalDeductions,
       netSalary,
-      status: 'PAID', // mark as PAID directly on generation by default
+      // S2693: it was saved as PAID with nobody's approval, and the approval then refused it («already handled») — so it
+      // counted as a cost and never left a cash box. Now like the other salary screen: a second person approves and pays.
+      status: 'ISSUED',
+      approvalStatus: 'PENDING',
+      issuedById: session.user.id,
+      issuedAsRole: userRole,
       notes: notes ?? null,
       generatedBy: session.user.id,
     },

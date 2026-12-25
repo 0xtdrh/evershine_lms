@@ -11,7 +11,7 @@ export const NAV_AR: Record<string, string> = {
   'Staff Directory': 'دليل المدربين', 'All Staff': 'كل الموظفين', 'Job Titles': 'المسمّيات الوظيفية', 'Fees': 'الفواتير', 'Accounting Hub': 'ملخص الحسابات', 'Fee Collection': 'التحصيل',
   'Discounts': 'الخصومات', 'Enrolment Codes': 'أكواد التسجيل', 'Family Accounts': 'حسابات العائلات', 'Refunds': 'الاسترداد', 'Expense Ledger': 'مصاريف التشغيل', 'Financial Reports': 'التقارير المالية',
   'Wallet & Top-ups': 'المحفظة والشحن', 'Groups Financials': 'ماليات الجروبات', 'Leaves': 'الإجازات', 'Complaints': 'الدعم والشكاوى', 'Help & FAQ': 'مساعدة وأسئلة شائعة', 'Community': 'المجتمع',
-  'Referrals': 'الإحالات', 'Academic Queries': 'الاستفسارات الدراسية', 'Staff Salaries': 'رواتب الموظفين',
+  'Referrals': 'الإحالات', 'Academic Queries': 'الاستفسارات الدراسية', 'Staff Salaries': 'رواتب الموظفين', 'My Salary': 'مرتبي',
   'Attendance': 'الحضور', 'Attendance Report': 'تقرير الحضور', 'Staff Attendance': 'حضور الموظفين', 'Biometric Import': 'استيراد البصمة',
   'Exams': 'الامتحانات', 'Results': 'النتائج', 'Report Cards': 'الشهادات الدراسية', 'Certificates': 'الشهادات',
   'Certificate Designer': 'تصميم الشهادات', 'Certificate Reveal': 'كشف الشهادات', 'All Certificates': 'كل الشهادات', 'Promotions': 'الترقيات',

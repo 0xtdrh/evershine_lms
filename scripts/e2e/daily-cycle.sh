@@ -8973,6 +8973,61 @@ check "what the browser hears: the first answer again = «repeated»; refused by
 M "UPDATE RequestOnce SET createdAt=DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 3 DAY) WHERE \`key\`=SHA2('e2e-once-0000000000000001',256)"
 curl -s -o /dev/null -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily
 check "the daily job deletes answers older than two days, and only those" "$(M "SELECT CONCAT(SUM(\`key\`=SHA2('e2e-once-0000000000000001',256)),'/',SUM(\`key\`=SHA2('e2e-once-0000000000000002',256))) FROM RequestOnce")" "0/1"
+echo "== P28. STAFF REVIEW 25/12: leaves of every employee, payslips of every employee, leaving, absences (S2673-S2696)"
+P28=$(DATABASE_URL="$URL" E2E_CAMPUS="$CAMPUS" npx tsx -e "import('./lib/prisma').then(async ({ prisma }) => { const { hash } = await import('@node-rs/argon2'); const passwordHash = await hash('E2eStaff12345'); const campusId = process.env.E2E_CAMPUS!; const mk = async (k: string, role: string) => (await prisma.user.create({ data: { email: k + '28@e2e.local', passwordHash, role: role as never, isActive: true } })).id; const s = await mk('sec', 'SECRETARY'); await prisma.secretary.create({ data: { userId: s, firstName: 'Desk', lastName: 'Staffreview', campusId, isActive: true } }); const b = await mk('bm', 'BRANCH_MANAGER'); await prisma.branchManager.create({ data: { userId: b, firstName: 'Boss', lastName: 'Staffreview', campusId, isActive: true } }); const ids = [s, b]; for (const [k, n] of [['tcha', '1'], ['tchb', '2']]) { const u = await mk(k, 'TEACHER'); const t = await prisma.teacher.create({ data: { userId: u, employeeId: 'TN-TCH-28' + n, firstName: 'Ins' + n, lastName: 'Staffreview', cnic: 'e2e-cnic-28' + n, dateOfBirth: new Date('1990-01-01'), gender: 'MALE', qualification: 'BSc', joiningDate: new Date(), phoneNumber: '0107772800' + n, email: k + '28@e2e.local', address: 'Hurghada', city: 'Hurghada', emergencyContact: '01077728001', campusId, designation: 'Teacher' } }); ids.push(u, t.id) } console.log('IDS ' + ids.join(' ')); process.exit(0) })" 2>/dev/null | grep '^IDS')
+read -r _ S28 B28 UA28 TA28 UB28 TB28 <<< "$P28"
+S28J=$(mktemp); B28J=$(mktemp); A28J=$(mktemp); C28J=$(mktemp)
+login_jar sec28@e2e.local E2eStaff12345 "$S28J" 10.0.228.1; login_jar bm28@e2e.local E2eStaff12345 "$B28J" 10.0.228.2; login_jar tcha28@e2e.local E2eStaff12345 "$A28J" 10.0.228.3; login_jar $ACCE E2eAcc12345 "$C28J" 10.0.228.4
+as28() { if [ -n "${4:-}" ]; then printf '%s' "$4" | curl -s -b "$1" -X "$2" -H 'Content-Type: application/json' --data-binary @- "$B$3"; else curl -s -b "$1" -X "$2" "$B$3"; fi; } # jar method path body
+ok28() { jq_ "d['success']"; }
+G28=$(api POST /api/groups "{\"campusId\":\"$CAMPUS\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E Leave28\",\"sectionName\":\"A\",\"levelId\":\"$NLEVEL\"}" | jq_ "d['data']['id']")
+H28=$(api POST /api/groups "{\"campusId\":\"$CAMPUS\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E Other28\",\"sectionName\":\"A\",\"levelId\":\"$NLEVEL\"}" | jq_ "d['data']['id']")
+api PATCH /api/groups/$G28 "{\"scheduleSlots\":$EVERYDAY}" >/dev/null
+check "P28 setup: the people sign in, the instructor teaches a group every day" "$([ -n "$TB28" ] && echo people)/$(api POST /api/groups/$G28/instructor "{\"teacherId\":\"$TA28\"}" | ok28)/$(as28 "$S28J" GET /api/leaves | ok28)" "people/True/True"
+lv28() { as28 "$1" POST /api/leaves "{\"leaveType\":\"CASUAL\",\"startDate\":\"$2\",\"endDate\":\"$3\",\"reason\":\"e2e 28 $4\"}"; }
+# S2673
+L28S=$(lv28 "$S28J" $(D 0) $(D 1) sec | jq_ "d['data']['id']"); L28B=$(lv28 "$B28J" $(D 3) $(D 3) bm | jq_ "d['data']['id']")
+check "S2673: the front desk and the branch manager ask for a leave, each sees only their own" "$([ -n "$L28S" ] && [ -n "$L28B" ] && echo asked)/$(as28 "$S28J" GET /api/leaves | jq_ "[r['applicantId'] for r in d['data']]==['$S28']")" "asked/True"
+check "S2673: they still cannot decide one" "$(as28 "$B28J" PUT /api/leaves/$L28S '{"status":"APPROVED"}' | ok28)/$(M "SELECT status FROM LeaveRequest WHERE id='$L28S'")" "False/PENDING"
+# S2688: a manager who was given «approve» decides others, never himself
+UT28=$(date -u -d '+2 hours' +%Y-%m-%dT%H:%M:%S.000Z)
+api POST /api/permissions/temporary "{\"userId\":\"$B28\",\"resource\":\"leaves\",\"actions\":[\"read\",\"approve\"],\"endsAt\":\"$UT28\",\"reason\":\"e2e 28\"}" >/dev/null; sleep 2
+check "S2688: with the approve permission he decides the secretary's leave, not his own" "$(as28 "$B28J" PUT /api/leaves/$L28B '{"status":"APPROVED"}' | ok28)/$(as28 "$B28J" PUT /api/leaves/$L28S '{"status":"APPROVED"}' | ok28)/$(M "SELECT status FROM LeaveRequest WHERE id='$L28B'")" "False/True/PENDING"
+M "UPDATE TemporaryGrant SET revokedAt=NOW(3) WHERE userId='$B28' AND revokedAt IS NULL"
+# S2674
+L28A=$(lv28 "$A28J" $(D 2) $(D 4) ins | jq_ "d['data']['id']")
+check "S2674: approving an instructor's leave of 3 days says 3 sessions need a substitute and opens 3 approved absences" "$(api PUT /api/leaves/$L28A '{"status":"APPROVED"}' | jq_ "(d['data']['needSubstitute']['days'], d['data']['needSubstitute']['sessions'])")/$(M "SELECT CONCAT(COUNT(*),'/',SUM(status='APPROVED' AND scope='FULL_DAY')) FROM TeacherAbsence WHERE teacherId='$TA28'")" "(3, 3)/3/3"
+curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
+check "S2674: the daily job makes no second row" "$(M "SELECT COUNT(*) FROM TeacherAbsence WHERE teacherId='$TA28'")" "3"
+AB28=$(M "SELECT id FROM TeacherAbsence WHERE teacherId='$TA28' ORDER BY date LIMIT 1")
+# S2690 / S2691
+OC28=$(M "SELECT id FROM Campus WHERE id<>'$CAMPUS' LIMIT 1")
+check "S2690: the secretary sees the absence of her branch; not once the instructor belongs to another place" "$(as28 "$S28J" GET "/api/teacher-absences?limit=100" | jq_ "any(a['id']=='$AB28' for a in (d['data'] if isinstance(d['data'],list) else d['data']['items']))")/$(M "UPDATE Teacher SET campusId='$OC28' WHERE id='$TA28'"; sleep 1; as28 "$S28J" GET "/api/teacher-absences?limit=100" | jq_ "any(a['id']=='$AB28' for a in (d['data'] if isinstance(d['data'],list) else d['data']['items']))")" "True/False"
+M "UPDATE Teacher SET campusId='$CAMPUS' WHERE id='$TA28'"
+check "S2691: from this absence only this instructor's session can be cancelled, not another group's" "$(api POST /api/teacher-absences/$AB28/no-substitute-action "{\"classSectionId\":\"$H28\",\"action\":\"CANCEL_SESSION\"}" | ok28)/$(M "SELECT COUNT(*) FROM CancelledSession WHERE classSectionId='$H28'")/$(api POST /api/teacher-absences/$AB28/no-substitute-action "{\"classSectionId\":\"$G28\",\"action\":\"CONTINUE\"}" | ok28)" "False/0/True"
+# S2689 + S2692
+M "INSERT INTO SubstituteAssignment (id,teacherAbsenceId,originalTeacherId,substituteTeacherId,classSectionId,date,status,assignedBy) SELECT 'e2esub28',id,'$TA28','$TB28','$G28',date,'PENDING_SUBSTITUTE_APPROVAL','$B28' FROM TeacherAbsence WHERE id='$AB28'"
+check "S2689: cancelling an approved leave keeps it on record, frees the days, and the substitute is told" "$(api DELETE /api/leaves/$L28A | ok28)/$(M "SELECT status FROM LeaveRequest WHERE id='$L28A'")/$(M "SELECT SUM(status='CANCELLED') FROM TeacherAbsence WHERE teacherId='$TA28'")/$(M "SELECT status FROM SubstituteAssignment WHERE id='e2esub28'")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$UB28' AND type='SUBSTITUTE_CANCELLED'")" "True/CANCELLED/3/DECLINED/1"
+check "S2689: a cancelled leave is not cancelled twice" "$(api DELETE /api/leaves/$L28A | ok28)" "False"
+# S2676 / S2677 / S2693-S2695
+check "S2676: both salary screens list the secretary, the branch manager and the instructor; the front desk cannot read the list" "$(as28 "$C28J" GET '/api/salaries?getStaff=true' | jq_ "{'$S28','$B28','$UA28'} <= {p['id'] for p in d['data']}")/$(as28 "$C28J" GET '/api/salaries?getStaff=true' | jq_ "[p['salary'] for p in d['data'] if p['id']=='$S28']")/$(as28 "$S28J" GET '/api/salaries?getStaff=true' | ok28)" "True/[0]/False"
+SL28=$(as28 "$C28J" POST /api/salaries "{\"employeeId\":\"$S28\",\"month\":\"December 2026\",\"basicSalary\":4000,\"allowances\":0,\"deductions\":0}" | jq_ "d['data']['id']")
+check "S2693: the secretary's slip waits for a second person (it was «paid» at once)" "$(M "SELECT CONCAT(status,'/',approvalStatus,'/',DATE_FORMAT(salaryPeriodStart,'%Y-%m-%d')) FROM SalarySlip WHERE id='$SL28'")" "ISSUED/PENDING/2026-12-01"
+check "S2676: a parent account never gets a slip" "$(as28 "$C28J" POST /api/salaries "{\"employeeId\":\"$(M "SELECT id FROM User WHERE role='GUARDIAN' LIMIT 1")\",\"month\":\"December 2026\",\"basicSalary\":10}" | ok28)" "False"
+check "S2677: she sees her own slip only, her page opens; the branch manager sees none" "$(as28 "$S28J" GET '/api/accountant/salary-slips?mine=1' | jq_ "[s['id'] for s in d['data']]==['$SL28']")/$(as28 "$S28J" GET '/api/accountant/salary-slips' | jq_ "[s['id'] for s in d['data']]==['$SL28']")/$(as28 "$B28J" GET '/api/accountant/salary-slips?mine=1' | jq_ "len(d['data'])")/$(curl -s -o /dev/null -w '%{http_code}' -b "$S28J" $B/dashboard/my-salary)" "True/True/0/200"
+check "S2693: the person who wrote it cannot approve it; another one does and it is paid" "$(as28 "$C28J" POST /api/salaries/authorize "{\"salarySlipId\":\"$SL28\"}" | ok28)/$(api POST /api/salaries/authorize "{\"salarySlipId\":\"$SL28\"}" | ok28)/$(M "SELECT CONCAT(status,'/',approvalStatus) FROM SalarySlip WHERE id='$SL28'")" "False/True/PAID/APPROVED"
+check "S2694: the accountant cannot delete a paid slip through the other door" "$(as28 "$C28J" DELETE /api/accountant/salary-slips/$SL28 | ok28)/$(M "SELECT isDeleted FROM SalarySlip WHERE id='$SL28'")" "False/0"
+# S2678 / S2679
+SL28B=$(as28 "$C28J" POST /api/salaries "{\"employeeId\":\"$UB28\",\"month\":\"December 2026\",\"basicSalary\":1500}" | jq_ "d['data']['id']")
+M "UPDATE SubstituteAssignment SET status='PENDING_SUBSTITUTE_APPROVAL' WHERE id='e2esub28'"
+check "S2678: before the end of service the page shows the unpaid slip and the session he promised to cover" "$(api GET /api/staff/$UB28 | jq_ "([s['net'] for s in d['data']['inHands']['slips']], d['data']['inHands']['covers'])")" "([1500], 1)"
+check "S2678: a last day written in advance keeps the account working; an impossible day is refused" "$(api POST /api/staff/$UB28/end-service "{\"reason\":\"e2e moves away\",\"lastDay\":\"$(D 5)\"}" | jq_ "d['data']['planned']==\"$(D 5)\"")/$(M "SELECT isActive FROM User WHERE id='$UB28'")/$(api GET /api/staff/$UB28 | jq_ "d['data']['lastDay']['day']==\"$(D 5)\"")/$(api POST /api/staff/$UB28/end-service '{"reason":"e2e bad day","lastDay":"2027-02-31"}' | ok28)" "True/1/True/False"
+check "S2678: he stays after all, then a new last day" "$(api DELETE /api/staff/$UB28/end-service | ok28)/$(api GET /api/staff/$UB28 | jq_ "d['data']['lastDay']")/$(api POST /api/staff/$UB28/end-service "{\"reason\":\"e2e moves away\",\"lastDay\":\"$(D 5)\"}" | ok28)" "True/None/True"
+M "UPDATE AppSetting SET value=JSON_SET(value,'$.\"$UB28\".lastDay','$(D -1)') WHERE \`key\`='staff.lastDays'"; sleep 1
+curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null
+check "S2678: the morning after, the account and the instructor file stop, his cover is free again, the management is told" "$(M "SELECT CONCAT(u.isActive,t.isActive) FROM User u JOIN Teacher t ON t.userId=u.id WHERE u.id='$UB28'")/$(M "SELECT status FROM SubstituteAssignment WHERE id='e2esub28'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='STAFF_FILE' AND relatedId='$UB28'")/$(M "SELECT COUNT(*) FROM AppSetting WHERE \`key\`='staff.lastDays' AND value LIKE '%$UB28%'")" "00/DECLINED/1/0"
+check "S2676: who left is still in the salary list, marked as left (his last month can be paid)" "$(as28 "$C28J" GET '/api/salaries?getStaff=true' | jq_ "[(p['left'], p['salary']) for p in d['data'] if p['id']=='$UB28']")" "[(True, 1500)]"
+rm -f "$S28J" "$B28J" "$A28J" "$C28J"
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"

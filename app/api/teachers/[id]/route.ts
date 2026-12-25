@@ -4,6 +4,7 @@
  * DELETE /api/teachers/[id]  — soft delete (sets isActive=false)
  */
 
+import { releaseCovers } from '@/lib/staff/leaving'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { allowsCampus } from '@/lib/places/rules'
 import { canSeeTeacher, loadPlaces } from '@/lib/places/server'
@@ -174,7 +175,7 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams) {
     if (existing.userId) {
       await tx.user.update({
         where: { id: existing.userId },
-        data: { isActive: false },
+        data: { isActive: false, sessionsRevokedAt: new Date() }, // S2679: signed out at once, like «stop» on the staff page
       })
     }
 
@@ -187,6 +188,8 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams) {
       },
     })
   })
+
+  if (existing.userId) await releaseCovers(existing.userId)
 
   // final test X11: say how many running groups were left without an instructor (they also show in Data health)
   const orphaned = await prisma.classSection.count({ where: { status: 'ACTIVE', isActive: true, subjectOfferings: { some: { teacherId: id } } } })

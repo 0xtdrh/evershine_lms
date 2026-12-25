@@ -64,6 +64,7 @@ export const NAV_LABEL_TO_NOTIFICATION_MODULE: Record<string, string> = {
   'Fee Collection': 'fees',
   'Accounting Hub': 'fees',
   'Staff Salaries': 'salaries',
+  'My Salary': 'salaries',
   'Leaves': 'leaves',
   'Student Leaves': 'leaves',
   'Complaints': 'complaints',

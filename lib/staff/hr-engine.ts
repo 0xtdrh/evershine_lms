@@ -209,6 +209,8 @@ export async function reviewAct(actorId: string, kind: 'PERSONAL' | 'TEMPORARY' 
     const u = await prisma.user.findUnique({ where: { id }, select: { role: true } })
     if (!u || u.role === 'SUPER_ADMIN') throw new StaffError('NOT_FOUND', 'Not found · مش موجود', 404)
     await prisma.user.update({ where: { id }, data: { isActive: false, sessionsRevokedAt: new Date() } })
+    await prisma.teacher.updateMany({ where: { userId: id }, data: { isActive: false } }) // S2679: like every other way to stop an account
+    await (await import('./leaving')).releaseCovers(id)
     forgetPermissionContext(id)
   }
   return { kind, id, done: true }

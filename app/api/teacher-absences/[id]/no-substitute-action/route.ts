@@ -16,6 +16,7 @@ import { notifySessionCancelled } from '@/lib/notifications/session-events'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { canSeeTeacher } from '@/lib/places/server'
+import { getTeacherSessionsOnDate } from '@/lib/teachers/schedule'
 import type { Role } from '@prisma/client'
 
 const bodySchema = z.object({
@@ -47,6 +48,12 @@ export async function POST(
   }
   const parsed = bodySchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
+
+  // S2691: only a session of THIS absence — any group's id was taken, so any session of the company could be cancelled from here
+  const theirs = await getTeacherSessionsOnDate(absence.teacherId, absence.date)
+  if ((absence.classSectionId && absence.classSectionId !== parsed.data.classSectionId) || !theirs.some((s) => s.classSectionId === parsed.data.classSectionId)) {
+    return errors.conflict('The absent instructor has no session of this group that day · المدرب الغايب معندوش حصة للجروب ده اليوم ده')
+  }
 
   if (parsed.data.action === 'CANCEL_SESSION') {
     const cancelled = await prisma.cancelledSession.upsert({

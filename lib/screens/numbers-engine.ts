@@ -352,14 +352,17 @@ async function partnerNumbers(keys: string[], user: User, places: Places) {
   return out
 }
 
-async function leaveNumbers(keys: string[]) {
+async function leaveNumbers(keys: string[], user: User) {
+  const { visibleUserIds } = await import('@/lib/places/server')
+  const seen = await visibleUserIds(user as never)
+  const mine = seen ? { applicantId: { in: seen } } : {}
   const p = periods()
   const day = new Date(`${p.today}T12:00:00Z`)
   const out: Out = {}
   await Promise.all(keys.map(async (k) => {
-    if (k === 'LV_PENDING') out[k] = { value: await prisma.leaveRequest.count({ where: { status: 'PENDING' } }) }
-    if (k === 'LV_TODAY') out[k] = { value: await prisma.leaveRequest.count({ where: { status: 'APPROVED', startDate: { lte: day }, endDate: { gte: new Date(`${p.today}T00:00:00Z`) } } }) }
-    if (k === 'LV_MONTH') out[k] = { value: await prisma.leaveRequest.count({ where: { status: 'APPROVED', startDate: { gte: p.monthStart } } }) }
+    if (k === 'LV_PENDING') out[k] = { value: await prisma.leaveRequest.count({ where: { ...mine, status: 'PENDING' } }) }
+    if (k === 'LV_TODAY') out[k] = { value: await prisma.leaveRequest.count({ where: { ...mine, status: 'APPROVED', startDate: { lte: day }, endDate: { gte: new Date(`${p.today}T00:00:00Z`) } } }) }
+    if (k === 'LV_MONTH') out[k] = { value: await prisma.leaveRequest.count({ where: { ...mine, status: 'APPROVED', startDate: { gte: p.monthStart } } }) }
   }))
   return out
 }
@@ -437,7 +440,7 @@ export async function screenNumbers(user: User, screen: Screen, campusId?: strin
       : screen === 'expenses' ? await expenseNumbers(keys, places)
       : screen === 'treasury' ? await treasuryNumbers(keys, user, places)
       : screen === 'staff' ? await staffNumbers(keys, user)
-      : screen === 'leaves' ? await leaveNumbers(keys)
+      : screen === 'leaves' ? await leaveNumbers(keys, user)
       : screen === 'partners' ? await partnerNumbers(keys, user, places)
       : screen === 'announcements' ? await announcementNumbers(keys, user, places)
       : screen === 'sessionReports' ? await sessionReportNumbers(keys, user, places)

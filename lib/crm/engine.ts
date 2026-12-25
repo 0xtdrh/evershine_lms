@@ -72,7 +72,7 @@ async function poolFor(campusId: string | null, kind: Kind, s: CrmSettings): Pro
 }
 
 async function pickOwner(campusId: string | null, kind: Kind, s: CrmSettings): Promise<string | null> {
-  const pool = await poolFor(campusId, kind, s)
+  const pool = await (await import('@/lib/leaves/engine')).atWork(await poolFor(campusId, kind, s)) // S2675
   if (!pool.length) return null
   const load = await prisma.crmContact.groupBy({ by: ['ownerId'], where: { ownerId: { in: pool }, status: 'OPEN' }, _count: { _all: true } })
   return [...pool].sort((a, b) => (load.find((l) => l.ownerId === a)?._count._all ?? 0) - (load.find((l) => l.ownerId === b)?._count._all ?? 0))[0]

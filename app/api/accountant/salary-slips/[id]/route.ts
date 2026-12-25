@@ -235,6 +235,8 @@ async function DELETE_(
     if (!existing) return errors.notFound('Salary slip')
     // M0: slips of the people in the person's places
     if (!(await canSeeUser(session.user, existing.employeeId))) return errors.forbidden()
+    // S2694: the other door already refused it — a paid slip left the cash box; deleting it here hid the cost and kept the money out
+    if (existing.approvalStatus === 'APPROVED' || (existing.status === 'PAID' && existing.approvalStatus !== 'PENDING')) return errors.conflict('A paid salary slip stays on record · القسيمة اللي اتدفعت مابتتمسحش')
 
     await prisma.salarySlip.update({
       where: { id },

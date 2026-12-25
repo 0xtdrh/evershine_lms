@@ -6,7 +6,7 @@
  * is really on that day, not their usual week). Read-only; assigning happens via /assign-substitute.
  */
 
-import { teachersOfPlaceWhere } from '@/lib/places/server'
+import { canSeeTeacher, teachersOfPlaceWhere } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
@@ -28,6 +28,7 @@ export async function GET(
   const { id } = await params
   const absence = await prisma.teacherAbsence.findUnique({ where: { id } })
   if (!absence) return errors.notFound('Absence request')
+  if (!(await canSeeTeacher(session.user, absence.teacherId))) return errors.forbidden() // S2690
   if (absence.status !== 'APPROVED') return errors.conflict('Substitutes can only be suggested for an approved absence')
 
   const sessionsThatDay = await getTeacherSessionsOnDate(absence.teacherId, absence.date)

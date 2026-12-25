@@ -9,7 +9,10 @@ import { tellInstructors } from '@/lib/groups/instructor-changed'
 import { accountName } from '@/lib/staff/account-name'
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
-import { DEFAULT_PERMISSION_MATRIX, rolePagePermission } from '@/lib/rbac'
+import { onLeaveOn } from '@/lib/leaves/engine'
+import { checkPermission, DEFAULT_PERMISSION_MATRIX, rolePagePermission } from '@/lib/rbac'
+import { notifyUsers } from '@/lib/notifications/events'
+import { duePlans, inHands, plannedEnd, releaseCovers, savePlannedEnd } from './leaving'
 import { forgetPermissionContext } from '@/lib/permission-context'
 import { requestPlaces, canSeeUser, type Who } from '@/lib/places/server'
 import { userWhere } from '@/lib/places/rules'
@@ -37,12 +40,7 @@ async function loadUsers(where: Record<string, unknown>) {
 const profileOf = (u: Row) => u.admin ?? u.branchManager ?? u.secretary ?? u.marketingStaff ?? u.accountant ?? u.teacher ?? null
 const nameOf = (u: Row) => { const p = profileOf(u); return p ? `${p.firstName} ${p.lastName}`.trim() : accountName(u) }
 
-async function onLeaveToday(ids: string[]) {
-  if (!ids.length) return new Set<string>()
-  const today = new Date(`${cairoToday()}T12:00:00Z`)
-  const rows = await prisma.leaveRequest.findMany({ where: { applicantId: { in: ids }, status: 'APPROVED', startDate: { lte: today }, endDate: { gte: new Date(`${cairoToday()}T00:00:00Z`) } }, select: { applicantId: true } })
-  return new Set(rows.map((r) => r.applicantId))
-}
+const onLeaveToday = (ids: string[]) => onLeaveOn(ids)
 
 export async function staffList(user: Who & { role: string }, f: { q?: string; role?: string; titleId?: string; campusId?: string; status?: string }) {
   const roles = user.role === 'SUPER_ADMIN' ? [...STAFF_ROLES] : STAFF_ROLES.filter((r) => r !== 'SUPER_ADMIN')
@@ -129,10 +127,12 @@ export async function staffProfile(viewer: Who, userId: string) {
   const p = profileOf(u)
   const campuses = new Map((await prisma.campus.findMany({ select: { id: true, name: true } })).map((c) => [c.id, c.name]))
   const leave = await onLeaveToday([userId])
-  const [openTasks, crmOwned, groups] = await Promise.all([
+  const [openTasks, crmOwned, groups, hands, planned] = await Promise.all([
     prisma.workTask.count({ where: { assigneeId: userId, status: { not: 'DONE' } } }),
     prisma.crmContact.count({ where: { ownerId: userId } }),
     u.teacher ? prisma.subjectOffering.count({ where: { teacherId: u.teacher.id, classSection: { status: 'ACTIVE' } } }) : 0,
+    inHands(userId, u.teacher?.id ?? null),
+    plannedEnd(userId),
   ])
   return {
     id: u.id, name: nameOf(u), email: u.email, role: u.role, photo: u.profilePictureUrl, createdAt: u.createdAt,
@@ -141,7 +141,8 @@ export async function staffProfile(viewer: Who, userId: string) {
     reports: reports.map((r) => ({ id: r.id, name: nameOf(r), role: r.role })),
     primaryPlace: p?.campusId ? { id: p.campusId, name: campuses.get(p.campusId) ?? p.campusId } : null,
     extraPlaces: extra.map((e) => ({ id: e.campusId, name: campuses.get(e.campusId) ?? e.campusId })), allPlaces: u.allLocations,
-    teacherId: u.teacher?.id ?? null, handover: { openTasks, crmOwned, groups },
+    teacherId: u.teacher?.id ?? null, handover: { openTasks, crmOwned, groups }, inHands: { ...hands, slips: checkPermission(viewer.role as never, 'salaries', 'read') ? hands.slips : hands.slips.map((s) => ({ ...s, net: null })) },
+    lastDay: planned && u.isActive ? { day: planned.lastDay, reason: planned.reason } : null,
     permissions: perms, activity,
   }
 }
@@ -151,6 +152,7 @@ export async function setActive(viewer: Who, userId: string, active: boolean) {
   await guardTarget(viewer, userId)
   await prisma.user.update({ where: { id: userId }, data: { isActive: active, ...(active ? {} : { sessionsRevokedAt: new Date() }) } })
   await prisma.teacher.updateMany({ where: { userId }, data: { isActive: active } }) // S2560: a stopped instructor still looked free, his groups still looked staffed
+  if (!active) await releaseCovers(userId)
   forgetPermissionContext(userId)
   return { userId, active }
 }
@@ -186,6 +188,7 @@ export async function directManagerOf(userId: string): Promise<string | null> {
 /** S307 end of service — one button. Nothing is deleted; the history stays with the person. */
 export async function endService(viewer: Who, userId: string, v: EndService) {
   await guardTarget(viewer, userId)
+  if (v.lastDay && v.lastDay >= cairoToday()) return planEnd(viewer, userId, v)
   let handTeacherId: string | null = null
   if (v.handTo) {
     if (v.handTo === userId) throw new StaffError('SELF', 'Pick someone else · اختار حد تاني')
@@ -223,7 +226,61 @@ export async function endService(viewer: Who, userId: string, v: EndService) {
   await prisma.auditLog.create({ data: { userId: viewer.id, action: 'END_OF_SERVICE', entityType: 'User', entityId: userId, changes: { reason: v.reason, handTo: v.handTo, ...out } } }).catch(() => undefined)
   forgetPermissionContext(userId)
   for (const g of moved) await tellInstructors(g, null, handTeacherId, viewer.id) // S2582: the one who takes the groups hears which and when
-  return { userId, ...out }
+  const covers = await releaseCovers(userId)
+  await savePlannedEnd(userId, null, viewer.id)
+  return { userId, ...out, covers, inHands: await inHands(userId, me?.teacher?.id ?? null) }
+}
+
+/** S2678: the last working day is known in advance — write it; everything else happens by itself the morning after. */
+async function planEnd(viewer: Who, userId: string, v: EndService) {
+  const lastDay = v.lastDay!
+  if (lastDay > new Date(Date.parse(`${cairoToday()}T00:00:00Z`) + 366 * 86_400_000).toISOString().slice(0, 10)) throw new StaffError('BAD_DATE', 'At most a year ahead · لحد سنة قدام')
+  if (v.handTo) {
+    const h = await prisma.user.findUnique({ where: { id: v.handTo }, select: { isActive: true, role: true } })
+    if (v.handTo === userId || !h?.isActive || !(STAFF_ROLES as readonly string[]).includes(h.role) || !(await canSeeUser(viewer, v.handTo))) throw new StaffError('BAD_HANDOVER', 'Hand over to an active staff member · سلّم لموظف شغّال')
+  }
+  await savePlannedEnd(userId, { reason: v.reason, handTo: v.handTo, moveTasks: v.moveTasks, moveCrm: v.moveCrm, moveGroups: v.moveGroups, lastDay, byId: viewer.id, at: new Date().toISOString() }, viewer.id)
+  await prisma.auditLog.create({ data: { userId: viewer.id, action: 'LAST_DAY_SET', entityType: 'User', entityId: userId, changes: { lastDay, reason: v.reason, handTo: v.handTo } } }).catch(() => undefined)
+  return { userId, planned: lastDay, tasks: 0, crm: 0, crmTasks: 0, groups: 0, grants: 0, covers: 0 }
+}
+
+/** They stay after all. */
+export async function cancelPlannedEnd(viewer: Who, userId: string) {
+  await guardTarget(viewer, userId)
+  if (!(await plannedEnd(userId))) throw new StaffError('NOT_FOUND', 'No last day is written · مفيش آخر يوم مكتوب', 404)
+  await savePlannedEnd(userId, null, viewer.id)
+  await prisma.auditLog.create({ data: { userId: viewer.id, action: 'LAST_DAY_CANCELLED', entityType: 'User', entityId: userId, changes: {} } }).catch(() => undefined)
+  return { userId, planned: null }
+}
+
+/** Daily: end the service of everybody whose last day is over, and tell the management what is still in their hands. */
+export async function lastDaysDailyJob() {
+  const bosses = (await prisma.user.findMany({ where: { isActive: true, role: { in: ['SUPER_ADMIN', 'ADMIN'] } }, select: { id: true } })).map((u) => u.id)
+  let ended = 0, failed = 0
+  for (const [userId, plan] of await duePlans()) {
+    const u = await prisma.user.findUnique({ where: { id: userId }, select: { isActive: true, email: true, displayName: true } })
+    if (!u?.isActive) { await savePlannedEnd(userId, null, plan.byId); continue } // already stopped by hand
+    const who = accountName(u)
+    // allowed when it was written; the receiver may have left since → nothing is moved, the management is told
+    const receiver = plan.handTo ? await prisma.user.findUnique({ where: { id: plan.handTo }, select: { isActive: true } }) : null
+    const v: EndService = { reason: plan.reason, handTo: receiver?.isActive ? plan.handTo : null, moveTasks: plan.moveTasks, moveCrm: plan.moveCrm, moveGroups: plan.moveGroups }
+    try {
+      const r = await endService({ id: plan.byId, role: 'SUPER_ADMIN' } as Who, userId, v)
+      ended++
+      const h = 'inHands' in r ? r.inHands : null
+      const lost = !!plan.handTo && !receiver?.isActive
+      await notifyUsers(bosses, 'STAFF_FILE', {
+        title: 'Service ended', titleAr: 'خدمة موظف انتهت', relatedId: userId,
+        message: `${who}: ${plan.lastDay}. Kits: ${h?.kits.length ?? 0}, unpaid slips: ${h?.slips.length ?? 0}.${lost ? ' The person to take over has left: hand the work to someone.' : ''}`,
+        messageAr: `${who}: آخر يوم ${plan.lastDay}. كيتات معاه: ${h?.kits.length ?? 0}، قسايم لسه: ${h?.slips.length ?? 0}.${lost ? ' اللي كان هيستلم ساب الشغل: سلّم شغله لحد.' : ''}`,
+      })
+    } catch (e) {
+      failed++
+      console.error('[LAST_DAY]', userId, e)
+      await notifyUsers(bosses, 'STAFF_FILE', { title: 'A last day was not carried out', titleAr: 'آخر يوم لموظف ما اتنفذش', relatedId: userId, message: `${who}: stop the account from the staff page.`, messageAr: `${who}: وقّف حسابه من صفحة الموظف.` })
+    }
+  }
+  return { ended, failed }
 }
 
 /** A target must be a staff account inside the viewer's places; only a Super Admin acts on a Super Admin; never yourself. */

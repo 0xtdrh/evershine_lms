@@ -49,7 +49,9 @@ export function notificationHref(type: string, relatedId: string | null | undefi
   if (type === 'DAILY_MONTH') return '/dashboard/daily?tab=report'
   if (type === 'WHATSAPP_REPLY') return '/dashboard/whatsapp?tab=inbox'
   if (type === 'WHATSAPP_LIMIT') return '/dashboard/whatsapp?tab=settings'
-  if (type.startsWith('SALARY')) return '/dashboard/accountant/salary-slips'
+  // S2677: a payslip of my own opens my page; the people who make the slips keep the list
+  if (type.startsWith('SALARY')) return role === 'TEACHER' ? '/dashboard/teacher/salary' : type === 'SALARY_SLIP_ISSUED' || (role && ['SECRETARY', 'BRANCH_MANAGER', 'MARKETING'].includes(role)) ? '/dashboard/my-salary' : '/dashboard/accountant/salary-slips'
+  if (type === 'SUBSTITUTE_CANCELLED') return '/dashboard/teacher/my-substitutions'
 
   if (role && FAMILY.has(role)) {
     if (type === 'INVOICE_DUE_SOON' || type === 'LESSONS_LOCK') return id ? `/dashboard/fees?pay=${id}` : '/dashboard/fees'

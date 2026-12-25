@@ -23,6 +23,8 @@ import { statusName } from '@/lib/i18n/status'
 import { roleName } from '@/lib/i18n/roles'
 import { L, useI18n } from '@/lib/i18n/client'
 import { DateInput } from '@/components/ui/date-input'
+import { AR_NOUN, arCount } from '@/lib/i18n/plural'
+import { cairoToday } from '@/lib/dates/cairo'
 
 interface LeaveRequest {
   id: string
@@ -33,7 +35,7 @@ interface LeaveRequest {
   startDate: string
   endDate: string
   reason: string
-  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
   remarks: string | null
   reviewedName: string | null
   createdAt: string
@@ -43,8 +45,9 @@ const STATUS_STYLES = {
   PENDING:  'bg-amber-50 text-amber-700 border-amber-200',
   APPROVED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   REJECTED: 'bg-rose-50 text-rose-700 border-rose-200',
+  CANCELLED: 'bg-slate-100 text-slate-600 border-slate-200',
 }
-const STATUS_ICONS = { PENDING: Clock, APPROVED: CheckCircle, REJECTED: XCircle }
+const STATUS_ICONS = { PENDING: Clock, APPROVED: CheckCircle, REJECTED: XCircle, CANCELLED: XCircle }
 
 type LeaveApplicationPayload = {
   leaveType: LeaveRequest['leaveType']
@@ -131,13 +134,16 @@ export default function LeavesPage() {
     onError: (e: unknown) => notify.error(L('Submission Failed', 'الإرسال فشل'), { description: getApiMessage(e) }),
   })
 
-  const reviewMutation = useMutation<LeaveRequest, unknown, ReviewPayload>({
+  const reviewMutation = useMutation<LeaveRequest & { needSubstitute?: { days: number; sessions: number } }, unknown, ReviewPayload>({
     mutationFn: ({ id, data }) =>
       fetchApi(`/api/leaves/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-    onSuccess: (_, vars) => {
+    onSuccess: (done, vars) => {
       queryClient.invalidateQueries({ queryKey: ['leaves'] })
       const ok = vars.data.status === 'APPROVED'
-      const told = ok
+      const cover = done?.needSubstitute?.sessions ?? 0
+      const told = ok && cover > 0
+        ? L(`Approved. ${cover} session(s) now need a substitute (Absence requests).`, `اتوافق على الإجازة. ${arCount(cover, AR_NOUN.session)} محتاجة بديل دلوقتي (طلبات الغياب).`)
+        : ok
         ? L('Approved. The person was told, and the decision is final.', 'اتوافق على الإجازة، وصاحبها اتبلّغ، والقرار نهائي.')
         : L('Rejected. The person was told, and can ask again with other details.', 'الإجازة اترفضت، وصاحبها اتبلّغ ويقدر يطلب تاني بتفاصيل تانية.')
       notify.success(told)
@@ -183,7 +189,7 @@ export default function LeavesPage() {
       <div className="flex flex-col items-center justify-center min-h-[60vh] max-w-md mx-auto text-center p-6 space-y-4">
         <div className="p-4 bg-rose-50 rounded-full border border-rose-200 text-rose-600"><Lock className="w-10 h-10" /></div>
         <h2 className="text-2xl font-bold text-slate-800">{L('Access Restricted', 'الدخول مقفول')}</h2>
-        <p className="text-slate-500 text-sm">{L('Leave management is available to teaching staff and account managers only.', 'إدارة الإجازات متاحة للي ليهم صلاحية الإجازات بس.')}</p>
+        <p className="text-slate-500 text-sm">{L('You have no permission for leaves.', 'إدارة الإجازات متاحة للي ليهم صلاحية الإجازات بس.')}</p>
       </div>
     )
   }
@@ -429,12 +435,22 @@ export default function LeavesPage() {
                                 : L('Awaiting administrative decision.', 'مستني قرار الإدارة.')
                               : r.status === 'APPROVED'
                                 ? L('This request has been approved.', 'الطلب اتوافق عليه.')
-                                : L('This request has been rejected.', 'الطلب اترفض.')}
+                                : r.status === 'CANCELLED'
+                                  ? L('The management cancelled this leave.', 'الإدارة لغت الإجازة دي.')
+                                  : L('This request has been rejected.', 'الطلب اترفض.')}
                           </p>
                           {r.reviewedName && (
                             <p className="mt-1.5 text-indigo-700 flex items-center gap-1 border-t border-slate-200/50 pt-1.5">
                               <User className="w-3 h-3" /> {r.reviewedName}: &ldquo;{r.remarks || L('No remarks', 'من غير ملاحظات')}&rdquo;
                             </p>
+                          )}
+                          {isAdmin && r.status === 'APPROVED' && r.endDate.slice(0, 10) >= cairoToday() && (
+                            <div className="mt-3 flex justify-end">
+                              <Button size="sm" variant="ghost" className="min-h-11 text-rose-600 hover:bg-rose-50 hover:text-rose-800" disabled={deleteMutation.isPending} data-testid="leave-cancel"
+                                onClick={async () => { if (await ask(L(`Cancel ${r.applicantName}'s leave? The coming days are theirs again and any substitute is told.`, `تلغي إجازة ${r.applicantName}؟ الأيام الجاية هترجع عليه، ولو فيه بديل هيتبلّغ.`))) deleteMutation.mutate(r.id) }}>
+                                {L('Cancel the leave', 'الغي الإجازة')}
+                              </Button>
+                            </div>
                           )}
                           {!isAdmin && r.status === 'PENDING' && (
                             <div className="mt-3 flex justify-end">
