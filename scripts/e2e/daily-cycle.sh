@@ -508,7 +508,9 @@ check "combining ON again: offer 100 + sibling 85 + manual 42.5" "$(inv $S2 $DG)
 FIRSTPAID=$(M "SELECT id FROM FeeInvoice WHERE id='$(invid $S1 $DG)'")
 api POST /api/fees/$FIRSTPAID/payments '{"amount":100,"paymentMethod":"Bitcoin"}' >/dev/null
 check "unknown payment method refused" "$(api POST /api/fees/$FIRSTPAID/payments '{"amount":100,"paymentMethod":"Bitcoin"}' | jq_ "d['success']")" "False"
-check "a method from settings (InstaPay) accepted" "$(api POST /api/fees/$FIRSTPAID/payments '{"amount":750,"paymentMethod":"InstaPay"}' | jq_ "d['success']")" "True"
+RM501=$(printf 'r%.0s' $(seq 1 501)); RM450=$(printf 'r%.0s' $(seq 1 450))
+check "S2724: a payment with a note of 501 letters is refused and not recorded" "$(api POST /api/fees/$FIRSTPAID/payments "{\"amount\":750,\"paymentMethod\":\"InstaPay\",\"remarks\":\"$RM501\"}" | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM FeePayment WHERE remarks LIKE 'rrr%'")" "False/0"
+check "a method from settings (InstaPay) accepted, with a note of 450 letters saved whole (S2724)" "$(api POST /api/fees/$FIRSTPAID/payments "{\"amount\":750,\"paymentMethod\":\"InstaPay\",\"remarks\":\"$RM450\"}" | jq_ "d['success']")/$(M "SELECT MAX(CHAR_LENGTH(remarks)) FROM FeePayment WHERE remarks LIKE 'rrr%'")" "True/450"
 R=$(api POST /api/discounts "{\"discountTypeId\":\"$T_MAN\",\"studentId\":\"$S1\",\"value\":10}")
 check "a fully paid invoice is not offered for a new discount" "$(echo "$R" | jq_ "len(d['data']['affectedInvoices'])")" "0"
 R=$(api POST /api/discounts "{\"discountTypeId\":\"$T_MAN\",\"classSectionId\":\"$DG\",\"value\":10,\"reason\":\"group offer\"}")
@@ -1949,7 +1951,12 @@ check "the instructor also serves the main place → listed and opens" "$(secapi
 api PUT /api/teachers/$CALT/places '{"allLocations":false,"campusIds":[],"pay":[],"employment":[]}' >/dev/null
 M "UPDATE Teacher SET campusId='$CALTC' WHERE id='$CALT'"
 TCHID=$CALT
-SABS=$(secapi POST /api/teacher-absences "{\"teacherId\":\"$TCHID\",\"date\":\"$(D 25)\",\"scope\":\"FULL_DAY\",\"reason\":\"called in sick (e2e)\"}")
+# S2724 (owner 25/12): notes take 500 letters; more is refused with a clear answer; a long reason still tells the managers
+N450=$(printf 'n%.0s' $(seq 1 450)); N501=$(printf 'n%.0s' $(seq 1 501))
+check "S2724: an absence reason of 501 letters is refused and nothing is saved" "$(secapi POST /api/teacher-absences "{\"teacherId\":\"$TCHID\",\"date\":\"$(D 25)\",\"scope\":\"FULL_DAY\",\"reason\":\"$N501\"}" | jq_ "d['success']")/$(M "SELECT COUNT(*) FROM TeacherAbsence WHERE teacherId='$TCHID' AND reason LIKE 'nnn%'")" "False/0"
+SABS=$(secapi POST /api/teacher-absences "{\"teacherId\":\"$TCHID\",\"date\":\"$(D 25)\",\"scope\":\"FULL_DAY\",\"reason\":\"called in sick (e2e) $N450\"}")
+SABSID=$(echo "$SABS" | jq_ "d['data']['id']")
+check "S2724: a reason of 471 letters is saved whole and the managers are told" "$(M "SELECT CHAR_LENGTH(reason) FROM TeacherAbsence WHERE id='$SABSID'")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE relatedId='$SABSID' AND type='TEACHER_ABSENCE_REQUEST'")" "471/1"
 check "the secretary records an absence for an instructor of her place (from the screen)" "$(echo "$SABS" | jq_ "d['success'] or (d.get('error') or {}).get('message')")" "True"
 check "night hunt 7/12: the same instructor absence for the same day cannot be recorded twice" "$(secapi POST /api/teacher-absences "{\"teacherId\":\"$TCHID\",\"date\":\"$(D 25)\",\"scope\":\"FULL_DAY\",\"reason\":\"again (e2e)\"}" | jq_ "d['success']")" "False"
 M "DELETE FROM TeacherAbsence WHERE id='$(echo "$SABS" | jq_ "d['data']['id']")'"
