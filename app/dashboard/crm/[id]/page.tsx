@@ -77,7 +77,7 @@ export default function CrmContactPage({ params }: { params: Promise<{ id: strin
           {c.phone && <span dir="ltr">📱 {c.phone}</span>}
           {c.email && <span dir="ltr">✉️ {c.email}</span>}
           {c.children?.length ? <span>👧 {c.children.map((x) => x.firstName).filter(Boolean).join('، ')}</span> : null}
-          <span>{L('Came from', 'جه من')}: {sourceName(c.firstSource, ar)}{c.lastSource && c.lastSource !== c.firstSource ? `${ar ? ' ← ' : ' → '}${sourceName(c.lastSource, ar)}` : ''}</span>
+          <span>{L('Came from', 'جه من')}: {sourceName(c.firstSource, ar)}{c.lastSource && c.lastSource !== c.firstSource ? `${ar ? ' ← ' : ' → '}${sourceName(c.lastSource, ar)}` : ''}{c.campaign ? ` · 📣 ${c.campaign}` : ''}</span>
           {c.status !== 'OPEN' && <span className="rounded bg-slate-100 px-1.5">{t3(STATUS_TEXT, c.status)}{c.status === 'NOT_NOW' && c.notNowUntil ? ` — ${fmtWhen(c.notNowUntil)}` : ''}{c.status === 'LOST' && c.lostReason ? ` — ${t3(LOST_TEXT, c.lostReason)}` : ''}</span>}
           {c.guardianId && <Link href="/dashboard/family-accounts" className="font-semibold text-indigo-600">{L('Has a family account', 'عنده حساب عيلة')}</Link>}
         </div>

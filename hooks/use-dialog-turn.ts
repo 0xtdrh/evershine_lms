@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react'
 
 // S851 (owner): + late fees, the parents' questionnaire and the first-visit tour — a new account no longer gets 3 windows on top of each other
-export const TURN = { AGREEMENTS: 1, GROUP_RULES: 2, SPOTLIGHT: 3, FEES: 4, FEEDBACK: 5, TOUR: 6, BIRTHDAY: 7 } as const
+export const TURN = { AGREEMENTS: 1, GROUP_RULES: 2, SPOTLIGHT: 3, FEES: 4, FEEDBACK: 5, TOUR: 6, BIRTHDAY: 7, SCREEN_TOUR: 8 } as const
 
 /** true when nothing that should come first is open (this window may show now). */
 export function useDialogTurn(rank: number, active = true): boolean {

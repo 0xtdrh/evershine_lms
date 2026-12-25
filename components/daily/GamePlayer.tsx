@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * N1: one player for the 5 templates — the child's game and the maker's preview use the same screen. It only collects the
+ * N1: one player for every template (the five newer ones are in MoreGames.tsx) — the child's game and the maker's preview use the same screen. It only collects the
  * answer; grading is on the server. Big tap targets (phones, young children).
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -9,6 +9,8 @@ import { L, useI18n } from '@/lib/i18n/client'
 import type { Round } from '@/lib/daily/rules'
 import { hintFrom, solvePath, walk } from '@/lib/daily/solver'
 import { lessMotion } from '@/lib/daily/feel'
+import { MoreGame } from './MoreGames'
+import { Sym } from './Sym'
 
 const btn = 'min-h-12 min-w-12 rounded-2xl border-2 border-slate-200 bg-white px-3 text-lg font-bold transition active:scale-95 disabled:opacity-50'
 
@@ -20,18 +22,19 @@ export function GamePlayer({ round, busy, onAnswer }: { round: Round; busy?: boo
   if (round.template === 'PATTERN') return (
     <div className="space-y-4" data-testid="game-pattern">
       <p className="text-sm text-slate-600">{L('What comes next?', 'إيه اللي بعده؟')}</p>
-      <div className="flex flex-wrap items-center gap-2 text-2xl" dir="ltr">{round.shown.map((s, i) => <span key={i} className="rounded-xl bg-slate-100 px-3 py-2">{s}</span>)}<span className="rounded-xl border-2 border-dashed border-indigo-300 px-3 py-2">❓</span></div>
-      <div className="flex flex-wrap gap-2">{round.options.map((o) => <button key={o} type="button" disabled={busy} onClick={() => send(o)} className={btn} data-testid="game-option">{o}</button>)}</div>
+      <div className="flex flex-wrap items-center gap-2 text-2xl" dir="ltr">{round.shown.map((s, i) => <span key={i} className="rounded-xl bg-slate-100 px-3 py-2"><Sym s={s} /></span>)}<span className="rounded-xl border-2 border-dashed border-indigo-300 px-3 py-2">❓</span></div>
+      <div className="flex flex-wrap gap-2">{round.options.map((o) => <button key={o} type="button" disabled={busy} onClick={() => send(o)} className={btn} data-testid="game-option"><Sym s={o} /></button>)}</div>
     </div>
   )
   if (round.template === 'ODD_ONE') return (
     <div className="space-y-4" data-testid="game-odd">
       <p className="text-sm text-slate-600">{L('Which one does not belong?', 'مين فيهم مش زي الباقي؟')}</p>
-      <div className="grid grid-cols-2 gap-2">{round.items.map((o) => <button key={o} type="button" disabled={busy} onClick={() => send(o)} className={`${btn} min-h-16`} data-testid="game-option">{o}</button>)}</div>
+      <div className="grid grid-cols-2 gap-2">{round.items.map((o) => <button key={o} type="button" disabled={busy} onClick={() => send(o)} className={`${btn} min-h-16`} data-testid="game-option"><Sym s={o} /></button>)}</div>
     </div>
   )
   if (round.template === 'MAZE') return <MazeGame round={round} busy={busy} send={send} />
-  return <MemoryGame round={round} busy={busy} send={send} />
+  if (round.template === 'MEMORY') return <MemoryGame round={round as Extract<Round, { template: 'MEMORY' }>} busy={busy} send={send} />
+  return <MoreGame round={round as never} busy={busy} send={send} />
 }
 
 function OrderGame({ round, busy, send }: { round: Extract<Round, { template: 'ORDER' }>; busy?: boolean; send: (a: unknown) => void }) {
@@ -113,9 +116,9 @@ function MemoryGame({ round, busy, send }: { round: Extract<Round, { template: '
   return (
     <div className="space-y-4" data-testid="game-memory">
       <p className="text-sm text-slate-600">{hidden ? L('Tap them in the same order', 'دوس عليهم بنفس الترتيب') : L('Remember the order!', 'افتكر الترتيب!')}</p>
-      <div className="flex min-h-14 flex-wrap gap-2 text-3xl" dir="ltr">{(hidden ? picked : round.sequence).map((s, i) => <span key={i} className="rounded-xl bg-slate-100 px-2 py-1">{s}</span>)}</div>
+      <div className="flex min-h-14 flex-wrap gap-2 text-3xl" dir="ltr">{(hidden ? picked : round.sequence).map((s, i) => <span key={i} className="rounded-xl bg-slate-100 px-2 py-1"><Sym s={s} /></span>)}</div>
       {hidden && <>
-        <div className="flex flex-wrap gap-2">{round.options.map((o) => <button key={o} type="button" disabled={busy || picked.length >= round.sequence.length} onClick={() => setPicked((p) => [...p, o])} className={`${btn} text-2xl`} data-testid="game-option">{o}</button>)}</div>
+        <div className="flex flex-wrap gap-2">{round.options.map((o) => <button key={o} type="button" disabled={busy || picked.length >= round.sequence.length} onClick={() => setPicked((p) => [...p, o])} className={`${btn} text-2xl`} data-testid="game-option"><Sym s={o} /></button>)}</div>
         <div className="flex gap-2">
           <button type="button" onClick={() => setPicked((p) => p.slice(0, -1))} className="h-12 flex-1 rounded-2xl border">{L('Undo', 'رجوع')}</button>
           <button type="button" disabled={busy || picked.length !== round.sequence.length} onClick={() => send(picked)} className="h-12 flex-1 rounded-2xl bg-indigo-600 font-bold text-white" data-testid="game-done">{L('Done', 'خلصت')}</button>

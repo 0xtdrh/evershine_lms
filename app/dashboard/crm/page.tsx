@@ -29,6 +29,7 @@ import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { STAGES, type Heat, type NextStep } from '@/lib/crm/journey'
 import { HEAT_CLASS, KIND_TEXT, STATUS_TEXT, fmtWhen, heatBadge, stageText, t3, type Options } from '@/components/crm/labels'
 import { CrmSettingsPanel } from '@/components/crm/CrmSettingsPanel'
+import { AdsTab } from '@/components/crm/AdsTab'
 import { Ambassadors, AtRisk, DealsBoard, WinBack } from '@/components/crm/CareTabs'
 
 type Row = {
@@ -76,12 +77,12 @@ export default function CrmPage() {
       </>}
       <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <div className="flex w-max min-w-full gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
-          {[['', L('Contacts', 'العملاء')], ['deals', L('Deals', 'الصفقات')], ['risk', L('At risk', 'في خطر')], ['winback', L('Bring back', 'رجّعهم')], ['ambassadors', L('Ambassadors', 'السفراء')], ...(can('crm', 'approve') ? [['settings', L('Settings', 'الإعدادات')]] : [])].map(([k, label]) => (
+          {[['', L('Contacts', 'العملاء')], ['deals', L('Deals', 'الصفقات')], ['risk', L('At risk', 'في خطر')], ['winback', L('Bring back', 'رجّعهم')], ['ambassadors', L('Ambassadors', 'السفراء')], ['ads', L('Ads', 'الإعلانات')], ...(can('crm', 'approve') ? [['settings', L('Settings', 'الإعدادات')]] : [])].map(([k, label]) => (
             <button key={k} type="button" onClick={() => setTab(k)} className={`min-h-10 flex-1 whitespace-nowrap rounded-lg px-3 ${(tab ?? '') === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{label}</button>
           ))}
         </div>
       </div>
-      {tab === 'deals' ? <DealsBoard mine={false} /> : tab === 'risk' ? <AtRisk /> : tab === 'winback' ? <WinBack canEdit={can('crm', 'update')} /> : tab === 'ambassadors' ? <Ambassadors /> : tab === 'settings' && can('crm', 'approve') ? <CrmSettingsPanel opts={opts} /> : (
+      {tab === 'deals' ? <DealsBoard mine={false} /> : tab === 'risk' ? <AtRisk /> : tab === 'winback' ? <WinBack canEdit={can('crm', 'update')} /> : tab === 'ambassadors' ? <Ambassadors /> : tab === 'ads' ? <AdsTab /> : tab === 'settings' && can('crm', 'approve') ? <CrmSettingsPanel opts={opts} /> : (
         <>
           <FilterBar
             search={{ value: f.q, onChange: (q) => setF({ ...f, q }), placeholder: L('Name, mobile, school…', 'الاسم أو الموبايل أو المدرسة…') }}
@@ -154,10 +155,10 @@ function ContactCard({ r }: { r: Row }) {
 
 function NewContact({ open, onClose, opts }: { open: boolean; onClose: () => void; opts?: Options }) {
   const qc = useQueryClient()
-  const [v, setV] = useState({ kind: 'FAMILY', name: '', orgName: '', phone: '', email: '', campusId: '', note: '' })
+  const [v, setV] = useState({ kind: 'FAMILY', name: '', orgName: '', phone: '', email: '', campusId: '', note: '', adLinkId: '' })
   const org = !['FAMILY', 'STUDENT'].includes(v.kind)
   const save = useMutation({
-    mutationFn: () => fetchApi<{ id: string }>('/api/crm/contacts', { method: 'POST', body: JSON.stringify({ ...v, orgName: org ? v.orgName || null : null, email: v.email || null, campusId: v.campusId || null, note: v.note || null }) }),
+    mutationFn: () => fetchApi<{ id: string }>('/api/crm/contacts', { method: 'POST', body: JSON.stringify({ ...v, orgName: org ? v.orgName || null : null, email: v.email || null, campusId: v.campusId || null, note: v.note || null, adLinkId: v.adLinkId || null }) }),
     onSuccess: (x) => { notify.success(L('Saved', 'اتحفظ')); qc.invalidateQueries({ queryKey: ['crm'] }); onClose(); window.location.href = `/dashboard/crm/${x.id}` },
     onError: (e: Error) => notify.error(e.message),
   })
@@ -174,6 +175,9 @@ function NewContact({ open, onClose, opts }: { open: boolean; onClose: () => voi
         <label className="block space-y-1 text-sm font-medium text-slate-700">{L('Branch', 'الفرع')}
           <select className={inp} value={v.campusId} onChange={(e) => setV({ ...v, campusId: e.target.value })}><option value="">{L('— Not set —', '— مش محدد —')}</option>{opts?.campuses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
         </label>
+        {!!opts?.ads?.length && <label className="block space-y-1 text-sm font-medium text-slate-700">{L('Which ad did they come from? (if they said)', 'جه من أنهي إعلان؟ (لو قال)')}
+          <select className={inp} value={v.adLinkId} onChange={(e) => setV({ ...v, adLinkId: e.target.value })}><option value="">—</option>{opts.ads.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.code}</option>)}</select>
+        </label>}
         <label className="block space-y-1 text-sm font-medium text-slate-700">{L('Note', 'ملاحظة')}<textarea className="min-h-20 w-full rounded-xl border border-slate-200 p-3 text-sm" value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} /></label>
         <p className="text-xs text-slate-500">{L('The same mobile is always the same file: if it exists you will see it.', 'نفس الموبايل = نفس الملف: لو موجود هيفتحلك.')}</p>
         <button type="button" disabled={save.isPending || v.name.trim().length < 2 || v.phone.trim().length < 8} onClick={() => save.mutate()} className="min-h-12 w-full rounded-xl bg-indigo-600 font-semibold text-white disabled:opacity-50">{L('Save', 'احفظ')}</button>

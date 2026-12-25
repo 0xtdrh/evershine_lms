@@ -1,9 +1,13 @@
 /**
- * N1 Nova Daily (docs/design-N1.md) — PURE rules: 5 game templates (ORDER / PATTERN / ODD_ONE / MAZE / MEMORY) that make a
+ * N1 Nova Daily (docs/design-N1.md) — PURE rules: the game templates (ORDER / PATTERN / ODD_ONE / MAZE / MEMORY here, SORT / CIPHER / BALANCE / DIFF / ROBOT in
+ * ./more-games.ts) that make a
  * new copy from a seed (child + day, S1915), the round the child sees (no answer inside, S100), grading on the server from
  * the same seed, the game of the day, the streak with a grace day, the 10 thinking skills (level 1–4).
  */
 import { z } from 'zod'
+import { rng, shuffle } from './random'
+import { gradeMore, makeMore, moreSchemas, symbol, type MoreRound, type MoreTemplate } from './more-games'
+export { rng, shuffle } from './random'
 
 export const SKILLS = ['SEQUENCE', 'PATTERNS', 'DEBUG', 'LOGIC', 'SPATIAL', 'MEMORY', 'ESTIMATE', 'PLANNING', 'FOCUS', 'DECOMPOSE'] as const
 export type Skill = (typeof SKILLS)[number]
@@ -12,34 +16,21 @@ export const SKILL_NAMES: Record<Skill, [string, string]> = {
   LOGIC: ['Logic', 'المنطق'], SPATIAL: ['Shapes and space', 'تخيّل الأشكال'], MEMORY: ['Memory', 'الذاكرة'], ESTIMATE: ['Estimating', 'التقدير'],
   PLANNING: ['Planning', 'التخطيط'], FOCUS: ['Focus', 'التركيز'], DECOMPOSE: ['Breaking a problem down', 'تقسيم المشكلة'],
 }
-export const TEMPLATES = ['ORDER', 'PATTERN', 'ODD_ONE', 'MAZE', 'MEMORY'] as const
+export const TEMPLATES = ['ORDER', 'PATTERN', 'ODD_ONE', 'MAZE', 'MEMORY', 'SORT', 'CIPHER', 'BALANCE', 'DIFF', 'ROBOT'] as const
 export type Template = (typeof TEMPLATES)[number]
-export const TEMPLATE_SKILL: Record<Template, Skill> = { ORDER: 'SEQUENCE', PATTERN: 'PATTERNS', ODD_ONE: 'DEBUG', MAZE: 'PLANNING', MEMORY: 'MEMORY' }
+export const TEMPLATE_SKILL: Record<Template, Skill> = { ORDER: 'SEQUENCE', PATTERN: 'PATTERNS', ODD_ONE: 'DEBUG', MAZE: 'PLANNING', MEMORY: 'MEMORY', SORT: 'LOGIC', CIPHER: 'FOCUS', BALANCE: 'ESTIMATE', DIFF: 'SPATIAL', ROBOT: 'DECOMPOSE' }
 
 const text = z.object({ ar: z.string().trim().min(1).max(120), en: z.string().trim().max(120).default('') })
 export const dataSchemas = {
   ORDER: z.object({ steps: z.array(text).min(3).max(8) }),
-  PATTERN: z.object({ mode: z.enum(['NUMBERS', 'SYMBOLS']).default('SYMBOLS'), symbols: z.array(z.string().trim().min(1).max(8)).min(2).max(8).default(['🔴', '🔵', '🟢', '🟡']) }),
+  PATTERN: z.object({ mode: z.enum(['NUMBERS', 'SYMBOLS']).default('SYMBOLS'), symbols: z.array(symbol).min(2).max(8).default(['🔴', '🔵', '🟢', '🟡']) }),
   ODD_ONE: z.object({ sets: z.array(z.object({ items: z.array(z.string().trim().min(1).max(60)).min(3).max(6), odd: z.string().trim().min(1).max(60), why: text })).min(1).max(30) })
     .refine((d) => d.sets.every((s) => s.items.includes(s.odd)), { message: 'The odd one must be one of the items · الغلط لازم يكون من الاختيارات' }),
   MAZE: z.object({ walls: z.number().min(0).max(0.4).default(0.25) }),
-  MEMORY: z.object({ symbols: z.array(z.string().trim().min(1).max(8)).min(3).max(12).default(['🍎', '🚀', '⭐', '🐱', '🎈', '🌙']), showSeconds: z.number().int().min(2).max(15).default(4) }),
+  MEMORY: z.object({ symbols: z.array(symbol).min(3).max(12).default(['🍎', '🚀', '⭐', '🐱', '🎈', '🌙']), showSeconds: z.number().int().min(2).max(15).default(4) }),
+  ...moreSchemas,
 } as const
 export const dataSchemaOf = (t: Template) => dataSchemas[t] as z.ZodType<unknown>
-
-/** a small seeded random (mulberry32 over a string hash) — the same seed gives the same game on the server and in the preview */
-export function rng(seed: string) {
-  let h = 1779033703 ^ seed.length
-  for (let i = 0; i < seed.length; i++) { h = Math.imul(h ^ seed.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19) }
-  let a = h >>> 0
-  const next = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
-  return { next, int: (lo: number, hi: number) => lo + Math.floor(next() * (hi - lo + 1)), pick: <T,>(arr: readonly T[]) => arr[Math.floor(next() * arr.length)] }
-}
-export function shuffle<T>(arr: readonly T[], r: ReturnType<typeof rng>): T[] {
-  const out = [...arr]
-  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(r.next() * (i + 1)); [out[i], out[j]] = [out[j], out[i]] }
-  return out
-}
 
 type Txt = { ar: string; en: string }
 export type Round =
@@ -48,6 +39,7 @@ export type Round =
   | { template: 'ODD_ONE'; items: string[] }
   | { template: 'MAZE'; size: number; walls: [number, number][]; start: [number, number]; goal: [number, number]; maxMoves: number }
   | { template: 'MEMORY'; sequence: string[]; options: string[]; showSeconds: number }
+  | MoreRound
 type Key = { answer: unknown; why?: Txt }
 
 /** the full round (with its key) — server only */
@@ -96,6 +88,7 @@ export function makeRound(t: Template, raw: unknown, difficulty: number, seed: s
     }
     return { round: { template: 'MAZE', size, walls: [], start: [0, 0], goal: [size - 1, size - 1], maxMoves: 2 * size + 3 }, key: { answer: 2 * (size - 1) } }
   }
+  if (t !== 'MEMORY') return makeMore(t as MoreTemplate, raw, d, r)
   const m = dataSchemas.MEMORY.parse(raw)
   const sequence = Array.from({ length: 2 + d }, () => r.pick(m.symbols))
   return { round: { template: 'MEMORY', sequence, options: [...new Set(m.symbols)], showSeconds: Math.max(2, m.showSeconds - Math.floor(d / 2)) }, key: { answer: sequence } }
@@ -135,6 +128,7 @@ export function grade(round: Round, key: Key, answer: unknown): { correct: boole
     const right = exp.filter((v, i) => a[i] === v).length
     return { correct: right === exp.length && a.length === exp.length, score: right, max: exp.length }
   }
+  if (round.template !== 'MAZE') return gradeMore(round, key, answer)
   const moves = typeof answer === 'string' ? answer.toUpperCase().replace(/[^UDLR]/g, '') : ''
   if (moves.length > round.maxMoves) return { correct: false, score: 0, max: 1 }
   const blocked = new Set(round.walls.map(([x, y]) => `${x},${y}`))
@@ -163,6 +157,8 @@ export const settingsSchema = z.object({
   remind: z.object({ on: z.boolean().default(false), hour: z.number().int().min(8).max(21).default(17) }).default({ on: false, hour: 17 }),
   /** N2 S1808: the monthly report to the family on the 1st (switch) */
   monthlyReport: z.boolean().default(true),
+  /** S1921 (optional, owner 25/12): a game must be tried by N children of one group before it is published */
+  trial: z.object({ on: z.boolean().default(false), children: z.number().int().min(1).max(30).default(5) }).default({ on: false, children: 5 }),
 })
 export type DailySettings = z.infer<typeof settingsSchema>
 export const cleanSettings = (v: unknown): DailySettings => { const p = settingsSchema.safeParse(v ?? {}); return p.success ? p.data : settingsSchema.parse({}) }

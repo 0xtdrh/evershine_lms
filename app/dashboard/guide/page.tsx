@@ -5,6 +5,7 @@
  * link to each screen. Content: lib/guide/content.ts (Arabic, with English technical words). Printable.
  */
 
+import { TourSettings } from '@/components/onboarding/TourSettings'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
@@ -51,6 +52,14 @@ export default function GuidePage() {
     return () => clearTimeout(t)
   }, [role])
 
+  // S2774: forget which screens were explained; each one explains itself again when it is opened
+  const showTours = async () => {
+    try {
+      await fetchApi('/api/me/tours', { method: 'PUT', body: JSON.stringify({ act: 'reset' }) })
+      await qc.invalidateQueries({ queryKey: ['me', 'tours'] })
+      notify.success(L('Every screen will explain itself again when you open it', 'كل شاشة هتشرح نفسها تاني لما تفتحها'))
+    } catch (e) { notify.error((e as Error).message) }
+  }
   return (
     <div className="space-y-5" dir="rtl">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -60,9 +69,11 @@ export default function GuidePage() {
         </div>
         <div className="flex gap-2 print:hidden">
           {!['PARENT', 'GUARDIAN', 'STUDENT'].includes(role) && <Button size="sm" variant="outline" onClick={() => window.dispatchEvent(new Event('tn-show-tour'))}>{L('Show the tour again', 'اعرض الجولة تاني')}</Button>}
+          <Button size="sm" variant="outline" data-testid="tour-reset" onClick={showTours}>{L('Explain every screen again', 'اشرحلي الشاشات من الأول')}</Button>
           <Button size="sm" variant="outline" onClick={() => window.print()}><Printer className="me-1 h-4 w-4" /> {L('Print', 'طباعة')}</Button>
         </div>
       </div>
+      <TourSettings />
       <Input className="max-w-md print:hidden" placeholder={L('Search the guide…', 'دوّر في الدليل…')} value={q} onChange={(e) => setQ(e.target.value)} />
       {all.length > 1 && !q && (
         <div className="flex flex-wrap gap-2 print:hidden">

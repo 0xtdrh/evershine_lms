@@ -7,6 +7,11 @@ const DATA = {
   ODD_ONE: { sets: [{ items: ['2', '4', '7', '8'], odd: '7', why: { ar: '7 فردي', en: '7 is odd' } }] },
   MAZE: {},
   MEMORY: {},
+  SORT: { groups: [{ name: { ar: 'حيوانات', en: 'Animals' }, items: ['🐱', '🐶'] }, { name: { ar: 'أكل', en: 'Food' }, items: ['🍎', '🍌'] }] },
+  CIPHER: { words: [{ word: 'روبوت', hint: { ar: 'بيتحرك', en: '' } }] },
+  BALANCE: {},
+  DIFF: {},
+  ROBOT: { arena: { cells: { '2,0': 'GOAL' } } },
 } as const
 
 describe('Nova Daily rules (N1)', () => {

@@ -183,7 +183,7 @@ export type { SalesSettings }
 
 /** S1805: the public puzzle of the day (no account) — one published game for about age 8, the same for everyone today */
 async function gymGame(day: string) {
-  const games = await prisma.dailyGame.findMany({ where: { status: 'PUBLISHED', ageMin: { lte: 9 }, ageMax: { gte: 7 } }, orderBy: { createdAt: 'asc' }, select: { id: true, template: true, data: true, difficulty: true, titleAr: true, titleEn: true, skill: true } })
+  const games = await prisma.dailyGame.findMany({ where: { status: 'PUBLISHED', ageMin: { lte: 9 }, ageMax: { gte: 7 } }, orderBy: { createdAt: 'asc' }, select: { id: true, template: true, data: true, difficulty: true, titleAr: true, titleEn: true, skill: true, imageId: true, voiceId: true } })
   if (!games.length) return null
   const idx = Math.floor(Date.parse(`${day}T00:00:00Z`) / 86_400_000) % games.length
   return games[idx]
@@ -195,7 +195,7 @@ export async function publicPuzzle() {
   const g = await gymGame(day)
   if (!g) return null
   const { makeRound } = await import('./rules')
-  return { day, gameId: g.id, titleAr: g.titleAr, titleEn: g.titleEn, skill: g.skill, round: makeRound(g.template as never, g.data, g.difficulty, `gym:${day}`).round }
+  return { day, gameId: g.id, titleAr: g.titleAr, titleEn: g.titleEn, skill: g.skill, imageId: g.imageId, voiceId: g.voiceId, round: makeRound(g.template as never, g.data, g.difficulty, `gym:${day}`).round }
 }
 export async function publicAnswer(answer: unknown) {
   const p = await publicPuzzle()

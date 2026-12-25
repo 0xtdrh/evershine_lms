@@ -471,6 +471,7 @@ T_APPR=$(mktype '{"name":"Needs approval","kind":"OTHER","valueType":"PERCENT","
 T_FREE=$(mktype '{"name":"Full scholarship","kind":"MANUAL","valueType":"PERCENT","value":100,"duration":"EVERY_CYCLE","approvalMode":"STAFF","stackable":true}')
 check "a percentage over 100 is refused" "$(api POST /api/discount-types '{"name":"Bad","kind":"MANUAL","valueType":"PERCENT","value":120,"duration":"EVERY_CYCLE","approvalMode":"STAFF"}' | jq_ "d['success']")" "False"
 check "7 discount types created" "$(M "SELECT COUNT(*) FROM DiscountType")" "7"
+tc39() { DATABASE_URL="$URL" E2E_CAMPUS="$CAMPUS" N="$1" npx tsx -e "import('./lib/prisma').then(async ({ prisma }) => { const { hash } = await import('@node-rs/argon2'); const passwordHash = await hash('E2eStaff12345'); const n = process.env.N!; const u = await prisma.user.create({ data: { email: 'tch39' + n + '@e2e.local', passwordHash, role: 'TEACHER', isActive: true } }); const t = await prisma.teacher.create({ data: { userId: u.id, campusId: process.env.E2E_CAMPUS!, employeeId: 'TN-TCH-39' + n, firstName: 'Plan' + n, lastName: 'Teacher', cnic: 'e2e-cnic-39' + n, dateOfBirth: new Date('1990-01-01'), gender: 'MALE', qualification: 'BSc', joiningDate: new Date(), phoneNumber: '0106663909' + n, email: 'tch39' + n + '@e2e.local', address: 'Hurghada', city: 'Hurghada', emergencyContact: '01066639090', designation: 'Teacher' } }); console.log('OK', u.id, t.id); process.exit(0) })" 2>/dev/null | grep '^OK'; }
 mkstu() { api POST /api/students "$(stu "$1" "$2" "$3" "$4")" | jq_ "d['data']['id']"; }
 S1=$(mkstu Sib1 01066660001 Karim 01066660009); S2=$(mkstu Sib2 01066660002 Karim 01066660009); SOLO=$(mkstu Solo 01066660003 '' '')
 inv() { M "SELECT CONCAT(CAST(subtotal AS DOUBLE),'/',CAST(discount AS DOUBLE),'/',CAST(totalAmount AS DOUBLE),'/',status) FROM FeeInvoice WHERE studentId='$1' AND classSectionId='$2' ORDER BY createdAt DESC LIMIT 1"; }
@@ -9552,7 +9553,6 @@ rm -f "$SE38" "$T138" "$PU38" "$PA38"
 echo "== P39. THE LESSON PLAN, TEAMS IN THE CLASS, THE QUALITY OF THE SESSIONS (S2748, S193-S219)"
 SE39=$(mktemp); T139=$(mktemp); T239=$(mktemp); PA39=$(mktemp); BM39=$(mktemp)
 as39() { as35 "$@"; }
-tc39() { DATABASE_URL="$URL" E2E_CAMPUS="$CAMPUS" N="$1" npx tsx -e "import('./lib/prisma').then(async ({ prisma }) => { const { hash } = await import('@node-rs/argon2'); const passwordHash = await hash('E2eStaff12345'); const n = process.env.N!; const u = await prisma.user.create({ data: { email: 'tch39' + n + '@e2e.local', passwordHash, role: 'TEACHER', isActive: true } }); const t = await prisma.teacher.create({ data: { userId: u.id, campusId: process.env.E2E_CAMPUS!, employeeId: 'TN-TCH-39' + n, firstName: 'Plan' + n, lastName: 'Teacher', cnic: 'e2e-cnic-39' + n, dateOfBirth: new Date('1990-01-01'), gender: 'MALE', qualification: 'BSc', joiningDate: new Date(), phoneNumber: '0106663909' + n, email: 'tch39' + n + '@e2e.local', address: 'Hurghada', city: 'Hurghada', emergencyContact: '01066639090', designation: 'Teacher' } }); console.log('OK', u.id, t.id); process.exit(0) })" 2>/dev/null | grep '^OK'; }
 read -r _ TU39 TT39 <<< "$(tc39 1)"; read -r _ _ TX39 <<< "$(tc39 2)"
 login_jar tch391@e2e.local E2eStaff12345 "$T139" 10.0.239.1; login_jar tch392@e2e.local E2eStaff12345 "$T239" 10.0.239.2
 G39=$(api POST /api/groups "{\"campusId\":\"$CAMPUS\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E Plan39\",\"sectionName\":\"A\",\"levelId\":\"$NLEVEL\"}" | jq_ "d['data']['id']")
@@ -9721,6 +9721,76 @@ fr41() { as35 "$1" GET "/api/weekly/friday$2"; }
 check "Friday board: the owner sees money in and out, a branch manager not the expenses; an instructor and a wrong date are refused" "$(fr41 "$JAR" "" | jq_ "(sorted(n['key'] for n in d['data']['numbers'] if n['unit']=='money'), any(b['text'].endswith('broken 41') and b['answered'] for b in d['data']['blocked']))")/$(fr41 "$BM41" "" | jq_ "'spent' in [n['key'] for n in d['data']['numbers']]")/$(fr41 "$BX41" "" | jq_ "any(b['text'].endswith(' 41') for b in d['data']['blocked'])")/$(fr41 "$T41" "" | ok35)/$(fr41 "$JAR" "?friday=2026-02-31" | ok35)" "(['income', 'spent'], True)/False/False/False/False"
 check "the pages open" "$(code_with "$T41" "/dashboard/work?tab=week")/$(code_with "$BM41" "/dashboard/work?tab=meetings")/$(code_with "$JAR" "/dashboard/owner-board?tab=week")" "200/200/200"
 rm -f "$T41" "$BM41" "$BX41" "$SE41"
+echo "== P42. THE GAMES TOOL COMPLETED, THE PUZZLE CARD, AD LINKS (S1913, S1917, S1921, S1924, S2775, S2776)"
+T42=$(mktemp); SE42=$(mktemp); MK42=$(mktemp); K1J42=$(mktemp); K2J42=$(mktemp); IP42=10.0.242
+read -r _ TU42 _ <<< "$(tc39 42)"
+H42=$(M "SELECT passwordHash FROM User WHERE email='sec@e2e.local'")
+M "INSERT INTO User (id,email,passwordHash,role,isActive,updatedAt) VALUES ('e2ese42','se42@e2e.local','$H42','SECRETARY',1,NOW(3)),('e2emk42','mk42@e2e.local','$H42','MARKETING',1,NOW(3)); INSERT INTO Secretary (id,userId,firstName,lastName,campusId,updatedAt) VALUES ('e2esep42','e2ese42','Games','Desk','$CAMPUS',NOW(3))"
+login_jar tch3942@e2e.local E2eStaff12345 "$T42" $IP42.1; login_jar se42@e2e.local E2eSec12345 "$SE42" $IP42.2; login_jar mk42@e2e.local E2eSec12345 "$MK42" $IP42.3
+api PUT /api/platform/settings '{"modules":{"novaDaily":true}}' >/dev/null
+dset42() { api PUT /api/daily/settings "{\"whoPlays\":{\"enrolled\":true,\"family\":false},\"extraGames\":0,\"minSeconds\":0,\"xpPerWin\":10,\"trial\":{\"on\":$1,\"children\":1}}" >/dev/null; }
+dset42 true
+pv42() { local r a; r=$(api POST /api/daily/preview "{\"template\":\"$1\",\"data\":$2,\"difficulty\":3,\"seed\":\"e42\"}"); a=$(echo "$r" | jq_ "json.dumps(d['data']['key']['answer'])"); [ -n "${3:-}" ] && a="$3"; echo "$(api POST /api/daily/preview "{\"template\":\"$1\",\"data\":$2,\"difficulty\":3,\"seed\":\"e42\",\"answer\":$a}" | jq_ "d['data']['result']['correct']")"; }
+SORT42='{"groups":[{"name":{"ar":"حيوانات"},"items":["🐱","🐶"]},{"name":{"ar":"أكل"},"items":["🍎","🍌"]}]}'
+check "S1913: the five newer games are made from the maker's data and graded on the server" "$(pv42 SORT "$SORT42")/$(pv42 CIPHER '{"words":[{"word":"روبوت","hint":{"ar":"بيتحرك"}}]}')/$(pv42 BALANCE '{"symbols":["🍉","🍎","🍓"]}')/$(pv42 DIFF '{"symbols":["🌳","🏠","🚗","⭐"]}')/$(pv42 ROBOT '{"arena":{"cells":{"2,0":"GOAL"}}}' '"[{\"op\":\"F\"},{\"op\":\"F\"}]"')/$(pv42 ROBOT '{"arena":{"cells":{"2,0":"GOAL"}}}' '"[{\"op\":\"F\"}]"')" "True/True/True/True/True/False"
+check "S1913: an arena without a goal and the same thing in two boxes are refused" "$(api POST /api/daily/preview '{"template":"ROBOT","data":{"arena":{}}}' | ok35)/$(api POST /api/daily/preview '{"template":"SORT","data":{"groups":[{"name":{"ar":"أ"},"items":["1"]},{"name":{"ar":"ب"},"items":["1"]}]}}' | ok35)" "False/False"
+PNG42=$(mktemp); base64 -d > "$PNG42" <<< "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+SVG42=$(mktemp); echo '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>' > "$SVG42"
+up42() { curl -s -b "$1" -X POST -H 'Content-Type: application/octet-stream' --data-binary "@$2" "$B/api/daily/media?kind=${3:-IMAGE}&name=pic42"; }
+IM42=$(up42 "$T42" "$PNG42" | jq_ "d['data']['id']")
+check "S1917: the instructor adds a picture; a drawing with a script, a picture sent as a voice, and a secretary are refused" "$([ -n "$IM42" ] && echo ok)/$(up42 "$T42" "$SVG42" | ok35)/$(up42 "$T42" "$PNG42" VOICE | ok35)/$(up42 "$SE42" "$PNG42" | ok35)" "ok/False/False/False"
+check "S1917: it is served as a picture that can never run" "$(curl -s -o /dev/null -D - "$B/api/public/daily/media/$IM42" | tr -d '\r' | grep -iE '^(content-type|x-content-type-options):' | sort | cut -d' ' -f2 | paste -sd/)" "image/png/nosniff"
+G42=$(api POST /api/daily/games "{\"template\":\"SORT\",\"titleAr\":\"صنّف 42\",\"data\":${SORT42/🐶/img:$IM42},\"skill\":\"LOGIC\",\"ageMin\":4,\"ageMax\":18,\"difficulty\":1,\"imageId\":\"$IM42\"}" | jq_ "d['data']['id']")
+check "S1917: a picture used by a game is not deleted" "$(curl -s -b "$JAR" -X DELETE "$B/api/daily/media/$IM42" | er35)" "IN_USE"
+CG42=$(api POST /api/groups "{\"campusId\":\"$CAMPUS\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E Games42\",\"sectionName\":\"A\",\"levelId\":\"$NLEVEL\"}" | jq_ "d['data']['id']")
+OG42=$(api POST /api/groups "{\"campusId\":\"$CAMPUS\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E Games42\",\"sectionName\":\"B\",\"levelId\":\"$NLEVEL\"}" | jq_ "d['data']['id']")
+K142=$(mkstu Agame 01066642001 GameMum 01066642011); K242=$(mkstu Bgame 01066642002 GameDad 01066642012)
+api POST /api/groups/$CG42/students "{\"studentId\":\"$K142\"}" >/dev/null; api POST /api/groups/$OG42/students "{\"studentId\":\"$K242\"}" >/dev/null
+for i in 1 2; do eval "k=\$K${i}42"; api POST /api/students/$k/portal-password '{"target":"student"}' > /tmp/pw42; M "UPDATE User u JOIN Student s ON s.userId=u.id SET u.mustChangePassword=0 WHERE s.id='$k'"; eval "j=\$K${i}J42"; login_jar "$(jq_ "d['data']['loginId']" < /tmp/pw42)" "$(jq_ "d['data']['password']" < /tmp/pw42)" "$j" $IP42.1$i; done; rm -f /tmp/pw42
+mv42() { as35 "$1" PATCH /api/daily/games/$G42 "$2"; }
+api PATCH /api/daily/games/$G42 '{"status":"REVIEW"}' >/dev/null
+check "S1921: with the switch on it is not published before a child tried it; an instructor does not start a trial; a trial needs a group" "$(mv42 "$JAR" '{"status":"PUBLISHED"}' | ok35)/$(mv42 "$T42" "{\"status\":\"TRIAL\",\"groupId\":\"$CG42\"}" | ok35)/$(mv42 "$JAR" '{"status":"TRIAL"}' | ok35)/$(mv42 "$JAR" "{\"status\":\"TRIAL\",\"groupId\":\"$CG42\"}" | ok35)" "False/False/False/True"
+has42() { as35 "$1" GET /api/daily | jq_ "[g.get('trial') for g in d['data']['games'] if g['id']=='$G42']"; }
+check "S1921: only the children of that group see the new game" "$(has42 "$K1J42")/$(has42 "$K2J42")" "[True]/[]"
+op42() { as35 "$1" POST /api/daily/open "{\"gameId\":\"$G42\"}" | jq_ "(d.get('data') or {}).get('ok')"; }
+check "S1924: opening is counted once; not for a child who does not have it, not for staff" "$(op42 "$K1J42")/$(op42 "$K1J42")/$(op42 "$K2J42")/$(op42 "$T42")/$(M "SELECT COUNT(*) FROM DailyOpen WHERE gameId='$G42'")" "True/True/False/None/1"
+pl42() { as35 "$1" POST /api/daily "{\"gameId\":\"$G42\",\"answer\":[0,0,0],\"ms\":9000}" | ok35; }
+check "S1921: he plays it once and it leaves his list; his level does not move; the other child cannot play it" "$(pl42 "$K2J42")/$(pl42 "$K1J42")/$(pl42 "$K1J42")/$(has42 "$K1J42")/$(M "SELECT COUNT(*) FROM DailySkillState WHERE studentId='$K142'")" "False/True/False/[]/0"
+check "S1921: tried by enough children = it may be published" "$(api GET /api/daily/games | jq_ "[(g['tried'], g['trialLeft']) for g in d['data']['games'] if g['id']=='$G42']")/$(mv42 "$JAR" '{"status":"PUBLISHED"}' | ok35)" "[(1, 0)]/True"
+for i in $(seq 1 20); do M "INSERT INTO DailyPlay (id,studentId,gameId,day,seed,skill,difficulty,correct,score,max,ms,createdAt) VALUES ('e2ep42$i','ghost42$i','$G42','$(D 0)','x','LOGIC',1,0,0,3,9000,NOW(3))"; done
+fl42() { api GET /api/daily/games | jq_ "[g['health']['flag'] for g in d['data']['games'] if g['id']=='$G42']"; }
+td42() { api GET /api/today | jq_ "'gamesToReview' in json.dumps(d['data'])"; }
+check "S1924: a game nobody solves asks for a review by itself, on the list and in «your work today»" "$(fl42)/$(td42)" "['TOO_HARD']/True"
+check "S1924: only a manager says «I checked it», and it is counted again from now" "$(mv42 "$T42" '{"reviewed":true}' | ok35)/$(mv42 "$JAR" '{"reviewed":true}' | ok35)/$(fl42)" "False/True/[None]"
+ad42() { as35 "$1" POST /api/crm/ads "$2"; }
+AD42=$(ad42 "$MK42" '{"name":"Camp video 42","channel":"FACEBOOK","target":"REGISTER","cost":500}')
+AI42=$(echo "$AD42" | jq_ "d['data']['id']"); AC42=$(echo "$AD42" | jq_ "d['data']['code']")
+check "S2775: marketing makes an ad link; a secretary and an instructor do not; an ad never opens another website" "$([ -n "$AC42" ] && echo ok)/$(ad42 "$SE42" '{"name":"xx"}' | ok35)/$(ad42 "$T42" '{"name":"xx"}' | ok35)/$(ad42 "$MK42" '{"name":"xx","target":"FORM","targetRef":"https://evil.example"}' | ok35)" "ok/False/False/False"
+CJ42=$(mktemp); ck42() { curl -s -o /dev/null -A "$2" -H "X-Forwarded-For: $IP42.$3" -c "$CJ42" -w '%{http_code} %{redirect_url}' "$B/a/$1"; }
+PH42='Mozilla/5.0 (Linux; Android 14) Mobile'
+check "S2775: the link opens the registration page; pressed three times by one person = one click; Facebook's own check is not a person" "$(ck42 $AC42 'facebookexternalhit/1.1' 50 | cut -d' ' -f1)/$(ck42 $AC42 "$PH42" 51 | grep -c '/register$')/$(ck42 $AC42 "$PH42" 51 | grep -c '/register$')/$(M "SELECT clicks FROM AdLink WHERE id='$AI42'")" "302/1/1/1"
+ac42() { curl -s -b "$CJ42" -X POST -H 'Content-Type: application/json' -H "X-Forwarded-For: $IP42.$3" -d "{\"who\":\"PARENT\",\"firstName\":\"$2\",\"lastName\":\"Ad42\",\"phone\":\"$1\",\"password\":\"Nova2026pass\",\"governorate\":\"red-sea\",\"city\":\"hurghada\",\"agree\":true}" $B/api/public/account; }
+ac42 01066642021 Admum 52 >/dev/null
+check "S2775: who makes an account after the ad is a customer of that ad, with its name" "$(M "SELECT CONCAT(firstSource,'/',campaign,'/',adLinkId='$AI42') FROM CrmContact WHERE phone='01066642021'")" "AD:$AC42/Camp video 42/1"
+check "S2776: the shared puzzle opens the puzzle page, and who registers has the source «a shared puzzle»" "$(ck42 puzzle "$PH42" 53 | grep -c '/gym$')/$(ac42 01066642022 Puzzlemum 54 >/dev/null; M "SELECT CONCAT(firstSource,'/',adLinkId IS NULL) FROM CrmContact WHERE phone='01066642022'")" "1/PUZZLE/1"
+as35 "$SE42" POST /api/crm/contacts "{\"kind\":\"FAMILY\",\"name\":\"Whats 42\",\"phone\":\"01066642023\",\"adLinkId\":\"$AI42\"}" >/dev/null
+ls42() { as35 "$1" GET /api/crm/ads | jq_ "[(a['clicks'], a['customers'], a['cost']) for a in d['data']['ads'] if a['id']=='$AI42']"; }
+check "S2775: the desk links a WhatsApp customer to his ad; the numbers count both; the money only for who may see it" "$(ls42 "$JAR")/$(ls42 "$MK42")/$(ls42 "$SE42")/$(as35 "$T42" GET /api/crm/ads | ok35)" "[(1, 2, 500)]/[(1, 2, 500)]/[(1, 2, None)]/False"
+as35 "$MK42" PUT /api/crm/ads/$AI42 '{"name":"Camp video 42","channel":"FACEBOOK","target":"REGISTER","cost":650,"active":false}' >/dev/null
+check "S2775: the ad is stopped and its cost changed; a stopped or unknown ad still opens our page" "$(M "SELECT CONCAT(ROUND(IFNULL(cost,0)),'/',active) FROM AdLink WHERE id='$AI42'")/$(ck42 $AC42 "$PH42" 55 | grep -c '/register$')/$(ck42 nosuchcode "$PH42" 56 | grep -c '/register$')" "650/0/1/1"
+check "the pages open" "$(code_with "$T42" /dashboard/nova-daily)/$(code_with "$SE42" '/dashboard/crm?tab=ads')/$(curl -s -o /dev/null -w '%{http_code}' $B/gym)" "200/200/200"
+api PATCH /api/daily/games/$G42 '{"status":"ARCHIVED"}' >/dev/null; dset42 false; api PUT /api/platform/settings '{"modules":{"novaDaily":false}}' >/dev/null
+M "DELETE FROM DailyPlay WHERE id LIKE 'e2ep42%'"; rm -f "$T42" "$SE42" "$MK42" "$K1J42" "$K2J42" "$PNG42" "$SVG42" "$CJ42"
+echo "== P43. THE FIRST-VISIT TOUR (S2774)"
+SE43=$(mktemp); IP43=10.0.243; H43=$(M "SELECT passwordHash FROM User WHERE email='sec@e2e.local'")
+M "INSERT INTO User (id,email,passwordHash,role,isActive,updatedAt) VALUES ('e2ese43','se43@e2e.local','$H43','SECRETARY',1,NOW(3)); INSERT INTO Secretary (id,userId,firstName,lastName,campusId,updatedAt) VALUES ('e2esep43','e2ese43','Tour','Desk','$CAMPUS',NOW(3))"
+login_jar se43@e2e.local E2eSec12345 "$SE43" $IP43.1
+t43() { as35 "$SE43" PUT /api/me/tours "$1" | ok35; }; g43() { as35 "$SE43" GET /api/me/tours | jq_ "(d['data']['on'], d['data']['state']['off'], sorted(d['data']['state']['pages']))"; }
+check "S2774: «got it» and «later» are kept for this person; an unknown page or action is refused; a stranger is refused" "$(t43 '{"act":"done","page":"/dashboard/students"}')/$(t43 '{"act":"later","page":"/dashboard/groups"}')/$(t43 '{"act":"done","page":"/evil"}')/$(t43 '{"act":"x"}')/$(curl -s -X PUT -H 'Content-Type: application/json' -d '{"act":"off"}' "$B/api/me/tours" | ok35)/$(g43)" "True/True/False/False/False/(True, False, ['/dashboard/groups', '/dashboard/students'])"
+check "S2774: another person's tour is untouched; «start again» forgets everything" "$(api GET /api/me/tours | jq_ "'/dashboard/students' in d['data']['state']['pages']")/$(t43 '{"act":"off"}')/$(t43 '{"act":"reset"}')/$(g43)" "False/True/True/(True, False, [])"
+check "S2774: the switch belongs to who runs the system; off for the team = no bubbles for them" "$(as35 "$SE43" PUT /api/tour/settings '{"staff":true,"families":true}' | ok35)/$(api PUT /api/tour/settings '{"staff":false,"families":true}' | ok35)/$(g43 | cut -d, -f1)/$(api PUT /api/tour/settings '{"staff":true,"families":true}' | ok35)" "False/True/(False/True"
+check "the pages open" "$(code_with "$SE43" /dashboard/guide)/$(code_with "$JAR" '/dashboard/guide?tab=tour')" "200/200"
+rm -f "$SE43"
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"

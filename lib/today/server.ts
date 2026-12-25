@@ -110,6 +110,7 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   weeklyCheckin: async (c) => (await (await import('@/lib/weekly/engine')).weeklyCounts(c.user)).mine,
   weeklyStuck: async (c) => (await (await import('@/lib/weekly/engine')).weeklyCounts(c.user)).stuck,
   meetingReady: async (c) => (await (await import('@/lib/weekly/engine')).weeklyCounts(c.user)).meetings,
+  gamesToReview: async () => (await import('@/lib/daily/trial')).gamesToReview(),
   lessonQuestions: async (c) => (await import('@/lib/ask/engine')).openCount(c.user),
   lessonAdditions: async () => (await import('@/lib/lesson-plan/quality')).additionsWaiting(),
   guideAlerts: async (c) => (await (await import('@/lib/guide-access/engine')).wrongScans(c.places)).length,

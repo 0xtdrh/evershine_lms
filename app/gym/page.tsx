@@ -7,9 +7,11 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 import { GamePlayer } from '@/components/daily/GamePlayer'
+import { GameIntro } from '@/components/daily/Sym'
+import { PuzzleShare } from '@/components/daily/PuzzleShare'
 import { SKILL_NAMES, type Round, type Skill } from '@/lib/daily/rules'
 
-type P = null | { day: string; titleAr: string; titleEn: string; skill: Skill; round: Round }
+type P = null | { day: string; titleAr: string; titleEn: string; skill: Skill; round: Round; imageId: string | null; voiceId: string | null }
 
 export default function GymPage() {
   useI18n()
@@ -29,6 +31,7 @@ export default function GymPage() {
         <section className="rounded-3xl border bg-white p-4" data-testid="gym-puzzle">
           <p className="text-xs text-slate-500">{L('Today\'s puzzle', 'لغز النهارده')} · {L(SKILL_NAMES[data.skill][0], SKILL_NAMES[data.skill][1])}</p>
           <h2 className="mb-3 font-bold">{L(data.titleEn || data.titleAr, data.titleAr)}</h2>
+          <GameIntro imageId={data.imageId} voiceId={data.voiceId} />
           <GamePlayer round={data.round} busy={send.isPending} onAnswer={(a) => send.mutate(a)} />
         </section>
       )}
@@ -37,6 +40,7 @@ export default function GymPage() {
           <p className="text-4xl">{res.correct ? '🎉' : '💪'}</p>
           <p className="mt-2 text-lg font-bold">{res.correct ? L('Brilliant!', 'برافو!') : L('Nice try!', 'محاولة حلوة!')}</p>
           {res.why && <p className="mt-1 text-sm text-slate-600">💡 {L(res.why.en, res.why.ar)}</p>}
+          {res.correct && data && <div className="mt-4"><PuzzleShare title={L(data.titleEn || data.titleAr, data.titleAr)} /></div>}
         </section>
       )}
       <section className="space-y-2 rounded-3xl border bg-white p-4 text-sm">

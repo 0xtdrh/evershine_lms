@@ -37,6 +37,7 @@ describe('settings centre / reports centre / today (5-C)', () => {
     const API_TO_CARD: Record<string, string> = {
       'app/api/pickup/settings/route.ts': '/dashboard/pickup',
       'app/api/inventory/settings/route.ts': '/dashboard/inventory',
+      'app/api/tour/settings/route.ts': '/dashboard/guide',
       'app/api/weekly/settings/route.ts': '/dashboard/work?tab=meetings',
       'app/api/partners/settings/route.ts': '/dashboard/partners',
       'app/api/partners/[id]/settings/route.ts': '/dashboard/partners',

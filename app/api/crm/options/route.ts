@@ -18,6 +18,7 @@ export async function GET() {
       prisma.campus.findMany({ where: p.all ? {} : { id: { in: p.campusIds } }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
     ])
     const names = await staffNames(people.map((u) => u.id)) // the person's name, never the e-mail
-    return successResponse({ people: people.map((u) => ({ id: u.id, name: names.get(u.id) || accountName(u), role: u.role })), campuses, me: user!.id })
+    const ads = await prisma.adLink.findMany({ where: { active: true }, select: { id: true, name: true, code: true }, orderBy: { createdAt: 'desc' }, take: 50 })
+    return successResponse({ ads, people: people.map((u) => ({ id: u.id, name: names.get(u.id) || accountName(u), role: u.role })), campuses, me: user!.id })
   } catch (e) { return fail(e) }
 }

@@ -108,6 +108,7 @@ import { AgreementsGate } from '@/components/agreements/AgreementsGate'
 import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 import { daysInWords } from '@/lib/dates/in-words'
 import { SidebarNav } from '@/components/layout/SidebarNav'
+import { TourButton } from '@/components/onboarding/TourButton'
 import { HubTabs } from '@/components/layout/HubTabs'
 import type { HubKey } from '@/lib/navigation/sections'
 import { ActivityPing } from '@/components/layout/ActivityPing'
@@ -125,6 +126,7 @@ const GuardianFeedbackModal = dynamic(() => import('@/components/feedback/Guardi
 const FeeOverdueModal = dynamic(() => import('@/components/student/FeeOverdueModal').then((m) => m.FeeOverdueModal), { ssr: false })
 const GroupRulesGate = dynamic(() => import('@/components/agreements/GroupRulesGate').then((m) => m.GroupRulesGate), { ssr: false })
 const GlobalSearch = dynamic(() => import('@/components/layout/GlobalSearch').then((m) => m.GlobalSearch), { ssr: false })
+const ScreenTour = dynamic(() => import('@/components/onboarding/ScreenTour').then((m) => m.ScreenTour), { ssr: false })
 const StaffTour = dynamic(() => import('@/components/onboarding/StaffTour').then((m) => m.StaffTour), { ssr: false })
 
 // ─── Role-gated nav items ─────────────────────────────────────────────────────
@@ -598,8 +600,9 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             <Menu className="w-5 h-5 text-gray-600" />
           </button>
 
-          <div className="flex-1 min-w-0">
-            <Breadcrumbs pathname={pathname} items={[...NAV_ITEMS, ...TEACHER_NAV_ITEMS]} locale={locale} title={pageTitle} />
+          <div className="flex-1 min-w-0 flex items-center gap-1">
+            <div className="min-w-0"><Breadcrumbs pathname={pathname} items={[...NAV_ITEMS, ...TEACHER_NAV_ITEMS]} locale={locale} title={pageTitle} /></div>
+            <TourButton pathname={pathname} />
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
@@ -649,6 +652,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             <DbDownBanner />
             <DownloadLinks />
             {role && <StaffTour role={role} />}
+            {role && <ScreenTour role={role} pathname={pathname} />}
             <IdleSignOut />
             <OfflineAttendance />
             <KeepText />

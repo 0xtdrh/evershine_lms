@@ -7,12 +7,10 @@ import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { requireSession } from '@/lib/academic/api-helpers'
 import { errors, errorResponse, successResponse } from '@/lib/api-response'
-import { prisma } from '@/lib/prisma'
 import { studentViewer } from '@/lib/students/access'
 import { rateLimit, HOUR } from '@/lib/rate-limit-db'
+import { childOf } from '@/lib/daily/child'
 import { childSummary, myDay, play } from '@/lib/daily/engine'
-
-const meAsStudent = async (userId: string) => (await prisma.student.findFirst({ where: { userId }, select: { id: true } }))?.id ?? null
 
 export async function GET(req: NextRequest) {
   const { session, error } = await requireSession()
@@ -26,7 +24,7 @@ export async function GET(req: NextRequest) {
     return successResponse(await childSummary(sid))
   }
   if (session.user.role !== 'STUDENT') return errors.forbidden()
-  const me = await meAsStudent(session.user.id)
+  const me = await childOf(session.user as never, null)
   return me ? successResponse(await myDay(me)) : errors.forbidden()
 }
 
@@ -40,9 +38,7 @@ export async function POST(req: NextRequest) {
   const { session, error } = await requireSession()
   if (error) return error
   const raw = await req.json().catch(() => ({})) as Record<string, unknown>
-  let me: string | null = null
-  if (session.user.role === 'STUDENT') me = await meAsStudent(session.user.id)
-  else if (typeof raw.studentId === 'string' && (await studentViewer(session.user as never, raw.studentId)) === 'PARENT') me = raw.studentId // N3: the parent plays with a young child
+  const me = await childOf(session.user as never, raw.studentId)
   if (!me) return errors.forbidden()
   if (!(await rateLimit(`daily:${me}`, 60, HOUR)).ok) return errorResponse('RATE_LIMITED', 'Too many tries — rest a little · محاولات كتير — استريح شوية', 429)
   const p = body.safeParse(raw)

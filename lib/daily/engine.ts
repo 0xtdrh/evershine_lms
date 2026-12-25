@@ -7,6 +7,7 @@ import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { SKILLS, TEMPLATES, cleanSettings, dataSchemaOf, grade, makeRound, skillLevel, streakDays, type DailySettings, type Round, type Skill, type Template } from './rules'
+import { trialGameOf } from './trial'
 import { elo, gameStart, leitner, levelOfRating, pickSmart, playDay, START } from './smart'
 
 export async function dailyOn() {
@@ -66,7 +67,7 @@ async function learnFrom(studentId: string, g: { id: string; skill: string; rati
   await prisma.dailyGame.update({ where: { id: g.id }, data: { rating: e.game, plays: { increment: 1 } } })
 }
 
-export type DayGame = { id: string; titleAr: string; titleEn: string; skill: string; template: string; extra: boolean; played: null | { correct: boolean; score: number; max: number; flag: string | null }; round: Round | null }
+export type DayGame = { id: string; titleAr: string; titleEn: string; skill: string; template: string; extra: boolean; played: null | { correct: boolean; score: number; max: number; flag: string | null }; round: Round | null; imageId: string | null; voiceId: string | null; trial?: boolean }
 
 /** the child's day: rounds WITHOUT the key; played ones show their result */
 export async function myDay(studentId: string) {
@@ -87,10 +88,27 @@ export async function myDay(studentId: string) {
     return {
       id, titleAr: g.titleAr, titleEn: g.titleEn, skill: g.skill, template: g.template, extra: id !== today,
       played: p ? { correct: p.correct, score: p.score, max: p.max, flag: p.flag } : null,
-      round: p ? null : makeRound(g.template as Template, g.data, g.difficulty, seedOf(studentId, day, id)).round,
+      round: p ? null : makeRound(g.template as Template, g.data, g.difficulty, seedOf(studentId, day, id)).round, imageId: g.imageId, voiceId: g.voiceId,
     }
   })
-  return { allowed: true as const, day, games: list, ...(await progress(studentId, s)) }
+  // S1921: his group is trying a new game — one more on the list, until he plays it
+  const t = await trialGameOf(studentId)
+  if (t) list.push({ id: t.id, titleAr: t.titleAr, titleEn: t.titleEn, skill: t.skill, template: t.template, extra: true, trial: true, played: null, imageId: t.imageId, voiceId: t.voiceId, round: makeRound(t.template as Template, t.data, t.difficulty, seedOf(studentId, day, t.id)).round })
+  return { allowed: true as const, day, games: list, share: await gymOpen(), ...(await progress(studentId, s)) }
+}
+
+/** S2776: the shared puzzle card leads to the open page — only while that page is open */
+const gymOpen = async () => (await (await import('./sales')).salesSettings()).on
+const inToday = async (studentId: string, gameId: string, day: string, s: DailySettings) => {
+  const { today, extras } = await todayList(studentId, day, s)
+  return gameId === today || extras.includes(gameId) || (await trialGameOf(studentId))?.id === gameId
+}
+/** S1924: he opened the game (counted once a day) */
+export async function opened(studentId: string, gameId: string): Promise<boolean> {
+  const s = await dailySettings(), day = cairoToday()
+  if (!(await dailyOn()) || !(await mayPlay(studentId, s)) || !playDay(day, s.days) || !(await inToday(studentId, gameId, day, s))) return false
+  await prisma.dailyOpen.upsert({ where: { studentId_gameId_day: { studentId, gameId, day } }, create: { studentId, gameId, day }, update: {} }).catch(() => null)
+  return true
 }
 
 /** play one game of today's list (server grading; once a day) */
@@ -100,10 +118,9 @@ export async function play(studentId: string, gameId: string, answer: unknown, m
   if (!(await mayPlay(studentId, s))) return { error: 'NOT_ALLOWED' as const }
   const day = cairoToday()
   if (!playDay(day, s.days)) return { error: 'NOT_TODAY' as const }
-  const { today, extras } = await todayList(studentId, day, s)
-  if (gameId !== today && !extras.includes(gameId)) return { error: 'NOT_TODAY' as const }
+  if (!(await inToday(studentId, gameId, day, s))) return { error: 'NOT_TODAY' as const }
   const g = await prisma.dailyGame.findUnique({ where: { id: gameId } })
-  if (!g || g.status !== 'PUBLISHED') return { error: 'NOT_TODAY' as const }
+  if (!g || !['PUBLISHED', 'TRIAL'].includes(g.status)) return { error: 'NOT_TODAY' as const }
   if (await prisma.dailyPlay.findUnique({ where: { studentId_gameId_day: { studentId, gameId, day } } })) return { error: 'PLAYED' as const }
   const seed = seedOf(studentId, day, gameId)
   const { round, key } = makeRound(g.template as Template, g.data, g.difficulty, seed)
@@ -113,7 +130,8 @@ export async function play(studentId: string, gameId: string, answer: unknown, m
     data: { studentId, gameId, day, seed, skill: g.skill, difficulty: g.difficulty, correct: r.correct, score: r.score, max: r.max, ms: Math.max(0, Math.min(3_600_000, Math.round(ms))), flag, answer: (answer ?? null) as never },
   }).catch(() => null)
   if (!row) return { error: 'PLAYED' as const }
-  if (!flag) await learnFrom(studentId, g, r.correct, day).catch(() => null)
+  // a game still on trial never moves the child's level
+  if (!flag && g.status === 'PUBLISHED') await learnFrom(studentId, g, r.correct, day).catch(() => null)
   if (r.correct && !flag && s.xpPerWin) {
     const { give } = await import('@/lib/nova/engine')
     await give({ studentId, source: 'DAILY', refKey: `DAILY:${row.id}`, xp: s.xpPerWin, day, reason: g.titleAr })

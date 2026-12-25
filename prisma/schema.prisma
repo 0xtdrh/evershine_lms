@@ -6970,6 +6970,8 @@ model CrmContact {
   firstSource    String?   @db.VarChar(60)
   lastSource     String?   @db.VarChar(60)
   campaign       String?   @db.VarChar(60)
+  /// S2775: the ad that brought this customer (the first one counts)
+  adLinkId       String?   @db.VarChar(40)
   /// the first-contact deadline (2 working hours by default) and when it really happened
   firstDueAt     DateTime?
   firstContactAt DateTime?
@@ -6991,6 +6993,7 @@ model CrmContact {
   @@index([campusId, status])
   @@index([guardianId])
   @@index([status, firstDueAt])
+  @@index([adLinkId])
 }
 
 /// Everything that happened with a contact (forms, calls, WhatsApp, notes, journey steps) — the timeline.
@@ -9429,6 +9432,12 @@ model DailyGame {
   status       String   @default("DRAFT") @db.VarChar(10)
   reviewNote   String?  @db.VarChar(500)
   copiedFromId String?  @db.VarChar(191)
+  /// S1917: a picture and a recorded voice of the task (DailyMedia); S1921: the group that tries it while status = TRIAL
+  imageId      String?  @db.VarChar(40)
+  voiceId      String?  @db.VarChar(40)
+  trialGroupId String?  @db.VarChar(40)
+  /// S1924: somebody looked at the numbers and kept the game: they are counted again from here
+  reviewedAt   DateTime?
   createdById  String?  @db.VarChar(191)
   publishedAt  DateTime?
   createdAt    DateTime @default(now())
@@ -9513,6 +9522,51 @@ model DailySkillState {
   updatedAt DateTime @updatedAt
 
   @@unique([studentId, skill])
+}
+
+/// S1924 / S1921: a child opened a game on one day (finished or not) — «opened and left» is counted from it.
+model DailyOpen {
+  id        String   @id @default(cuid())
+  studentId String   @db.VarChar(191)
+  gameId    String   @db.VarChar(191)
+  day       String   @db.VarChar(10)
+  createdAt DateTime @default(now())
+
+  @@unique([studentId, gameId, day])
+  @@index([gameId, day])
+}
+
+/// S1917: the pictures and voices of the games tool. Kept in our own database (small files). Never a child's photo.
+model DailyMedia {
+  id          String   @id @default(cuid())
+  /// IMAGE | VOICE
+  kind        String   @db.VarChar(5)
+  name        String   @db.VarChar(120)
+  mime        String   @db.VarChar(40)
+  size        Int
+  data        Bytes    @db.MediumBlob
+  createdById String   @db.VarChar(40)
+  createdAt   DateTime @default(now())
+
+  @@index([kind, createdAt])
+}
+
+/// S2775: one link per ad (/a/<code>). Clicks are counted; who registers through it is a customer of that ad.
+/// target REGISTER | GYM | FORM | COURSE | WHATSAPP (ref = the form / course slug).
+model AdLink {
+  id          String   @id @default(cuid())
+  code        String   @unique @db.VarChar(24)
+  name        String   @db.VarChar(120)
+  channel     String   @default("FACEBOOK") @db.VarChar(12)
+  target      String   @default("REGISTER") @db.VarChar(10)
+  targetRef   String?  @db.VarChar(120)
+  message     String?  @db.VarChar(400)
+  cost        Decimal? @db.Decimal(10, 2)
+  clicks      Int      @default(0)
+  active      Boolean  @default(true)
+  createdById String   @db.VarChar(40)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
 /// N2 (S1942): the child's list for one day, chosen once (the first look) and kept — playing a game never changes the day's list.

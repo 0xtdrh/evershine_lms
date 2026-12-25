@@ -27,4 +27,4 @@ export const heatBadge = (h: Heat) => `${HEAT_TEXT[h][2]} ${L(HEAT_TEXT[h][0], H
 export const HEAT_CLASS: Record<Heat, string> = { HOT: 'bg-rose-100 text-rose-700', WARM: 'bg-amber-100 text-amber-800', COLD: 'bg-sky-100 text-sky-700' }
 export const fmtWhen = (iso: string | null) => (iso ? new Date(iso).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '')
 
-export type Options = { people: { id: string; name: string; role: string }[]; campuses: { id: string; name: string }[]; me: string }
+export type Options = { people: { id: string; name: string; role: string }[]; campuses: { id: string; name: string }[]; ads?: { id: string; name: string; code: string }[]; me: string }

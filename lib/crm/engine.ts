@@ -85,6 +85,8 @@ export type TouchInput = {
   guardianId?: string | null; campusId?: string | null; source?: string | null; campaign?: string | null
   children?: { firstName?: string; dob?: string }[]; event?: { kind: EventKind | 'NOTE'; refType?: string; refId?: string; note?: string }
   byUserId?: string | null
+  /** S2775: the team chose the ad by hand (a customer who wrote on WhatsApp) */
+  adLinkId?: string | null
 }
 
 /** Make the file of this mobile (or update it): the same mobile is always the same file. Returns its id. */
@@ -92,6 +94,10 @@ export async function touchContact(v: TouchInput): Promise<string | null> {
   const phone = v.phone ? canonPhone(v.phone) : null
   if (!phone && !v.guardianId) return null
   const s = await crmSettings()
+  // S2775: the ad that brought him (from the link he pressed); a person of the team typing a customer is not a visitor of an ad
+  const ad = v.byUserId ? null : await (await import('@/lib/ads/engine')).adOf(v.source)
+  const adLinkId = v.adLinkId ?? ad?.id ?? null
+  if (ad) v = { ...v, source: ad.source, campaign: v.campaign ?? ad.name }
   let c = phone ? await prisma.crmContact.findUnique({ where: { phone } }) : await prisma.crmContact.findFirst({ where: { guardianId: v.guardianId } })
   // a family that is already a customer (a guardian with this mobile) is linked
   const guardianId = v.guardianId ?? (phone ? (await prisma.guardian.findFirst({ where: { phoneNumber: phone }, select: { id: true } }))?.id ?? null : null)
@@ -102,7 +108,7 @@ export async function touchContact(v: TouchInput): Promise<string | null> {
       data: {
         kind, name: (v.name || v.orgName || phone || 'Unknown').slice(0, 160), orgName: v.orgName ?? null, phone, email: v.email ?? null,
         guardianId, campusId: v.campusId ?? null, ownerId: await pickOwner(v.campusId ?? null, kind, s),
-        firstSource: v.source ?? null, lastSource: v.source ?? null, campaign: v.campaign ?? null,
+        firstSource: v.source ?? null, lastSource: v.source ?? null, campaign: v.campaign?.slice(0, 60) ?? null, adLinkId,
         firstDueAt: addWorkingHours(now, s.firstContactHours, s.workHours), children: v.children?.length ? v.children : undefined, createdById: v.byUserId ?? null,
       },
     })
@@ -114,7 +120,9 @@ export async function touchContact(v: TouchInput): Promise<string | null> {
       where: { id: c.id },
       data: {
         ...(v.name && (!c.name || c.name === c.phone) ? { name: v.name.slice(0, 160) } : {}), ...(v.email && !c.email ? { email: v.email } : {}), ...(guardianId && !c.guardianId ? { guardianId } : {}),
-        ...(v.campusId && !c.campusId ? { campusId: v.campusId } : {}), ...(v.source ? { lastSource: v.source } : {}), ...(v.campaign ? { campaign: v.campaign } : {}),
+        ...(v.campusId && !c.campusId ? { campusId: v.campusId } : {}), ...(v.source ? { lastSource: v.source } : {}), ...(v.campaign ? { campaign: v.campaign.slice(0, 60) } : {}),
+        // an ad gets the credit only for somebody who was not a customer yet
+        ...(adLinkId && !c.adLinkId && ['KNOWN', 'TRIED', 'CHOSEN'].includes(c.stage) ? { adLinkId } : {}),
         // a «not now» / lost family that comes back is open again
         ...(c.status === 'LOST' || c.status === 'NOT_NOW' ? { status: 'OPEN', notNowUntil: null } : {}),
       },
