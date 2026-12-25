@@ -194,7 +194,7 @@ export async function act(user: Who, id: string, input: unknown) {
         const text = v.text ?? ''
         if (text.length < 10) no('TEXT', 'Write the message to the family · اكتب الرسالة للأهل')
         const other = nameInside(text, (await kids()).filter((x) => x.id !== v.studentId).map((x) => x.firstName))
-        if (other) no('NAMES', `Another child's name is in the message: ${other} · اسم طفل تاني مكتوب في الرسالة: ${other}`)
+        if (other) no('NAMES', `Another child's name is in the message: «${other}» · اسم طفل تاني مكتوب في الرسالة: «${other}»`)
         const { notifyFamilies } = await import('@/lib/notifications/events')
         const sent = await notifyFamilies([v.studentId], 'INCIDENT_FAMILY', (st) => ({ title: `About ${st.firstName}`, titleAr: `بخصوص ${st.firstName}`, message: text, messageAr: text, relatedId: r.id }), { includeStudent: false })
         if (!sent) no('NOT_SENT', 'This family has no account in the app: call them · الأسرة مالهاش حساب في التطبيق: كلّمهم', 409)
@@ -209,7 +209,7 @@ export async function act(user: Who, id: string, input: unknown) {
       const place = await prisma.campus.findUnique({ where: { id: r.campusId }, select: { partnerId: true } })
       if (!place?.partnerId) return no('NO_PARTNER', 'This is not a partner’s place · المكان ده مش بتاع شريك')
       const name = nameInside(v.text, (await kids()).map((x) => x.firstName))
-      if (name) no('NAMES', `No child names to the partner: ${name} · ماينفعش اسم طفل في كلام الشريك: ${name}`)
+      if (name) no('NAMES', `No child names to the partner: «${name}» · ماينفعش اسم طفل في كلام الشريك: «${name}»`)
       if (!(await put({ partnerToldAt: new Date(), ...working })).count) closedNow()
       await line('PARTNER_TOLD', v.text)
       const { managersOf } = await import('./partner')
