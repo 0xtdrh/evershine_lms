@@ -12,6 +12,16 @@ import type { Mode } from '@/lib/delivery/modes'
 
 const TAKES_TIME = ['SCHEDULED', 'NOT_STARTED', 'HELD']
 
+/** How long each group's session is on that day: the length set for that one session (S2637), else the group's own (null = the default). */
+async function lengthsOn(groupIds: string[], date: Date): Promise<Map<string, number | null>> {
+  const [own, once] = await Promise.all([
+    prisma.classSection.findMany({ where: { id: { in: groupIds } }, select: { id: true, sessionMinutes: true } }),
+    prisma.oneToOneEvent.findMany({ where: { classSectionId: { in: groupIds }, kind: 'MINUTES', date }, select: { classSectionId: true, minutes: true } }),
+  ])
+  const day = new Map(once.map((e) => [e.classSectionId, e.minutes]))
+  return new Map(own.map((g) => [g.id, day.get(g.id) ?? g.sessionMinutes]))
+}
+
 /** The label of the session in the way, or null. `groupId` = the session being placed: it is never in its own way. */
 export async function busyOnDate(teacherId: string, day: string, s: { time: string; minutes?: number | null; groupId: string }): Promise<string | null> {
   const date = new Date(`${day}T00:00:00Z`)
@@ -24,11 +34,10 @@ export async function busyOnDate(teacherId: string, day: string, s: { time: stri
   const covered = new Set(covers.filter((c) => c.substituteTeacherId !== teacherId).map((c) => c.classSectionId))
   const ids = [...new Set([...offers.map((o) => o.classSectionId).filter((id) => !covered.has(id)), ...covering])].filter((id) => id !== s.groupId)
   if (!ids.length) return null
-  const [groups, own] = await Promise.all([
+  const [groups, minutes] = await Promise.all([
     occurrencesFor({ groupIds: ids }, day, day, { pastCycle: true }),
-    prisma.classSection.findMany({ where: { id: { in: ids } }, select: { id: true, sessionMinutes: true } }),
+    lengthsOn(ids, date),
   ])
-  const minutes = new Map(own.map((g) => [g.id, g.sessionMinutes]))
   const clash = groups.find((g) => g.occurrences.some((o) => o.date === day && !!o.time && o.mode !== 'RECORDED' && TAKES_TIME.includes(o.status)
     && overlapsBy(s.time, s.minutes || settings.sessionMinutes, o.time, minutes.get(g.id) || settings.sessionMinutes)))
   return clash?.label ?? null
@@ -36,9 +45,9 @@ export async function busyOnDate(teacherId: string, day: string, s: { time: stri
 
 /** When one session of a group is on that day (null = it has none); a cancelled one still says its time. */
 export async function sessionTime(groupId: string, day: string): Promise<{ time: string; minutes: number | null; mode: Mode } | null> {
-  const [[g], own] = await Promise.all([occurrencesFor({ groupIds: [groupId] }, day, day, { pastCycle: true }), prisma.classSection.findUnique({ where: { id: groupId }, select: { sessionMinutes: true } })])
+  const [[g], minutes] = await Promise.all([occurrencesFor({ groupIds: [groupId] }, day, day, { pastCycle: true }), lengthsOn([groupId], new Date(`${day}T00:00:00Z`))])
   const o = g?.occurrences.find((x) => x.date === day && !!x.time)
-  return o ? { time: o.time, minutes: own?.sessionMinutes ?? null, mode: o.mode } : null
+  return o ? { time: o.time, minutes: minutes.get(groupId) ?? null, mode: o.mode } : null
 }
 
 export const busyText = (label: string) => `The instructor already has another session at this time (${label}) · المدرب عنده حصة تانية في نفس الوقت (${label})`
