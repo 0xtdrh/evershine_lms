@@ -3,7 +3,7 @@
 /** S547: «something happened» — the short report, made for a phone in the classroom. The same tap twice makes one report. */
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchApi } from '@/lib/api-client'
+import { ApiError, fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L } from '@/lib/i18n/client'
 import { cairoToday } from '@/lib/dates/cairo'
@@ -22,6 +22,9 @@ const nowTime = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', 
 const key = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
 const blank = (kind: Kind | '' = '', groupId = '') => ({ kind, severity: 'LIGHT' as Severity, groupId, campusId: '', date: cairoToday(), time: nowTime(), whereText: '', text: '', witnesses: '', action: '', thing: '', told: false, kids: [] as Kid[], clientKey: key() })
 
+/** This form was already saved with other words: the id of that report. */
+const firstOf = (e: unknown) => (e instanceof ApiError && e.code === 'ALREADY_REPORTED' ? e.fieldErrors.find((x) => x.field === 'id')?.message : undefined)
+
 export function ReportSheet({ open, onClose, onSent, groupId, kind }: { open: boolean; onClose: () => void; onSent: (id: string) => void; groupId?: string; kind?: string }) {
   const qc = useQueryClient()
   const [v, setV] = useState(() => blank())
@@ -36,8 +39,10 @@ export function ReportSheet({ open, onClose, onSent, groupId, kind }: { open: bo
   const send = useMutation({
     mutationFn: () => fetchApi<{ id: string }>('/api/incidents', { method: 'POST', body: JSON.stringify({ kind: v.kind, severity: v.severity, classSectionId: v.groupId || null, campusId: v.groupId ? null : v.campusId || null, date: v.date, time: v.time, whereText: v.whereText || null, text: v.text, witnesses: v.witnesses || null, action: v.action || null, thing: v.thing || null, studentIds: v.kids.map((k) => k.id), toldInPerson: v.told && v.kids.length > 0, clientKey: v.clientKey }) }),
     onSuccess: (r) => { kept.current = ''; notify.success(L('Reported — the manager knows', 'اتبلّغ — والمدير عرف')); void qc.invalidateQueries({ queryKey: ['incidents'] }); onSent(r.id) },
-    onError: (e: Error) => notify.error(e.message),
+    onError: (e: Error) => { if (!firstOf(e)) notify.error(e.message) },
   })
+  const first = firstOf(send.error), { reset: forget } = send
+  useEffect(() => { if (open) forget() }, [open, forget])
   const pool = v.groupId ? group?.students ?? [] : (found?.students ?? []).filter((s) => !v.kids.some((k) => k.id === s.id))
   const flip = (k: Kid) => setV((x) => ({ ...x, kids: x.kids.some((y) => y.id === k.id) ? x.kids.filter((y) => y.id !== k.id) : [...x.kids, k] }))
   const chip = (on: boolean) => `min-h-11 rounded-xl border px-3 text-sm font-medium transition active:scale-[0.97] ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700'}`
@@ -74,7 +79,15 @@ export function ReportSheet({ open, onClose, onSent, groupId, kind }: { open: bo
         {v.kids.length > 0 && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={v.told} onChange={(e) => setV({ ...v, told: e.target.checked })} />{L('I told the family face to face', 'قلت لأهله وش لوش')}</label>}
         {more ? <div className="grid gap-2 sm:grid-cols-2"><label className={lab}><span>{L('Where exactly', 'فين بالظبط')}</span><Input className="h-11" value={v.whereText} onChange={(e) => setV({ ...v, whereText: e.target.value })} /></label><label className={lab}><span>{L('Who else saw it', 'مين كمان شافها')}</span><Input className="h-11" value={v.witnesses} onChange={(e) => setV({ ...v, witnesses: e.target.value })} /></label></div>
           : <button type="button" className="min-h-11 text-sm font-medium text-indigo-700" onClick={() => setMore(true)}>{L('+ Where, and who saw it', '+ فين، ومين شافها')}</button>}
+<<<<<<< HEAD
         {missing && <p className="text-center text-xs text-slate-500">{missing}</p>}
+=======
+        {first && <div role="alert" className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          <p>{send.error!.message}</p>
+          {/* a new tab: what is written here stays until it is copied there */}
+          <a href={`/dashboard/incidents?id=${encodeURIComponent(first)}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-xl border border-amber-300 bg-white px-4 font-medium">{L('Open the report', 'افتح البلاغ')}</a>
+        </div>}
+>>>>>>> claude/night-incident-same-key
         <Button type="submit" className="h-12 w-full text-base" disabled={!ready || send.isPending}>{send.isPending ? L('Sending…', 'بيتبعت…') : L('Send to the manager', 'ابعت للمدير')}</Button>
       </form>
     </BottomSheet>

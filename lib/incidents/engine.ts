@@ -11,9 +11,9 @@ import { isRealDay } from '@/lib/validation/day'
 import { takeNumber } from '@/lib/ids/counter'
 import { canSeeGroup, canSeeStudent, loadPlaces, visibleUserIds, type Who } from '@/lib/places/server'
 import { allowsCampus, groupWhere, studentWhere } from '@/lib/places/rules'
-import { KIND_TEXT, actSchema, closeProblem, nameInside, needsFollow, reportSchema, timeProblem, type Kind } from './rules'
+import { KIND_TEXT, actSchema, closeProblem, nameInside, needsFollow, reportSchema, sameReport, timeProblem, type Kind, type Report } from './rules'
 
-export class IncidentError extends Error { constructor(public code: string, message: string, public status = 400) { super(message) } }
+export class IncidentError extends Error { constructor(public code: string, message: string, public status = 400, public openId?: string) { super(message) } }
 const no = (code: string, message: string, status = 400): never => { throw new IncidentError(code, message, status) }
 const can = (u: Who, a: Action) => checkPermission(u.role as never, 'incidents', a)
 const groupName = (g: { className: string; sectionName: string } | null | undefined) => (g ? `${g.className} ${g.sectionName}`.trim() : null)
@@ -113,11 +113,21 @@ async function ring(i: { id: string; number: string; kind: Kind; severity: strin
   await notifyUsers(who, 'INCIDENT_NEW', { title: `${serious ? 'SERIOUS — ' : ''}${k.en} at ${place?.name ?? ''}`, titleAr: `${serious ? 'خطيرة — ' : ''}${k.ar} في ${place?.name ?? ''}`, message: `${i.number}: open it and follow it up.`, messageAr: `${i.number}: افتحها وتابعها.`, relatedId: i.id }, { campusId: i.campusId })
 }
 
+/** The report this tap already made (null = none). The same words = the same report; other words are refused with the way to the first one, never dropped. */
+async function already(user: Who, v: Report, at: Date) {
+  const r = v.clientKey ? await prisma.incident.findUnique({ where: { clientKey: v.clientKey }, include }) : null
+  if (!r) return null
+  if (r.createdById !== user.id) return no('CONFLICT', 'Close the form, open it again and send · اقفل الشاشة وافتحها تاني وابعت', 409)
+  if (!sameReport(v, at, r)) throw new IncidentError('ALREADY_REPORTED', `Already reported as ${r.number}; what you changed was not sent. Open it and write the change there · اتبلّغ عنها قبل كده برقم ${r.number}، واللي غيّرته ماتبعتش. افتح البلاغ واكتب التغيير فيه`, 409, r.id)
+  return incidentView(user, r.id)
+}
+
 export async function report(user: Who, input: unknown) {
   if (!can(user, 'create')) no('FORBIDDEN', 'Not allowed · مش مسموح', 403)
   const v = reportSchema.parse(input)
-  if (v.clientKey) { const again = await prisma.incident.findUnique({ where: { clientKey: v.clientKey }, select: { id: true, createdById: true } }); if (again?.createdById === user.id) return incidentView(user, again.id) }
-  const at = cairoDateTimeToUtc(v.date, v.time), t = timeProblem(at, new Date())
+  const at = cairoDateTimeToUtc(v.date, v.time), before = await already(user, v, at)
+  if (before) return before
+  const t = timeProblem(at, new Date())
   if (t) no('TIME', t === 'FUTURE' ? 'This time has not come yet · الوقت ده لسه ماجاش' : 'Older than a month: tell the management · أقدم من شهر: كلّم الإدارة')
   const p = await loadPlaces(user)
   let campusId = v.campusId ?? '', classSectionId: string | null = null
@@ -141,7 +151,7 @@ export async function report(user: Who, input: unknown) {
     })
   } catch (e) {
     // two taps at the same moment: the first one is the report
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002' && v.clientKey) { const again = await prisma.incident.findUnique({ where: { clientKey: v.clientKey }, select: { id: true, createdById: true } }); if (again?.createdById === user.id) return incidentView(user, again.id) }
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002' && v.clientKey) { const first = await already(user, v, at); if (first) return first }
     throw e
   }
   await ring({ id: row.id, number, kind: v.kind, severity: v.severity, campusId }, user.id)
