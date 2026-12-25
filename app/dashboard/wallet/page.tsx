@@ -46,6 +46,9 @@ export default function WalletPage() {
   const [urlTab, setUrlTab] = useUrlTab()
   const qc = useQueryClient()
   const { data: session } = useSession()
+  // S2557: a family that opens this address (it is the office's screen) goes to its own money page
+  const family = ['PARENT', 'GUARDIAN', 'STUDENT'].includes(session?.user?.role ?? '')
+  useEffect(() => { if (family) window.location.replace('/dashboard/fees') }, [family])
   const { data: perms } = useQuery({
     queryKey: ['my-permissions', session?.user?.role],
     queryFn: () => fetchApi<{ permissions: Record<string, string[]> }>('/api/me/permissions'),
@@ -59,6 +62,7 @@ export default function WalletPage() {
   const refresh = () => { for (const k of ['screen-numbers', 'wallet-topups', 'wallet-withdrawals', 'wallet']) qc.invalidateQueries({ queryKey: [k] }) }
   const tab = urlTab ?? (canTopUp ? 'topup' : 'approve')
 
+  if (family) return null
   return (
     <PageFrame phoneBar={canTopUp}>
       <PageHeader

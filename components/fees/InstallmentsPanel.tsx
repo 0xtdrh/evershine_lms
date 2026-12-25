@@ -9,7 +9,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 
 type Part = { n: number; amount: number; dueDate: string; paid: number; left: number; state: 'PAID' | 'PARTIAL' | 'LATE' | 'DUE_SOON' | 'UPCOMING' | 'CUT' }
 type Cut = { why: 'TRANSFER'; day: string; toGroup: string | null } | { why: 'TOTAL' } | null
-type Sched = { total: number; parts: Part[]; lateAmount: number; cut?: Cut } | null
+type Sched = { total: number; parts: Part[]; next?: Part | null; lateAmount: number; cut?: Cut } | null
 const ST: Record<Part['state'], [string, string, string]> = {
   PAID: ['Paid', 'اتدفع', 'bg-emerald-100 text-emerald-800'],
   PARTIAL: ['Part paid', 'اتدفع جزء', 'bg-amber-100 text-amber-800'],
@@ -46,6 +46,12 @@ export function PartsList({ parts, cut }: { parts: Part[]; cut?: Cut }) {
       ))}
     </div>
   )
+}
+
+/** S2557: what is really asked now on an instalment invoice — the next part, not the whole invoice (null = no instalments, or the last part). */
+export function useNextPart(invoiceId: string | undefined, enabled = true): Part | null {
+  const { data } = useQuery({ queryKey: ['invoice-installments', invoiceId], queryFn: () => fetchApi<Sched>(`/api/fees/${invoiceId}/installments`), enabled: enabled && !!invoiceId })
+  return data?.next ?? null
 }
 
 export function InstallmentsPanel({ invoiceId, canEdit }: { invoiceId: string; canEdit: boolean }) {

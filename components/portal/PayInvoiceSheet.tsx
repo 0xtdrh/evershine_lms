@@ -13,6 +13,7 @@ import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
+import { fmtDate, useNextPart } from '@/components/fees/InstallmentsPanel'
 import { L } from '@/lib/i18n/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -44,6 +45,9 @@ export function PayInvoiceSheet({ invoice, open, onOpenChange }: { invoice: PayI
   const wallet = data?.wallets.find((w) => w.studentId === invoice?.studentId)
   const remaining = invoice ? r2(Number(invoice.totalAmount) - Number(invoice.paidAmount)) : 0
   const plan = wallet ? payPlan(remaining, wallet.balance, wallet.minimumTopUp) : null
+  // S2557: the part asked now, when the invoice is paid in instalments (what the wallet already has counts first)
+  const next = useNextPart(invoice?.id, open)
+  const partNeed = next && plan && next.left + 0.009 < remaining ? r2(next.left - Math.max(0, wallet!.balance)) : 0
   const shownAmount = amount || (plan?.kind === 'TOPUP' ? String(plan.topUp) : '')
 
   const done = (msg: string) => {
@@ -114,6 +118,15 @@ export function PayInvoiceSheet({ invoice, open, onOpenChange }: { invoice: PayI
                 <PayAccounts accounts={data.accounts} value={account} onChange={setAccount} />
                 <div className="space-y-1">
                   <Label>{L('Amount you transferred (EGP)', 'المبلغ اللي حوّلته (ج)')}</Label>
+                  {partNeed > 0 && partNeed < plan.missing && partNeed + 0.001 >= wallet!.minimumTopUp && (
+                    <div className="grid grid-cols-2 gap-2" data-testid="pay-part">
+                      {([[partNeed, L('This instalment', 'القسط ده بس'), L(`by ${fmtDate(next!.dueDate)}`, `لحد ${fmtDate(next!.dueDate)}`)], [plan.missing, L('All that is left', 'الباقي كله'), '']] as const).map(([v, t, d]) => (
+                        <button key={t} type="button" aria-pressed={Number(shownAmount) === v} onClick={() => setAmount(String(v))} className={`min-h-12 rounded-xl border-2 p-2 text-center ${Number(shownAmount) === v ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200'}`}>
+                          <span className="block text-xs text-slate-600">{t}{d && ` · ${d}`}</span><b className="text-slate-900">{money(v)}</b>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <Input type="number" inputMode="decimal" min={1} value={shownAmount} onChange={(e) => setAmount(e.target.value)} data-testid="pay-amount" />
                   {plan.topUp > plan.missing && <p className="text-xs text-slate-500">{L('Minimum top-up', 'أقل شحن')} {money(plan.topUp)} — {L('the rest stays in the wallet.', 'الباقي يفضل في المحفظة.')}</p>}
                   {n > plan.missing && plan.topUp <= plan.missing && <p className="text-xs text-slate-500">{L('The extra stays in the wallet for next month.', 'الزيادة تفضل في المحفظة للشهر الجاي.')}</p>}
