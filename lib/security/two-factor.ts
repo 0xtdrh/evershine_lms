@@ -78,7 +78,9 @@ export async function checkSignInCode(userId: string, code: string): Promise<boo
   const spares = u.totpRecovery ? (JSON.parse(u.totpRecovery) as string[]) : []
   const h = hashRecovery(code)
   if (!spares.includes(h)) return false
-  await prisma.user.update({ where: { id: userId }, data: { totpRecovery: JSON.stringify(spares.filter((x) => x !== h)) } })
+  // S2641: only while the list is still the one just read, so one spare code sent twice at once signs in once
+  const used = await prisma.user.updateMany({ where: { id: userId, totpRecovery: u.totpRecovery }, data: { totpRecovery: JSON.stringify(spares.filter((x) => x !== h)) } })
+  if (used.count !== 1) return false
   await securityAlert('ADMIN_RESET', { actorId: userId, text: `A spare two-step code was used (${spares.length - 1} left)`, textAr: `اتستخدم كود احتياطي للتحقق بخطوتين (باقي ${spares.length - 1})` })
   return true
 }
