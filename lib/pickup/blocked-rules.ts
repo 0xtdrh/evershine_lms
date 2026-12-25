@@ -7,11 +7,15 @@ import { cleanPhone } from './rules'
 export interface KidParents { id: string; guardianIds: string[] }
 
 /**
- * Children of this parent the mark covers together with `kid`: himself + those who share ANOTHER parent with him. A half-brother of a
- * new marriage is another family (his other parent is not in the dispute) and is marked on his own page.
+ * Children of this parent the mark covers together with `kid`: himself + the brothers and sisters. Left out only when BOTH files name
+ * another parent and it is not the same one (a half-brother of another marriage: he is marked on his own page). A file with one parent
+ * says nothing about another family, so the child is covered: for a safety mark, too many is better than one missing.
  */
-export const sameFamily = (kid: KidParents, other: KidParents, guardianId: string) =>
-  other.guardianIds.includes(guardianId) && (kid.id === other.id || kid.guardianIds.some((g) => g !== guardianId && other.guardianIds.includes(g)))
+export const sameFamily = (kid: KidParents, other: KidParents, guardianId: string) => {
+  if (!other.guardianIds.includes(guardianId)) return false
+  const rest = (k: KidParents) => k.guardianIds.filter((g) => g !== guardianId), mine = rest(kid), his = rest(other)
+  return kid.id === other.id || !mine.length || !his.length || mine.some((g) => his.includes(g))
+}
 
 /** Who must not collect each child: marked on him, or on a brother / sister (a child registered after the mark is covered as well). */
 export function blockedOf(kids: KidParents[], marked: { guardianId: string; kid: KidParents }[]): Map<string, Set<string>> {

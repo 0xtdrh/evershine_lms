@@ -18,6 +18,11 @@ describe('S2663 «must not collect»', () => {
     expect(b.has('half')).toBe(false)
     expect(b.has('other')).toBe(false)
   })
+  it('a brother whose file names one parent only is covered (nothing says he is of another family)', () => {
+    const solo = { id: 'solo', guardianIds: ['dad'] }, solo2 = { id: 'solo2', guardianIds: ['dad'] }
+    for (const [a, b] of [[solo, solo2], [omar, solo], [solo, omar]]) expect(sameFamily(a, b, 'dad')).toBe(true)
+    expect(sameFamily(solo, other, 'dad')).toBe(false)
+  })
   it('works when the marked parent is the only one in the system', () => {
     const alone = { id: 'a', guardianIds: ['dad'] }
     expect(blockedOf([alone], [{ guardianId: 'dad', kid: alone }]).get('a')?.has('dad')).toBe(true)
