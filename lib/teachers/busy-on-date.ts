@@ -22,9 +22,13 @@ async function lengthsOn(groupIds: string[], date: Date): Promise<Map<string, nu
   return new Map(own.map((g) => [g.id, day.get(g.id) ?? g.sessionMinutes]))
 }
 
-/** The label of the session in the way, or null. `groupId` = the session being placed: it is never in its own way. */
+/** S2717: he is off that day (an approved absence: the whole day, or that very session). */
+export const AWAY = '__away__'
+
+/** The label of the session in the way (or AWAY), or null. `groupId` = the session being placed: it is never in its own way. */
 export async function busyOnDate(teacherId: string, day: string, s: { time: string; minutes?: number | null; groupId: string }): Promise<string | null> {
   const date = new Date(`${day}T00:00:00Z`)
+  if (await prisma.teacherAbsence.count({ where: { teacherId, date, status: 'APPROVED', OR: [{ scope: 'FULL_DAY' }, { classSectionId: s.groupId }] } })) return AWAY
   const [offers, covers, settings] = await Promise.all([
     prisma.subjectOffering.findMany({ where: { teacherId, classSection: { isActive: true, status: 'ACTIVE' } }, select: { classSectionId: true } }),
     prisma.substituteAssignment.findMany({ where: { date, status: 'CONFIRMED', OR: [{ substituteTeacherId: teacherId }, { originalTeacherId: teacherId }] }, select: { classSectionId: true, substituteTeacherId: true } }),
@@ -50,4 +54,4 @@ export async function sessionTime(groupId: string, day: string): Promise<{ time:
   return o ? { time: o.time, minutes: minutes.get(groupId) ?? null, mode: o.mode, off: o.status === 'CANCELLED' } : null
 }
 
-export const busyText = (label: string) => `The instructor already has another session at this time (${label}) · المدرب عنده حصة تانية في نفس الوقت (${label})`
+export const busyText = (label: string) => label === AWAY ? 'The instructor is off that day (approved absence) · المدرب واخد إجازة اليوم ده' : `The instructor already has another session at this time (${label}) · المدرب عنده حصة تانية في نفس الوقت (${label})`
