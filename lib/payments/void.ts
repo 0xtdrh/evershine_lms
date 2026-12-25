@@ -132,6 +132,8 @@ export async function approveVoid(voidId: string, user: { id: string; role: stri
   try {
     await (await import('@/lib/bookings/engine')).reopenAfterVoid(v.invoiceId, [...new Set([v.requestedById, user.id])], v.receiptNumber ?? null)
   } catch (err) { console.error('[PAYMENT_VOID_BOOKING]', err) }
+  // the friend's first payment never came: the reward it gave goes back (never throws)
+  await (await import('@/lib/referrals/engine')).takeBackReferralIfRefunded(v.studentId, user.id, { receiptCancelled: true })
   const amount = num(v.amount)
   await notifyUsers([v.requestedById], 'PAYMENT_VOID_REQUEST', { title: 'Payment cancelled', message: `Receipt ${v.receiptNumber ?? ''} was cancelled`, titleAr: 'الدفعة اتلغت', messageAr: `الإيصال ${v.receiptNumber ?? ''} اتلغى بعد الموافقة`, relatedId: v.id })
   await notifyFamilies([v.studentId], 'PAYMENT_VOIDED', (s) => ({

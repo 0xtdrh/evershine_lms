@@ -409,6 +409,13 @@ async function dueByHold(invoiceId: string, holdUntil: Date) {
 
 // ── keeping bookings up to date ──────────────────────────────────────────────
 
+/** What the first instalment asks for (null = no schedule). */
+async function firstPart(invoiceId: string | null): Promise<number | null> {
+  if (!invoiceId) return null
+  const p = await prisma.invoiceInstallment.findFirst({ where: { invoiceId, n: 1 }, select: { amount: true } })
+  return p ? Number(p.amount) : null
+}
+
 let lastSync = 0
 /** `guardianId`: only that family, at once (its own page). Without: everyone, at most every 30 s (or `force`, the daily job). */
 export async function syncBookings(force: boolean | { guardianId: string } = false) {
@@ -445,7 +452,8 @@ export async function syncBookings(force: boolean | { guardianId: string } = fal
     // (the parent may be on the Paymob page when the hold ends; the webhook would then find a cancelled invoice)
     const paying = inv && b.invoiceId ? await prisma.onlinePayment.count({ where: { invoiceId: b.invoiceId, status: 'PENDING', createdAt: { gte: new Date(Date.now() - 2 * 3600_000) } } }) : 0
     const state = inv ? { totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), refundedAmount: Number(inv.refundedAmount ?? 0), status: inv.status, proofStatus: paying ? 'PENDING' : inv.proofStatus } : null
-    if (invoicePaid(state, !!inv?.classSection?.installmentsAllowed)) {
+    const parts = !!inv?.classSection?.installmentsAllowed
+    if (invoicePaid(state, parts, parts ? await firstPart(b.invoiceId) : null)) {
       await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'CONFIRMED', confirmedAt: new Date(), holdUntil: null } })
       await tellFamily(b.id)
       confirmed++
@@ -461,6 +469,12 @@ export async function syncBookings(force: boolean | { guardianId: string } = fal
       }
       await release(b.id, 'EXPIRED', 'Not paid in time · مادفعش في الميعاد')
       expired++
+    } else if (b.holdUntil && b.holdUntil <= new Date() && state && state.paidAmount > 0 && state.proofStatus !== 'PENDING') {
+      // night 25/12: a part smaller than the first instalment and the time is over: there is money, so a person decides
+      if (b.remindersSent < 3) {
+        await prisma.courseBooking.update({ where: { id: b.id }, data: { remindersSent: 3 } })
+        await tellStaffUnpaidAttending(b.id, state.paidAmount)
+      }
     } else if (b.holdUntil && !(state && state.paidAmount > 0)) {
       // six phases E: remind the family a day and 3 hours before the seat is let go
       const left = (new Date(b.holdUntil).getTime() - Date.now()) / 3_600_000
@@ -536,7 +550,7 @@ export async function reopenAfterVoid(invoiceId: string, staffIds: string[], rec
   const inv = await prisma.feeInvoice.findUnique({ where: { id: invoiceId }, select: { totalAmount: true, paidAmount: true, refundedAmount: true, status: true, proofStatus: true, classSection: { select: { installmentsAllowed: true } } } })
   if (!inv) return 0
   // still paid enough (installments / another payment): the booking stays confirmed
-  if (invoicePaid({ totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), refundedAmount: Number(inv.refundedAmount ?? 0), status: inv.status, proofStatus: inv.proofStatus }, !!inv.classSection?.installmentsAllowed)) return 0
+  if (invoicePaid({ totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), refundedAmount: Number(inv.refundedAmount ?? 0), status: inv.status, proofStatus: inv.proofStatus }, !!inv.classSection?.installmentsAllowed, await firstPart(invoiceId))) return 0
   const rules = await prisma.bookingRule.findMany()
   let n = 0
   for (const b of rows) {
@@ -719,11 +733,14 @@ async function tellStaff(bookingId: string, guardian: Guardian, person: FamilyPe
   } catch (e) { console.warn('[BOOKING_NOTIFY]', e) }
 }
 
-async function tellStaffUnpaidAttending(bookingId: string) {
+async function tellStaffUnpaidAttending(bookingId: string, partPaid?: number) {
   try {
     const v = await bookingView(bookingId)
     const staff = await staffForBooking(bookingId, ['SUPER_ADMIN', 'ADMIN', 'SECRETARY', 'BRANCH_MANAGER'])
-    await notifyUsers(staff, 'BOOKING_NEW', {
+    await notifyUsers(staff, 'BOOKING_NEW', partPaid ? {
+      title: `Paid less than the first instalment: ${v?.who ?? ''} — ${v?.course.en ?? ''}`, message: `The seat time ended and only ${partPaid} EGP came in. Decide: collect the rest, more time, or let the seat go.`,
+      titleAr: `دفع أقل من أول قسط: ${v?.who ?? ''} — ${v?.course.ar ?? ''}`, messageAr: `مهلة المكان خلصت واللي وصل ${partPaid} ج.م بس. قرّر: تحصيل الباقي، مهلة تانية، أو المكان يفضى.`, relatedId: bookingId,
+    } : {
       title: `Unpaid but attending: ${v?.who ?? ''} — ${v?.course.en ?? ''}`, message: 'The seat time ended unpaid, but the student already attends. Decide: Exclude, or give more time.',
       titleAr: `مادفعش وبيحضر: ${v?.who ?? ''} — ${v?.course.ar ?? ''}`, messageAr: 'مهلة المكان خلصت من غير دفع، بس الطالب بيحضر فعلًا. قرّر: استبعاد أو مهلة تانية.', relatedId: bookingId,
     })

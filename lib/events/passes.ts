@@ -10,7 +10,7 @@ import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { EventsError, eventInvoice, guardianById, lastDay, rawEventFor, studentOf } from './engine'
-import { addMonths, buySchema, cleanPassSettings, giftSchema, passProblem, passSettingsSchema, r2, sellable, statusAfter, unitOf } from './pass-rules'
+import { addMonths, buySchema, cleanPassSettings, giftSchema, passPaid, passProblem, passSettingsSchema, r2, sellable, unitOf } from './pass-rules'
 
 const KEY = 'events.passes'
 const num = (v: unknown) => Number(v ?? 0)
@@ -23,13 +23,19 @@ export async function savePassSettings(input: unknown, userId: string) {
   return v
 }
 
-/** The invoice is paid → the pass works. Called lazily wherever passes are read. */
+/**
+ * The invoice is paid → the pass works. Called lazily wherever passes are read. Night 25/12: the other way too — a receipt
+ * cancelled or money given back closes the pass (it kept booking events with nothing paid).
+ */
 async function refresh(ids: string[]) {
-  const waiting = await prisma.eventPass.findMany({ where: { id: { in: ids }, status: 'WAITING', invoiceId: { not: null } }, select: { id: true, invoiceId: true } })
-  if (!waiting.length) return
-  const paid = await prisma.feeInvoice.findMany({ where: { id: { in: waiting.map((w) => w.invoiceId!) }, status: 'PAID' }, select: { id: true } })
-  const ok = new Set(paid.map((p) => p.id))
-  for (const w of waiting) if (ok.has(w.invoiceId!)) await prisma.eventPass.updateMany({ where: { id: w.id, status: 'WAITING' }, data: { status: 'ACTIVE' } })
+  const rows = await prisma.eventPass.findMany({ where: { id: { in: ids }, status: { in: ['WAITING', 'ACTIVE'] }, invoiceId: { not: null } }, select: { id: true, invoiceId: true, status: true } })
+  if (!rows.length) return
+  const invoices = new Map((await prisma.feeInvoice.findMany({ where: { id: { in: rows.map((w) => w.invoiceId!) } }, select: { id: true, status: true, paidAmount: true, refundedAmount: true } })).map((i) => [i.id, i]))
+  for (const w of rows) {
+    const i = invoices.get(w.invoiceId!)
+    const should = i && passPaid({ status: i.status, paid: num(i.paidAmount), refunded: num(i.refundedAmount) }) ? 'ACTIVE' : 'WAITING'
+    if (should !== w.status) await prisma.eventPass.updateMany({ where: { id: w.id, status: w.status }, data: { status: should } })
+  }
 }
 
 /** Which child of the family carries the invoice: the first one who is a student, else the first one (made a student). */
@@ -162,11 +168,10 @@ export async function takeUses(tx: Prisma.TransactionClient, passId: string, use
 export async function giveBack(bookingId: string) {
   const b = await prisma.eventBooking.findUnique({ where: { id: bookingId }, select: { passId: true, passUses: true } })
   if (!b?.passId || !b.passUses) return
-  const p = await prisma.eventPass.findUnique({ where: { id: b.passId } })
-  if (!p) return
-  const used = Math.max(0, p.used - b.passUses)
-  await prisma.eventPass.update({ where: { id: p.id }, data: { used, status: statusAfter({ status: p.status, count: p.count, used }) } })
-  await prisma.eventBooking.update({ where: { id: bookingId }, data: { passUses: 0 } })
+  // night 25/12: one statement, so two bookings cancelled at the same moment both give their uses back
+  const won = await prisma.eventBooking.updateMany({ where: { id: bookingId, passUses: b.passUses }, data: { passUses: 0 } })
+  if (!won.count) return
+  await prisma.$executeRaw`UPDATE EventPass SET used = GREATEST(0, used - ${b.passUses}), status = IF(status = 'USED' AND used < count, 'ACTIVE', status) WHERE id = ${b.passId}`
 }
 /** The event's income from passes: each use at its pass's value. */
 export async function passIncome(eventId: string) {

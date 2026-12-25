@@ -52,8 +52,9 @@ export const ruleSchema = z.object({
 
 export interface InvoiceState { totalAmount: number; paidAmount: number; status: string; proofStatus?: string | null; refundedAmount?: number }
 
-/** The booking's first invoice counts as paid: fully paid, nothing to pay (free code), or part paid where instalments are allowed. */
-export function invoicePaid(inv: InvoiceState | null, installmentsAllowed = false): boolean {
+/** The booking's first invoice counts as paid: fully paid, nothing to pay (free code), or — where instalments are allowed — the
+ *  first part paid (night 25/12: one pound of a 380 first part used to confirm the seat for good). `firstPart` null = no schedule. */
+export function invoicePaid(inv: InvoiceState | null, installmentsAllowed = false, firstPart: number | null = null): boolean {
   if (!inv || inv.status === 'CANCELLED') return false
   const refunded = inv.refundedAmount ?? 0 // hunt 18/12: money given back does not count
   if (refunded > 0) {
@@ -61,7 +62,7 @@ export function invoicePaid(inv: InvoiceState | null, installmentsAllowed = fals
     inv = { ...inv, paidAmount: inv.paidAmount - refunded, status: 'PARTIALLY_PAID' }
   }
   if (inv.totalAmount <= 0 || inv.status === 'PAID' || inv.paidAmount >= inv.totalAmount) return true
-  return installmentsAllowed && inv.paidAmount > 0
+  return installmentsAllowed && inv.paidAmount > 0 && inv.paidAmount + 0.009 >= (firstPart ?? 0)
 }
 
 /** A held seat ends: past the hold, nothing paid, no receipt waiting to be checked. */

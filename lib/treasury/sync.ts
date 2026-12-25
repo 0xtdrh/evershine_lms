@@ -125,6 +125,9 @@ export async function syncMovements(force = false): Promise<number> {
       // old amount there. The movement follows its source — unless it was already matched with the bank statement
       // (then the money rule shows the difference for a person to look at, nothing changes by itself).
       await prisma.$executeRawUnsafe(`UPDATE MoneyMovement m JOIN Expense e ON e.id = m.expenseId SET m.amount = e.amount, m.date = e.date, m.campusId = e.campusId WHERE m.reconciledAt IS NULL AND e.isDeleted = 0 AND (ABS(m.amount - e.amount) >= 0.01 OR m.date <> e.date OR NOT (m.campusId <=> e.campusId))`)
+      // night 25/12: «paid from» changed on an expense / salary → the money leaves the right box (it is placed again just below)
+      await prisma.$executeRawUnsafe(`UPDATE MoneyMovement m JOIN Expense e ON e.id = m.expenseId SET m.method = COALESCE(NULLIF(e.paymentSource, ''), 'Cash'), m.accountId = NULL WHERE m.reconciledAt IS NULL AND NOT (m.method <=> COALESCE(NULLIF(e.paymentSource, ''), 'Cash'))`)
+      await prisma.$executeRawUnsafe(`UPDATE MoneyMovement m JOIN SalarySlip s ON s.id = m.salarySlipId SET m.method = COALESCE(NULLIF(s.paymentSource, ''), 'Cash'), m.accountId = NULL WHERE m.reconciledAt IS NULL AND NOT (m.method <=> COALESCE(NULLIF(s.paymentSource, ''), 'Cash'))`)
       await prisma.$executeRawUnsafe(`UPDATE MoneyMovement m JOIN SalarySlip s ON s.id = m.salarySlipId SET m.amount = s.netSalary WHERE m.reconciledAt IS NULL AND ABS(m.amount - s.netSalary) >= 0.01`)
 
       // place movements that had no account yet, now that a route may exist
