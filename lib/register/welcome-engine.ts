@@ -79,6 +79,8 @@ const siteUrl = () => (process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_SITE_
 
 /** The family's welcome cards: bookings of the last 60 days, held or confirmed, whose child has not attended that group yet. */
 export async function welcomeCards(guardianId: string, onlyIds?: string[]) {
+  // S2568: right after the desk took the money the card still said «confirmed once the first invoice is paid»
+  await (await import('@/lib/bookings/engine')).syncBookings({ guardianId }).catch((e) => console.error('[WELCOME] sync', e))
   const rows = await prisma.courseBooking.findMany({
     where: { guardianId, status: { in: [...SHOWN] }, classSectionId: { not: null }, createdAt: { gte: new Date(Date.now() - 60 * DAY) }, ...(onlyIds ? { id: { in: onlyIds } } : {}) },
     orderBy: { createdAt: 'desc' }, take: 10,
