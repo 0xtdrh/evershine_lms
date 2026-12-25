@@ -137,8 +137,8 @@ function baseRequest(endpoint: string, options: RequestInit = {}): Promise<any> 
   if (method !== 'POST') return track(key, sendRequest(endpoint, options))
   const old = unanswered.get(key), kept = old && Date.now() - old.at <= KEY_LIFE_MS ? old : undefined
   // S2657: offline before the press → do not even try, so «it was not sent» is certain. Not while an earlier try to the same place
-  // still has no answer: that one may be saved, so the old sentence and its key stay.
-  if (savesOnce(endpoint) && offline() && !waitingFor(endpoint).length) return Promise.reject(new ApiError(NOT_SENT(endpoint)[browserLang()], 0, 'NETWORK'))
+  // still has no answer (or is on its way): that one may be saved, so the old sentence and its key stay.
+  if (savesOnce(endpoint) && offline() && !waitingFor(endpoint).length && !onItsWay(endpoint)) return Promise.reject(new ApiError(NOT_SENT(endpoint)[browserLang()], 0, 'NETWORK'))
   const press = kept ?? { key: newRequestKey(), at: Date.now() }, said: Said = {}
   return track(key, sendRequest(endpoint, { ...options, headers: { ...(options.headers as Record<string, string>), [ONCE_HEADER]: press.key } }, said)
     .then((r) => { unanswered.delete(key); if (kept && said.repeated) sayRepeated(kept.at); else if (savesOnce(endpoint)) sayOtherTry(endpoint); return r }, (e) => {
@@ -147,6 +147,8 @@ function baseRequest(endpoint: string, options: RequestInit = {}): Promise<any> 
     }))
 }
 const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false
+/** A try with other details is still on its way: it may be saved, so nobody may say «the payment was not sent» yet. */
+const onItsWay = (endpoint: string) => [...inFlight.keys()].some((k) => k.startsWith(`POST ${endpoint} `))
 const waitingFor = (endpoint: string) => [...unanswered].filter(([k, v]) => k.startsWith(`POST ${endpoint} `) && Date.now() - v.at <= KEY_LIFE_MS)
 /** «Try again» is not enough on a payment: the first question is «was it saved?». A reason the server knows (a closed month…) stays. */
 const maybeSaved = (endpoint: string, e: unknown): e is ApiError => e instanceof ApiError && savesOnce(endpoint)
@@ -306,13 +308,16 @@ export async function fetchDirect(url: string, init: RequestInit, what: 'RECEIPT
   const lang = browserLang(), wasOffline = offline()
   try {
     if (wasOffline) throw new TypeError('offline')
-    return await fetch(url, init)
+    const res = await fetch(url, init)
+    // a 5xx that is not our own answer (the gateway gave up waiting): the receipt may have arrived
+    if (what === 'RECEIPT' && res.status >= 500 && !(await res.clone().json().catch(() => null))?.error) throw new TypeError('no answer from the system')
+    return res
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
     if (what !== 'RECEIPT') throw new ApiError(networkMessage(lang), 0, 'NETWORK')
     throw new ApiError(wasOffline
       ? (lang === 'ar' ? 'مفيش نت، الإيصال ماتبعتش. اللي كتبته لسه موجود، دوس تاني لما النت يرجع.' : 'No internet: the receipt was not sent. What you typed is still here; press again when the internet is back.')
-      : (lang === 'ar' ? 'النت قطع، ومش عارفين الإيصال وصل ولا لأ. قبل ما تبعته تاني، افتح الصفحة من جديد وشوف لو مكتوب إن فيه إيصال بيتراجع.' : 'The connection was cut, so we do not know if the receipt arrived. Before sending it again, reload the page and see if a receipt is waiting to be checked.'), 0, 'NETWORK')
+      : (lang === 'ar' ? 'الرد ماوصلش، ومش عارفين الإيصال وصل ولا لأ. قبل ما تبعته تاني، افتح الصفحة من جديد وشوف لو مكتوب إن فيه إيصال بيتراجع.' : 'No answer came back, so we do not know if the receipt arrived. Before sending it again, reload the page and see if a receipt is waiting to be checked.'), 0, 'NETWORK')
   }
 }
 

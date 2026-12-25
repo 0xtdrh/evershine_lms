@@ -33,6 +33,7 @@ export const queryClient: QueryClient = new QueryClient({
       // something typed here is not saved (an open form keeps what the person wrote). Same data = same object, so screens
       // that fill a form from the data are not touched unless the data really changed.
       refetchOnWindowFocus: () => !hasUnsavedTyping(),
+      refetchOnReconnect: () => !hasUnsavedTyping(), // S2657: the same when the internet comes back (the last words typed were wiped)
       retry: 1,
     },
   },

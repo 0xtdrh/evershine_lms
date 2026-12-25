@@ -9,7 +9,7 @@
 import { QuestionInput, type PQ } from '@/components/quizzes/QuizPlayer'
 import { CodeBlock } from '@/components/quizzes/CodeBlock'
 import { useEffect, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { onlineManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi, retrySave } from '@/lib/api-client'
 import { localizeMessage } from '@/lib/i18n/api-messages'
 import { notify } from '@/lib/notify'
@@ -67,13 +67,16 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
   const [uploading, setUploading] = useState(false)
   const [recorder, setRecorder] = useState<MediaRecorder | null>(null)
   const [savedAt, setSavedAt] = useState<number | null>(null)
-  const dirty = useRef(false)
+  const dirty = useRef(false), shownFor = useRef('')
 
   useEffect(() => {
     if (!data) return
-    const s = data.submission
+    const s = data.submission, id = [groupId, blockId, studentId].join('/')
+    // S2657: the same homework loaded again by itself (the internet came back) → what is not saved yet stays, ticks and files too
+    if (dirty.current && shownFor.current === id && (again || !['SUBMITTED', 'GRADED'].includes(s?.status ?? ''))) return
+    shownFor.current = id
     setText(s?.text ?? ''); setLinks(s?.links ?? []); setFiles(s?.files ?? []); setAnswers(s?.answers ?? {}); setCode(s?.code ?? data.assignment.code?.starter ?? ''); setResults(s?.codeResults ?? null); dirty.current = false
-  }, [data])
+  }, [data]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const status = data?.submission?.status ?? 'TODO'
   const mayAct = !!data && (!data.asParent || data.parentMaySubmit)
@@ -82,6 +85,8 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
 
   const save = useMutation({
     retry: retrySave,
+    // its own key: a waiting save keeps its own work when the screen moves to another one; scope: one after the other, in order
+    mutationKey: ['homework-save', ...key], scope: { id: `homework-${key.join('/')}` },
     networkMode: 'online', // S2657: this one waits for the internet on purpose (the screen says so); always the latest answers of the same work
     mutationFn: async (submit: boolean) => {
       // the author's code tests run in this browser right before handing in
@@ -305,7 +310,7 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
       {!data.canSubmit.ok && data.canSubmit.message && status !== 'GRADED' && <p className="text-xs text-rose-600">{localizeMessage(data.canSubmit.message, locale)}</p>}
       {editable && data.canSubmit.ok && data.canSubmit.late && <p className="rounded-lg bg-amber-50 p-2 text-xs font-semibold text-amber-800">{L('The deadline has passed — you can still hand it in, but it will be marked late.', 'الميعاد عدّى — تقدر تسلّم، بس هيتعلّم «متأخر».')}</p>}
 
-      {save.isPaused && <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm font-semibold text-amber-900" data-testid="waits-net">📶 {L('No internet. Your work is on this screen only: do not close it. It is sent by itself when the internet is back.', 'مفيش نت. شغلك على الشاشة دي بس، ماتقفلهاش. أول ما النت يرجع بيتبعت لوحده.')}</p>}
+      {save.isPaused && !onlineManager.isOnline() && <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm font-semibold text-amber-900" data-testid="waits-net">📶 {L('No internet. Your work is on this screen only: do not close it. It is sent by itself when the internet is back.', 'مفيش نت. شغلك على الشاشة دي بس، ماتقفلهاش. أول ما النت يرجع بيتبعت لوحده.')}</p>}
       {mayAct && !(kinds.length === 1 && kinds[0] === 'IN_CLASS' && !a.questions.length) && (
         <div className="flex flex-wrap items-center gap-2">
           {editable ? (

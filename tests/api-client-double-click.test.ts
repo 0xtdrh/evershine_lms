@@ -118,6 +118,23 @@ describe('fetchApi double click (night hunt 7/12, S477)', () => {
     net.mockRestore()
   })
 
+  it('S2657: another amount still on its way when the phone goes offline → never «not sent»; a gateway 504 on a receipt → «we do not know»', async () => {
+    const net = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    let cut: (e: Error) => void = () => {}
+    vi.stubGlobal('fetch', vi.fn(() => new Promise((_ok, no) => { cut = no })))
+    const pay = (amount: number) => fetchApi('/api/fees/n3/payments', { method: 'POST', body: JSON.stringify({ amount }) }).catch((e) => e.message)
+    const first = pay(100), cutFirst = cut
+    net.mockReturnValue(false)
+    const second = pay(200); cut(new TypeError('Failed to fetch')); cutFirst(new TypeError('Failed to fetch'))
+    expect(await second).toBe(MAYBE_SAVED.en); expect(await first).toBe(MAYBE_SAVED.en)
+    net.mockReturnValue(true)
+    const answer = (status: number, body: string) => { vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { status }))); return fetchDirect('/api/x', { method: 'POST' }, 'RECEIPT').then((r) => r.status, (e) => e.message) }
+    expect(await answer(504, '<html>Gateway</html>')).toContain('do not know if the receipt arrived')
+    expect(await answer(500, '{"success":false,"error":{"message":"why"}}')).toBe(500)
+    expect(await answer(413, 'too big')).toBe(413)
+    net.mockRestore()
+  })
+
   it('reads and edits carry no key', async () => {
     const f = vi.fn(async (_u: string, _o: RequestInit) => ok()); vi.stubGlobal('fetch', f)
     await fetchApi('/api/x'); await fetchApi('/api/x', { method: 'PATCH', body: '{}' })
