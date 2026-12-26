@@ -66,7 +66,7 @@ export async function lessonQuestionsFor(studentId: string, groupId: string, ses
     prisma.lessonQuestion.findMany({ where: { levelId: g?.levelId ?? '-', sessionNumber: number, status: 'ANSWERED', OR: [{ fixedFor: 'ALL' }, { fixedFor: 'GROUP', classSectionId: groupId }] }, select: { id: true, fixedBody: true, answer: true }, orderBy: { answeredAt: 'desc' }, take: 20 }),
   ])
   if (!asParent) await prisma.lessonQuestion.updateMany({ where: { studentId, sessionId, status: 'ANSWERED', seenAt: null }, data: { seenAt: new Date() } })
-  return { ok: true, value: { on: s.on, replyHours: s.replyHours, mine, fixed: fixed.map((f) => ({ id: f.id, body: f.fixedBody, answer: f.answer })) } }
+  return { ok: true, value: { on: s.on, replyHours: s.replyHours, mine, fixed: fixed.filter((f) => !mine.some((m) => m.id === f.id)).map((f) => ({ id: f.id, body: f.fixedBody, answer: f.answer })) } }
 }
 export async function sayHelped(studentId: string, id: string, helped: boolean): Promise<Out> {
   const n = await prisma.lessonQuestion.updateMany({ where: { id, studentId, status: 'ANSWERED' }, data: { helped } })
