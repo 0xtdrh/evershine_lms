@@ -9471,7 +9471,7 @@ G37=$(g37 a); H37=$(g37 b)
 W37=$(python -c "import datetime;d=datetime.date.fromisoformat('$(D 0)');print([(d+datetime.timedelta(1)).isoweekday()%7][0])")
 for g in $G37 $H37; do api PATCH /api/groups/$g "{\"scheduleSlots\":[{\"dayOfWeek\":$W37,\"time\":\"10:00\"}]}" >/dev/null; done
 api POST /api/groups/$G37/instructor "{\"teacherId\":\"$TT37\"}" >/dev/null; api POST /api/groups/$H37/instructor "{\"teacherId\":\"$TX37\"}" >/dev/null
-ED37=$(M "SELECT id FROM CurriculumEdition WHERE levelId='$NLEVEL' AND status='PUBLISHED' ORDER BY number DESC LIMIT 1")
+ED37=$(M "SELECT id FROM CurriculumEdition WHERE levelId='$NLEVEL' AND status='PUBLISHED' AND variantId IS NULL ORDER BY number DESC LIMIT 1")
 if [ -z "$ED37" ]; then ED37=e2eed37; M "INSERT INTO CurriculumEdition (id,levelId,number,status,createdById,createdAt,updatedAt) VALUES ('e2eed37','$NLEVEL',937,'PUBLISHED','e2e',NOW(3),NOW(3))"; for n in 1 2 3; do M "INSERT INTO CurriculumSession (id,editionId,number,titleEn,titleAr,createdAt,updatedAt) VALUES ('e2es37$n','e2eed37',$n,'Guide $n','دليل $n',NOW(3),NOW(3))"; done; fi
 S137=$(M "SELECT id FROM CurriculumSession WHERE editionId='$ED37' AND number=1"); S237=$(M "SELECT id FROM CurriculumSession WHERE editionId='$ED37' AND number=2")
 login_jar tch371@e2e.local E2eStaff12345 "$T137" 10.0.237.1; login_jar tch372@e2e.local E2eStaff12345 "$T237" 10.0.237.2; login_jar tch373@e2e.local E2eStaff12345 "$TO37" 10.0.237.3
