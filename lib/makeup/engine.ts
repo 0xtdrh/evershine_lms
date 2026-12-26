@@ -2,6 +2,7 @@
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
+import { withNamedLock } from '@/lib/db/named-lock'
 import { groupSeats, withSeatLock } from '@/lib/groups/capacity'
 import { occurrencesFor } from '@/lib/groups/occurrences'
 import { getRoomsSettings } from '@/lib/rooms/engine'
@@ -68,14 +69,16 @@ export async function makeupOptions(studentId: string, fromGroupId: string, miss
   const others = groups.filter((g) => g.id !== from.id && !mineIds.includes(g.id))
   if (!others.length) return []
   const to = addDays(today, 21)
-  const [occ, mine, missed, guests, { sessionMinutes }, seats] = await Promise.all([
+  const [occ, mine, missed, guests, { sessionMinutes }, seats, taken] = await Promise.all([
     occurrencesFor({ groupIds: others.map((g) => g.id) }, today, to), mineIds.length ? occurrencesFor({ groupIds: mineIds }, today, to) : [],
     occurrencesFor({ groupIds: [from.id] }, missedDate, missedDate, { pastCycle: true }),
     prisma.makeupBooking.findMany({ where: { toGroupId: { in: others.map((g) => g.id) }, date: { gte: today }, status: 'BOOKED' }, select: { toGroupId: true, date: true } }),
     getRoomsSettings(), Promise.all(others.map((g) => groupSeats(g.id))),
+    prisma.makeupBooking.findMany({ where: { studentId, date: { gte: today }, status: 'BOOKED' }, select: { date: true, time: true } }),
   ])
   const n = missed[0]?.occurrences.find((o) => o.date === missedDate)?.sessionNumber ?? null
-  const myDays = mine.flatMap((m) => m.occurrences.filter((o) => o.time && o.mode !== 'RECORDED' && o.status === 'SCHEDULED')), now = nowTime()
+  // his own sessions, and the makeups he already booked: one hour never makes up two missed sessions
+  const myDays = [...mine.flatMap((m) => m.occurrences.filter((o) => o.time && o.mode !== 'RECORDED' && o.status === 'SCHEDULED')), ...taken], now = nowTime()
   const out: Option[] = []
   others.forEach((g, i) => {
     for (const o of occ.find((x) => x.id === g.id)?.occurrences ?? []) {
@@ -90,7 +93,8 @@ export async function makeupOptions(studentId: string, fromGroupId: string, miss
 }
 
 export async function bookMakeup(v: MakeupInput, by: { id: string; source: 'FAMILY' | 'STAFF' }) {
-  return withSeatLock(v.toGroupId, async () => {
+  // one booking of a child at a time (two groups at once would pass his allowance), then the seats of the group
+  return withNamedLock(`tn-makeup:${v.studentId}`, () => withSeatLock(v.toGroupId, async () => {
     const { settings, sessions } = await missedSessions(v.studentId)
     if (by.source === 'FAMILY' && !settings.familyBooks) throw new MakeupError('DESK_ONLY', 'Ask the branch to book it · الفرع هو اللي بيحجز التعويض')
     const m = sessions.find((s) => s.groupId === v.fromGroupId && s.date === v.missedDate)
@@ -103,7 +107,7 @@ export async function bookMakeup(v: MakeupInput, by: { id: string; source: 'FAMI
     const row = await prisma.makeupBooking.upsert({ where: { studentId_fromGroupId_missedDate: key }, create: { ...key, ...data }, update: data })
     await tell(row, o)
     return { ...row, group: o.group, place: o.place }
-  })
+  }), () => { throw new MakeupError('BUSY', 'Being booked right now, try again · بيتحجز دلوقتي، جرّب تاني') })
 }
 
 async function tell(b: { id: string; studentId: string; toGroupId: string; date: string; time: string; missedDate: string }, o: { group: string; place: string }) {

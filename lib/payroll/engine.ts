@@ -353,8 +353,8 @@ export async function payMonth(viewer: Who, ym: string, wanted: { userId: string
     }
     return true
   }
-  // one payroll at a time: two people pressing together never pay twice
-  await withNamedLock(`tn-payroll:${ym}`, run, () => { throw new PayrollError('BUSY', 'Someone is paying this month right now · حد بيصرف الشهر ده دلوقتي', 409) })
+  // one payroll at a time, whatever the month: a difference or an advance part is never taken in two months at once
+  await withNamedLock('tn-payroll', run, () => { throw new PayrollError('BUSY', 'Someone is paying salaries right now · حد بيصرف مرتبات دلوقتي', 409) })
   return { done, left }
 }
 
