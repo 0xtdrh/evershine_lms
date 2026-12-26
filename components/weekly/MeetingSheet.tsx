@@ -10,6 +10,7 @@ import { notify } from '@/lib/notify'
 import { cairoToday } from '@/lib/dates/cairo'
 import { addDays, type Change, type WeeklySettings } from '@/lib/weekly/rules'
 import { Button } from '@/components/ui/button'
+import { DateInput } from '@/components/ui/date-input'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 
@@ -82,6 +83,12 @@ export function WeeklyBar({ people, onMade }: { people: { id: string; name: stri
     mutationFn: (b: { kind: string; campusId?: string }) => fetchApi<{ made: boolean }>('/api/weekly/meetings', { method: 'POST', body: JSON.stringify(b) }),
     onSuccess: (r) => { notify.success(r.made ? L('The sheet is ready', 'الورقة جاهزة') : L('Today’s sheet is already there', 'ورقة النهارده موجودة')); onMade() }, onError: (e: Error) => notify.error(e.message),
   })
+  // S2791: the meeting has no fixed day → its next date is written here
+  const [next, setNext] = useState<{ to: string; date: string; time: string } | null>(null)
+  const plan = useMutation({
+    mutationFn: (n: { to: string; date: string; time: string }) => fetchApi<{ moved: boolean }>('/api/weekly/meetings', { method: 'POST', body: JSON.stringify({ ...(n.to === '*' ? { kind: 'INSTRUCTORS' } : { kind: 'BRANCH', campusId: n.to }), date: n.date, time: n.time }) }),
+    onSuccess: (r) => { setNext(null); notify.success(r.moved ? L('Moved — everybody in it is told', 'الميعاد اتغيّر، واللي فيه اتبلّغوا') : L('Written — everybody in it is told', 'الميعاد اتحدد، واللي فيه اتبلّغوا')); onMade() }, onError: (e: Error) => notify.error(e.message),
+  })
   const save = useMutation({
     mutationFn: () => fetchApi('/api/weekly/settings', { method: 'PUT', body: JSON.stringify(edit) }),
     onSuccess: () => { setEdit(null); notify.success(L('Saved', 'اتحفظ')); qc.invalidateQueries({ queryKey: ['weekly-settings'] }) }, onError: (e: Error) => notify.error(e.message),
@@ -89,7 +96,7 @@ export function WeeklyBar({ people, onMade }: { people: { id: string; name: stri
   const d = q.data
   if (!d) return null
   const s = d.settings, box = 'h-11 rounded-md border border-slate-200 bg-white px-2 text-sm'
-  const when = (on: boolean, day: number, t: string) => (on ? `${dayName(day)} ${t}` : L('off', 'مقفول'))
+  const when = (on: boolean, day: number, t: string) => (on ? `${dayName(day)} ${t}` : L('no fixed day', 'من غير يوم ثابت'))
   return (
     <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3 text-sm">
       <div className="flex items-start gap-2">
@@ -109,7 +116,15 @@ export function WeeklyBar({ people, onMade }: { people: { id: string; name: stri
           <Button className="min-h-11 w-full" disabled={save.isPending} onClick={() => save.mutate()}>{L('Save', 'احفظ')}</Button>
         </div>
       )}
+      {next && (
+        <div className="space-y-2 rounded-xl bg-slate-50 p-3" data-testid="next-meeting">
+          {(d.places.length > 1 || d.company) && <select className={`${box} w-full`} aria-label={L('Whose meeting', 'اجتماع مين')} value={next.to} onChange={(e) => setNext({ ...next, to: e.target.value })}><option value="">{L('Whose meeting?', 'اجتماع مين؟')}</option>{d.company && <option value="*">{L('The instructors', 'المدربين')}</option>}{d.places.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
+          <div className="flex gap-1.5"><DateInput className="h-11 min-w-0 flex-1 bg-white" aria-label={L('Day', 'اليوم')} value={next.date} onChange={(e) => setNext({ ...next, date: e.target.value })} /><input type="time" className={box} aria-label={L('Hour', 'الساعة')} value={next.time} onChange={(e) => setNext({ ...next, time: e.target.value })} /></div>
+          <div className="flex gap-1.5"><Button className="min-h-11 flex-1" disabled={!next.to || !next.date || !next.time || plan.isPending} onClick={() => plan.mutate(next)}>{L('Save and tell them', 'احفظ وبلّغهم')}</Button><Button variant="ghost" className="min-h-11" onClick={() => setNext(null)}>{L('Cancel', 'إلغاء')}</Button></div>
+        </div>
+      )}
       <div className="flex flex-wrap gap-1.5">
+        {!next && <Button size="sm" className="min-h-11" onClick={() => setNext({ to: d.places.length === 1 && !d.company ? d.places[0].id : '', date: '', time: '' })}>{L('Set the next meeting', 'حدد ميعاد الاجتماع الجاي')}</Button>}
         {d.places.length === 1 ? <Button size="sm" variant="outline" className="min-h-10" disabled={make.isPending} onClick={() => make.mutate({ kind: 'BRANCH', campusId: d.places[0].id })}>{L('Prepare today’s sheet', 'جهّز ورقة النهارده')}</Button>
           : <select className={`${box} min-w-0 flex-1`} disabled={make.isPending} value="" aria-label={L('Prepare the sheet of', 'جهّز ورقة')} onChange={(e) => e.target.value && make.mutate(e.target.value === '*' ? { kind: 'INSTRUCTORS' } : { kind: 'BRANCH', campusId: e.target.value })}><option value="">{L('Prepare today’s sheet for…', 'جهّز ورقة النهارده لـ…')}</option>{d.company && <option value="*">{L('The instructors', 'المدربين')}</option>}{d.places.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
       </div>

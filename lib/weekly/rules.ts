@@ -46,12 +46,15 @@ export const checkinDue = (s: WeeklySettings, today: string) => {
 
 export type MeetingKind = 'BRANCH' | 'INSTRUCTORS'
 const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))
+/** The hour before a meeting until three hours after it started. */
+export const nearMeeting = (at_: string, now: string) => { const t = mins(at_), n = mins(now); return n >= t - 60 && n <= t + 180 }
+/** S2791 (owner 26/12 «الاجتماع متغير»): the date of the next meeting is written each time; today is fine while its hour did not pass. */
+export const planProblem = (date: string, t: string, today: string, now: string) => (date < today || (date === today && mins(t) <= mins(now)) ? 'PAST' : date > addDays(today, 90) ? 'FAR' : null)
 /** The sheet is made in the hour before the meeting, and still during the three hours after it (a slow start, a closed laptop). */
 export function sheetDue(s: WeeklySettings, kind: MeetingKind, today: string, now: string, lastDate: string | null): boolean {
   const on = kind === 'BRANCH' ? s.branchOn : s.instructorsOn
   const day = kind === 'BRANCH' ? s.branchDay : s.instructorsDay
-  const t = mins(kind === 'BRANCH' ? s.branchTime : s.instructorsTime), n = mins(now)
-  if (!on || weekday(today) !== day || n < t - 60 || n > t + 180) return false
+  if (!on || weekday(today) !== day || !nearMeeting(kind === 'BRANCH' ? s.branchTime : s.instructorsTime, now)) return false
   if (kind === 'BRANCH' || s.instructorsEvery === 1 || !lastDate) return true
   // «every two weeks» counts from the last one that was really made; three days of slack for a moved day
   return (at(today).getTime() - at(lastDate).getTime()) / DAY >= s.instructorsEvery * 7 - 3

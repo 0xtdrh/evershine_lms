@@ -14,7 +14,7 @@ import { staffNames } from '@/lib/contacts/contact-log'
 import { managerUserIds, notifyUsers } from '@/lib/notifications/events'
 import { WorkError, people, saveTask, visibleIds } from '@/lib/work/engine'
 import {
-  DEFAULT_WEEKLY, addDays, checkinDue, newPromises, sheetDue, sheetId, teamReasons, topChanges, weekDays, weekKey, weekday, weeklySchema, withDiff,
+  DEFAULT_WEEKLY, addDays, checkinDue, newPromises, nearMeeting, planProblem, sheetDue, sheetId, teamReasons, topChanges, weekDays, weekKey, weekday, weeklySchema, withDiff,
   type Change, type MeetingKind, type Metric, type Promise_, type WeeklySettings,
 } from './rules'
 
@@ -221,22 +221,25 @@ const owner = () => prisma.user.findFirst({ where: { role: 'SUPER_ADMIN', isActi
 /** Makes the sheet of one meeting (the hour before it, or by the button) and tells the people in it. Once per place and day. */
 export async function prepareMeeting(kind: MeetingKind, campusId: string | null, opts: { by?: User; date?: string } = {}) {
   const date = opts.date ?? cairoToday(), id = sheetId(kind, campusId, date), s = await weeklySettings()
-  const there = await prisma.workMeeting.findUnique({ where: { id }, select: { id: true } })
-  if (there) return { id, made: false }
+  const there = await prisma.workMeeting.findUnique({ where: { id }, select: { id: true, state: true, meetAt: true, createdById: true } })
+  const planned = there?.state === 'PLANNED' ? there : null
+  if (there && !planned) return { id, made: false }
   const campus = campusId ? await prisma.campus.findUnique({ where: { id: campusId }, select: { name: true } }) : null
   const team = kind === 'BRANCH' ? await staffOf(campusId!) : (await prisma.user.findMany({ where: { isActive: true, role: 'TEACHER' as never }, select: { id: true, role: true } })).map((u) => ({ id: u.id, role: String(u.role) }))
   const own = await owner()
-  const leadId = opts.by?.id ?? (kind === 'BRANCH' ? team.find((t) => t.role === 'BRANCH_MANAGER')?.id : s.instructorsLeadId) ?? own?.id
+  const leadId = opts.by?.id ?? planned?.createdById ?? (kind === 'BRANCH' ? team.find((t) => t.role === 'BRANCH_MANAGER')?.id : s.instructorsLeadId) ?? own?.id
   const lead = leadId ? await prisma.user.findFirst({ where: { id: leadId, isActive: true }, select: { id: true, role: true } }) ?? own : own
   if (!lead) return { id: null, made: false }
   const leader = { id: lead.id, role: String(lead.role) }
   const p = kind === 'BRANCH' ? onlyPlaces([campusId!]) : ALL_PLACES
-  const previous = await prisma.workMeeting.findFirst({ where: { kind, ...(kind === 'BRANCH' ? { campusId } : {}), date: { lt: date } }, orderBy: { date: 'desc' }, select: { id: true } })
+  const previous = await prisma.workMeeting.findFirst({ where: { kind, ...(kind === 'BRANCH' ? { campusId } : {}), date: { lt: date }, state: { not: 'PLANNED' } }, orderBy: { date: 'desc' }, select: { id: true } })
   const sheet = await makeSheet(leader, p, team.map((t) => t.id), date)
   const attendeeIds = [...new Set([leader.id, ...team.map((t) => t.id)])].slice(0, 50)
   const titleAr = kind === 'BRANCH' ? `اجتماع الأسبوع — ${campus?.name ?? ''}` : 'اجتماع المدربين'
+  const data = { state: 'PREPARED', attendeeIds, previousId: previous?.id ?? null, sheet: sheet as unknown as Prisma.InputJsonValue }
   try {
-    await prisma.workMeeting.create({ data: { id, kind, state: 'PREPARED', title: titleAr, date, meetAt: kind === 'BRANCH' ? s.branchTime : s.instructorsTime, campusId, attendeeIds, previousId: previous?.id ?? null, createdById: leader.id, sheet: sheet as unknown as Prisma.InputJsonValue } })
+    if (planned) { if (!(await prisma.workMeeting.updateMany({ where: { id, state: 'PLANNED' }, data })).count) return { id, made: false } }
+    else await prisma.workMeeting.create({ data: { ...data, id, kind, title: titleAr, date, meetAt: opts.by ? nowTime() : kind === 'BRANCH' ? s.branchTime : s.instructorsTime, campusId, createdById: leader.id } })
   } catch (e) {
     if ((e as { code?: string }).code === 'P2002') return { id, made: false } // the same sheet, made a moment ago
     throw e
@@ -245,13 +248,45 @@ export async function prepareMeeting(kind: MeetingKind, campusId: string | null,
   return { id, made: true }
 }
 
-/** «Prepare it now»: a branch by whoever manages it, the instructors' one by the company. */
-export async function prepareNow(user: User, kind: MeetingKind, campusId: string | null) {
+/** A branch's meeting is its manager's, the instructors' one the company's. */
+async function mayHold(user: User, kind: MeetingKind, campusId: string | null) {
   if (!can(user, 'create')) throw no('Managers prepare the meeting', 'المديرين بس اللي بيجهّزوا الاجتماع')
   const p = await loadPlaces(user)
   if (kind === 'INSTRUCTORS' ? !p.all : !campusId || (!p.all && !p.campusIds.includes(campusId))) throw no('Not your place', 'مش مكانك')
   if (kind === 'BRANCH' && !(await prisma.campus.findFirst({ where: { id: campusId!, isActive: true }, select: { id: true } }))) throw new WorkError('NOT_FOUND', 'Place not found · المكان مش موجود')
+}
+export async function prepareNow(user: User, kind: MeetingKind, campusId: string | null) {
+  await mayHold(user, kind, campusId)
   return prepareMeeting(kind, kind === 'BRANCH' ? campusId : null, { by: user })
+}
+/** S2791: «the next meeting is on …» — one coming meeting per place (a new date replaces it); its people are told, the sheet makes itself an hour before. */
+export async function planMeeting(user: User, kind: MeetingKind, place: string | null, date: string, time: string) {
+  await mayHold(user, kind, place)
+  const bad = planProblem(date, time, cairoToday(), nowTime()), campusId = kind === 'BRANCH' ? place : null, id = sheetId(kind, campusId, date)
+  if (bad) throw new WorkError('INVALID', bad === 'PAST' ? 'This hour has passed · الميعاد ده فات' : 'Choose a day within 90 days · اختار يوم خلال 90 يوم')
+  const [campus, team, there] = await Promise.all([
+    campusId ? prisma.campus.findUnique({ where: { id: campusId }, select: { name: true } }) : null,
+    kind === 'BRANCH' ? staffOf(campusId!) : prisma.user.findMany({ where: { isActive: true, role: 'TEACHER' as never }, select: { id: true } }),
+    prisma.workMeeting.findUnique({ where: { id }, select: { state: true } }),
+  ])
+  if (there && there.state !== 'PLANNED') throw new WorkError('INVALID', 'There is a meeting on this day already · في اجتماع اليوم ده بالفعل')
+  const attendeeIds = [...new Set([user.id, ...team.map((t) => t.id)])].slice(0, 50), title = kind === 'BRANCH' ? `اجتماع الأسبوع — ${campus?.name ?? ''}` : 'اجتماع المدربين'
+  const moved = await prisma.$transaction(async (tx) => {
+    const old = await tx.workMeeting.deleteMany({ where: { kind, campusId, state: 'PLANNED' } })
+    await tx.workMeeting.create({ data: { id, kind, state: 'PLANNED', title, date, meetAt: time, campusId, attendeeIds, createdById: user.id } })
+    return old.count > 0
+  })
+  const day = (l: string) => new Intl.DateTimeFormat(l, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
+  await notifyUsers(attendeeIds.filter((x) => x !== user.id), 'WEEKLY_MEETING', { title: moved ? 'The meeting moved' : 'The next meeting', titleAr: moved ? 'ميعاد الاجتماع اتغيّر' : 'ميعاد الاجتماع الجاي', message: `${kind === 'BRANCH' ? campus?.name ?? '' : 'Instructors'}: ${day('en-GB')} ${time}`, messageAr: `${title}: ${day('ar-EG-u-nu-latn')} الساعة ${time}`, relatedId: id }, { campusId })
+  return { id, moved }
+}
+export async function cancelPlanned(user: User, id: string) {
+  const m = await prisma.workMeeting.findUnique({ where: { id } })
+  if (!m || m.state !== 'PLANNED') throw new WorkError('NOT_FOUND', 'No such coming meeting · مفيش ميعاد جاي بالشكل ده')
+  await mayHold(user, m.kind as MeetingKind, m.campusId)
+  if (!(await prisma.workMeeting.deleteMany({ where: { id, state: 'PLANNED' } })).count) return { cancelled: false }
+  await notifyUsers(((m.attendeeIds as string[] | null) ?? []).filter((x) => x !== user.id), 'WEEKLY_MEETING', { title: 'The meeting is cancelled', titleAr: 'الاجتماع اتلغى', message: `${m.date} ${m.meetAt ?? ''}`, messageAr: `${m.title}: ${m.date} الساعة ${m.meetAt ?? ''}`, relatedId: id }, { campusId: m.campusId })
+  return { cancelled: true }
 }
 
 /** The meeting is over: who came, the notes, and each decision becomes a task with a name and a day. Once. */
@@ -323,14 +358,18 @@ export async function weeklySweep(force = false) {
   last = Date.now()
   const s = await weeklySettings(), today = cairoToday(), now = nowTime()
   let sheets = 0
+  // S2791: the meetings whose date was written by hand; their hour wins over the weekly one on that day
+  const planned = await prisma.workMeeting.findMany({ where: { state: 'PLANNED', date: today }, select: { kind: true, campusId: true, meetAt: true } })
+  for (const m of planned) if (nearMeeting(m.meetAt ?? '00:00', now) && (await prepareMeeting(m.kind as MeetingKind, m.campusId)).made) sheets++
   if (sheetDue(s, 'BRANCH', today, now, null)) {
     // a place with its own manager, or our own branch; partner places without one are covered by the instructors' meeting
     for (const c of await prisma.campus.findMany({ where: { isActive: true }, select: { id: true, kind: true } })) {
+      if (planned.some((m) => m.campusId === c.id)) continue
       if (String(c.kind) !== 'MAIN' && !(await staffOf(c.id)).some((x) => x.role === 'BRANCH_MANAGER')) continue
       if ((await prepareMeeting('BRANCH', c.id)).made) sheets++
     }
   }
-  const lastI = s.instructorsOn ? await prisma.workMeeting.findFirst({ where: { kind: 'INSTRUCTORS', date: { lt: today } }, orderBy: { date: 'desc' }, select: { date: true } }) : null
-  if (sheetDue(s, 'INSTRUCTORS', today, now, lastI?.date ?? null) && (await prepareMeeting('INSTRUCTORS', null)).made) sheets++
+  const lastI = s.instructorsOn ? await prisma.workMeeting.findFirst({ where: { kind: 'INSTRUCTORS', date: { lt: today }, state: { not: 'PLANNED' } }, orderBy: { date: 'desc' }, select: { date: true } }) : null
+  if (!planned.some((m) => m.kind === 'INSTRUCTORS') && sheetDue(s, 'INSTRUCTORS', today, now, lastI?.date ?? null) && (await prepareMeeting('INSTRUCTORS', null)).made) sheets++
   return { sheets, friday: await sendFriday() }
 }

@@ -10,6 +10,7 @@ import { notify } from '@/lib/notify'
 import { cairoToday } from '@/lib/dates/cairo'
 import { shortDay } from '@/lib/dates/session-day'
 import { arCount } from '@/lib/i18n/plural'
+import { ask } from '@/components/ui/confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
@@ -73,6 +74,7 @@ export function Meetings({ canCreate, people }: { canCreate: boolean; people: { 
   const meeting = useQuery({ queryKey: ['work-meeting', open], queryFn: () => fetchApi<Meeting>(`/api/work/meetings/${open}`), enabled: !!open })
   const empty: Form = { title: '', date: cairoToday(), attendeeIds: [], notes: '', previousId: null, decisions: [{ title: '', assigneeId: '', dueDate: '' }] }
   const done = () => { setForm(null); qc.invalidateQueries({ queryKey: ['work-meetings'] }); qc.invalidateQueries({ queryKey: ['work'] }) }
+  const cancel = useMutation({ mutationFn: (id: string) => fetchApi(`/api/weekly/meetings?id=${id}`, { method: 'DELETE' }), onSuccess: () => { setOpen(null); notify.success(L('Cancelled', 'اتلغى')); done() }, onError: (e: Error) => notify.error(e.message) })
   if (isLoading || !data) return <PageSkeleton variant="list" rows={3} title={false} />
   const m = meeting.data
   return (
@@ -84,19 +86,21 @@ export function Meetings({ canCreate, people }: { canCreate: boolean; people: { 
       {data.map((r) => (
         <div key={r.id} className="rounded-2xl border border-slate-200 bg-white p-3 text-sm">
           <button type="button" onClick={() => setOpen(open === r.id ? null : r.id)} className="block w-full text-start">
-            <p className="font-semibold text-slate-900">🗓️ {r.title}{r.state === 'PREPARED' && <span className="ms-1.5 rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] text-indigo-800">{L('sheet ready', 'الورقة جاهزة')}{r.meetAt ? ` · ${r.meetAt}` : ''}</span>}</p>
-            <p className="text-[11px] text-slate-500">{when(r.date)}{r.attendees ? ` · ${L(`${r.attendees} people`, arCount(r.attendees, PERSON))}` : ''} · {(r.decisions ? L(`${r.decisions} decision(s)`, arCount(r.decisions, DECISION)) : L('no decisions', 'من غير قرارات'))}{r.open ? ` · ${L(`${r.open} still open`, `${r.open} لسه`)}` : ''}</p>
+            <p className="font-semibold text-slate-900">🗓️ {r.title}{r.state === 'PREPARED' && <span className="ms-1.5 rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] text-indigo-800">{L('sheet ready', 'الورقة جاهزة')}{r.meetAt ? ` · ${r.meetAt}` : ''}</span>}{r.state === 'PLANNED' && <span className="ms-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-900">{L('coming', 'جاي')} · {r.meetAt}</span>}</p>
+            <p className="text-[11px] text-slate-500">{when(r.date)}{r.attendees ? ` · ${L(`${r.attendees} people`, arCount(r.attendees, PERSON))}` : ''} {r.state !== 'PLANNED' && <>· {(r.decisions ? L(`${r.decisions} decision(s)`, arCount(r.decisions, DECISION)) : L('no decisions', 'من غير قرارات'))}{r.open ? ` · ${L(`${r.open} still open`, `${r.open} لسه`)}` : ''}</>}</p>
           </button>
           {open === r.id && m && m.id === r.id && (
             <div className="mt-2 space-y-2 border-t border-slate-100 pt-2">
               {m.sheet && <MeetingSheet sheet={m.sheet} previous={m.previous ? <DecisionList list={m.previous.decisions} /> : null} />}
               {m.canClose && <CloseMeeting id={m.id} attendees={m.attendees} people={people} onDone={() => { qc.invalidateQueries({ queryKey: ['work-meeting', m.id] }); done() }} />}
               {m.previous && !m.sheet && <div className="rounded-xl bg-amber-50 p-2"><p className="text-xs font-bold text-amber-900">{L('From the meeting before', 'من الاجتماع اللي قبله')} ({when(m.previous.date)})</p><DecisionList list={m.previous.decisions} /></div>}
-              <p className="text-xs text-slate-500">{L('Came', 'حضر')}: {m.attendees.map((a) => a.name).join('، ') || '—'}</p>
+              {m.state === 'PLANNED' && <p className="text-sm text-slate-700">{L('The sheet makes itself an hour before. To move it: «Set the next meeting».', 'الورقة هتتجهّز لوحدها قبله بساعة. عشان تغيّره: «حدد ميعاد الاجتماع الجاي».')}</p>}
+              <p className="text-xs text-slate-500">{m.state === 'PLANNED' ? L('Invited', 'المدعوين') : L('Came', 'حضر')}: {m.attendees.map((a) => a.name).join('، ') || '—'}</p>
               {m.notes && <p className="whitespace-pre-wrap rounded-lg bg-slate-50 p-2 text-slate-700">{m.notes}</p>}
-              {m.state !== 'PREPARED' && <p className="text-xs font-bold text-slate-600">{L('Decisions', 'القرارات')}</p>}
-              {m.state !== 'PREPARED' && <DecisionList list={m.decisions} />}
-              {canCreate && !m.sheet && <Button size="sm" variant="outline" onClick={() => setForm({ ...empty, title: m.title, attendeeIds: m.attendees.map((a) => a.id), previousId: m.id })}>{L('Next meeting of this series', 'الاجتماع الجاي من نفس السلسلة')}</Button>}
+              {m.state === 'PLANNED' && canCreate && <Button size="sm" variant="outline" className="min-h-11" disabled={cancel.isPending} onClick={async () => { if (await ask(L('Cancel this meeting? Its people are told.', 'نلغي الاجتماع ده؟ اللي فيه هيتبلّغوا.'))) cancel.mutate(m.id) }}>{L('Cancel the meeting', 'الغي الاجتماع')}</Button>}
+              {!['PREPARED', 'PLANNED'].includes(m.state ?? '') && <p className="text-xs font-bold text-slate-600">{L('Decisions', 'القرارات')}</p>}
+              {!['PREPARED', 'PLANNED'].includes(m.state ?? '') && <DecisionList list={m.decisions} />}
+              {canCreate && !m.sheet && m.state !== 'PLANNED' && <Button size="sm" variant="outline" onClick={() => setForm({ ...empty, title: m.title, attendeeIds: m.attendees.map((a) => a.id), previousId: m.id })}>{L('Next meeting of this series', 'الاجتماع الجاي من نفس السلسلة')}</Button>}
             </div>
           )}
         </div>

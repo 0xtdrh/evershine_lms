@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_WEEKLY, checkinDue, newPromises, sheetDue, teamReasons, topChanges, weekDays, weekKey, weeklySchema, withDiff, type Metric } from '@/lib/weekly/rules'
+import { DEFAULT_WEEKLY, checkinDue, newPromises, nearMeeting, planProblem, sheetDue, teamReasons, topChanges, weekDays, weekKey, weeklySchema, withDiff, type Metric } from '@/lib/weekly/rules'
 import { familyHealth } from '@/lib/crm/bodies'
 
 const m = (key: string, now: number | null, prev: number | null, higherIsBetter = true, unit: Metric['unit'] = 'count'): Metric => ({ key, en: key, ar: key, now, prev, higherIsBetter, unit })
@@ -53,5 +53,19 @@ describe('promises', () => {
     const old = [{ text: 'Call Ahmed', taskId: 't1' }]
     expect(newPromises(old, ['call  ahmed', 'Order kits', 'Order kits', ' ', 'x'])).toEqual(['Order kits'])
     expect(newPromises(old, ['aa', 'bb', 'cc', 'dd', 'ee', 'ff'])).toHaveLength(4)
+  })
+})
+
+describe('S2791 a meeting with no fixed day', () => {
+  it('takes a coming hour only, within 90 days', () => {
+    expect(planProblem('2026-12-25', '17:00', '2026-12-26', '12:00')).toBe('PAST')
+    expect(planProblem('2026-12-26', '12:00', '2026-12-26', '12:00')).toBe('PAST')
+    expect(planProblem('2026-12-26', '12:01', '2026-12-26', '12:00')).toBeNull()
+    expect(planProblem('2027-04-30', '12:00', '2026-12-26', '12:00')).toBe('FAR')
+  })
+  it('makes its sheet in the hour before it', () => {
+    expect(nearMeeting('17:00', '15:59')).toBe(false)
+    expect(nearMeeting('17:00', '16:00')).toBe(true)
+    expect(nearMeeting('17:00', '20:01')).toBe(false)
   })
 })
