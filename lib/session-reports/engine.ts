@@ -299,6 +299,12 @@ export async function releaseLowScores(user: User, reportId: string, studentId: 
 
 // ───────────────────────── one student's report ─────────────────────────
 
+/** a homework in both languages; without a title of its own it takes the lesson's */
+const workTitle = (a: { titleEn: string | null; titleAr: string | null; sessionTitleEn: string; sessionTitleAr: string }) => {
+  const title = a.titleEn || a.titleAr || a.sessionTitleEn || a.sessionTitleAr
+  return { title, titleAr: a.titleAr || a.titleEn || a.sessionTitleAr || title }
+}
+
 /** The report as the student / parent / staff sees it. Parents and students: SENT only. */
 export async function studentReport(user: User, reportId: string, studentId: string) {
   const r = await prisma.sessionReport.findUnique({ where: { id: reportId }, include: { students: { where: { studentId } } } })
@@ -324,10 +330,10 @@ export async function studentReport(user: User, reportId: string, studentId: str
   const cur = gl && r.sessionNumber ? gl.sessions.find((x) => x.number === gl.range.from - 1 + r.sessionNumber!) : undefined
   const now = new Date()
 
-  let previousHomework: { title: string; state: string; grade: string; score: number | null; maxScore: number | null; gradesAt: Date | null }[] = []
-  let nextHomework: { title: string; dueAt: Date | null }[] = []
-  let quizzes: { title: string; state: string; percent: number | null; passed: boolean | null }[] = []
-  let activities: { title: string; percent: number | null; completed: boolean }[] = []
+  let previousHomework: { title: string; titleAr: string; state: string; grade: string; score: number | null; maxScore: number | null; gradesAt: Date | null }[] = []
+  let nextHomework: { title: string; titleAr: string; dueAt: Date | null }[] = []
+  let quizzes: { title: string; titleAr: string; state: string; percent: number | null; passed: boolean | null }[] = []
+  let activities: { title: string; titleAr: string; percent: number | null; completed: boolean }[] = []
   if (gl && cur) {
     const [list, policy] = await Promise.all([groupAssignments(r.classSectionId, { lessons: gl }), policyForGroup(r.classSectionId)])
     const prevList = list.filter((a) => a.sessionNumber === cur.number - 1)
@@ -335,22 +341,22 @@ export async function studentReport(user: User, reportId: string, studentId: str
     previousHomework = prevList.map((a) => {
       const sub = subs.find((x) => x.blockId === a.blockId) ?? null
       const vis = visibility(policy, a, sub, now)
-      return { title: a.titleEn || a.sessionTitleEn, ...homeworkLine({ sub, dueAt: a.dueAt, now, gradesVisible: vis.grades }), gradesAt: vis.gradesAt }
+      return { ...workTitle(a), ...homeworkLine({ sub, dueAt: a.dueAt, now, gradesVisible: vis.grades }), gradesAt: vis.gradesAt }
     })
-    nextHomework = list.filter((a) => a.sessionNumber === cur.number).map((a) => ({ title: a.titleEn || a.sessionTitleEn, dueAt: a.dueAt }))
-    const qBlocks = await prisma.curriculumBlock.findMany({ where: { sessionId: cur.id, type: 'QUIZ' }, select: { id: true, titleEn: true, data: true } })
+    nextHomework = list.filter((a) => a.sessionNumber === cur.number).map((a) => ({ ...workTitle(a), dueAt: a.dueAt }))
+    const qBlocks = await prisma.curriculumBlock.findMany({ where: { sessionId: cur.id, type: 'QUIZ' }, select: { id: true, titleEn: true, titleAr: true, data: true } })
     const atts = qBlocks.length ? await prisma.quizAttempt.findMany({ where: { classSectionId: r.classSectionId, studentId, blockId: { in: qBlocks.map((b) => b.id) } }, select: { blockId: true, status: true, score: true, maxScore: true, createdAt: true } }) : []
-    const aBlocks = await prisma.curriculumBlock.findMany({ where: { sessionId: cur.id, type: 'H5P' }, select: { id: true, titleEn: true } })
+    const aBlocks = await prisma.curriculumBlock.findMany({ where: { sessionId: cur.id, type: 'H5P' }, select: { id: true, titleEn: true, titleAr: true } })
     if (aBlocks.length) {
       const res = await prisma.h5PResult.findMany({ where: { classSectionId: r.classSectionId, studentId, blockId: { in: aBlocks.map((b) => b.id) } } })
       activities = aBlocks.map((b) => {
         const x = res.find((y) => y.blockId === b.id)
-        return { title: b.titleEn || 'Activity', percent: x?.score != null && x.maxScore ? Math.round((x.score / x.maxScore) * 100) : null, completed: !!x?.completed }
+        return { title: b.titleEn || b.titleAr || 'Activity', titleAr: b.titleAr || b.titleEn || 'نشاط', percent: x?.score != null && x.maxScore ? Math.round((x.score / x.maxScore) * 100) : null, completed: !!x?.completed }
       })
     }
     quizzes = qBlocks.flatMap((b) => {
       const d = parseQuiz(b.data)
-      return d ? [{ title: b.titleEn || 'Quiz', ...quizLine(atts.filter((a) => a.blockId === b.id), d.scoring, d.passMark) }] : []
+      return d ? [{ title: b.titleEn || b.titleAr || 'Quiz', titleAr: b.titleAr || b.titleEn || 'كويز', ...quizLine(atts.filter((a) => a.blockId === b.id), d.scoring, d.passMark) }] : []
     })
   }
   // S2748: what the class really did, from the lesson plan the instructor followed (an absent child: what he missed)

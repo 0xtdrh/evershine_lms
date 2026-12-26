@@ -92,21 +92,21 @@ export async function lmsAnalytics(user: { id: string; role: string; campusId?: 
   // S75 reports: interactive activities (videos with questions, HTML lesson files, H5P) — flagged scores left out
   const actPercents: number[] = []
   const gradeRows: { submittedAt: Date | null; gradedAt: Date | null; gradedById: string | null }[] = []
-  const quizTitles = new Map<string, { title: string; levelName: string }>()
+  const quizTitles = new Map<string, { title: string; titleAr: string; levelName: string }>()
 
   for (const g of groups) {
     const label = `${g.className} ${g.sectionName}`.trim()
     const gl = await groupLessons(g.id)
     const [list, quizBlocks] = await Promise.all([
       groupAssignments(g.id, { lessons: gl }),
-      gl?.edition ? prisma.curriculumBlock.findMany({ where: { sessionId: { in: gl.sessions.map((s) => s.id) }, type: 'QUIZ' }, select: { id: true, titleEn: true, data: true } }) : Promise.resolve([]),
+      gl?.edition ? prisma.curriculumBlock.findMany({ where: { sessionId: { in: gl.sessions.map((s) => s.id) }, type: 'QUIZ' }, select: { id: true, titleEn: true, titleAr: true, data: true } }) : Promise.resolve([]),
     ])
     const quizzes: QuizInfo[] = []
     for (const b of quizBlocks) {
       const d = parseQuiz(b.data)
       if (!d) continue
       quizzes.push({ blockId: b.id, passMark: d.passMark, scoring: d.scoring })
-      quizTitles.set(b.id, { title: b.titleEn || 'Quiz', levelName: `${g.level?.subject?.name ?? ''} · ${g.level?.name ?? ''}` })
+      quizTitles.set(b.id, { title: b.titleEn || b.titleAr || 'Quiz', titleAr: b.titleAr || b.titleEn || 'كويز', levelName: `${g.level?.subject?.name ?? ''} · ${g.level?.name ?? ''}` })
     }
     const students = enrollments.filter((e) => e.classSectionId === g.id)
     const sIds = students.map((e) => e.studentId)
@@ -165,13 +165,13 @@ export async function lmsAnalytics(user: { id: string; role: string; campusId?: 
     where: { classSectionId: { in: ids }, paper: false, status: { not: 'IN_PROGRESS' }, submittedAt: { gte: f.from, lte: f.to } },
     select: { blockId: true, questions: true, answers: true, detail: true }, take: 3000, orderBy: { submittedAt: 'desc' },
   }) : []
-  const hard: { blockId: string; quiz: string; level: string; id: string; textEn: string; type: string; answered: number; percentCorrect: number | null; commonWrong: string | null }[] = []
+  const hard: { blockId: string; quiz: string; quizAr: string; level: string; id: string; textEn: string; textAr: string; type: string; answered: number; percentCorrect: number | null; commonWrong: string | null; commonWrongAr: string | null }[] = []
   for (const blockId of new Set(rich.map((r) => r.blockId))) {
     const rows = rich.filter((r) => r.blockId === blockId).map((a) => ({ questions: (a.questions as unknown as QuizQuestion[]) ?? [], answers: (a.answers as Record<string, QuizAnswer>) ?? {}, detail: (a.detail as unknown as QuizResult[]) ?? [] }))
     const info = quizTitles.get(blockId)
     for (const q of itemAnalysis(rows)) {
       if (q.answered >= 3 && q.percentCorrect != null && q.percentCorrect <= 60) {
-        hard.push({ blockId, quiz: info?.title ?? 'Quiz', level: info?.levelName ?? '', id: q.id, textEn: q.textEn, type: q.type, answered: q.answered, percentCorrect: q.percentCorrect, commonWrong: q.commonWrong })
+        hard.push({ blockId, quiz: info?.title ?? 'Quiz', quizAr: info?.titleAr ?? 'كويز', level: info?.levelName ?? '', id: q.id, textEn: q.textEn, textAr: q.textAr, type: q.type, answered: q.answered, percentCorrect: q.percentCorrect, commonWrong: q.commonWrong, commonWrongAr: q.commonWrongAr })
       }
     }
   }

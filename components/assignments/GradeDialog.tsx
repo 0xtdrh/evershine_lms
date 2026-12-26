@@ -15,7 +15,9 @@ import { L } from '@/lib/i18n/client'
 
 interface Opt { id: string; textEn: string; textAr: string }
 interface Q { id: string; type: string; textEn: string; options: Opt[]; correct: (string | number)[]; tolerance?: number; points: number }
-interface Crit { id: string; titleEn: string; levels: { labelEn: string; points: number; descEn: string }[] }
+interface Crit { id: string; titleEn: string; titleAr?: string; levels: { labelEn: string; labelAr?: string; points: number; descEn: string; descAr?: string }[] }
+/** the reader's language, or the one that was written */
+const both = (en: string, ar?: string) => L(en || ar || '', ar || en)
 interface Data {
   student: { firstName: string; lastName: string; registrationNumber: string } | null
   titleEn: string | null
@@ -179,10 +181,10 @@ export function GradeDialog({ submissionId, onDone }: { submissionId: string; on
             <tbody>
               {a!.rubric.criteria.map((c) => (
                 <tr key={c.id}>
-                  <td className="border border-slate-200 p-1 font-semibold">{c.titleEn}</td>
+                  <td className="border border-slate-200 p-1 font-semibold">{both(c.titleEn, c.titleAr)}</td>
                   {c.levels.map((l, i) => (
                     <td key={i} className={`cursor-pointer border border-slate-200 p-1 ${picks[c.id] === i ? 'bg-indigo-100 font-semibold' : 'hover:bg-slate-50'}`} onClick={() => setPicks({ ...picks, [c.id]: i })}>
-                      {l.labelEn} ({l.points}){l.descEn && <span className="block text-slate-500">{l.descEn}</span>}
+                      {both(l.labelEn, l.labelAr)} ({l.points}){(l.descEn || l.descAr) && <span className="block text-slate-500">{both(l.descEn, l.descAr)}</span>}
                     </td>
                   ))}
                 </tr>
