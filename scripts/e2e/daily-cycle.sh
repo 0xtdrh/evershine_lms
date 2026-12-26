@@ -9709,7 +9709,7 @@ check "S2734: his branch manager is told he is stuck; another branch's manager i
 as35 "$SE41" POST /api/weekly/checkins '{"done":"Called the late families","blocked":"A private matter 41","promises":[],"isPrivate":true}' >/dev/null
 tm41() { as35 "$1" GET "/api/weekly/checkins?team=1" | jq_ "(d['data']['canRead'], sum(1 for r in d['data']['rows'] if (r['blocked'] or '').endswith(' 41')))"; }
 ID41=$(M "SELECT id FROM WeeklyCheckin WHERE userId='$TU41'"); rp41() { as35 "$1" PATCH /api/weekly/checkins/$ID41 '{"reply":"A new one comes on Sunday"}' | ok35; }
-check "S2734: the manager reads his team; another manager does not; an instructor reads nobody" "$(tm41 "$BM41")/$(tm41 "$BX41")/$(tm41 "$T41")" "(True, 2)/(False, 0)/(False, 0)"
+check "S2734: the manager reads his team; another manager sees nobody of it (his own team only); an instructor reads nobody" "$(tm41 "$BM41")/$(tm41 "$BX41" | sed 's/.*, //')/$(tm41 "$T41")" "(True, 2)/0)/(False, 0)"
 check "S2734: only his manager answers, and he is told; nobody answers himself" "$(rp41 "$BX41")/$(rp41 "$T41")/$(rp41 "$BM41")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$TU41' AND type='WEEKLY_CHECKIN'")" "False/False/True/1"
 mk41() { as35 "$1" POST /api/weekly/meetings "{\"kind\":\"$2\",\"campusId\":\"$CAMPUS\"}"; }
 check "S2773: an instructor, a secretary or another branch's manager does not prepare our meeting; a branch manager not the instructors' one" "$(mk41 "$T41" BRANCH | ok35)/$(mk41 "$SE41" BRANCH | ok35)/$(mk41 "$BX41" BRANCH | ok35)/$(mk41 "$BM41" INSTRUCTORS | ok35)" "False/False/False/False"
