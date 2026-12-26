@@ -163,15 +163,17 @@ export async function noPlanSeen(user: Who) { const p = await loadPlaces(user); 
 
 /** S206: tomorrow's planned sessions → what to prepare (materials × the expected teams, the checks). For the automatic task LESSON_PREP. */
 export async function prepTomorrow(day = addDays(cairoToday(), 1)) {
-  const { occurrencesFor } = await import('@/lib/groups/occurrences'), { groupLessons } = await import('@/lib/lms/engine'), q = await qualitySettings()
+  const { occurrencesFor } = await import('@/lib/groups/occurrences'), { groupLessons } = await import('@/lib/lms/engine'), { isHeld } = await import('@/lib/groups/gathering'), q = await qualitySettings()
   const levels = [...new Set((await prisma.$queryRaw<{ levelId: string }[]>`SELECT DISTINCT e.levelId FROM CurriculumSession s JOIN CurriculumEdition e ON e.id = s.editionId WHERE s.plan IS NOT NULL AND e.status IN ('PUBLISHED','ARCHIVED')`).map((x) => x.levelId))]
   if (!levels.length) return []
   const groups = await prisma.classSection.findMany({ where: { status: 'ACTIVE', levelId: { in: levels } }, select: { id: true, className: true, sectionName: true, campusId: true, _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } } } })
   if (!groups.length) return []
   const out: { ref: string; groupId: string; campusId: string; name: string; steps: string[]; teacherUserId: string | null; deadlineAt: Date }[] = []
   for (const o of await occurrencesFor({ groupIds: groups.map((g) => g.id) }, day, day)) {
-    const slot = o.occurrences.find((y) => y.date === day && y.status === 'SCHEDULED'), g = groups.find((y) => y.id === o.id)
+    const slot = o.occurrences.find((y) => y.date === day && (y.status === 'SCHEDULED' || y.status === 'NOT_STARTED')), g = groups.find((y) => y.id === o.id)
     if (!slot?.sessionNumber || !g) continue
+    // the very first session needs preparing too — not a group with nobody in it, nor one still waiting for children
+    if (slot.status === 'NOT_STARTED' && (!g._count.enrollments || await isHeld(g.id))) continue
     const gl = await groupLessons(g.id).catch(() => null), cs = gl?.sessions.find((y) => y.number === gl.range.from - 1 + slot.sessionNumber!)
     const plan = cs ? readPlan((await prisma.curriculumSession.findUnique({ where: { id: cs.id }, select: { plan: true } }))?.plan) : null
     if (!plan || !(plan.materials.length || plan.setup.length)) continue

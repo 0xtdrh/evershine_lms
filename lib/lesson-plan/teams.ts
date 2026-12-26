@@ -95,7 +95,7 @@ export async function boardAct(user: Who, liveId: string, v: BoardAct) {
   } else if (v.action === 'SCORE') await prisma.liveTeam.update({ where: { id: t.id }, data: { score: json(cleanScore(v.score) ?? {}), scoredById: user.id } })
   else if (v.action === 'LATER') {
     const later = v.later ?? null
-    const was = await prisma.liveTeam.updateMany({ where: { id: t.id, NOT: { later: later ?? '-' } }, data: { later, laterSeenAt: null } })
+    const was = await prisma.liveTeam.updateMany({ where: { id: t.id, OR: later ? [{ later: null }, { later: { not: later } }] : [{ later: { not: null } }] }, data: { later, laterSeenAt: null } })
     if (later === 'HOME' && was.count) await tellHome(t, x.plan, x.session?.titleAr ?? '', x.session?.titleEn ?? '')
   }
   return { ok: true }
