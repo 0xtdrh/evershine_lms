@@ -12,7 +12,7 @@ import { prisma } from '@/lib/prisma'
 import { allowsCampus, canSeeGroup, canSeeStudent, groupWhere, loadPlaces, requestPlaces, teachersOfPlaceWhere } from '@/lib/places/server'
 import { sessionsPerCycle } from '@/lib/groups/cycle-rules'
 import { teacherFreeFor, worksAt } from '@/lib/teachers/availability'
-import { busyOnDate, sessionTime } from '@/lib/teachers/busy-on-date'
+import { busyOnDate, isRoad, sessionTime } from '@/lib/teachers/busy-on-date'
 import { checkTeacherForGroup } from '@/lib/teachers/availability'
 import { INSTRUCTOR_BUSY, withInstructor, withPlace } from '@/lib/teachers/instructor-lock'
 import { checkGroupSlots } from '@/lib/rooms/engine'
@@ -82,7 +82,7 @@ export interface SlotInput { dayOfWeek: number; time: string; mode?: Mode; roomI
  * Instructors of this place, qualified for the level (track, course or level) and free at every chosen time.
  * `cover` = for one session of a group on a real date (S2633): what is really on that day counts, not their usual week.
  */
-export async function instructorsFor(i: { campusId: string; levelId: string; slots: SlotInput[]; minutes?: number | null; gender?: string | null; exceptGroupId?: string; cover?: { groupId: string; day: string } }) {
+export async function instructorsFor(i: { campusId: string; levelId: string; slots: SlotInput[]; minutes?: number | null; gender?: string | null; exceptGroupId?: string; cover?: { groupId: string; day: string; /** S2636: also those in another branch that day with no time for the road (marked) */ far?: boolean } }) {
   const level = await prisma.level.findUnique({ where: { id: i.levelId }, select: { subjectId: true, subject: { select: { trackId: true } } } })
   if (!level) return []
   const qualified = await prisma.teacherQualifiedSubject.findMany({
@@ -93,14 +93,16 @@ export async function instructorsFor(i: { campusId: string; levelId: string; slo
     where: { AND: [teachersOfPlaceWhere(i.campusId), { id: { in: [...new Set(qualified.map((q) => q.teacherId))] }, isActive: true, ...(i.cover && { subjectOfferings: { none: { classSectionId: i.cover.groupId } } }), ...(i.gender && { gender: i.gender as 'MALE' | 'FEMALE' }) }] },
     select: { id: true, firstName: true, lastName: true }, orderBy: { firstName: 'asc' },
   })
-  const out = []
+  const out: { id: string; name: string; far?: boolean }[] = []
   const at = i.cover && await sessionTime(i.cover.groupId, i.cover.day)
   if (i.cover && !at) return []
   for (const t of teachers) {
     let free = true
     if (i.cover && at) {
       const { day, groupId } = i.cover
-      if (await worksAt(t.id, { day, ...at, campusId: i.campusId }) && !(await busyOnDate(t.id, day, { ...at, groupId }))) out.push({ id: t.id, name: `${t.firstName} ${t.lastName}`.trim() })
+      if (!(await worksAt(t.id, { day, ...at, campusId: i.campusId }))) continue
+      const busy = await busyOnDate(t.id, day, { ...at, groupId }), far = isRoad(busy)
+      if (!busy || (far && i.cover.far)) out.push({ id: t.id, name: `${t.firstName} ${t.lastName}`.trim(), ...(far && { far }) })
       continue
     }
     for (const s of i.slots) {
@@ -380,6 +382,7 @@ async function changeOnce(user: Who, groupId: string, i: ChangeInput) {
     const [y, l] = await Promise.all([getActiveAcademicYear(), g.levelId ? prisma.level.findUnique({ where: { id: g.levelId }, select: { subjectId: true } }) : null])
     if (y && l) await prisma.subjectOffering.create({ data: { academicYearId: y.id, classSectionId: g.id, subjectId: l.subjectId, teacherId: i.teacherId } })
   }
+  if (i.teacherId) await (await import('@/lib/groups/instructor-changed')).tellInstructors(groupId, offering?.teacherId ?? null, i.teacherId, user.id)
   if (i.slots) await prisma.oneToOneEvent.updateMany({ where: { classSectionId: groupId, kind: 'RELEASE', state: 'OPEN' }, data: { state: 'DONE' } })
   return { changed: true }
 }

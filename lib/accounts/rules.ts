@@ -28,6 +28,8 @@ export const accountsSettingsSchema = z.object({
   /** owner 7/12: a website account's first booking waits until the branch calls the mobile (nobody can book on a
    *  number that is not theirs). A WhatsApp code will replace the call once the WhatsApp Cloud account is ready. */
   phoneCheck: z.boolean().default(true),
+  /** S2612 (owner 26/12): the same group booked again within N days of a booking that ended unpaid waits for the staff (0 = off) */
+  repeatDays: z.number().int().min(0).max(60).default(7),
   /** days a staff setup link stays valid */
   linkDays: z.number().int().min(1).max(30).default(7),
 })

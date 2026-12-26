@@ -10,6 +10,7 @@ import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
+import { cairoDateTimeToUtc, cairoToday } from '@/lib/dates/cairo'
 import { getTeacherByUserId } from '@/lib/academic/teacher-scope'
 import { getSessionNumberForDate } from '@/lib/teachers/schedule'
 import type { Role } from '@prisma/client'
@@ -75,6 +76,9 @@ export async function GET(
     return slots.find((sl) => sl.dayOfWeek === r.date.getUTCDay())?.time ?? null
   }
 
+  // S2632: «I cannot come» until it begins
+  const notBegun = (day: string, time: string | null) => { const at = time ? cairoDateTimeToUtc(day, time) : null; return at ? at.getTime() > Date.now() : day >= cairoToday() }
+
   const groupByDate = <T extends { date: Date }>(rows: T[]) => {
     const map = new Map<string, T[]>()
     for (const row of rows) {
@@ -96,6 +100,7 @@ export async function GET(
         levelName: r.classSection.level?.name ?? null,
         originalTeacherName: `${r.originalTeacher.firstName} ${r.originalTeacher.lastName}`,
         time: sessionTime(r),
+        canDrop: r.status === 'CONFIRMED' && notBegun(r.date.toISOString().slice(0, 10), sessionTime(r)),
         sessionNumber: sessionInfoById.get(r.id)?.sessionNumber ?? null,
         totalSessions: sessionInfoById.get(r.id)?.totalSessions ?? null,
       })),

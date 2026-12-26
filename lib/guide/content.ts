@@ -332,7 +332,7 @@ export const GUIDE: GuideSection[] = [
       { title: 'تقرير الحصة', body: 'بيتعمل لما تسجّل الحضور: ضيف ملاحظتك عن كل طالب، وبيتبعت للأهالي بعد الحصة (لو الإدارة مشغّلاه).', href: '/dashboard/session-reports' },
       { title: 'نتايج المستوى', body: 'آخر المستوى: اكتب درجات الأجزاء — الدرجة النهائية والنجاح بيتحسبوا لوحدهم، والشهادة بتطلع لما الطالب ينجح ويكمّل التقييم.', href: '/dashboard/teacher/level-results' },
       { title: 'طلب غياب', body: 'من «جدولي»: اعتذر عن يوم أو حصة. لازم قبلها بـ 6 ساعات إلا لو ظرف قهري.', href: '/dashboard/teacher/my-schedule' },
-      { title: 'الحصص البديلة', body: 'لما حد يطلبك بديل: وافق أو ارفض من هنا.', href: '/dashboard/teacher/my-substitutions' },
+      { title: 'الحصص البديلة', body: 'لما حد يطلبك بديل: وافق أو ارفض من هنا. وافقت وبعدين ظروفك اتغيّرت؟ دوس «مش هقدر أغطي» واكتب السبب، والإدارة تختار غيرك.', href: '/dashboard/teacher/my-substitutions' },
       { title: 'شهاداتي', body: 'شهاداتك من TechNova (تأهيل، تدريب، مدرب الشهر، سنين الخدمة): شاركها على واتساب أو LinkedIn أو اطبعها. شهادة التأهيل ليها مدة، وهيوصلك تنبيه قبل ما تخلص.', href: '/dashboard/my-certificates' },
       { title: 'مرتبك', body: 'قسايم مرتبك الشهرية.', href: '/dashboard/teacher/salary' },
     ],

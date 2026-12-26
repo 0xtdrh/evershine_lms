@@ -12,10 +12,11 @@ import { findGroupInstructorOffering } from '@/lib/groups/instructor'
 import { occurrencesFor } from '@/lib/groups/occurrences'
 import { getRoomsSettings } from '@/lib/rooms/engine'
 import { overlapsBy } from '@/lib/rooms/rules'
+import type { Mode } from '@/lib/delivery/modes'
 import { isStopManager as isManager } from '@/lib/students/stop-rules'
-import { busyOnDate, busyText } from '@/lib/teachers/busy-on-date'
+import { busyOnDate, busyText, isRoad } from '@/lib/teachers/busy-on-date'
 
-export interface Clash { hard: boolean; text: string }
+export interface Clash { hard: boolean; text: string; /** S2636: two branches with no time for the road: a Super Admin only */ superOnly?: boolean }
 const LIVE = ['SCHEDULED', 'NOT_STARTED', 'HELD']
 const live = (o: Occurrence, day: string) => o.date === day && !!o.time && o.mode !== 'RECORDED' && LIVE.includes(o.status)
 const DAY_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], DAY_AR = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت']
@@ -23,16 +24,19 @@ const labelOf = (g: { className: string; sectionName: string }) => `${g.classNam
 /** a child's place that is really his now */
 const IN = { in: ['ACTIVE', 'AWAITING_PAYMENT'] as never[] }
 
+/** An answer of busyOnDate() as a clash. */
+export const busyClash = (busy: string): Clash => ({ hard: true, text: busyText(busy), superOnly: isRoad(busy) })
+
 /** What is in the way of one session of a group on a real date: its instructor, its room, its children. */
 export async function sessionClashes(groupId: string, day: string, time: string): Promise<Clash[]> {
   const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { campusId: true, scheduleSlots: true, sessionMinutes: true, campus: { select: { roomMode: true } }, enrollments: { where: { status: IN }, select: { studentId: true } } } })
   if (!g) return []
   const out: Clash[] = [], date = new Date(`${day}T00:00:00Z`), minutes = (await getRoomsSettings()).sessionMinutes, mine = g.sessionMinutes || minutes
   const teacherId = (await findGroupInstructorOffering(groupId, (await getActiveAcademicYear())?.id))?.teacherId
-  const busy = teacherId && await busyOnDate(teacherId, day, { time, minutes: g.sessionMinutes, groupId })
-  if (busy) out.push({ hard: true, text: busyText(busy) })
-
   const online = (await prisma.sessionModeOverride.findUnique({ where: { classSectionId_date: { classSectionId: groupId, date } }, select: { mode: true } }))?.mode
+  const busy = teacherId && await busyOnDate(teacherId, day, { time, minutes: g.sessionMinutes, groupId, mode: online as Mode | undefined })
+  if (busy) out.push(busyClash(busy))
+
   if ((!online || online === 'BRANCH') && (g.campus.roomMode === 'FIXED' || g.campus.roomMode === 'DAILY')) {
     const at = (await occurrencesFor({ campusId: g.campusId }, day, day, { pastCycle: true })).filter((x) => x.id !== groupId)
     const rows = await prisma.classSection.findMany({ where: { id: { in: at.map((x) => x.id) } }, select: { id: true, scheduleSlots: true, sessionMinutes: true } })
@@ -102,6 +106,7 @@ export async function groupMoveClashes(groupId: string, slots: unknown): Promise
 export async function clashAnswer(user: { id: string; role: string }, clashes: Clash[], goAhead: boolean | undefined, on: { entityType: string; entityId: string; more?: object }): Promise<Response | null> {
   if (!clashes.length) return null
   const [en, ar] = [0, 1].map((i) => clashes.map((c) => c.text.split(' · ')[i] ?? c.text).join('\n'))
+  if (clashes.some((c) => c.superOnly) && user.role !== 'SUPER_ADMIN') return errorResponse('CLASH_STOP', `${en}\nOnly the Super Admin can go on. · ${ar}\nالـ Super Admin بس يقدر يكمّل.`, 409)
   if (clashes.some((c) => c.hard) && !isManager(user.role)) return errorResponse('CLASH_STOP', `${en}\nOnly a manager can go on. · ${ar}\nالمدير بس يقدر يكمّل.`, 409)
   if (!goAhead) return errorResponse('CLASH_ASK', `${en} · ${ar}`, 409)
   await prisma.auditLog.create({ data: { userId: user.id, action: 'CLASH_ACCEPTED', entityType: on.entityType, entityId: on.entityId, changes: { ...on.more, clashes: clashes.map((c) => c.text) } } })

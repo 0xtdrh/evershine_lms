@@ -9952,6 +9952,72 @@ check "S2799: a wallet withdrawal of 700 (his number is 500) and a box 300 short
 M "DELETE FROM WalletWithdrawal WHERE id='e2e44big'; DELETE FROM CashCount WHERE id='e2e44box'; DELETE FROM MoneyAccount WHERE id='$BX44'"
 md44 "$JAR" OWNER false >/dev/null; api PUT /api/staff/limits "$L0_44" >/dev/null; api PUT /api/treasury/settings "$(echo "$T0_44" | jq_ "json.dumps({'expenseApprovalOn': d['data']['on'], 'expenseApprovalFrom': d['data']['expenseFrom'], 'expenseWeeklyFrom': d['data']['weeklyFrom']})")" >/dev/null
 rm -f "$PA44" "$PB44" "$BM44"
+echo "== P45. A SUBSTITUTE WHO CANNOT COME, THE ROAD BETWEEN TWO BRANCHES, A NEW INSTRUCTOR, BOOKING AGAIN WITHOUT PAYING, SIBLINGS TOGETHER (S2632, S2718, S2636, S2589, S2612, S2591)"
+SB45=$(mktemp); BM45=$(mktemp); FJ45=$(mktemp); IP45=10.0.245
+P45=$(DATABASE_URL="$URL" E2E_CAMPUS="$CAMPUS" npx tsx -e "import('./lib/prisma').then(async ({ prisma }) => { const { hash } = await import('@node-rs/argon2'); const passwordHash = await hash('E2eStaff12345'); const campusId = process.env.E2E_CAMPUS!; const ids: string[] = []; for (const [k, n, g] of [['tca', 'Away', 'MALE'], ['tcb', 'Sally', 'FEMALE']]) { const u = await prisma.user.create({ data: { email: k + '45@e2e.local', passwordHash, role: 'TEACHER', isActive: true } }); const t = await prisma.teacher.create({ data: { userId: u.id, employeeId: 'TN-45' + k, firstName: n, lastName: 'Fortyfive', cnic: 'e2e-cnic-45' + k, dateOfBirth: new Date('1990-01-01'), gender: g as never, qualification: 'BSc', joiningDate: new Date(), phoneNumber: k === 'tca' ? '01077724501' : '01077724502', email: k + '45@e2e.local', address: 'Hurghada', city: 'Hurghada', emergencyContact: '01077724501', campusId, designation: 'Teacher' } }); ids.push(u.id, t.id) } console.log('IDS ' + ids.join(' ')); process.exit(0) })" 2>/dev/null | grep '^IDS')
+read -r _ UA45 TA45 UB45 TB45 <<< "$P45"
+api POST /api/users/create-admin "{\"firstName\":\"Branch\",\"lastName\":\"Boss45\",\"email\":\"bm45@e2e.local\",\"password\":\"E2eStaff12345\",\"role\":\"BRANCH_MANAGER\",\"campusId\":\"$CAMPUS\"}" >/dev/null
+login_jar tcb45@e2e.local E2eStaff12345 "$SB45" $IP45.1; login_jar bm45@e2e.local E2eStaff12345 "$BM45" $IP45.2
+OC45=$(api POST /api/campuses '{"name":"E2E Far 45","code":"FAR45","address":"Safaga Rd Hurghada","phone":"+201000000145","email":"far45@e2e.local","principalName":"Far Head"}' | jq_ "d['data']['id']")
+NEAR45=$(echo "$EVERYDAY" | sed 's/16:00/10:00/g'); FAR45=$(echo "$EVERYDAY" | sed 's/16:00/14:00/g')
+G45=$(mkgroup "E2E 45 Near" "$NLEVEL"); api PATCH /api/groups/$G45 "{\"scheduleSlots\":$NEAR45}" >/dev/null; api POST /api/groups/$G45/instructor "{\"teacherId\":\"$TA45\"}" >/dev/null
+F45=$(api POST /api/groups "{\"campusId\":\"$OC45\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E 45 Far\",\"sectionName\":\"F\",\"levelId\":\"$NLEVEL\",\"scheduleSlots\":$FAR45}" | jq_ "d['data']['id']"); api POST /api/groups/$F45/instructor "{\"teacherId\":\"$TB45\"}" >/dev/null
+K45=$(mkstu Fortykid 01066645001 FortyMum 01066645011); api POST /api/groups/$G45/students "{\"studentId\":\"$K45\"}" >/dev/null
+TV45=$(api GET /api/places/travel | jq_ "json.dumps({'pairs': d['data']['pairs']})")
+road45() { api PUT /api/places/travel "{\"pairs\":[$([ "$1" = 0 ] || echo "{\"a\":\"$CAMPUS\",\"b\":\"$OC45\",\"minutes\":$1}")]}" >/dev/null; }
+for n in 1 2; do M "INSERT INTO TeacherAbsence (id,teacherId,date,scope,reason,isForceMajeure,status,requestedAt) VALUES ('e2eab45$n','$TA45','$(D $n)','FULL_DAY','e2e 45',0,'APPROVED',NOW(3))"; done
+as45() { as35 "$1" POST /api/teacher-absences/e2eab45$2/assign-substitute "{\"classSectionId\":\"$G45\",\"substituteTeacherId\":\"$TB45\"${3:+,\"goAhead\":true}}"; }
+sid45() { M "SELECT id FROM SubstituteAssignment WHERE teacherAbsenceId='e2eab45$1' ORDER BY createdAt DESC LIMIT 1"; }; sst45() { M "SELECT status FROM SubstituteAssignment WHERE id='$1'"; }
+rs45() { as35 "$SB45" POST /api/substitute-assignments/$1/respond "$2"; }
+road45 0
+check "P45 setup: two instructors, two branches, a group in each" "$([ -n "$TB45" ] && [ "$F45" != None ] && echo ok)/$(M "SELECT COUNT(*) FROM SubjectOffering WHERE (classSectionId='$G45' AND teacherId='$TA45') OR (classSectionId='$F45' AND teacherId='$TB45')")" "ok/2"
+R45=$(as45 "$BM45" 1 | er35)/$(as45 "$BM45" 1 go | er35)/$(as45 "$JAR" 1 | er35); road45 300; R45=$R45/$(as45 "$BM45" 1 go | er35)
+check "S2636: a substitute with a session in another branch that day: no road time written, or a road that does not fit → refused even when a branch manager insists; the owner is asked" "$R45/$(M "SELECT COUNT(*) FROM SubstituteAssignment WHERE teacherAbsenceId='e2eab451'")" "CLASH_STOP/CLASH_STOP/CLASH_ASK/CLASH_STOP/0"
+road45 20
+check "S2636: the road fits between the two sessions → the branch manager sends it without a question" "$(as45 "$BM45" 1 | ok35)" "True"
+A45=$(sid45 1)
+check "S2632: before he says yes there is nothing to give back; then he accepts" "$(rs45 $A45 '{"decision":"WITHDRAW","reason":"I am sick"}' | ok35)/$(rs45 $A45 '{"decision":"ACCEPT"}' | ok35)/$(sst45 $A45)" "False/True/CONFIRMED"
+check "S2632: «I cannot cover it» needs a reason and belongs to him alone; the session waits for another one and the management hears" "$(rs45 $A45 '{"decision":"WITHDRAW","reason":""}' | ok35)/$(tapi POST /api/substitute-assignments/$A45/respond '{"decision":"WITHDRAW","reason":"not mine"}' | ok35)/$(rs45 $A45 '{"decision":"WITHDRAW","reason":"I am sick"}' | ok35)/$(sst45 $A45)/$(M "SELECT COUNT(*)>0 FROM Notification n JOIN User u ON u.id=n.userId WHERE n.type='SUBSTITUTE_DROPPED' AND n.relatedId='$A45' AND u.role='BRANCH_MANAGER'")" "False/False/True/DECLINED/1"
+check "S2632: another substitute can be chosen for the same session (the window kept saying «waiting»)" "$(as45 "$BM45" 1 | ok35)/$(M "SELECT COUNT(*) FROM SubstituteAssignment WHERE teacherAbsenceId='e2eab451' AND status<>'DECLINED'")" "True/1"
+as45 "$BM45" 2 >/dev/null; B45=$(sid45 2); rs45 $B45 '{"decision":"ACCEPT"}' >/dev/null; C45=$(sst45 $B45)
+L45=$(as35 "$SB45" POST /api/leaves "{\"leaveType\":\"CASUAL\",\"startDate\":\"$(D 2)\",\"endDate\":\"$(D 2)\",\"reason\":\"e2e 45 leave\"}" | jq_ "d['data']['id']")
+check "S2718: he promised to cover, then his own leave of that day is approved → the cover is open again; the other day stays his" "$C45/$(api PUT /api/leaves/$L45 '{"status":"APPROVED"}' | ok35)/$(sst45 $B45)/$(sst45 "$(sid45 1)")" "CONFIRMED/True/DECLINED/PENDING_SUBSTITUTE_APPROVAL"
+MN45=$(M "SELECT userId FROM Guardian WHERE phoneNumber='01066645011'"); mn45() { M "SELECT COUNT(*) FROM Notification WHERE userId='$MN45' AND type='INSTRUCTOR_CHANGED'"; }
+O45=$(mn45); api POST /api/groups/$G45/instructor "{\"teacherId\":\"$TB45\"}" >/dev/null; sleep 1
+check "S2589: the first instructor of a group is no news; when he changes, the mother gets one message with the new name" "$O45/$(mn45)/$(M "SELECT messageAr LIKE '%Sally%' AND messageAr LIKE '%Fortykid%' FROM Notification WHERE userId='$MN45' AND type='INSTRUCTOR_CHANGED' LIMIT 1")" "0/1/1"
+api PUT /api/places/travel "$TV45" >/dev/null
+# the family books by itself
+S0_45=$(api GET /api/family-accounts/settings | jq_ "json.dumps({'phoneCheck': d['data']['settings']['phoneCheck'], 'repeatDays': d['data']['settings']['repeatDays']})"); api PUT /api/family-accounts/settings '{"phoneCheck":false,"repeatDays":7}' >/dev/null
+CO45=$(M "SELECT refId FROM CourseListing WHERE slug='e2e-course' AND refType='COURSE'"); [ -n "$CO45" ] || CO45=$(M "SELECT s.id FROM AcademicSubject s JOIN Level l ON l.subjectId=s.id WHERE s.trackId=(SELECT refId FROM CourseListing WHERE slug='e2e-track') AND s.isActive=1 AND l.isActive=1 LIMIT 1")
+api PUT /api/website/courses "{\"listing\":{\"refType\":\"COURSE\",\"refId\":\"$CO45\",\"slug\":\"e2e-course\",\"show\":true,\"soldAlone\":true,\"titleEn\":\"E2E Inner Course\",\"titleAr\":\"E2E Inner Course\"}}" >/dev/null
+LV45=$(M "SELECT id FROM Level WHERE subjectId='$CO45' AND isActive=1 ORDER BY \`order\` LIMIT 1"); ON45=$(api POST /api/campuses/online | jq_ "d['data']['id']")
+J45=$(api POST /api/groups "{\"campusId\":\"$ON45\",\"className\":\"E2E 45 Online\",\"sectionName\":\"J\",\"levelId\":\"$LV45\",\"scheduleSlots\":[{\"dayOfWeek\":2,\"time\":\"18:30\"}]}" | jq_ "d['data']['id']")
+M "UPDATE ClassSection SET priceOverride=1000 WHERE id='$J45'"; api PUT /api/group-policies "{\"scopeType\":\"GROUP\",\"scopeId\":\"$J45\",\"entry\":\"AFTER_PAYMENT\"}" >/dev/null
+PA '{"who":"PARENT","firstName":"Fortydad","lastName":"Together","password":"famPass2026","city":"Hurghada","agree":true,"phone":"01033345045"}' $IP45.11 >/dev/null; login_jar 01033345045 famPass2026 "$FJ45" $IP45.12
+f45() { as35 "$FJ45" "$@"; }; Y45=$(( $(cairo +%Y) - 9 ))
+kid45() { f45 POST /api/guardian-portal/family/members "{\"firstName\":\"$1\",\"lastName\":\"Together\",\"dob\":\"$Y45-03-0$2\",\"gender\":\"MALE\"}" | jq_ "d['data']['id']"; }
+bk45() { f45 POST /api/guardian-portal/family/book "{\"person\":\"$1\",\"slug\":\"e2e-course\",\"mode\":\"ONLINE\",\"groupId\":\"$J45\",\"agree\":true}"; }
+st45() { M "SELECT CONCAT(status,'/',IFNULL(reason,'')) FROM CourseBooking WHERE id='$1'"; }; mo45() { M "SELECT CONCAT(CAST(i.discount AS SIGNED),'/',CAST(i.totalAmount AS SIGNED)) FROM CourseBooking b JOIN FeeInvoice i ON i.id=b.invoiceId WHERE b.id='$1'"; }
+M1_45=$(kid45 Fortyone 1); M2_45=$(kid45 Fortytwo 2); SO45=$(M "SELECT GROUP_CONCAT(id) FROM DiscountType WHERE kind='SIBLING' AND isActive=1"); RU45=$(api GET /api/discounts/rules | jq_ "json.dumps(d['data'])")
+M "UPDATE DiscountType SET isActive=0 WHERE kind='SIBLING'"; DS45=$(mktype '{"name":"Siblings 45","kind":"SIBLING","valueType":"PERCENT","value":10,"duration":"EVERY_CYCLE","autoApply":true,"approvalMode":"STAFF","stackable":true}')
+api PUT /api/discounts/rules '{"allowStacking":true,"maxTotalPercent":50,"siblingAppliesTo":"SECOND_AND_LATER"}' >/dev/null
+V1_45=$(bk45 "m:$M1_45" | jq_ "d['data']['id']"); V2_45=$(bk45 "m:$M2_45" | jq_ "d['data']['id']")
+ST1_45=$(M "SELECT studentId FROM CourseBooking WHERE id='$V1_45'"); ST2_45=$(M "SELECT studentId FROM CourseBooking WHERE id='$V2_45'")
+check "S2591: two brothers booked one after the other, neither paid yet: the first pays the whole price, the second has the siblings discount" "$(st45 $V1_45)$(mo45 $V1_45) $(st45 $V2_45)$(mo45 $V2_45)/$(M "SELECT GROUP_CONCAT(DISTINCT status) FROM StudentEnrollment WHERE classSectionId='$J45'")" "HOLD/0/1000 HOLD/100/900/AWAITING_PAYMENT"
+f45 DELETE /api/guardian-portal/family/bookings/$V1_45 >/dev/null
+check "S2591: the first booking is cancelled → the discount leaves the unpaid invoice of the other one, and the family is told" "$(M "SELECT status FROM CourseBooking WHERE id='$V1_45'")/$(mo45 $V2_45)/$(M "SELECT COUNT(*) FROM Notification WHERE relatedId='$V2_45' AND titleAr LIKE 'خصم الإخوات%'")" "CANCELLED/0/1000/1"
+V3_45=$(bk45 "s:$ST1_45" | jq_ "d['data']['id']")
+check "S2612: the same group booked again after cancelling unpaid → waits for the staff, no seat and no invoice; the family reads why" "$(st45 $V3_45)/$(M "SELECT COUNT(*) FROM StudentEnrollment WHERE studentId='$ST1_45' AND classSectionId='$J45' AND status IN ('ACTIVE','AWAITING_PAYMENT')")/$(M "SELECT COUNT(*)>0 FROM Notification WHERE type='BOOKING_NEW' AND relatedId='$V3_45' AND messageAr LIKE '%ومادفعش%'")" "REVIEW/REPEAT_BOOKING/0/1"
+check "S2612 + S2591: approved → the seat is held, the note goes away, and the discount is on the younger one again" "$(api POST /api/bookings/$V3_45 '{"action":"APPROVE"}' | ok35)/$(st45 $V3_45)$(mo45 $V3_45)/$(mo45 $V2_45)" "True/HOLD/0/1000/100/900"
+IV45=$(M "SELECT invoiceId FROM CourseBooking WHERE id='$V2_45'"); pay $IV45 900 >/dev/null; f45 GET /api/guardian-portal/family/bookings >/dev/null
+M "UPDATE CourseBooking SET holdUntil=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR) WHERE id='$V3_45'"; f45 GET /api/guardian-portal/family/bookings >/dev/null
+check "S2591: the other booking runs out after this one was paid → the paid invoice does not change" "$(M "SELECT CONCAT((SELECT status FROM CourseBooking WHERE id='$V3_45'),'/',(SELECT status FROM CourseBooking WHERE id='$V2_45'))")/$(mo45 $V2_45)" "EXPIRED/CONFIRMED/100/900"
+M "UPDATE CourseBooking SET decidedAt=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 9 DAY) WHERE studentId='$ST1_45' AND classSectionId='$J45'"
+V4_45=$(bk45 "s:$ST1_45" | jq_ "d['data']['status']"); M "UPDATE CourseBooking SET holdUntil=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR) WHERE studentId='$ST1_45' AND status='HOLD'"; f45 GET /api/guardian-portal/family/bookings >/dev/null; api PUT /api/family-accounts/settings '{"repeatDays":0}' >/dev/null
+check "S2612: after more than 7 days it is a normal booking; the number 0 switches the rule off; 90 days is refused" "$V4_45/$(bk45 "s:$ST1_45" | jq_ "d['data']['status']")/$(api PUT /api/family-accounts/settings '{"repeatDays":90}' | ok35)" "HOLD/HOLD/False"
+check "the pages open" "$(code_with "$SB45" /dashboard/teacher/my-substitutions)/$(code_with "$BM45" /dashboard/absence-requests)/$(code_with "$JAR" /dashboard/family-accounts)" "200/200/200"
+M "UPDATE DiscountType SET isActive=0 WHERE id='$DS45'"; [ "${SO45:-NULL}" = NULL ] || M "UPDATE DiscountType SET isActive=1 WHERE FIND_IN_SET(id,'$SO45')"
+api PUT /api/discounts/rules "$RU45" >/dev/null; api PUT /api/family-accounts/settings "$S0_45" >/dev/null; rm -f "$SB45" "$BM45" "$FJ45"
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"

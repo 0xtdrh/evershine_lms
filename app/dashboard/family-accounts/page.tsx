@@ -32,7 +32,7 @@ type Detail = {
   link: { createdAt: string; expiresAt: string; usedAt: string | null } | null
   options: { tracks: { id: string; name: string; minAge: number | null; maxAge: number | null }[]; courses: { id: string; name: string }[] }
 }
-type Settings = { signupOpen: boolean; unsuitable: 'LOCK' | 'HIDE'; emailCheck: boolean; phoneCheck: boolean; askExperience: boolean; linkDays: number }
+type Settings = { signupOpen: boolean; unsuitable: 'LOCK' | 'HIDE'; emailCheck: boolean; phoneCheck: boolean; askExperience: boolean; linkDays: number; repeatDays: number }
 
 const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm'
 const btn = 'rounded-lg px-3 py-2 text-sm font-semibold'
@@ -252,6 +252,7 @@ function SettingsTab() {
         <p className={`mt-1 text-xs ${data.emailReady ? 'text-emerald-700' : 'text-amber-700'}`}>{data.emailReady ? L('E-mail sending is set up.', 'إرسال الإيميل متظبط.') : L('E-mail sending is not set up yet (needs the company domain + the Resend key on the host).', 'إرسال الإيميل لسه مش متظبط (محتاج دومين الشركة + مفتاح Resend على الاستضافة).')}</p>
       </div>
       <label className="flex items-center gap-2"><input type="checkbox" checked={s.askExperience} onChange={(e) => void save({ askExperience: e.target.checked })} /> {L('Full tracks: ask “learned before?” — yes = staff set the level first', 'التراك الكامل: اسأل «اتعلم قبل كده؟» — أيوه = الموظف يحدد المستوى الأول')}</label>
+      <label className="flex flex-wrap items-center gap-2">{L('A family that let a booking of a group go unpaid, and books the same group again within', 'عيلة سابت حجز جروب من غير دفع، وحجزت نفس الجروب تاني خلال')}<input type="number" min={0} max={60} className={`${input} w-20`} defaultValue={s.repeatDays} onBlur={(e) => { const n = Number(e.target.value); if (e.target.value !== '' && n !== s.repeatDays) void save({ repeatDays: n }) }} /> {L('day(s): waits for our approval (0 = off)', 'يوم: يستنى موافقتنا (0 = مقفول)')}</label>
       <BookingRules />
       <label className="flex items-center gap-2">{L('Password link works for', 'لينك الباسورد شغال لمدة')}<input type="number" min={1} max={30} className={`${input} w-20`} defaultValue={s.linkDays} onBlur={(e) => { const n = Number(e.target.value); if (n && n !== s.linkDays) void save({ linkDays: n }) }} /> {L('day(s)', 'يوم')}</label>
     </section>

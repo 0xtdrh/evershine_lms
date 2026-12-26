@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { notify } from '@/lib/notify'
+import { askText } from '@/components/ui/confirm-dialog'
 import { Loader2 } from 'lucide-react'
 import { statusName } from '@/lib/i18n/status'
 import { sessionDay } from '@/lib/dates/session-day'
@@ -24,7 +25,7 @@ function apiErrorMessage(err: unknown, fallback: string): string {
 interface SubstituteData {
   asSubstitute: {
     date: string
-    sessions: { id: string; status: string; groupLabel: string; courseName: string | null; levelName: string | null; originalTeacherName: string; time?: string | null; sessionNumber: number | null; totalSessions: number | null }[]
+    sessions: { id: string; status: string; groupLabel: string; courseName: string | null; levelName: string | null; originalTeacherName: string; time?: string | null; canDrop?: boolean; sessionNumber: number | null; totalSessions: number | null }[]
   }[]
   asAbsent: {
     date: string
@@ -55,14 +56,19 @@ export default function MySubstitutionsPage() {
   })
 
   const respondMutation = useMutation({
-    mutationFn: ({ id, decision }: { id: string; decision: 'ACCEPT' | 'DECLINE' }) =>
-      fetchApi(`/api/substitute-assignments/${id}/respond`, { method: 'POST', body: JSON.stringify({ decision }) }),
+    mutationFn: ({ id, ...body }: { id: string; decision: 'ACCEPT' | 'DECLINE' | 'WITHDRAW'; reason?: string }) =>
+      fetchApi(`/api/substitute-assignments/${id}/respond`, { method: 'POST', body: JSON.stringify(body) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['my-substitutions', teacherId] })
       notify.success(L('Response recorded', 'ردّك اتسجل'))
     },
     onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to respond', 'الرد ماتسجلش'))),
   })
+
+  const cannotCome = async (id: string) => {
+    const reason = await askText(L('Cannot come? The management chooses another instructor. Write the reason.', 'مش هتقدر تيجي؟ الإدارة هتختار بديل تاني. اكتب السبب.'), { min: 3, placeholder: L('e.g. I am ill', 'مثلاً: تعبان'), yes: L('I cannot cover it', 'مش هقدر أغطي') })
+    if (reason) respondMutation.mutate({ id, decision: 'WITHDRAW', reason })
+  }
 
   if (session?.user?.role !== 'TEACHER') {
     return <p className="p-6 text-sm text-slate-400 text-center">{L('This page is for teacher accounts.', 'الصفحة دي لحسابات المدربين.')}</p>
@@ -103,6 +109,11 @@ export default function MySubstitutionsPage() {
                               <Button size="sm" variant="outline" className="h-7 text-xs text-red-600 border-red-200" disabled={respondMutation.isPending} onClick={() => respondMutation.mutate({ id: s.id, decision: 'DECLINE' })}>
                                 {L('Decline', 'رفض')}
                               </Button>
+                            </div>
+                          ) : s.canDrop ? (
+                            <div className="flex shrink-0 flex-col items-end gap-1">
+                              <Badge variant="outline" className="text-[10px]">{L('Accepted', 'موافق')}</Badge>
+                              <Button size="sm" variant="outline" className="min-h-10 text-xs text-red-600 border-red-200" disabled={respondMutation.isPending} onClick={() => cannotCome(s.id)}>{L('I cannot cover it', 'مش هقدر أغطي')}</Button>
                             </div>
                           ) : (
                             <Badge variant="outline" className="text-[10px]">{s.status === 'CONFIRMED' ? L('Accepted', 'موافق') : s.status === 'DECLINED' ? L('Declined', 'رفضت') : statusName(s.status)}</Badge>

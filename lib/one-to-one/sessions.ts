@@ -14,7 +14,7 @@ import { cleanSlots } from '@/lib/groups/schedule-calendar'
 import type { Mode } from '@/lib/delivery/modes'
 import { getRoomsSettings } from '@/lib/rooms/engine'
 import { worksAt } from '@/lib/teachers/availability'
-import { AWAY, busyOnDate, busyText, sessionTime } from '@/lib/teachers/busy-on-date'
+import { AWAY, busyOnDate, busyText, isRoad, sessionTime } from '@/lib/teachers/busy-on-date'
 import { INSTRUCTOR_BUSY, withCover, withInstructor } from '@/lib/teachers/instructor-lock'
 import { getChildrenForGuardianUser } from '@/lib/academic/guardian'
 import { getTeacherByUserId } from '@/lib/academic/teacher-scope'
@@ -111,7 +111,16 @@ const putOn = (groupId: string, day: string, time: string, reason: string, actor
   prisma.extraSession.upsert({ where: { classSectionId_date: { classSectionId: groupId, date: date(day) } }, create: { classSectionId: groupId, date: date(day), time, reason, createdById: actorId }, update: { time, reason, createdById: actorId } }),
 ]
 
-async function placeNewSession(g: Awaited<ReturnType<typeof groupOf>>, teacherId: string | undefined, oldDate: string, newDate: string, newTime: string) {
+/** Who is moving it (staff only): the Super Admin may go past «two branches with no time for the road» after he is asked. */
+export interface Mover { id: string; role: string; goAhead?: boolean }
+/** S2636: the road does not fit → refused; the Super Admin is asked, and it is written when he goes on. */
+async function roadStop(busy: string, by: Mover | undefined, groupId: string, day: string) {
+  if (by?.role !== 'SUPER_ADMIN') throw new OneToOneError(by ? busyText(busy) : 'The instructor is not free at this time · المدرب مش فاضي في الميعاد ده', 409, 'TEACHER_PROBLEM')
+  if (!by.goAhead) throw new OneToOneError(busyText(busy), 409, 'CLASH_ASK')
+  await prisma.auditLog.create({ data: { userId: by.id, action: 'CLASH_ACCEPTED', entityType: 'ClassSection', entityId: groupId, changes: { day, clashes: [busyText(busy)] } } })
+}
+
+async function placeNewSession(g: Awaited<ReturnType<typeof groupOf>>, teacherId: string | undefined, oldDate: string, newDate: string, newTime: string, by?: Mover) {
   if (!DAY.test(newDate) || !TIME.test(newTime)) throw new OneToOneError('Choose the new date and time · اختار الميعاد الجديد')
   if (newDate <= cairoToday()) throw new OneToOneError('The new date must be in the future · الميعاد الجديد لازم يكون جاي')
   if (newDate === oldDate) throw new OneToOneError('Choose another date · اختار يوم تاني')
@@ -119,9 +128,10 @@ async function placeNewSession(g: Awaited<ReturnType<typeof groupOf>>, teacherId
   const at = await sessionTime(g.id, oldDate), minutes = at?.minutes ?? g.sessionMinutes
   // S2633: one real date, so only what is really on that day is in the way (not his usual week); the session keeps its way (keepMode)
   if (teacherId && !(await worksAt(teacherId, { day: newDate, time: newTime, campusId: g.campusId, minutes, mode: at?.mode }))) throw new OneToOneError('The instructor is not free at this time · المدرب مش فاضي في الميعاد ده', 409, 'TEACHER_PROBLEM')
-  const clash = teacherId && await busyOnDate(teacherId, newDate, { time: newTime, minutes, groupId: g.id })
-  if (clash) throw new OneToOneError(clash === AWAY ? busyText(AWAY) : 'The instructor is not free at this time · المدرب مش فاضي في الميعاد ده', 409, 'TEACHER_PROBLEM')
+  const clash = teacherId && await busyOnDate(teacherId, newDate, { time: newTime, minutes, groupId: g.id, mode: at?.mode })
+  if (clash && !isRoad(clash)) throw new OneToOneError(clash === AWAY ? busyText(AWAY) : 'The instructor is not free at this time · المدرب مش فاضي في الميعاد ده', 409, 'TEACHER_PROBLEM')
   await dayIsFree(g, oldDate, newDate, newTime)
+  if (isRoad(clash)) await roadStop(clash as string, by, g.id, newDate)
 }
 
 /** S2638: the length set for one session goes to its new day (a length left there from before goes away). */
@@ -146,11 +156,11 @@ async function keepMode(groupId: string, fromDay: string, toDay: string, actorId
   })
 }
 
-export async function postpone(actorId: string, groupId: string, i: { date: string; newDate: string; newTime: string; override?: boolean }) {
-  return withNamedLock(`tn-o2o:${groupId}`, () => postponeOnce(actorId, groupId, i), () => { throw new OneToOneError('Being changed right now, try again · بيتعدّل دلوقتي، جرّب تاني', 409) }, 20)
+export async function postpone(actorId: string, groupId: string, i: { date: string; newDate: string; newTime: string; override?: boolean }, by?: Mover) {
+  return withNamedLock(`tn-o2o:${groupId}`, () => postponeOnce(actorId, groupId, i, by), () => { throw new OneToOneError('Being changed right now, try again · بيتعدّل دلوقتي، جرّب تاني', 409) }, 20)
 }
 
-async function postponeOnce(actorId: string, groupId: string, i: { date: string; newDate: string; newTime: string; override?: boolean }) {
+async function postponeOnce(actorId: string, groupId: string, i: { date: string; newDate: string; newTime: string; override?: boolean }, by?: Mover) {
   const g = await groupOf(groupId)
   const s = (await upcomingOf([groupId])).get(groupId)?.find((x) => x.date === i.date)
   if (!s) throw new OneToOneError('This session is not one of the coming sessions · الحصة دي مش من الحصص الجاية', 409)
@@ -160,7 +170,7 @@ async function postponeOnce(actorId: string, groupId: string, i: { date: string;
   const problem = postponeProblem(hoursBefore, used, settings)
   if (problem && !i.override) throw new OneToOneError(problem, 409, 'POSTPONE_REFUSED')
   await moving(g, i.date, i.newDate, async (teacherId) => {
-    await placeNewSession(g, teacherId, i.date, i.newDate, i.newTime)
+    await placeNewSession(g, teacherId, i.date, i.newDate, i.newTime, by)
     await prisma.$transaction([
       prisma.cancelledSession.upsert({ where: { classSectionId_date: { classSectionId: groupId, date: date(i.date) } }, create: { classSectionId: groupId, date: date(i.date), reason: MOVED, cancelledBy: actorId }, update: {} }),
       ...putOn(groupId, i.newDate, i.newTime, MOVED, actorId),
@@ -196,12 +206,12 @@ async function openEvent(id: string) {
 }
 
 /** Family or staff answer an apology: a new date now (it never counts against the family), or ask the staff for a substitute. */
-export async function answerApology(actorId: string, id: string, i: { choice: 'POSTPONE' | 'SUBSTITUTE'; newDate?: string; newTime?: string }) {
+export async function answerApology(actorId: string, id: string, i: { choice: 'POSTPONE' | 'SUBSTITUTE'; newDate?: string; newTime?: string }, by?: Mover) {
   const e0 = await openEvent(id)
-  return withNamedLock(`tn-o2o:${e0.classSectionId}`, () => answerOnce(actorId, id, i), () => { throw new OneToOneError('Being changed right now, try again · بيتعدّل دلوقتي، جرّب تاني', 409) }, 20)
+  return withNamedLock(`tn-o2o:${e0.classSectionId}`, () => answerOnce(actorId, id, i, by), () => { throw new OneToOneError('Being changed right now, try again · بيتعدّل دلوقتي، جرّب تاني', 409) }, 20)
 }
 
-async function answerOnce(actorId: string, id: string, i: { choice: 'POSTPONE' | 'SUBSTITUTE'; newDate?: string; newTime?: string }) {
+async function answerOnce(actorId: string, id: string, i: { choice: 'POSTPONE' | 'SUBSTITUTE'; newDate?: string; newTime?: string }, by?: Mover) {
   const e = await openEvent(id)
   if (e.kind !== 'APOLOGY' || e.state !== 'OPEN') throw new OneToOneError('This was already answered · ده اترد عليه', 409)
   const g = await groupOf(e.classSectionId)
@@ -211,7 +221,7 @@ async function answerOnce(actorId: string, id: string, i: { choice: 'POSTPONE' |
     return
   }
   await moving(g, ymd(e.date), i.newDate ?? '', async (teacherId) => {
-    await placeNewSession(g, teacherId, ymd(e.date), i.newDate ?? '', i.newTime ?? '')
+    await placeNewSession(g, teacherId, ymd(e.date), i.newDate ?? '', i.newTime ?? '', by)
     await prisma.$transaction([
       ...putOn(g.id, i.newDate!, i.newTime!, 'Instructor apology', actorId),
       prisma.oneToOneEvent.update({ where: { id }, data: { state: 'DONE', choice: 'POSTPONE', newDate: date(i.newDate!), newTime: i.newTime! } }),
@@ -225,7 +235,7 @@ async function answerOnce(actorId: string, id: string, i: { choice: 'POSTPONE' |
 
 const busyNow = () => { throw new OneToOneError(INSTRUCTOR_BUSY, 409, 'BUSY') }
 /** Staff name the substitute: the session is back on and goes through the normal substitute flow (he must accept). */
-export async function assignSubstitute(user: Who, id: string, substituteId: string) {
+export async function assignSubstitute(user: Who, id: string, substituteId: string, goAhead?: boolean) {
   const e = await openEvent(id)
   if (e.kind !== 'APOLOGY' || (e.state !== 'OPEN' && e.state !== 'WAITING_SUB')) throw new OneToOneError('This was already answered · ده اترد عليه', 409)
   const g = await groupOf(e.classSectionId)
@@ -240,12 +250,16 @@ export async function assignSubstitute(user: Who, id: string, substituteId: stri
     const now = await openEvent(id)
     if (now.state !== 'OPEN' && now.state !== 'WAITING_SUB') throw new OneToOneError('This was already answered · ده اترد عليه', 409)
     const at = await sessionTime(g.id, day)
-    if (at && await busyOnDate(substituteId, day, { ...at, groupId: g.id })) throw new OneToOneError('This instructor is not free then · المدرب ده مش فاضي وقتها', 409, 'TEACHER_PROBLEM')
+    const busy = at && await busyOnDate(substituteId, day, { ...at, groupId: g.id })
+    if (busy && !isRoad(busy)) throw new OneToOneError('This instructor is not free then · المدرب ده مش فاضي وقتها', 409, 'TEACHER_PROBLEM')
     if (at && !(await worksAt(substituteId, { day, ...at, campusId: g.campusId }))) throw new OneToOneError('This instructor is not free then · المدرب ده مش فاضي وقتها', 409, 'TEACHER_PROBLEM')
+    const subId = crypto.randomUUID()
+    // the answer «go on» sits on the request itself, so his «yes» is not refused for the same road
+    if (busy) { await roadStop(busy, { id: user.id, role: user.role, goAhead }, g.id, day); await prisma.auditLog.create({ data: { userId: user.id, action: 'CLASH_ACCEPTED', entityType: 'SubstituteAssignment', entityId: subId, changes: { groupId: g.id, day, clashes: [busyText(busy)] } } }) }
     await prisma.$transaction(async (tx) => {
       await tx.cancelledSession.deleteMany({ where: { classSectionId: g.id, date: e.date } })
       const absence = await tx.teacherAbsence.create({ data: { teacherId: original, date: e.date, scope: 'SINGLE_SESSION', classSectionId: g.id, reason: e.note || 'One-to-One apology', status: 'APPROVED', respondedBy: user.id, respondedAt: new Date() } })
-      await tx.substituteAssignment.create({ data: { teacherAbsenceId: absence.id, classSectionId: g.id, date: e.date, originalTeacherId: original, substituteTeacherId: substituteId, assignedBy: user.id } })
+      await tx.substituteAssignment.create({ data: { id: subId, teacherAbsenceId: absence.id, classSectionId: g.id, date: e.date, originalTeacherId: original, substituteTeacherId: substituteId, assignedBy: user.id } })
       await tx.oneToOneEvent.update({ where: { id }, data: { state: 'DONE', choice: 'SUBSTITUTE' } })
     })
   }, busyNow), busyNow)
@@ -349,10 +363,11 @@ async function lengthOnce(actorId: string, groupId: string, day: string, minutes
   const teacherId = await giverOf(g, day)
   if (next <= now || !teacherId) return save() // a shorter one is never in the way
   return withInstructor(teacherId, async () => {
-    const clash = await busyOnDate(teacherId, day, { time: s.time, minutes: next, groupId })
+    const at = { time: s.time, groupId, mode: s.mode as Mode }, clash = await busyOnDate(teacherId, day, { ...at, minutes: next })
     // nobody gives it yet (its instructor is off that day): whoever covers it is checked against this length
     if (clash === AWAY) return save()
-    if (clash) throw new OneToOneError(busyText(clash), 409, 'TEACHER_PROBLEM')
+    // S2636: a day in two branches somebody already accepted stays as it is; only a length that makes the road too short is refused
+    if (clash && !(isRoad(clash) && isRoad(await busyOnDate(teacherId, day, { ...at, minutes: now })))) throw new OneToOneError(busyText(clash), 409, 'TEACHER_PROBLEM')
     if (!(await worksAt(teacherId, { day, time: s.time, campusId: g.campusId, minutes: next, mode: s.mode as Mode }))) throw new OneToOneError('This length goes past the instructor\'s working hours · المدة دي بتعدّي مواعيد شغل المدرب', 409, 'TEACHER_PROBLEM')
     return save()
   }, busyNow)
@@ -388,13 +403,16 @@ export async function sweepHolds() {
 }
 
 /** The substitute said no: the apology is open again for the staff (never breaks his answer). */
-export async function substituteDeclined(groupId: string, day: Date) {
+/** True = it was a One-to-One's and its staff were told. */
+export async function substituteDeclined(groupId: string, day: Date): Promise<boolean> {
   try {
     const moved = await prisma.oneToOneEvent.updateMany({ where: { classSectionId: groupId, kind: 'APOLOGY', date: day, state: 'DONE', choice: 'SUBSTITUTE' }, data: { state: 'WAITING_SUB' } })
-    if (!moved.count) return
+    if (!moved.count) return false
     const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { className: true, campusId: true } })
     await notifyUsers(await usersWithPermission('one_to_one', 'create', g?.campusId), 'ONE_TO_ONE_REQUEST', { title: 'One-to-One: the substitute said no', message: `${g?.className ?? ''} · ${ymd(day)}`, titleAr: 'One-to-One: البديل اعتذر', messageAr: `${g?.className ?? ''} · ${ymd(day)}`, relatedId: groupId })
+    return true
   } catch (err) {
     console.error('[ONE_TO_ONE_SUB_DECLINED]', err)
+    return false
   }
 }

@@ -9,7 +9,11 @@ import { occurrencesFor } from '@/lib/groups/occurrences'
 import { getRoomsSettings } from '@/lib/rooms/engine'
 import { overlapsBy } from '@/lib/rooms/rules'
 import type { Mode } from '@/lib/delivery/modes'
+import { travelMinutes } from '@/lib/groups/schedule-calendar'
 import { teacherOnLeave } from '@/lib/leaves/engine'
+import { travelPairs } from './availability'
+import { AWAY, roadClash, roadText } from './road'
+export { AWAY, busyText, isRoad } from './road'
 
 const TAKES_TIME = ['SCHEDULED', 'NOT_STARTED', 'HELD']
 
@@ -23,11 +27,12 @@ async function lengthsOn(groupIds: string[], date: Date): Promise<Map<string, nu
   return new Map(own.map((g) => [g.id, day.get(g.id) ?? g.sessionMinutes]))
 }
 
-/** S2717: he is off that day (an approved absence: the whole day, or that very session). */
-export const AWAY = '__away__'
-
-/** The label of the session in the way (or AWAY), or null. `groupId` = the session being placed: it is never in its own way. */
-export async function busyOnDate(teacherId: string, day: string, s: { time: string; minutes?: number | null; groupId: string }): Promise<string | null> {
+/**
+ * What is in the way, or null: AWAY (S2717: he is off that day), another session at that hour (its name and time), or — S2636 — a session
+ * in ANOTHER branch that day with no time for the road (isRoad(): only a Super Admin goes past it). `groupId` = the session being placed:
+ * it is never in its own way. `mode` empty = a branch session.
+ */
+export async function busyOnDate(teacherId: string, day: string, s: { time: string; minutes?: number | null; groupId: string; mode?: Mode }): Promise<string | null> {
   const date = new Date(`${day}T00:00:00Z`)
   if (await prisma.teacherAbsence.count({ where: { teacherId, date, status: 'APPROVED', OR: [{ scope: 'FULL_DAY' }, { classSectionId: s.groupId }] } })) return AWAY
   // S2674: on an approved leave = off, also on a day he had no session of his own (then there is no absence row)
@@ -41,16 +46,22 @@ export async function busyOnDate(teacherId: string, day: string, s: { time: stri
   const covered = new Set(covers.filter((c) => c.substituteTeacherId !== teacherId).map((c) => c.classSectionId))
   const ids = [...new Set([...offers.map((o) => o.classSectionId).filter((id) => !covered.has(id)), ...covering])].filter((id) => id !== s.groupId)
   if (!ids.length) return null
-  const [groups, minutes] = await Promise.all([
+  const [groups, minutes, own, travel] = await Promise.all([
     occurrencesFor({ groupIds: ids }, day, day, { pastCycle: true }),
     lengthsOn(ids, date),
+    (s.mode ?? 'BRANCH') === 'BRANCH' ? prisma.classSection.findUnique({ where: { id: s.groupId }, select: { campusId: true } }) : null,
+    travelPairs(),
   ])
   for (const g of groups) {
     const o = g.occurrences.find((x) => x.date === day && !!x.time && x.mode !== 'RECORDED' && TAKES_TIME.includes(x.status)
       && overlapsBy(s.time, s.minutes || settings.sessionMinutes, x.time, minutes.get(g.id) || settings.sessionMinutes))
     if (o) return `${g.label} ${o.time}`
   }
-  return null
+  if (!own) return null
+  const there = groups.filter((g) => g.campusId !== own.campusId).flatMap((g) => g.occurrences.filter((x) => x.date === day && !!x.time && x.mode === 'BRANCH' && TAKES_TIME.includes(x.status))
+    .map((x) => ({ label: `${g.label} ${x.time}`, time: x.time, minutes: minutes.get(g.id) || settings.sessionMinutes, road: travelMinutes(travel, own.campusId, g.campusId) })))
+  const far = roadClash({ time: s.time, minutes: s.minutes || settings.sessionMinutes }, there)
+  return far && roadText(far)
 }
 
 /** When one session of a group is on that day (null = it has none); a cancelled one still says its time (`off`). */
@@ -59,5 +70,3 @@ export async function sessionTime(groupId: string, day: string): Promise<{ time:
   const o = g?.occurrences.find((x) => x.date === day && !!x.time)
   return o ? { time: o.time, minutes: minutes.get(groupId) ?? null, mode: o.mode, off: o.status === 'CANCELLED' } : null
 }
-
-export const busyText = (label: string) => label === AWAY ? 'The instructor is off that day (approved absence) · المدرب واخد إجازة اليوم ده' : `The instructor already has another session at this time (${label}) · المدرب عنده حصة تانية في نفس الوقت (${label})`

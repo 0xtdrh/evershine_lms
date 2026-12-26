@@ -232,8 +232,8 @@ export async function endService(viewer: Who, userId: string, v: EndService) {
   })
   await prisma.auditLog.create({ data: { userId: viewer.id, action: 'END_OF_SERVICE', entityType: 'User', entityId: userId, changes: { reason: v.reason, handTo: v.handTo, ...out } } }).catch(() => undefined)
   forgetPermissionContext(userId)
-  for (const x of picked) await tellInstructors(x.groupId, null, x.teacherId, viewer.id)
-  for (const g of moved) await tellInstructors(g, null, handTeacherId, viewer.id) // S2582: the one who takes the groups hears which and when
+  for (const x of picked) await tellInstructors(x.groupId, null, x.teacherId, viewer.id, true)
+  for (const g of moved) await tellInstructors(g, null, handTeacherId, viewer.id, true) // S2582: the one who takes the groups hears which and when
   const covers = await releaseCovers(userId)
   await savePlannedEnd(userId, null, viewer.id)
   const { endDealsOf } = await import('@/lib/payroll/engine')

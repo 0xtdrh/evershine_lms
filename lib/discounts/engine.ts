@@ -153,7 +153,7 @@ export async function siblingDiscountApplies(db: Db, studentId: string, appliesT
   if (others.size === 0) return false
   const activeIds = (
     await db.studentEnrollment.findMany({
-      where: { studentId: { in: [...others.keys()] }, status: 'ACTIVE', classSection: { status: 'ACTIVE' } },
+      where: { studentId: { in: [...others.keys()] }, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] } /* S2591: a brother whose seat is held until he pays counts too */, classSection: { status: 'ACTIVE' } },
       select: { studentId: true },
     })
   ).map((e) => e.studentId)

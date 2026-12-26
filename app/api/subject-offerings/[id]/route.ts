@@ -1,5 +1,6 @@
 import { offeringClash } from '@/lib/schedule/offering-clash'
 import { keepLeavingRules } from '@/lib/teachers/leaving-rule'
+import { tellInstructors } from '@/lib/groups/instructor-changed'
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
@@ -56,6 +57,9 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
     return res
   })
+
+  // S2589: this screen changes a group's instructor too, and told nobody
+  if (parsed.data.teacherId !== undefined) await tellInstructors(existing.classSectionId, existing.teacherId, parsed.data.teacherId ?? null, session.user.id)
 
   return successResponse(updated, 'Subject offering updated successfully')
 }

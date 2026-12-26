@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { instructorNotes } from '@/lib/groups/instructor-changed'
+import { familyNote, instructorNotes } from '@/lib/groups/instructor-changed'
 
 const g = { label: 'Robotics A', place: 'الكوثر', times: { en: 'Fri 10:00', ar: 'الجمعة 10:00' } }
 
@@ -14,5 +14,17 @@ describe('S2582 a group changes hands', () => {
     expect(instructorNotes(g, 'a', 'a')).toEqual([])
     expect(instructorNotes(g, null, 'a')).toHaveLength(1)
     expect(instructorNotes(g, 'a', null)).toHaveLength(1)
+  })
+})
+
+describe('S2589 the family hears of a new instructor', () => {
+  const kids = { en: 'Omar and Mona', ar: 'عمر ومنى' }
+  it('says from when, who, and that the time and place stay', () => {
+    expect(familyNote({ firstName: 'أحمد', female: false }, 'Robotics A', true, kids).messageAr).toBe('من الحصة الجاية المدرب أحمد مع عمر ومنى في Robotics A. نفس الميعاد ونفس المكان.')
+  })
+  it('speaks of a woman as a woman, and of a group that has not started without «next session»', () => {
+    const n = familyNote({ firstName: 'سالي', female: true }, 'Robotics A', false, kids)
+    expect(n.titleAr).toBe('مدرّبة جديدة')
+    expect(n.messageAr).toBe('المدرّبة سالي هتكون مع عمر ومنى في Robotics A.')
   })
 })

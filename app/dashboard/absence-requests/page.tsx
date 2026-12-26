@@ -17,8 +17,10 @@ import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { notify } from '@/lib/notify'
+import { askText } from '@/components/ui/confirm-dialog'
 import { Loader2, Clock, AlertTriangle } from 'lucide-react'
 import { statusName } from '@/lib/i18n/status'
+import { cairoToday } from '@/lib/dates/cairo'
 import { sessionDay } from '@/lib/dates/session-day'
 import { L, useI18n } from '@/lib/i18n/client'
 import Link from 'next/link'
@@ -44,7 +46,7 @@ interface AbsenceRow {
   requestedAt: string
   teacher: { id: string; firstName: string; lastName: string }
   classSection: { id: string; className: string; sectionName: string } | null
-  substitutes: { status: string; substituteTeacher: { firstName: string; lastName: string } }[]
+  substitutes: { id: string; status: string; substituteTeacher: { firstName: string; lastName: string } }[]
 }
 
 interface SuggestionGroup {
@@ -157,6 +159,17 @@ export default function AbsenceRequestsPage() {
     onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to save', 'ماتحفظش'))),
   })
 
+  // S2632: the substitute told the office he cannot come
+  const dropMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => fetchApi(`/api/substitute-assignments/${id}/respond`, { method: 'POST', body: JSON.stringify({ decision: 'WITHDRAW', reason }) }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['teacher-absences'] }); queryClient.invalidateQueries({ queryKey: ['substitute-suggestions'] }); notify.success(L('Choose another substitute', 'اختار بديل تاني')) },
+    onError: (err: unknown) => notify.error(apiErrorMessage(err, L('Failed to save', 'ماتحفظش'))),
+  })
+  const dropSubstitute = async (id: string) => {
+    const reason = await askText(L('The substitute cannot come? The session waits for another one. Write the reason.', 'البديل مش هيقدر ييجي؟ الحصة هترجع محتاجة بديل. اكتب السبب.'), { min: 3, yes: L('He cannot come', 'مش هيقدر ييجي') })
+    if (reason) dropMutation.mutate({ id, reason })
+  }
+
   const cancelMutation = useMutation({
     mutationFn: (id: string) => fetchApi(`/api/teacher-absences/${id}/cancel`, { method: 'POST' }),
     onSuccess: () => {
@@ -229,21 +242,21 @@ export default function AbsenceRequestsPage() {
 
                 {row.status === 'APPROVED' && (
                   <div className="pt-1 space-y-1">
-                    {row.substitutes.length === 0 ? (
+                    {row.substitutes.map((s) => (
+                      <p key={s.id} className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                        {L('Substitute:', 'البديل:')} {s.substituteTeacher.firstName} {s.substituteTeacher.lastName} — <Badge variant="outline" className="text-[10px]">{statusName(s.status)}</Badge>
+                        {s.status === 'CONFIRMED' && row.date.slice(0, 10) >= cairoToday() && can('teacher_absences', 'update') && <Button size="sm" variant="ghost" className="text-xs text-red-600" disabled={dropMutation.isPending} onClick={() => dropSubstitute(s.id)}>{L('He cannot come', 'مش هيقدر ييجي')}</Button>}
+                      </p>
+                    ))}
+                    {(row.scope === 'FULL_DAY' || !row.substitutes.some((s) => s.status !== 'DECLINED')) && (
                       <div className="flex items-center gap-2">
                         <Button size="sm" variant="outline" onClick={() => openSubstitute(row.id)}>
-                          {L('Find a substitute', 'دوّر على بديل')}
+                          {row.substitutes.some((s) => s.status !== 'DECLINED') ? L('Its sessions', 'حصص اليوم') : L('Find a substitute', 'دوّر على بديل')}
                         </Button>
                         <Button size="sm" variant="ghost" className="text-slate-500" disabled={cancelMutation.isPending} onClick={() => cancelMutation.mutate(row.id)}>
                           {L('Cancel', 'إلغاء')}
                         </Button>
                       </div>
-                    ) : (
-                      row.substitutes.map((s, i) => (
-                        <p key={i} className="text-xs text-slate-500">
-                          {L('Substitute:', 'البديل:')} {s.substituteTeacher.firstName} {s.substituteTeacher.lastName} — <Badge variant="outline" className="text-[10px]">{statusName(s.status)}</Badge>
-                        </p>
-                      ))
                     )}
                   </div>
                 )}
@@ -331,6 +344,9 @@ export default function AbsenceRequestsPage() {
                           {c.name}
                         </Button>
                       ))}
+                      <details className="w-full text-xs"><summary className="flex min-h-10 cursor-pointer items-center text-indigo-600">{L('Somebody else', 'حد تاني')}</summary>
+                        <PickInstructor disabled={assignMutation.isPending} absentId={absentId} onPick={(id) => assignMutation.mutate({ classSectionId: sg.classSectionId, substituteTeacherId: id })} />
+                      </details>
                     </div>
                   )}
                 </div>

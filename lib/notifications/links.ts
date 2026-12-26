@@ -11,7 +11,7 @@ const WAITS = new Set(['TREASURY_APPROVAL', 'DISCOUNT_APPROVAL', 'DISCOUNT_REQUE
 
 const CHILD = (tab: 'sessions' | 'level' | 'profile') => `/dashboard/my-children?tab=${tab}`
 
-const FAMILY_SESSIONS = ['ATTENDANCE_ABSENT', 'SESSION_MARKS', 'ATTENDANCE_LATE', 'EXCUSE_DECIDED', 'SESSION_CANCELLED', 'SESSION_SUBSTITUTE', 'HOLIDAY',
+const FAMILY_SESSIONS = ['ATTENDANCE_ABSENT', 'SESSION_MARKS', 'ATTENDANCE_LATE', 'EXCUSE_DECIDED', 'SESSION_CANCELLED', 'SESSION_SUBSTITUTE', 'INSTRUCTOR_CHANGED', 'HOLIDAY',
   'MAKEUP_SESSION', 'SESSION_MODE', 'PERFECT_ATTENDANCE', 'SCHEDULE_PERIOD', 'ONE_TO_ONE_SESSION', 'ONE_TO_ONE_BOOKED']
 const FAMILY_LEVEL = ['RESULT_PUBLISHED', 'REPORT_READY', 'ASSIGNMENT_NEW', 'ASSIGNMENT_DUE', 'ASSIGNMENT_GRADED', 'LESSON_OPENED', 'LESSONS_OPEN',
   'PLATFORM_INACTIVE', 'BUILD_PHOTO_REVIEWED']
@@ -74,6 +74,7 @@ export function notificationHref(type: string, relatedId: string | null | undefi
   if (type === 'WHATSAPP_LIMIT') return '/dashboard/whatsapp?tab=settings'
   // S2677: a payslip of my own opens my page; the people who make the slips keep the list
   if (type.startsWith('SALARY')) return role === 'TEACHER' ? '/dashboard/teacher/salary' : type === 'SALARY_SLIP_ISSUED' || (role && ['SECRETARY', 'BRANCH_MANAGER', 'MARKETING'].includes(role)) ? '/dashboard/my-salary' : '/dashboard/accountant/salary-slips'
+  if (type === 'SUBSTITUTE_DROPPED') return '/dashboard/absence-requests?status=APPROVED'
   if (type === 'SUBSTITUTE_CANCELLED') return '/dashboard/teacher/my-substitutions'
 
   if (role && FAMILY.has(role)) {

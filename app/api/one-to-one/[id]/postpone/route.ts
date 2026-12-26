@@ -8,7 +8,7 @@ import { oneToOneError, oneToOneUser } from '@/lib/one-to-one/http'
 import { postpone } from '@/lib/one-to-one/sessions'
 import { realDay } from '@/lib/validation/day'
 
-const schema = z.object({ date: realDay(), newDate: realDay(), newTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), override: z.boolean().optional() })
+const schema = z.object({ date: realDay(), newDate: realDay(), newTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), override: z.boolean().optional(), goAhead: z.boolean().optional() })
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const u = await oneToOneUser('update')
@@ -18,6 +18,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { id } = await params
   try {
     await assertOneToOne(u.user, id)
-    return successResponse(await postpone(u.user.id, id, parsed.data as { date: string; newDate: string; newTime: string; override?: boolean }))
+    return successResponse(await postpone(u.user.id, id, parsed.data as { date: string; newDate: string; newTime: string; override?: boolean }, { id: u.user.id, role: u.user.role, goAhead: parsed.data.goAhead }))
   } catch (e) { return oneToOneError(e) }
 }

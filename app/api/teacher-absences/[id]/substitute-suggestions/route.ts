@@ -79,7 +79,8 @@ export async function GET(
       candidates.push({ id: teacher.id, name: `${teacher.firstName} ${teacher.lastName}` })
     }
 
-    const existing = alreadyAssigned.find((a) => a.classSectionId === affected.classSectionId)
+    // S2632: one who said no (or said he cannot any more) leaves the session open for another
+    const existing = alreadyAssigned.find((a) => a.classSectionId === affected.classSectionId && a.status !== 'DECLINED')
 
     results.push({
       classSectionId: affected.classSectionId,

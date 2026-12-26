@@ -55,6 +55,8 @@ export async function openLeaveAbsences(leaveId: string, byUserId: string | null
   if (!teacher) return { days: 0, sessions: 0 }
   const now = new Date()
   let days = 0, sessions = 0
+  // S2718: also the days he only covers for a colleague
+  await (await import('@/lib/teachers/cover-drop')).dropCoversOf(teacher.id, leaveDaysFrom(leave.startDate, leave.endDate, cairoToday()), byUserId)
   for (const day of leaveDaysFrom(leave.startDate, leave.endDate, cairoToday())) {
     const date = dayStart(day)
     // a session of today that already began is not an absence

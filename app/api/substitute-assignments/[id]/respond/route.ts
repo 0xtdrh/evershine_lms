@@ -1,6 +1,6 @@
 /**
  * POST /api/substitute-assignments/[id]/respond
- * Body: { decision: 'ACCEPT' | 'DECLINE' }
+ * Body: { decision: 'ACCEPT' | 'DECLINE' } | { decision: 'WITHDRAW', reason } — said yes and cannot come any more (S2632)
  * Only the substitute themselves (or an admin acting for them) can respond.
  * Accepting is what makes the assignment show up in anyone's schedule.
  */
@@ -9,16 +9,22 @@ import { clashAccepted } from '@/lib/schedule/clash'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
+import { cairoToday } from '@/lib/dates/cairo'
 import { notifySubstitute } from '@/lib/notifications/session-events'
 import { errorResponse, errors, successResponse } from '@/lib/api-response'
 import { busyOnDate, busyText, sessionTime } from '@/lib/teachers/busy-on-date'
 import { INSTRUCTOR_BUSY, withCover, withInstructor } from '@/lib/teachers/instructor-lock'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { canSeeGroup } from '@/lib/places/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
+import { dropCover, familiesKnowOfCover, hoursToCover } from '@/lib/teachers/cover-drop'
 import { getTeacherByUserId } from '@/lib/academic/teacher-scope'
 import type { Role } from '@prisma/client'
 
-const bodySchema = z.object({ decision: z.enum(['ACCEPT', 'DECLINE']) })
+const bodySchema = z.discriminatedUnion('decision', [
+  z.object({ decision: z.literal('ACCEPT') }), z.object({ decision: z.literal('DECLINE') }),
+  z.object({ decision: z.literal('WITHDRAW'), reason: z.string().trim().min(3, 'Write the reason · اكتب السبب').max(SHORT_MAX, SHORT_TOO_LONG) }),
+])
 
 export async function POST(
   request: NextRequest,
@@ -38,8 +44,6 @@ export async function POST(
     },
   })
   if (!assignment) return errors.notFound('Substitute assignment')
-  if (assignment.status !== 'PENDING_SUBSTITUTE_APPROVAL') return errors.conflict('This assignment has already been responded to')
-
   if (role === 'TEACHER') {
     const teacher = await getTeacherByUserId(session.user.id)
     if (!teacher || teacher.id !== assignment.substituteTeacherId) return errors.forbidden()
@@ -58,6 +62,16 @@ export async function POST(
   }
   const parsed = bodySchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
+
+  // S2632: before the session begins only; after that the front desk sorts it out
+  if (parsed.data.decision === 'WITHDRAW') {
+    if (assignment.status !== 'CONFIRMED') return errors.conflict('Only a session you accepted · الحصة دي مش متوافق عليها')
+    const hours = await hoursToCover(assignment.classSectionId, assignment.date.toISOString().slice(0, 10))
+    if (hours !== null ? hours <= 0 : assignment.date.toISOString().slice(0, 10) < cairoToday()) return errorResponse('TOO_LATE', 'This session has begun · الحصة دي بدأت خلاص', 409)
+    if (!(await dropCover(id, session.user.id, parsed.data.reason))) return errors.conflict('This assignment has already been responded to')
+    return successResponse(await prisma.substituteAssignment.findUniqueOrThrow({ where: { id } }))
+  }
+  if (assignment.status !== 'PENDING_SUBSTITUTE_APPROVAL') return errors.conflict('This assignment has already been responded to')
 
   // S2626: he may have accepted another cover (or got a group) at that hour since he was asked; answered once only
   const day = assignment.date.toISOString().slice(0, 10), accept = parsed.data.decision === 'ACCEPT'
@@ -97,7 +111,7 @@ export async function POST(
 
   // a02 M3: a One-to-One the family wanted a substitute for goes back to the staff to choose another
   if (parsed.data.decision !== 'ACCEPT') await (await import('@/lib/one-to-one/sessions')).substituteDeclined(updated.classSectionId, updated.date)
-  if (parsed.data.decision === 'ACCEPT') await notifySubstitute(updated.classSectionId, updated.date.toISOString().slice(0, 10))
+  if (parsed.data.decision === 'ACCEPT' && !(await familiesKnowOfCover(updated.classSectionId, updated.date))) await notifySubstitute(updated.classSectionId, updated.date.toISOString().slice(0, 10))
   // S2425: the school / nursery of that group is told too (setting «notices.substitute»)
   if (parsed.data.decision === 'ACCEPT') await (await import('@/lib/partner-portal/notices')).substituteToPartner(updated.classSectionId, updated.date.toISOString().slice(0, 10), updated.substituteTeacherId)
   return successResponse(updated)

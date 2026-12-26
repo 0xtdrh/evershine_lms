@@ -13,6 +13,7 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
+import { dropCoversOf } from '@/lib/teachers/cover-drop'
 import { canSeeTeacher } from '@/lib/places/server'
 import type { Role } from '@prisma/client'
 
@@ -60,6 +61,8 @@ export async function POST(
   })
   if (took.count !== 1) return errors.conflict('This request has already been responded to')
   const updated = await prisma.teacherAbsence.findUniqueOrThrow({ where: { id } })
+  // S2718: what he had promised to cover for a colleague that day needs somebody else
+  if (updated.status === 'APPROVED' && updated.scope === 'FULL_DAY') await dropCoversOf(updated.teacherId, [updated.date.toISOString().slice(0, 10)], session.user.id)
 
   try {
     await prisma.notification.create({

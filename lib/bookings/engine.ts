@@ -1,3 +1,5 @@
+import { endedUnpaid, FAMILY_CANCELLED, REPEAT_REASON } from './repeat'
+import { refreshSiblingBookings } from './siblings'
 import { joinQueue, leaveQueue, placeEntry } from '@/lib/waiting/engine'
 import { quietly } from '@/lib/errors/quiet'
 import { offerGroup } from '@/lib/waiting/rules'
@@ -74,7 +76,7 @@ export async function siblingPreview(guardianId: string, studentId: string | nul
   const rules = await getDiscountRules()
   let applies: boolean
   if (studentId) applies = await siblingDiscountApplies(prisma as never, studentId, rules.siblingAppliesTo)
-  else applies = (await prisma.studentEnrollment.count({ where: { status: 'ACTIVE', classSection: { status: 'ACTIVE' }, student: { isActive: true, guardians: { some: { id: guardianId } } } } })) > 0
+  else applies = (await prisma.studentEnrollment.count({ where: { status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] }, classSection: { status: 'ACTIVE' }, student: { isActive: true, guardians: { some: { id: guardianId } } } } })) > 0
   return applies ? { name: type.name, kind: type.valueType === 'PERCENT' ? ('PERCENT' as const) : ('AMOUNT' as const), value: Number(type.value) } : null
 }
 
@@ -238,12 +240,14 @@ async function bookOnce(guardian: Guardian, v: BookInput, extra: { holdHours?: n
   // owner 7/12: a website account whose mobile nobody confirmed yet → the branch calls before the seat is given
   const phoneCheck = !!(await prisma.guardian.findUnique({ where: { id: guardian.id }, select: { phoneCheckNeeded: true } }))?.phoneCheckNeeded && (await getAccountsSettings()).phoneCheck
   const found = resolveRule(await prisma.bookingRule.findMany(), { campusId, trackId: opts.course.trackId, courseId: level?.subjectId, levelId: opts.level.id, groupId })
-  const rule = phoneCheck ? { ...found, confirm: 'STAFF' as const } : found
+  // S2612: the desk books with the family in front of it, so its own bookings do not wait
+  const repeat = !!groupId && extra.source !== 'BRANCH_DESK' && await endedUnpaid({ guardianId: guardian.id, studentId: person.studentId, groupId, days: (await getAccountsSettings()).repeatDays })
+  const rule = phoneCheck || repeat ? { ...found, confirm: 'STAFF' as const } : found
   const row = await prisma.courseBooking.create({
     data: {
       guardianId: guardian.id, memberId: person.memberId, studentId: person.studentId, listingSlug: v.slug, levelId: opts.level.id, mode: v.mode, plan: v.plan ?? null,
       campusId, classSectionId: groupId, quotedPrice, familyPackageId: pkg?.id ?? null, packagePlan: pkg ? v.packagePlan ?? 'MONTH' : null, code, status: placement ? 'PLACEMENT' : rule.confirm === 'STAFF' ? 'REVIEW' : 'HOLD', createdById: guardian.userId,
-      ...(phoneCheck && !placement ? { reason: PHONE_CHECK_REASON } : {}),
+      ...(phoneCheck && !placement ? { reason: PHONE_CHECK_REASON } : repeat && !placement ? { reason: REPEAT_REASON } : {}),
       source: extra.source ?? (v.link && groupId === v.link ? 'GROUP_LINK' : guardian.partnerId ? 'PARTNER' : null),
       campaign: extra.campaign?.trim().slice(0, 40) || null,
     },
@@ -255,7 +259,7 @@ async function bookOnce(guardian: Guardian, v: BookInput, extra: { holdHours?: n
       throw new BookingError('BAD_CODE', `${PROBLEM_TEXT.USED_UP.en} · ${PROBLEM_TEXT.USED_UP.ar}`)
     }
   }
-  await tellStaff(row.id, guardian, person, opts.course.title, v.mode, rule.confirm === 'STAFF' || placement, phoneCheck)
+  await tellStaff(row.id, guardian, person, opts.course.title, v.mode, rule.confirm === 'STAFF' || placement, phoneCheck, repeat)
   if (rule.confirm === 'STAFF' || placement) return bookingView(row.id)
   await place(row.id, guardian.userId, extra.holdHours ?? rule.holdHours)
   return bookingView(row.id)
@@ -413,6 +417,7 @@ async function placeUnlocked(bookingId: string, actorId: string, holdHours?: num
     data: { classSectionId: groupId, invoiceId: inv?.id ?? null, status: paid ? 'CONFIRMED' : 'HOLD', confirmedAt: paid ? new Date() : null, holdUntil, ...(b.status === 'REVIEW' ? { decidedAt: new Date() } : {}) },
   })
   if (inv && holdUntil) await dueByHold(inv.id, holdUntil)
+  await refreshSiblingBookings(studentId, actorId).catch((e) => console.error('[BOOKING] siblings discount', e)) // S2591
   await tellFamily(b.id)
 }
 
@@ -554,6 +559,7 @@ async function release(bookingId: string, status: BookingStatus, reason: string,
       next = (await prisma.classSection.findUnique({ where: { id: next }, select: { advancedToId: true } }))?.advancedToId ?? null
     }
   }
+  if (b.studentId && b.status === 'HOLD' && !paidSomething) await refreshSiblingBookings(b.studentId, deciderId ?? b.createdById ?? b.guardianId).catch((e) => console.error('[BOOKING] siblings discount', e)) // S2591
   if (b.waitingEntryId) await leaveQueue({ id: b.waitingEntryId }, 'BOOKING_ENDED', deciderId)
   if (b.code && !paidSomething) await giveBackCode(b).catch((e) => console.warn('[BOOKING] code not given back', e))
   await tellFamily(b.id)
@@ -626,7 +632,7 @@ export async function cancelByFamily(guardianId: string, bookingId: string) {
   if (b.status === 'HOLD' && b.invoiceId && Number((await prisma.feeInvoice.findUnique({ where: { id: b.invoiceId }, select: { paidAmount: true } }))?.paidAmount ?? 0) > 0) {
     throw new BookingError('PAID', 'Something was already paid: ask TechNova (refund rules) · فيه فلوس اتدفعت: كلّم TechNova', 409)
   }
-  await release(b.id, 'CANCELLED', 'Cancelled by the family · العيلة لغت الحجز')
+  await release(b.id, 'CANCELLED', FAMILY_CANCELLED)
 }
 
 /** The family left the waiting list: the bookings that waited there are closed too (their enrolment code goes back). */
@@ -671,7 +677,7 @@ export async function decide(staff: { id: string; role: string }, bookingId: str
     await place(b.id, staff.id)
   } else if (action === 'APPROVE') {
     if (b.status !== 'REVIEW') throw new BookingError('CLOSED', 'Already decided · اتقرر قبل كده', 409)
-    await prisma.courseBooking.update({ where: { id: b.id }, data: { decidedById: staff.id, ...(b.reason === PHONE_CHECK_REASON ? { reason: null } : {}) } })
+    await prisma.courseBooking.update({ where: { id: b.id }, data: { decidedById: staff.id, ...(b.reason === PHONE_CHECK_REASON || b.reason === REPEAT_REASON ? { reason: null } : {}) } })
     // owner 7/12: approving = the branch reached the family on this mobile
     await prisma.guardian.updateMany({ where: { id: b.guardianId, phoneCheckNeeded: true }, data: { phoneCheckNeeded: false } })
     await place(b.id, staff.id)
@@ -761,9 +767,9 @@ async function staffForBooking(bookingId: string, roles: string[]): Promise<stri
   return out
 }
 
-async function tellStaff(bookingId: string, guardian: Guardian, person: FamilyPerson, title: { en: string; ar: string }, mode: string, review: boolean, phoneCheck = false) {
+async function tellStaff(bookingId: string, guardian: Guardian, person: FamilyPerson, title: { en: string; ar: string }, mode: string, review: boolean, phoneCheck = false, repeat = false) {
   try {
-    const call = phoneCheck ? [' — call the mobile first, it is not confirmed yet', ' — كلّم الموبايل الأول، لسه ماتأكدش'] : ['', '']
+    const call = phoneCheck ? [' — call the mobile first, it is not confirmed yet', ' — كلّم الموبايل الأول، لسه ماتأكدش'] : repeat ? [' — booked this group before and did not pay', ' — حجز الجروب ده قبل كده ومادفعش'] : ['', '']
     const staff = await staffForBooking(bookingId, ['SUPER_ADMIN', 'ADMIN', 'SECRETARY'])
     const way = mode === 'ONLINE' ? ['live online', 'لايف أونلاين'] : mode === 'RECORDED' ? ['recorded', 'مسجل'] : ['at a branch', 'في الفرع']
     await notifyUsers(staff, 'BOOKING_NEW', {

@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
   if (groupId && day) {
     if (!isRealDay(day)) return errors.badRequest('Bad date')
     if (!(await canSeeGroup(u.user, groupId))) return errors.forbidden()
-    return successResponse(await instructorsFor({ campusId, levelId, slots: [], cover: { groupId, day } }))
+    return successResponse(await instructorsFor({ campusId, levelId, slots: [], cover: { groupId, day, far: u.user.role === 'SUPER_ADMIN' } }))
   }
   let slots: SlotInput[]
   try { slots = JSON.parse(sp.get('slots') ?? '[]') } catch { return errors.badRequest('Bad times') }

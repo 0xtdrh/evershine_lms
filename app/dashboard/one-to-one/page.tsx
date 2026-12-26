@@ -56,7 +56,7 @@ function Postpone({ r, onDone }: { r: Row; onDone: () => void }) {
   const [newTime, setNewTime] = useState('16:00')
   const [override, setOverride] = useState(false)
   const go = useMutation({
-    mutationFn: () => fetchApi(`/api/one-to-one/${r.id}/postpone`, { method: 'POST', body: JSON.stringify({ date, newDate, newTime, override }) }),
+    mutationFn: () => saveAskingClash(`/api/one-to-one/${r.id}/postpone`, { date, newDate, newTime, override }),
     onSuccess: () => { notify.success(L('Moved', 'اتأجلت')); setDate(''); setNewDate(''); onDone() }, onError: (e: Error) => notify.error(e.message),
   })
   if (!r.upcoming?.length) return null
@@ -225,11 +225,11 @@ function EventRow({ e, onDone }: { e: Ev; onDone: () => void }) {
   const [newTime, setNewTime] = useState('16:00')
   const { data: teachers } = useQuery({
     queryKey: ['one-to-one-teachers', e.campusId, e.levelId, e.groupId, e.date],
-    queryFn: () => fetchApi<{ id: string; name: string }[]>(`/api/one-to-one/instructors?campusId=${e.campusId}&levelId=${e.levelId}&groupId=${e.groupId}&date=${e.date}`),
+    queryFn: () => fetchApi<{ id: string; name: string; far?: boolean }[]>(`/api/one-to-one/instructors?campusId=${e.campusId}&levelId=${e.levelId}&groupId=${e.groupId}&date=${e.date}`),
     enabled: e.kind === 'APOLOGY' && !!e.levelId,
   })
   const act = useMutation({
-    mutationFn: (body: Record<string, unknown>) => fetchApi(`/api/one-to-one/events/${e.id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    mutationFn: (body: Record<string, unknown>) => saveAskingClash(`/api/one-to-one/events/${e.id}`, body, 'PATCH'),
     onSuccess: () => { notify.success(L('Done', 'تم')); onDone() }, onError: (x: Error) => notify.error(x.message),
   })
   return (
@@ -241,7 +241,7 @@ function EventRow({ e, onDone }: { e: Ev; onDone: () => void }) {
       <div className="flex flex-wrap items-center gap-2">
         {e.kind === 'APOLOGY' && (
           <>
-            <select className={sel} aria-label={L('Substitute', 'البديل')} value={teacherId} onChange={(x) => setTeacherId(x.target.value)}><option value="">{L('Substitute', 'البديل')}</option>{(teachers ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+            <select className={sel} aria-label={L('Substitute', 'البديل')} value={teacherId} onChange={(x) => setTeacherId(x.target.value)}><option value="">{L('Substitute', 'البديل')}</option>{(teachers ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}{t.far ? L(' (another branch that day)', ' (في فرع تاني اليوم ده)') : ''}</option>)}</select>
             <Button size="sm" disabled={!teacherId || act.isPending} onClick={() => act.mutate({ action: 'SUBSTITUTE', teacherId })}>{L('Send to him', 'ابعتله')}</Button>
             <Input type="date" aria-label={L('New date', 'الميعاد الجديد')} className="h-9 w-40" value={newDate} onChange={(x) => setNewDate(x.target.value)} />
             <Input type="time" aria-label={L('New time', 'الوقت الجديد')} className="h-9 w-28" value={newTime} onChange={(x) => setNewTime(x.target.value)} />

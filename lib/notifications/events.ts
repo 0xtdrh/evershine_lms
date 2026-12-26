@@ -31,6 +31,8 @@ export const NOTIFICATION_EVENTS = [
   { key: 'INVOICE_NEW', label: 'New invoice', description: 'Parent: a new invoice was issued', audience: 'PARENT' },
   { key: 'SESSION_CANCELLED', label: 'Session cancelled', description: 'Parent: a session was cancelled', audience: 'PARENT' },
   { key: 'SESSION_SUBSTITUTE', label: 'Substitute instructor', description: 'Parent: another instructor will give a session', audience: 'PARENT' },
+  { key: 'INSTRUCTOR_CHANGED', label: 'New instructor', description: 'Parent: from the next session the group has another instructor (first name only, S2589)', audience: 'PARENT' },
+  { key: 'SUBSTITUTE_DROPPED', label: 'Substitute cannot come', description: 'Whoever chooses substitutes: one who said yes cannot come any more, or his own leave was approved (S2632)', audience: 'STAFF' },
   { key: 'HOLIDAY', label: 'Day off', description: 'Parent and student: a holiday postpones a session (with the next session date)', audience: 'PARENT' },
   { key: 'ANNOUNCEMENT', label: 'Announcement', description: 'Parents, students, instructors or staff: a targeted announcement (some ask "I read it")', audience: 'PARENT' },
   { key: 'MAKEUP_SESSION', label: 'Makeup session', description: 'Parent and student: an extra / makeup session was added to the group', audience: 'PARENT' },

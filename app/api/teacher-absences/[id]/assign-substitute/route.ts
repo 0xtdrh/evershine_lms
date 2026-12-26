@@ -6,7 +6,7 @@
  * substitute accepts via /api/substitute-assignments/[id]/respond.
  */
 
-import { clashAnswer } from '@/lib/schedule/clash'
+import { busyClash, clashAnswer } from '@/lib/schedule/clash'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
@@ -86,7 +86,7 @@ export async function POST(
     // S2671: a manager may go on (never with somebody who is off that day)
     if (clash === AWAY) return errorResponse('TEACHER_PROBLEM', busyText(clash), 409)
     const id2 = crypto.randomUUID()
-    const stop = clash ? await clashAnswer({ id: session.user.id, role: session.user.role }, [{ hard: true, text: busyText(clash) }], parsed.data.goAhead, { entityType: 'SubstituteAssignment', entityId: id2, more: { groupId: parsed.data.classSectionId, day } }) : null
+    const stop = clash ? await clashAnswer({ id: session.user.id, role: session.user.role }, [busyClash(clash)], parsed.data.goAhead, { entityType: 'SubstituteAssignment', entityId: id2, more: { groupId: parsed.data.classSectionId, day } }) : null
     if (stop) return stop
     return prisma.substituteAssignment.create({
       data: {

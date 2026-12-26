@@ -766,6 +766,8 @@ function NotificationBell() {
       INVOICE_NEW:       { label: 'Finance', className: 'bg-amber-50 text-amber-700 border-amber-100' },
       SESSION_CANCELLED: { label: 'Schedule', className: 'bg-rose-50 text-rose-700 border-rose-100' },
       SESSION_SUBSTITUTE: { label: 'Schedule', className: 'bg-purple-50 text-purple-700 border-purple-100' },
+      INSTRUCTOR_CHANGED: { label: 'Schedule', className: 'bg-sky-50 text-sky-700 border-sky-100' },
+      SUBSTITUTE_DROPPED: { label: 'Schedule', className: 'bg-rose-50 text-rose-700 border-rose-100' },
       HOLIDAY:           { label: 'Schedule', className: 'bg-purple-50 text-purple-700 border-purple-100' },
       CERTIFICATE_ISSUED: { label: 'Certificate', className: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
       REPORT_READY:      { label: 'Report', className: 'bg-indigo-50 text-indigo-700 border-indigo-100' },
