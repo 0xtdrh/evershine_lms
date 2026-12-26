@@ -15,6 +15,7 @@ import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { notify } from '@/lib/notify'
 import { ASK_KINDS, ASK_LABELS, LEAD_KIND_LABELS, LEAD_STATE_LABELS, type LeadKind, type LeadState } from '@/lib/partner-portal/growth-rules'
 import { dayText, Empty, Failed, get, Loading, Num, pctTone, send } from './bits'
+import { PartnerAlbum } from './album'
 
 interface Growth {
   leads: { id: string; kind: LeadKind; child: string; className: string | null; mobile: string; state: LeadState; at: string; fromList: boolean }[]
@@ -214,10 +215,25 @@ export function RegisterScreen({ as }: { as: string | null }) {
 
 // ── reports ──────────────────────────────────────────────────────────────────
 interface Opinion { answers: number; sessions: number | null; recommend: number | null }
-interface Month { ym: string; from: string; to: string; partner: string; totals: { groups: number; students: number; sessionsHeld: number; sessionsCancelled: number; attendancePct: number | null }; groups: { name: string; place: string; level: string; students: number; sessionsHeld: number; sessionsCancelled: number; attendancePct: number | null }[]; certificates: number; opinion: Opinion }
-interface Impact { partner: string; from: string; to: string; months: { ym: string; students: number; sessionsHeld: number; attendancePct: number | null; certificates: number }[]; totals: { sessionsHeld: number; students: number; certificates: number; attendancePct: number | null }; opinion: Opinion }
+interface Month { ym: string; from: string; to: string; partner: string; totals: { groups: number; students: number; sessionsHeld: number; sessionsCancelled: number; attendancePct: number | null }; groups: { name: string; place: string; level: string; students: number; sessionsHeld: number; sessionsCancelled: number; attendancePct: number | null }[]; certificates: number; opinion: Opinion; logo?: string | null }
+interface Impact { partner: string; from: string; to: string; months: { ym: string; students: number; sessionsHeld: number; attendancePct: number | null; certificates: number }[]; totals: { sessionsHeld: number; students: number; certificates: number; attendancePct: number | null }; opinion: Opinion; logo?: string | null; commitment?: Commitment }
+interface Commitment { keptPct: number | null; sameInstructorPct: number | null; replyMedianHours: number | null; tone: 'good' | 'ok' | 'bad' | 'none'; facts: { held: number; missed: number; cancelledByUs: number; cancelledByPartner: number; substitutes: number; openRequests: number; replyHours: number[] } }
 const monthText = (ym: string, locale: string) => new Date(`${ym}-15T12:00:00Z`).toLocaleDateString(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' })
 const pct = (p: number | null) => (p == null ? '—' : `${p}%`)
+
+type ChildrenPart = { learned: { ar: string; en: string; children: number }[]; faces: number; happyPct: number | null; sadPct: number | null }
+/** S2488: what the children learned to do alone this month + the children's own faces (from 3 answers; counts, never names). */
+function ChildrenLine({ c }: { c?: ChildrenPart | null }) {
+  const { locale } = useI18n()
+  if (!c || (!c.learned.length && c.happyPct == null)) return null
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-3">
+      <h3 className="text-sm font-bold text-slate-900">{c.learned.length ? L('What the children learned to do alone', 'الأطفال اتعلّموا يعملوا إيه لوحدهم') : L('What the children said', 'رأي الأطفال')}</h3>
+      {c.learned.length > 0 && <ul className="mt-1 space-y-0.5 text-sm text-slate-700">{c.learned.map((m) => <li key={m.en}>✅ {locale === 'ar' ? m.ar : m.en} <span className="text-xs text-slate-500">· {L(`${m.children} child(ren)`, `${m.children} طفل`)}</span></li>)}</ul>}
+      {c.happyPct != null && <p className="mt-2 text-sm text-slate-700">😀 {L(`${c.happyPct}% of the children liked the sessions (${c.faces} answers)`, `${c.happyPct}% من الأطفال الحصص عجبتهم (${c.faces} إجابة)`)}</p>}
+    </section>
+  )
+}
 
 function OpinionLine({ o }: { o: Opinion }) {
   return (
@@ -232,8 +248,9 @@ function OpinionLine({ o }: { o: Opinion }) {
 
 export function ReportScreen({ as, home }: { as: string | null; home: { today: string } }) {
   const { locale } = useI18n()
-  const [ym, setYm] = useState(home.today.slice(0, 7))
-  const [kind, setKind] = useState<'month' | 'impact'>('month')
+  // S2405: the month's message opens the screen on the right month / the term report (?s=reports&month=YYYY-MM&kind=impact)
+  const [ym, setYm] = useState(() => { const m = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('month') : null; return m && /^\d{4}-\d{2}$/.test(m) ? m : home.today.slice(0, 7) })
+  const [kind, setKind] = useState<'month' | 'impact'>(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('kind') === 'impact' ? 'impact' : 'month'))
   const q = useQuery({ queryKey: ['pp-report', as, ym, kind], queryFn: () => get<Month | Impact>(`/api/partner-portal/report?month=${ym}${kind === 'impact' ? '&kind=impact' : ''}`, as) })
   const months: string[] = []
   { let y = Number(home.today.slice(0, 4)), m = Number(home.today.slice(5, 7)); for (let i = 0; i < 12; i++) { months.push(`${y}-${String(m).padStart(2, '0')}`); m--; if (m === 0) { m = 12; y-- } } }
@@ -241,10 +258,17 @@ export function ReportScreen({ as, home }: { as: string | null; home: { today: s
   return (
     <div id="pp-report" className="space-y-3">
       <style>{'@media print { body * { visibility: hidden } #pp-report, #pp-report * { visibility: visible } #pp-report { position: absolute; inset: 0; padding: 16px } .pp-no-print { display: none !important } }'}</style>
+      {/* S2405: the printed page (PDF) carries both logos */}
+      <div className="hidden items-center justify-between gap-3 border-b border-slate-300 pb-2 print:flex" data-testid="report-print-head">
+        <img src="/brand/bglogo.png" alt="TechNova" className="h-12 w-auto" />
+        <p className="text-sm font-bold text-slate-900">{kind === 'impact' ? L('Term report', 'تقرير الترم') : L('Monthly report', 'التقرير الشهري')}</p>
+        {d && 'logo' in d && d.logo ? <img src={d.logo} alt="" className="h-12 w-auto" /> : <span />}
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-bold text-slate-900">{kind === 'impact' ? L('Impact report', 'تقرير الأثر') : L('Monthly report', 'التقرير الشهري')}</h2>
         <Button variant="outline" className="pp-no-print h-10" onClick={() => window.print()}><Printer className="me-1 h-4 w-4" />{L('Print / PDF', 'اطبع / PDF')}</Button>
       </div>
+      <PartnerAlbum as={as} />
       <div className="pp-no-print flex flex-wrap gap-2">
         <select value={ym} onChange={(e) => setYm(e.target.value)} className="h-11 rounded-md border border-slate-300 bg-white px-2 text-sm">{months.map((m) => <option key={m} value={m}>{monthText(m, locale)}</option>)}</select>
         <div className="flex overflow-hidden rounded-md border border-slate-300 text-sm">
@@ -269,6 +293,7 @@ export function ReportScreen({ as, home }: { as: string | null; home: { today: s
               </table>
             </div>
           )}
+          <ChildrenLine c={(d as { children?: ChildrenPart | null }).children} />
           <OpinionLine o={d.opinion} />
         </>
       ) : (
@@ -286,9 +311,33 @@ export function ReportScreen({ as, home }: { as: string | null; home: { today: s
               <tbody className="divide-y divide-slate-100">{d.months.map((m) => <tr key={m.ym}><td className="p-2 font-semibold text-slate-900">{monthText(m.ym, locale)}</td><td className="p-2 tabular-nums">{m.students}</td><td className="p-2 tabular-nums">{m.sessionsHeld}</td><td className="p-2 tabular-nums">{pct(m.attendancePct)}</td><td className="p-2 tabular-nums">{m.certificates}</td></tr>)}</tbody>
             </table>
           </div>
+          {d.commitment && <CommitmentBlock c={d.commitment} />}
+          <ChildrenLine c={(d as { children?: ChildrenPart | null }).children} />
           <OpinionLine o={d.opinion} />
         </>
       )}
     </div>
+  )
+}
+
+/** S2424: how well TechNova kept its word in the term (sessions kept, same instructor, how fast we answered). */
+function CommitmentBlock({ c }: { c: Commitment }) {
+  if (c.tone === 'none' && c.sameInstructorPct == null && c.replyMedianHours == null) return null
+  const f = c.facts
+  const hours = (h: number) => (h < 24 ? L(`${h} h`, `${h} ساعة`) : L(`${Math.round(h / 24)} day(s)`, arCount(Math.round(h / 24), AR_NOUN.day)))
+  return (
+    <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3" data-testid="pp-commitment">
+      <h3 className="text-sm font-bold text-slate-900">{L('Our commitment', 'التزامنا معاكم')}</h3>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <Num label={L('Sessions kept', 'حصص اتعملت في ميعادها')} value={c.keptPct == null ? '—' : `${c.keptPct}%`} tone={c.tone === 'good' ? 'good' : c.tone === 'bad' ? 'bad' : undefined} />
+        <Num label={L('Same instructor', 'نفس المدرب')} value={c.sameInstructorPct == null ? '—' : `${c.sameInstructorPct}%`} />
+        <Num label={L('Our reply (middle)', 'ردنا على طلباتكم')} value={c.replyMedianHours == null ? '—' : hours(c.replyMedianHours)} />
+      </div>
+      <p className="text-xs text-slate-500">
+        {L(`${f.held} held · ${f.missed + f.cancelledByUs} not held by us · ${f.cancelledByPartner} cancelled by you (not counted) · ${f.substitutes} with a substitute`,
+          `${f.held} اتعملت · ${f.missed + f.cancelledByUs} ماتعملتش من ناحيتنا · ${f.cancelledByPartner} لغيتوها انتو (مش محسوبة) · ${f.substitutes} بمدرب بديل`)}
+        {f.openRequests ? L(` · ${f.openRequests} request(s) still open`, ` · ${f.openRequests} طلب لسه مفتوح`) : ''}
+      </p>
+    </section>
   )
 }

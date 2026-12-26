@@ -13,6 +13,7 @@ import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
+import { PracticeWorks } from '@/components/lesson-plan/PracticeWorks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
@@ -269,6 +270,7 @@ export default function ProfilePage() {
 
       </>)}
       {/* diary */}
+      {tab === 'works' && studentId && <PracticeWorks studentId={studentId} />}
       {tab === 'works' && (<>
       {(p.older || p.diary.length > 0) && (
         <Card>

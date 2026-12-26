@@ -4,6 +4,8 @@
  * Partners B1: the screens of the partner portal. Which ones a person gets comes from the server (`screens` on the home
  * answer = the partner's ways of working + the person's role). Every screen is mobile-first and reads only its own API.
  */
+import { TimetableView } from './timetable'
+import { PartnerClassAlbum } from './album'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarClock, CheckCircle2, ChevronLeft, Circle, Copy, Link2, UserPlus, Users } from 'lucide-react'
@@ -113,16 +115,20 @@ interface GroupDetail { id: string; name: string; course: string | null; level: 
 
 export function GroupsScreen({ as }: P) {
   const [open, setOpen] = useState<string | null>(null)
+  const [term, setTerm] = useState(false)
   const q = useQuery({ queryKey: ['pp-groups', as], queryFn: () => get<GroupsData>('/api/partner-portal/groups', as) })
   if (q.isLoading) return <Loading />
   if (q.error || !q.data) return <Failed error={q.error} />
   const { programmes, groups } = q.data
   if (open) return <GroupView as={as} id={open} back={() => setOpen(null)} />
+  if (term) return <TimetableView as={as} back={() => setTerm(false)} />
   if (q.data.noClassGiven) return <Empty>{L('No class is given to you yet. Ask your school manager to choose your classes (Accounts → «Choose classes»).', 'لسه مفيش فصول متحددة ليك. اطلب من مدير المدرسة يحدد فصولك (الحسابات ← «حدّد الفصول»).')}</Empty>
   if (!groups.length) return <Empty>{L('No groups yet. They appear here once TechNova opens the first one.', 'لسه مفيش جروبات. هتظهر هنا أول ما TechNova تفتح أول جروب.')}</Empty>
   const sections = [...programmes.map((p) => ({ id: p.id as string | null, title: p.name, hint: L(SHAPE_LABELS[p.shape]?.en ?? '', SHAPE_LABELS[p.shape]?.ar ?? '') })), { id: null, title: programmes.some((p) => groups.some((g) => g.programmeId === p.id)) ? L('Other groups', 'جروبات تانية') : L('Groups', 'الجروبات'), hint: '' }]
   return (
     <div className="space-y-5">
+      {/* S2408: the term's sessions in one page (print = PDF with both logos, or into the phone's calendar) */}
+      <button type="button" onClick={() => setTerm(true)} className="flex w-full items-center justify-between gap-2 rounded-2xl border border-blue-200 bg-blue-50 p-3 text-start text-sm" data-testid="pp-open-timetable"><span><b className="block text-blue-900">{L('Term timetable', 'جدول الترم')}</b><span className="text-xs text-blue-800">{L('Every session until the term ends · print it or add it to your calendar', 'كل الحصص لحد آخر الترم · اطبعه أو ضيفه للتقويم')}</span></span><span aria-hidden className="text-blue-700 rtl:rotate-180">→</span></button>
       {sections.map((s) => {
         const rows = groups.filter((g) => g.programmeId === s.id)
         if (!rows.length) return null
@@ -188,6 +194,7 @@ function GroupView({ as, id, back }: { as: string | null; id: string; back: () =
               </p>
             </div>
           )}
+          <PartnerClassAlbum as={as} groupId={id} />
         </>
       )}
     </div>
@@ -341,7 +348,7 @@ export function SeatsScreen({ as }: P) {
 }
 
 // ── people (the manager) ─────────────────────────────────────────────────────
-interface Person { id: string; name: string; email: string | null; phone: string | null; role: PartnerRole; isActive: boolean; lastSeenAt: string | null; linkWaiting: boolean; groups?: { id: string; name: string }[] }
+interface Person { id: string; name: string; email: string | null; phone: string | null; role: PartnerRole; isActive: boolean; lastSeenAt: string | null; linkWaiting: boolean; groups?: { id: string; name: string }[]; places?: { id: string; name: string }[] }
 export function PeopleScreen({ as, home }: P) {
   const { locale } = useI18n()
   const qc = useQueryClient()
@@ -384,6 +391,8 @@ export function PeopleScreen({ as, home }: P) {
               </div>
             </div>
             <p className="mt-1 text-xs text-slate-500">{p.lastSeenAt ? L(`Last opened ${dayText(cairoToday(new Date(p.lastSeenAt)), locale)}`, `آخر مرة فتح ${dayText(cairoToday(new Date(p.lastSeenAt)), locale)}`) : L('Never opened the portal', 'مافتحش البوابة لسه')}</p>
+            {/* S2422: a person of one branch (set by TechNova) */}
+            {!!p.places?.length && <p className="mt-1 text-xs text-slate-600">{L('Branch: ', 'الفرع: ')}<b>{p.places.map((x) => x.name).join('، ')}</b></p>}
             {p.role === 'VIEWER' && (
               <p className="mt-1 text-xs text-slate-600">
                 {L('Classes: ', 'الفصول: ')}<b>{p.groups?.length ? p.groups.map((g) => g.name).join('، ') : L('no class yet', 'ولا فصل لسه')}</b>
@@ -443,7 +452,7 @@ export function PeopleScreen({ as, home }: P) {
                   <button key={g.id} type="button" aria-pressed={on} onClick={() => pick && setPick({ ...pick, ids: on ? pick.ids.filter((x) => x !== g.id) : [...pick.ids, g.id] })}
                     className={`flex min-h-11 w-full items-center gap-2 rounded-xl border px-3 text-start text-sm ${on ? 'border-blue-500 bg-blue-50 font-semibold' : 'border-slate-200 bg-white'}`}>
                     <span className={`grid h-5 w-5 place-items-center rounded border ${on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300'}`}>{on && '✓'}</span>
-                    <span className="min-w-0 flex-1 truncate">{g.name}</span>{g.place && <span className="text-xs text-slate-500">{g.place}</span>}
+                    <span className="min-w-0 flex-1 truncate">{g.name}</span>{/* S1110: how many students, when classes grow */}<span className="shrink-0 rounded-full bg-slate-100 px-1.5 text-xs text-slate-600">{L(`${g.students} students`, arCount(g.students, AR_NOUN.student))}</span>{g.place && <span className="text-xs text-slate-500">{g.place}</span>}
                   </button>
                 )
               })}

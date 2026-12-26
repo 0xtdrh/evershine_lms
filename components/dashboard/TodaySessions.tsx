@@ -15,6 +15,9 @@ import { cairoToday } from '@/lib/dates/cairo'
 import { L, useI18n } from '@/lib/i18n/client'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { saveLastSessions } from '@/lib/db/last-seen'
+import { sessionOfLabel } from '@/lib/groups/session-label'
+
+const TAKEN = 'inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl border border-emerald-300 bg-white px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-50'
 
 type S = { groupId: string; date: string; time: string; status: string; sessionNumber: number | null; totalSessions: number; teacherName: string | null; substitute: { name: string; confirmed: boolean } | null; teacherAbsent: boolean }
 type G = { id: string; label: string; studentCount: number; campus?: { name: string } | null }
@@ -70,7 +73,7 @@ export function TodaySessions({ teacher = false, onPick }: { teacher?: boolean; 
                 <span className="min-w-0 flex-1 max-sm:basis-[calc(100%-4.5rem)]">
                   <span className="block truncate text-sm font-semibold text-slate-900" dir="auto">{g?.label ?? '—'}</span>
                   <span className="block truncate text-xs text-slate-500">
-                    {s.sessionNumber ? L(`session ${s.sessionNumber} of ${s.totalSessions}`, `حصة ${s.sessionNumber} من ${s.totalSessions}`) : L('first session', 'أول حصة')}
+                    {s.sessionNumber ? sessionOfLabel(s.sessionNumber, s.totalSessions) : L('first session', 'أول حصة')}
                     {g ? ` · ${L(`${g.studentCount} students`, arCount(g.studentCount, AR_NOUN.student))}` : ''}
                     {!teacher && s.teacherName ? ` · ${s.teacherName}` : ''}
                     {s.substitute ? ` · ${L('substitute', 'بديل')} ${s.substitute.name}` : s.teacherAbsent ? ` · ${L('instructor absent', 'المدرب غايب')}` : ''}
@@ -79,7 +82,11 @@ export function TodaySessions({ teacher = false, onPick }: { teacher?: boolean; 
                 {off ? (
                   <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-600">{s.status === 'HOLIDAY' ? L('Holiday', 'إجازة') : L('Cancelled', 'ملغية')}</span>
                 ) : done ? (
-                  <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700"><CheckCircle2 className="h-4 w-4" />{L('Taken', 'اتاخد')}</span>
+                  // S2545: «taken» was a dead word — the instructor had to search the group again for the marks, the report or a correction
+                  mayMark ? (onPick
+                    ? <button type="button" onClick={() => onPick(s.groupId)} data-testid="open-taken" className={TAKEN}><CheckCircle2 className="h-4 w-4" />{L('Taken · open', 'اتاخد · افتح')}</button>
+                    : <Link href={href(s.groupId)} data-testid="open-taken" className={TAKEN}><CheckCircle2 className="h-4 w-4" />{L('Taken · open', 'اتاخد · افتح')}</Link>)
+                  : <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700"><CheckCircle2 className="h-4 w-4" />{L('Taken', 'اتاخد')}</span>
                 ) : mayMark ? (
                   onPick ? (
                   <button type="button" onClick={() => onPick(s.groupId)} data-testid="pick-session" className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-xl bg-emerald-600 max-sm:w-full px-3 text-xs font-semibold text-white hover:bg-emerald-700"><ClipboardCheck className="h-4 w-4" />{L('Take attendance', 'خد الحضور')}</button>

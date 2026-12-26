@@ -14,20 +14,29 @@ export type HubKey = (typeof HUB_KEYS)[number]
 /** Each section and its pages, in tab order (the most used first: only 8 show as tabs). */
 export const HUBS: { key: HubKey; en: string; ar: string; items: string[] }[] = [
   { key: 'home', en: 'Home', ar: 'الرئيسية', items: ['Dashboard', 'Tasks & Projects', 'My Calendar', 'My Schedule', 'My Substitutions', 'My Certificates', 'One-to-One Requests', 'Owner Board', 'User Guide'] },
-  { key: 'admissions', en: 'Customers & registration', ar: 'العملاء والتسجيل', items: ['Quick Registration', 'Customer Follow-up', 'Trial Lessons', 'Admissions', 'Family Accounts', 'Track & Placement Tests', 'Forms', 'Enrolment Codes', 'Landing Leads', 'Schools', 'School Class Lists'] },
-  { key: 'students', en: 'Students & groups', ar: 'الطلاب والجروبات', items: ['Students', 'Groups', 'Attendance', 'Student Attendance', 'My Students', 'Groups Schedule', 'Reception', 'Pickup', 'Waiting List', 'Renewals', 'Who May Leave', 'Follow-ups', 'Absence Excuses', 'One-to-One', 'Holidays', 'Group Policies', 'First-Session Guarantee', 'Student Requests', 'Duplicate Students', 'Incomplete Groups', 'Birthdays', 'Attendance Report'] },
-  { key: 'learning', en: 'Learning', ar: 'التعليم', items: ['LMS', 'Courses', 'Level Results', 'LMS Results', 'Session Reports', 'Recorded Courses', 'Live Lessons', 'Protected Videos', 'Passport & Stamps', 'ID Cards', 'All Certificates', 'Certificate Reveal', 'Certificate Designer', 'Documents', 'Learning Follow-up', 'Education Stats', 'Grading Weights'] },
-  { key: 'money', en: 'Money', ar: 'الفلوس', items: ['Fee Collection', 'Fees', 'Accounting Hub', 'Accounts & Cash', 'Wallet & Top-ups', 'Discounts', 'Refunds', 'Expense Ledger', 'Month Close', 'Family Invoice', 'Closed Lessons', 'Fees & Charges', 'Payment Cancels', 'Financial Reports', 'Groups Financials'] },
-  { key: 'staff', en: 'Team', ar: 'الفريق', items: ['All Staff', 'Staff Directory', 'Absence Requests', 'Leaves', 'Staff Salaries', 'HR & Salary', 'Instructor Performance', 'Team Rankings', 'Substitute Reconciliation'] },
-  { key: 'communication', en: 'Communication', ar: 'التواصل', items: ['Announcements', 'My Announcements', 'Events', 'Complaints', 'Bulk WhatsApp', 'Community', 'Important Now', 'Referrals', 'Ratings', 'Help & FAQ'] },
-  { key: 'admin', en: 'Management', ar: 'الإدارة', items: ['Reports Centre', 'Campuses', 'Partners', 'Business Growth', 'Profitability', 'Settings Centre', 'Easy Permissions', 'Permissions', 'Temporary Permissions', 'Credential Management', 'Import & Export', 'Website', 'Website Visitors', 'Platform', 'Agreements', 'Message Templates', 'Notifications', 'Backups', 'Change Log', 'Who Saw What', 'Data Health', 'Usage', 'Settings'] },
+  { key: 'admissions', en: 'Customers & registration', ar: 'العملاء والتسجيل', items: ['Quick Registration', 'Customer Follow-up', 'Trial Lessons', 'Admissions', 'Family Accounts', 'Track & Placement Tests', 'Forms', 'Enrolment Codes', 'Landing Leads', 'Schools Board', 'Schools', 'School Class Lists'] },
+  { key: 'students', en: 'Students & groups', ar: 'الطلاب والجروبات', items: ['Students', 'Groups', 'Attendance', 'Student Attendance', 'My Students', 'Groups Schedule', 'Reception', 'Pickup', 'Incidents', 'Session Photos', 'Waiting List', 'Renewals', 'Follow-ups', 'Learning Follow-up', 'Who May Leave', 'Absence Excuses', 'One-to-One', 'Holidays', 'Group Policies', 'First-Session Guarantee', 'Student Requests', 'Duplicate Students', 'Incomplete Groups', 'Birthdays', 'Attendance Report'] },
+  { key: 'learning', en: 'Learning', ar: 'التعليم', items: ['LMS', 'Nova', 'Nova Challenges', 'Nova Daily', 'Brain Gym', 'Brain Gym (family)', 'Courses', 'Level Results', 'LMS Results', 'Session Reports', 'Recorded Courses', 'Live Lessons', 'Lesson Quality', 'Student Questions', 'Protected Videos', 'Passport & Stamps', 'ID Cards', 'All Certificates', 'Certificate Reveal', 'Certificate Designer', 'Documents', 'Prints', 'Education Stats', 'Grading Weights'] },
+  { key: 'money', en: 'Money', ar: 'الفلوس', items: ['Fee Collection', 'Fees', 'Accounting Hub', 'Accounts & Cash', 'Wallet & Top-ups', 'Family Packages', 'Discounts', 'Refunds', 'Expense Ledger', 'Month Close', 'Family Invoice', 'Closed Lessons', 'Fees & Charges', 'Payment Cancels', 'Financial Reports', 'Groups Financials'] },
+  { key: 'staff', en: 'Team', ar: 'الفريق', items: ['All Staff', 'Staff Directory', 'Who Works Today', 'Leaves', 'Absence Requests', 'Payroll', 'Staff Salaries', 'Substitute Reconciliation', 'Team Needs & Goals', 'Instructor Performance', 'Team Rankings', 'My File', 'My Salary', 'HR & Salary', 'Limits & Leave Rules'] },
+  { key: 'communication', en: 'Communication', ar: 'التواصل', items: ['Announcements', 'My Announcements', 'Events', 'Complaints', 'Bulk WhatsApp', 'WhatsApp Inbox', 'Community', 'Important Now', 'Referrals', 'Ratings', 'Help & FAQ'] },
+  { key: 'admin', en: 'Management', ar: 'الإدارة', items: ['Reports Centre', 'Campuses', 'Partners', 'Kits & Tools', 'Business Growth', 'Profitability', 'Settings Centre', 'Easy Permissions', 'Permissions', 'Temporary Permissions', 'Credential Management', 'Import & Export', 'Website', 'Website Visitors', 'Platform', 'Agreements', 'Message Templates', 'Notifications', 'Backups', 'Change Log', 'Who Saw What', 'Data Health', 'Usage', 'Settings'] },
 ]
 
 /** S315: look-alike pages = ONE tab; the first page the person may open leads, the others switch inside it. */
 export const MERGES: string[][] = [
   ['All Staff', 'Staff Directory'],
+  // S2681: four screens for the team — the people, who works today, the pay, the performance — and «my file»
+  ['Who Works Today', 'Leaves', 'Absence Requests'],
+  ['Payroll', 'Staff Salaries', 'Substitute Reconciliation'],
+  ['Instructor Performance', 'Team Rankings'],
+  ['My File', 'My Salary', 'HR & Salary'],
   ['Attendance', 'Student Attendance'],
+  // S2069: «which families need us» = one tab; the child who went quiet and the risk list switch inside it
+  ['Follow-ups', 'Learning Follow-up', 'Who May Leave'],
   ['Level Results', 'LMS Results'],
+  // S2068: Nova (points, challenges, store) and Nova Daily (brain gym) are one game for the team — one tab, switch inside
+  ['Nova', 'Nova Daily'],
   ['Easy Permissions', 'Permissions', 'Temporary Permissions', 'Credential Management'],
 ]
 
@@ -91,8 +100,14 @@ export function hubOf(name: string): HubKey | 'legacy' {
 }
 export const isKnownItem = (name: string) => LEGACY_ITEMS.has(name) || PORTAL_ITEMS.has(name) || HUBS.some((h) => h.items.includes(name))
 
-export function hubLabel(key: HubKey | 'legacy', ar: boolean) {
+/** S850 (owner): a parent / student is not «management» — their sections read «My page» and «My account» */
+const PORTAL_LABELS: Partial<Record<HubKey, { en: string; ar: string }>> = { home: { en: 'My page', ar: 'ملفي' }, admin: { en: 'My account', ar: 'حسابي' } }
+const PORTAL_ROLES = new Set(['PARENT', 'GUARDIAN', 'STUDENT'])
+
+export function hubLabel(key: HubKey | 'legacy', ar: boolean, role?: string | null) {
   if (key === 'legacy') return ar ? 'شاشات قديمة' : 'Old screens'
+  const p = role && PORTAL_ROLES.has(role) ? PORTAL_LABELS[key] : undefined
+  if (p) return ar ? p.ar : p.en
   const h = HUBS.find((x) => x.key === key)!
   return ar ? h.ar : h.en
 }

@@ -7,6 +7,8 @@
  *                            Subject Offerings flow — not duplicated here.
  */
 
+import { clashAnswer, groupMoveClashes } from '@/lib/schedule/clash'
+import { changedSince, SEEN_HEADER, STALE_EDIT_MESSAGE } from '@/lib/http/stale-edit'
 import { offeredIn, TURN_ORDER } from '@/lib/waiting/rules'
 import { groupApplies } from '@/lib/groups/applies'
 import { PAYMENT_REASONS, seesFees, withoutFeeFields } from '@/lib/fees/hide-money'
@@ -25,6 +27,7 @@ import { MODES, MODE_LABEL, modesText } from '@/lib/delivery/modes'
 import { firstNotAllowed } from '@/lib/delivery/templates'
 import { checkGroupSlots } from '@/lib/rooms/engine'
 import { checkTeacherForGroup } from '@/lib/teachers/availability'
+import { INSTRUCTOR_BUSY, withInstructor, withPlace } from '@/lib/teachers/instructor-lock'
 import { cleanSlots } from '@/lib/groups/schedule-calendar'
 import { requireSession, requirePermission, campusScope } from '@/lib/academic/api-helpers'
 import { Prisma, type Role } from '@prisma/client'
@@ -187,10 +190,21 @@ const updateGroupSchema = z.object({
   curriculumVariantId: z.string().min(1).nullable().optional(),
 })
 
-export async function PATCH(
+/** New times or seats (S2626): the check that the instructor and the room are free, and the save, are one step. */
+export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
+  const body = await request.clone().json().catch(() => null) as { scheduleSlots?: unknown; maxStudents?: unknown } | null
+  if (body?.scheduleSlots === undefined && body?.maxStudents === undefined) return PATCH_(request, ctx)
+  const g = await prisma.classSection.findUnique({ where: { id: (await ctx.params).id }, select: { campusId: true, subjectOfferings: { where: { teacherId: { not: null } }, orderBy: { createdAt: 'desc' }, take: 1, select: { teacherId: true } } } })
+  if (!g) return PATCH_(request, ctx)
+  const busy = () => errorResponse('BUSY', INSTRUCTOR_BUSY, 409), teacherId = g.subjectOfferings[0]?.teacherId
+  const save = () => withPlace(g.campusId, () => PATCH_(request, ctx), () => errorResponse('BUSY', 'Another change is being saved in this place, try again · فيه تعديل تاني بيتسجّل في المكان ده، جرّب تاني', 409))
+  return teacherId ? withInstructor(teacherId, save, busy) : save()
+}
+
+async function PATCH_(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
-) {
+): Promise<Response> {
   const { session, error } = await requireSession()
   if (error || !session) return error!
   const role = session.user.role as Role
@@ -213,6 +227,8 @@ export async function PATCH(
 
   const parsed = updateGroupSchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
+  // Q06, for groups (night 25/12): the edit form sends every field, so a second open form wiped the first one's change
+  if (changedSince(request.headers.get(SEEN_HEADER), existing.updatedAt)) return errors.staleEdit(STALE_EDIT_MESSAGE)
   // Partners part 1: changing the price is a money decision
   if (parsed.data.priceOverride !== undefined && !checkPermission(role, 'fees', 'update')) return errors.forbidden('Only finance staff may change the group price')
 
@@ -284,6 +300,12 @@ export async function PATCH(
         await prisma.auditLog.create({ data: { userId: session.user.id, action: 'FORCE_TEACHER', entityType: 'ClassSection', entityId: id, changes: { problem } } }).catch(() => undefined)
       }
     }
+  }
+
+  // S2672: some of its children have another group at the new times → their names, and go on only when the person says so
+  if (parsed.data.scheduleSlots && JSON.stringify(cleanSlots(parsed.data.scheduleSlots)) !== JSON.stringify(cleanSlots(existing.scheduleSlots))) {
+    const ask = await clashAnswer({ id: session.user.id, role }, await groupMoveClashes(id, parsed.data.scheduleSlots), (body as { goAhead?: unknown } | null)?.goAhead === true, { entityType: 'ClassSection', entityId: id })
+    if (ask) return ask
   }
 
   // Session shift follows the group's time when the schedule changes (shift is switched off in the UI).

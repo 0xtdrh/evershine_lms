@@ -4,7 +4,8 @@
  * child should reuse the old record, so attendance, invoices and certificates stay together).
  *   SURE     = same name (first + last) and same parent phone, or same name and same birth date
  *   LIKELY   = same first name and same parent phone (last name typed another way)
- *   POSSIBLE = same full name only (common names happen: staff decide)
+ *   POSSIBLE = same full name only (common names happen: staff decide), or one name in Arabic + one in English with the same
+ *              family phone and birth date (S2559)
  * Brothers / sisters share the parent phone but have another first name: never a match.
  */
 
@@ -37,9 +38,17 @@ const day = (d: string | Date | null | undefined) => {
   return Number.isNaN(x.getTime()) ? '' : x.toISOString().slice(0, 10)
 }
 
+const samePhoneOf = (n: NewStudent, e: ExistingStudent) => {
+  const np = new Set(n.phones.map(normPhone).filter((p) => p.length >= 8))
+  return e.phones.map(normPhone).some((p) => p.length >= 8 && np.has(p))
+}
+/** S2559: «يوسف» and «Youssef» can only be compared by the family phone + the birth date; twins are typed in ONE script. */
+const writtenInTwoScripts = (a: string, b: string) => /[؀-ۿ]/.test(a) !== /[؀-ۿ]/.test(b)
+
 export function duplicateLevel(n: NewStudent, e: ExistingStudent): DuplicateLevel | null {
   const nf = normName(n.firstName), nl = normName(n.lastName), ef = normName(e.firstName), el = normName(e.lastName)
-  if (!nf || !ef || nf !== ef) return null
+  if (!nf || !ef) return null
+  if (nf !== ef) return writtenInTwoScripts(nf, ef) && samePhoneOf(n, e) && !!day(n.dateOfBirth) && day(n.dateOfBirth) === day(e.dateOfBirth) ? 'POSSIBLE' : null
   const sameLast = !!nl && nl === el
   const np = new Set(n.phones.map(normPhone).filter((p) => p.length >= 8))
   const samePhone = e.phones.map(normPhone).some((p) => p.length >= 8 && np.has(p))

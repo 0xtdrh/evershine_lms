@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { fetchApi } from '@/lib/api-client'
 import { I18nProvider, L, LanguageSwitch } from '@/lib/i18n/client'
 import { PackageSheet, type SheetPackage } from '@/components/packages/PackageSheet'
+import { PaperFoot } from '@/components/prints/PaperFoot'
 
 function View({ id }: { id: string }) {
   const { data: p, error } = useQuery({ queryKey: ['package', id], queryFn: () => fetchApi<SheetPackage & { partner: string }>(`/api/packages/${id}`) })
@@ -30,6 +31,7 @@ function View({ id }: { id: string }) {
             </div>
           </header>
           <PackageSheet p={p} />
+          <PaperFoot paper="package" />
           <footer className="border-t border-slate-200 pt-3 text-xs text-slate-500">{L('Prices in Egyptian pounds. This offer becomes an agreement once accepted.', 'الأسعار بالجنيه المصري. العرض بيبقى اتفاق بعد الموافقة عليه.')}</footer>
         </article>
       )}

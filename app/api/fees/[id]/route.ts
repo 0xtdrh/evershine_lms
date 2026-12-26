@@ -4,12 +4,15 @@
  * DELETE /api/fees/[id] — delete an unpaid invoice
  */
 
+import { holdForManager } from '@/lib/discounts/hand-approval'
 import { canSeeInvoice } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import { errors, successResponse } from '@/lib/api-response'
+import { catchInvoiceChanged, InvoiceChangedError, lockUnchangedInvoice } from '@/lib/fees/guarded-payment'
+import { retryTx } from '@/lib/db/retry'
 import { closedMonthMessage } from '@/lib/month-close/guard'
 import { updateChallanSchema } from '@/lib/validation/fee'
 import { paymentAccountsSnapshot } from '@/lib/fees/payment-settings'
@@ -180,6 +183,12 @@ async function PATCH_(request: NextRequest, { params }: RouteParams) {
   const nextTotal = nextSubtotal - nextDiscount + nextLateFee
   if (nextTotal < 0) return errors.validation({ errors: [{ path: ['items'], message: 'Total amount cannot be negative' }] } as never)
 
+  // S2670 (owner 25/12): a bigger discount above the limit waits for a manager; the invoice stays as it is
+  if (input.discount !== undefined || input.items !== undefined) {
+    const waits = await holdForManager({ id: session.user.id, role: session.user.role }, { kind: 'EDIT', studentId: invoice.studentId, invoiceId: id, subtotal: nextSubtotal, discount: nextDiscount, body: input }, { subtotal: Number(invoice.subtotal), discount: Number(invoice.discount) })
+    if (waits) return successResponse(waits, { status: 202 })
+  }
+
   const nextStatus = input.status ?? invoice.status
   const updateData: Record<string, unknown> = {
     ...(input.month !== undefined && { month: input.month }),
@@ -194,7 +203,8 @@ async function PATCH_(request: NextRequest, { params }: RouteParams) {
   const newOutstanding = nextStatus === 'CANCELLED' ? 0 : nextTotal
   const dueDelta = newOutstanding - oldOutstanding
 
-  const updated = await prisma.$transaction(async (tx) => {
+  const updated = await catchInvoiceChanged(() => retryTx(async (tx) => {
+    await lockUnchangedInvoice(tx, invoice) // paid / edited since the read above = refused
     if (input.items !== undefined) {
       await tx.feeItem.deleteMany({ where: { invoiceId: id } })
     }
@@ -231,7 +241,8 @@ async function PATCH_(request: NextRequest, { params }: RouteParams) {
     })
 
     return tx.feeInvoice.findUnique({ where: { id }, include: { items: true } })
-  })
+  }))
+  if (updated instanceof InvoiceChangedError) return errors.conflict(updated.message)
 
   return successResponse(updated, { message: nextStatus === 'CANCELLED' ? 'Invoice cancelled successfully' : 'Invoice updated successfully' })
 }
@@ -257,7 +268,8 @@ async function DELETE_(request: NextRequest, { params }: RouteParams) {
   const closed = await closedMonthMessage('FeeInvoice', invoice)
   if (closed) return errors.monthLocked(closed)
 
-  await prisma.$transaction(async (tx) => {
+  const gone = await catchInvoiceChanged(() => retryTx(async (tx) => {
+    await lockUnchangedInvoice(tx, invoice)
     // Delete line items first
     await tx.feeItem.deleteMany({ where: { invoiceId: id } })
     // night hunt 7/12: rows that only point at this invoice by id used to stay behind — a one-time discount stayed «used»,
@@ -292,7 +304,8 @@ async function DELETE_(request: NextRequest, { params }: RouteParams) {
         changes: { challanNumber: id },
       },
     })
-  })
+  }))
+  if (gone instanceof InvoiceChangedError) return errors.conflict(gone.message)
 
   return successResponse(null, { message: 'Invoice deleted successfully' })
 }

@@ -4,6 +4,7 @@
  * Logged in DataExchangeLog.
  */
 
+import { isRealDay } from '@/lib/validation/day'
 import { NextRequest } from 'next/server'
 import { errors, successResponse } from '@/lib/api-response'
 import { exchangeContext, fileResponse, logExchange, stamp } from '@/lib/data-exchange/http'
@@ -14,7 +15,7 @@ import { logSensitive } from '@/lib/sensitive/engine'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/
+const DATE = { test: isRealDay }
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ key: string }> }) {
   const ctx = await exchangeContext((await params).key)
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const sp = request.nextUrl.searchParams
   const pick = (k: string) => sp.get(k)?.trim() || null
   const filters = {
-    campusId: pick('campusId'), groupId: pick('groupId'), status: pick('status'),
+    lang: pick('lang'), campusId: pick('campusId'), groupId: pick('groupId'), status: pick('status'),
     from: DATE.test(pick('from') ?? '') ? pick('from') : null, to: DATE.test(pick('to') ?? '') ? pick('to') : null,
   }
   const rows = await exportRows(ctx.d.key, ctx.user, filters)

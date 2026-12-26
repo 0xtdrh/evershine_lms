@@ -9,12 +9,13 @@
  *  - account deleted or deactivated      -> no session (signed out)
  *  - signed in before sessionsRevokedAt  -> no session (password changed/reset)
  *  - role changed                        -> the session uses the current role
- * Cached per user for 30 s to avoid a query on every request. A database
+ * Cached per user for 30 s to avoid a query on every request; a change is heard within 3 s (lib/cache/rights-stamp.ts). A database
  * error never signs anyone out (fails open, like the rest of auth).
  */
 
 import { prisma } from '@/lib/prisma'
 import { forgetSessionState, sessionCache } from '@/lib/session-cache'
+import { stampRights } from '@/lib/cache/rights-stamp'
 import type { Role } from '@prisma/client'
 
 const TTL_MS = 30_000
@@ -33,6 +34,7 @@ export async function markSignedOut(userId: string, loginAt: number | undefined)
   try {
     await prisma.rateLimitHit.create({ data: { key: `${SIGNED_OUT}${userId}:${loginAt}`.slice(0, 191) } })
   } catch (err) { console.error('[SESSION_GUARD_SIGNOUT]', err) }
+  await stampRights(prisma, userId)
   forgetSessionState(userId)
 }
 const cache = sessionCache as unknown as Map<string, { at: number; live: Live | null }>
@@ -74,6 +76,24 @@ export async function guardSession<T extends SessionLike>(session: T): Promise<T
     return { ...session, user: { ...session.user, role: live.role } } as T
   }
   return session
+}
+
+/** S843 (owner 15/12): WHY a session was refused, so the sign-in page can say it («your password was changed» instead of a bare login). */
+export type RefusedWhy = 'STOPPED' | 'PASSWORD_CHANGED' | 'OTHER_DEVICE' | 'SIGNED_OUT' | null
+export async function whyRefused(session: SessionLike): Promise<RefusedWhy> {
+  const id = session?.user?.id
+  if (!id) return null
+  const live = await loadLive(id)
+  if (!live) return null
+  if (!live.isActive) return 'STOPPED'
+  if (live.sessionsRevokedAt && (session?.user?.loginAt ?? 0) < live.sessionsRevokedAt.getTime()) {
+    // 2-د: a newer sign-in on another phone did it, not a new password
+    const at = live.sessionsRevokedAt.getTime()
+    const other = await prisma.rateLimitHit.count({ where: { key: `otherdevice:${id}`, createdAt: { gte: new Date(at - 5_000), lte: new Date(at + 15_000) } } }).catch(() => 0)
+    return other ? 'OTHER_DEVICE' : 'PASSWORD_CHANGED'
+  }
+  if (session?.user?.loginAt && live.signedOut?.has(session.user.loginAt)) return 'SIGNED_OUT'
+  return null
 }
 
 /** Signs out every existing session of this user (e.g. after a password change). */

@@ -11,6 +11,9 @@ import { FilterBar } from '@/components/ui/filter-bar'
 import { ListEmpty } from '@/components/ui/list-empty'
 import { ICONS } from '@/lib/ui/icons'
 import { Thumb } from '@/components/ui/thumb'
+import { useUrlTab } from '@/hooks/use-url-tab'
+import { Hiring } from '@/components/staff/Hiring'
+import { Structure, WhatStops } from '@/components/staff/TeamViews'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { ScreenNumbers } from '@/components/ui/key-numbers'
@@ -24,6 +27,7 @@ import { fetchApi, fetchPaginatedApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { AccessDenied } from '@/components/AccessDenied'
+import { StillNeeded } from '@/components/ui/still-needed'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { roleName } from '@/lib/admin/permission-labels'
 
@@ -42,6 +46,7 @@ const blank = { firstName: '', lastName: '', email: '', password: '', phoneNumbe
 export default function StaffPage() {
   const ar = useI18n().locale === 'ar'
   const qc = useQueryClient()
+  const [view, setView] = useUrlTab()
   const { data: session, status: sstatus } = useSession()
   const sa = session?.user?.role === 'SUPER_ADMIN'
   const { can, ready } = useMyPermissions()
@@ -82,6 +87,15 @@ export default function StaffPage() {
         primary={{ label: L('New staff', 'موظف جديد'), icon: UserPlus, hidden: !sa, onClick: () => setForm(blank) }}
         more={sa ? [{ label: L('Job titles', 'المسمّيات'), href: '/dashboard/admin/job-titles' }, { label: L('Easy permissions', 'الصلاحيات السهلة'), href: '/dashboard/admin/access' }] : []}
       />
+      <div className="flex flex-wrap gap-2" role="tablist" data-testid="team-views">
+        {([['list', L('Everyone', 'الكل')], ['structure', L('Who manages whom', 'مين مدير مين')], ...(can('staff_applications', 'read') ? [['hiring', L('Candidates', 'المتقدمين')]] : []), ...(can('account_management', 'update') ? [['stops', L('If someone is away', 'لو فلان غاب')]] : [])] as [string, string][]).map(([k, t]) => (
+          <button key={k} type="button" role="tab" aria-selected={(view ?? 'list') === k} onClick={() => setView(k)} className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${(view ?? 'list') === k ? 'border-sky-600 bg-sky-50 text-sky-800' : 'border-slate-200 bg-white text-slate-700'}`}>{t}</button>
+        ))}
+      </div>
+      {view === 'hiring' && can('staff_applications', 'read') && <Hiring />}
+      {view === 'structure' && <Structure />}
+      {view === 'stops' && can('account_management', 'update') && <WhatStops />}
+      {(view ?? 'list') === 'list' && <>
       <ScreenNumbers screen="staff" />
       <AttentionLine screen="staff" />
 
@@ -112,6 +126,12 @@ export default function StaffPage() {
                 </select>
               )}
               <p className="text-xs text-slate-500 sm:col-span-2">{L('Give the password in person. They must change it at the first sign-in; it is never sent in a message.', 'سلّم الباسورد بنفسك. هيغيّره إجباري أول ما يدخل، ومش بيتبعت في أي رسالة.')}</p>
+              <div className="sm:col-span-2"><StillNeeded items={[
+                !form.firstName && L('first name', 'الاسم الأول'), !form.lastName && L('last name', 'اسم العيلة'), !form.email && L('e-mail', 'الإيميل'),
+                form.password.length < 10 && L('a password of 10 characters or more', 'باسورد 10 حروف أو أكتر'),
+                form.role !== 'ACCOUNTANT' && form.role !== 'SUPER_ADMIN' && !form.campusId && L('branch', 'الفرع'),
+                form.role === 'ACCOUNTANT' && form.phoneNumber.length < 7 && L('mobile', 'الموبايل'),
+              ]} /></div>
               <div className="flex gap-2 sm:col-span-2">
                 <button type="button" disabled={create.isPending || !form.firstName || !form.lastName || !form.email || form.password.length < 10 || (form.role !== 'ACCOUNTANT' && form.role !== 'SUPER_ADMIN' && !form.campusId) || (form.role === 'ACCOUNTANT' && form.phoneNumber.length < 7)} onClick={() => create.mutate()} className="min-h-11 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white disabled:opacity-50">{L('Make the account', 'اعمل الحساب')}</button>
                 <button type="button" onClick={() => setForm(null)} className="min-h-11 rounded-xl border border-slate-200 px-4 text-sm">{L('Cancel', 'إلغاء')}</button>
@@ -160,6 +180,7 @@ export default function StaffPage() {
           </Link>
         ))}
       </div>
+      </>}
     </PageFrame>
   )
 }

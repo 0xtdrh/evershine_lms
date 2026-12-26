@@ -47,14 +47,21 @@ export async function actOnSuggestion(user: User, key: string, action: 'START' |
 }
 
 // ── S163 meetings ──
+/** Who opens a meeting: whoever made it or was in it; the managers of its place (a branch manager never reads another
+ *  branch's meeting, nor the company's own — found 26/12). */
+async function meetingRule(user: User) {
+  const p = can(user, 'read') ? await loadPlaces(user) : null
+  return (m: { createdById: string; attendeeIds: unknown; campusId: string | null }) =>
+    m.createdById === user.id || ((m.attendeeIds as string[] | null) ?? []).includes(user.id) || (!!p && (p.all || (!!m.campusId && p.campusIds.includes(m.campusId))))
+}
 export async function listMeetings(user: User) {
-  const all = can(user, 'read')
-  const rows = await prisma.workMeeting.findMany({ orderBy: { date: 'desc' }, take: 100 })
-  const mine = rows.filter((m) => all || m.createdById === user.id || ((m.attendeeIds as string[] | null) ?? []).includes(user.id))
+  const seen = await meetingRule(user)
+  const rows = await prisma.workMeeting.findMany({ orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], take: 200 })
+  const mine = rows.filter(seen).slice(0, 100)
   const counts = await prisma.workTask.groupBy({ by: ['linkId', 'status'], where: { linkType: 'MEETING', linkId: { in: mine.map((m) => m.id) } }, _count: { _all: true } })
   return mine.map((m) => {
     const c = counts.filter((x) => x.linkId === m.id)
-    return { id: m.id, title: m.title, date: m.date, attendees: ((m.attendeeIds as string[] | null) ?? []).length, decisions: c.reduce((s, x) => s + x._count._all, 0), open: c.filter((x) => x.status !== 'DONE').reduce((s, x) => s + x._count._all, 0) }
+    return { id: m.id, title: m.title, date: m.date, kind: m.kind, meetAt: m.meetAt, state: m.state, attendees: ((m.attendeeIds as string[] | null) ?? []).length, decisions: c.reduce((s, x) => s + x._count._all, 0), open: c.filter((x) => x.status !== 'DONE').reduce((s, x) => s + x._count._all, 0) }
   })
 }
 
@@ -62,7 +69,7 @@ export async function getMeeting(user: User, id: string) {
   const m = await prisma.workMeeting.findUnique({ where: { id } })
   if (!m) throw new WorkError('NOT_FOUND', 'Meeting not found · الاجتماع مش موجود')
   const att = (m.attendeeIds as string[] | null) ?? []
-  if (!can(user, 'read') && m.createdById !== user.id && !att.includes(user.id)) throw new WorkError('FORBIDDEN', 'Not your meeting · مش اجتماعك')
+  if (!(await meetingRule(user))(m)) throw new WorkError('FORBIDDEN', 'Not your meeting · مش اجتماعك')
   const [tasks, prevTasks, prev] = await Promise.all([
     prisma.workTask.findMany({ where: { linkType: 'MEETING', linkId: id }, orderBy: { order: 'asc' } }),
     m.previousId ? prisma.workTask.findMany({ where: { linkType: 'MEETING', linkId: m.previousId } }) : Promise.resolve([]),
@@ -70,7 +77,7 @@ export async function getMeeting(user: User, id: string) {
   ])
   const names = await staffNames([...att, ...tasks.map((t) => t.assigneeId), ...prevTasks.map((t) => t.assigneeId), m.createdById])
   const row = (t: (typeof tasks)[number]) => ({ id: t.id, title: t.title, status: t.status, dueDate: t.dueDate, assignee: names.get(t.assigneeId) ?? '—' })
-  return { ...m, attendees: att.map((a) => ({ id: a, name: names.get(a) ?? '—' })), by: names.get(m.createdById) ?? '—', decisions: tasks.map(row), previous: prev ? { ...prev, decisions: prevTasks.map(row) } : null }
+  return { ...m, canClose: m.state === 'PREPARED' && (m.createdById === user.id || can(user, 'create')), attendees: att.map((a) => ({ id: a, name: names.get(a) ?? '—' })), by: names.get(m.createdById) ?? '—', decisions: tasks.map(row), previous: prev ? { ...prev, decisions: prevTasks.map(row) } : null }
 }
 
 export async function createMeeting(user: User, v: { title: string; date: string; attendeeIds?: string[]; notes?: string | null; previousId?: string | null; decisions?: { title: string; assigneeId?: string | null; dueDate?: string | null }[] }) {

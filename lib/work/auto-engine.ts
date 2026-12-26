@@ -13,6 +13,7 @@ import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { managerUserIds, notifyUsers } from '@/lib/notifications/events'
 import { staffNames } from '@/lib/contacts/contact-log'
+import { atWork, onLeaveOn } from '@/lib/leaves/engine'
 import { logTask } from './log'
 import { DEFAULT_SHIFT_LISTS, cleanShiftList } from './more-rules'
 import { AUTO_KINDS, autoKind, escalationLevel, mergeAutoSettings, sourceKey, suggestPeople, type AutoSetting, type AutoSettings } from './auto-rules'
@@ -39,21 +40,62 @@ const PROFILE_CAMPUS = (role: string) => ({ SECRETARY: 'secretary', BRANCH_MANAG
 async function assigneeFor(s: AutoSetting, campusId: string | null): Promise<string | null> {
   if (s.assignee.kind === 'USER') {
     const u = await prisma.user.findUnique({ where: { id: s.assignee.userId }, select: { isActive: true } })
-    if (u?.isActive) return s.assignee.userId
+    // S2675: on leave today → somebody of the place's managers, not a task nobody opens for a week
+    if (u?.isActive && !(await onLeaveOn([s.assignee.userId])).size) return s.assignee.userId
+    const deputy = u?.isActive ? (await (await import('@/lib/approvals/engine')).deputiesOf([s.assignee.userId])).get(s.assignee.userId) : null // S2682
+    if (deputy) return deputy
   }
   const role = s.assignee.kind === 'ROLE' ? s.assignee.role : 'BRANCH_MANAGER'
   const rel = PROFILE_CAMPUS(role)
   const users = await prisma.user.findMany({ where: { isActive: true, role: role as never, ...(rel && campusId ? { [rel]: { campusId } } : {}) }, select: { id: true }, take: 50 })
   let ids = users.map((u) => u.id)
-  if (!ids.length) ids = await managerUserIds(campusId)
+  // everybody of that job is on leave (or nobody has it) → the managers
+  const away = await onLeaveOn(ids)
+  const here = ids.filter((id) => !away.has(id))
+  if (here.length) ids = here
+  else {
+    const managers = await managerUserIds(campusId)
+    ids = await atWork(managers.length ? managers : ids)
+  }
   if (!ids.length) return null
   const open = await prisma.workTask.groupBy({ by: ['assigneeId'], where: { assigneeId: { in: ids }, status: { not: 'DONE' } }, _count: { _all: true } })
   const names = await staffNames(ids)
   return suggestPeople(ids.map((id) => ({ id, name: names.get(id) ?? id, open: open.find((o) => o.assigneeId === id)?._count._all ?? 0 })), 1)[0]?.id ?? null
 }
 
+/**
+ * S1111 (owner 17/12): a sweep that makes 128 tasks sent the secretary 128 «a new task for you». While a sweep runs the
+ * messages wait here and go out at the end: ONE per person («you have 12 new tasks today»; one task = the old message).
+ * S932: the same for «late task» messages to a manager (one «5 tasks are late» per person).
+ */
+let newBatch: Map<string, { id: string; title: string }[]> | null = null
+let lateBatch: Map<string, { id: string; title: string; who: string; level: number }[]> | null = null
+
+async function flushBatches() {
+  const nb = newBatch, lb = lateBatch
+  newBatch = null; lateBatch = null
+  for (const [uid, list] of nb ?? []) {
+    if (list.length === 1) { await notifyUsers([uid], 'WORK_TASK', { title: 'A new task for you', titleAr: 'مهمة جديدة ليك', message: list[0].title.slice(0, 140), relatedId: list[0].id }); continue }
+    // S2117 (23/12): «+ 3» → «and 3 more tasks» / «و3 مهام كمان» (the number stays, owner rule S870)
+    const head = list.slice(0, 3).map((x) => `• ${x.title.slice(0, 60)}`).join('\n'), more = list.length - 3
+    const some = head + (more > 0 ? `\nand ${more} more task${more === 1 ? '' : 's'}` : '')
+    const someAr = head + (more > 0 ? `\nو${arCount(more, AR_NOUN.task)} كمان` : '')
+    await notifyUsers([uid], 'WORK_TASK', { title: `You have ${list.length} new tasks today`, titleAr: `مهام جديدة ليك النهارده (${list.length})`, message: some, messageAr: someAr, relatedId: list[0].id })
+  }
+  for (const [uid, list] of lb ?? []) {
+    const top = list.some((x) => x.level === 2)
+    if (list.length === 1) {
+      const t = list[0]
+      await notifyUsers([uid], 'WORK_TASK_LATE', { title: t.level === 1 ? `Late task: ${t.who}` : `Still late (to the owner): ${t.who}`, titleAr: t.level === 1 ? `مهمة متأخرة: ${t.who}` : `لسه متأخرة (للمالك): ${t.who}`, message: t.title, relatedId: t.id })
+      continue
+    }
+    const some = list.slice(0, 4).map((x) => `• ${x.who}: ${x.title.slice(0, 50)}`).join('\n') + (list.length > 4 ? `\n+ ${list.length - 4}` : '')
+    await notifyUsers([uid], 'WORK_TASK_LATE', { title: `${list.length} tasks are late${top ? ' (to the owner)' : ''}`, titleAr: `مهام متأخرة (${list.length})${top ? ' — للمالك' : ''}`, message: some, messageAr: some, relatedId: list[0].id })
+  }
+}
+
 /** Make one automatic task for a thing (never twice for the same thing while it is open or done today). */
-async function makeTask(settings: AutoSettings, kind: string, ref: string, campusId: string | null, extra: { title?: string; href?: string; linkType?: string; linkId?: string; steps?: string[]; assigneeId?: string | null } = {}) {
+async function makeTask(settings: AutoSettings, kind: string, ref: string, campusId: string | null, extra: { title?: string; href?: string; linkType?: string; linkId?: string; steps?: string[]; assigneeId?: string | null; deadlineAt?: Date } = {}) {
   const k = autoKind(kind)
   const s = settings.kinds[kind]
   if (!k || !s?.on) return null
@@ -65,12 +107,13 @@ async function makeTask(settings: AutoSettings, kind: string, ref: string, campu
   const t = await prisma.workTask.create({
     data: {
       title: (extra.title ?? k.ar).slice(0, 200), notes: k.en, assigneeId, createdById: assigneeId, dueDate: cairoToday(), priority: k.priority, status: 'TODO', repeat: 'NONE',
-      autoKind: kind, sourceKey: key, campusId, href: extra.href ?? k.href, deadlineAt: new Date(Date.now() + s.hours * 3_600_000), linkType: extra.linkType ?? null, linkId: extra.linkId ?? null,
+      autoKind: kind, sourceKey: key, campusId, href: extra.href ?? k.href, deadlineAt: extra.deadlineAt ?? new Date(Date.now() + s.hours * 3_600_000), linkType: extra.linkType ?? null, linkId: extra.linkId ?? null,
       ...(extra.steps?.length && { steps: extra.steps.map((text, i) => ({ id: `s${i}`, text, done: false })) }),
     },
     select: { id: true },
   })
-  await notifyUsers([assigneeId], 'WORK_TASK', { title: 'A new task for you', titleAr: 'مهمة جديدة ليك', message: (extra.title ?? k.ar).slice(0, 140), relatedId: t.id })
+  if (newBatch) newBatch.set(assigneeId, [...(newBatch.get(assigneeId) ?? []), { id: t.id, title: extra.title ?? k.ar }])
+  else await notifyUsers([assigneeId], 'WORK_TASK', { title: 'A new task for you', titleAr: 'مهمة جديدة ليك', message: (extra.title ?? k.ar).slice(0, 140), relatedId: t.id })
   await logTask(t.id, null, 'AUTO', kind)
   return t.id
 }
@@ -122,6 +165,7 @@ async function closeSolved(kind: string, stillNeeded: Set<string>, prefix = '') 
 /** The whole sweep: make what is needed, close what is solved, climb what is late. */
 export async function autoTasksSweep() {
   const out = { made: 0, closed: 0, escalated: 0 }
+  newBatch = new Map(); lateBatch = new Map()
   try {
     const settings = await autoSettings()
     const today = cairoToday(), tomorrow = addDays(today, 1)
@@ -162,6 +206,9 @@ export async function autoTasksSweep() {
     for (const g of below) await want('GROUP_BELOW_MIN', g.id, g.campusId, { title: `${autoKind('GROUP_BELOW_MIN')!.ar}: ${g.className} ${g.sectionName}`.trim(), href: `/dashboard/groups?group=${g.id}`, linkType: 'GROUP', linkId: g.id })
     const running = await prisma.classSection.findMany({ where: { status: 'ACTIVE', startDate: { not: null }, kind: { not: 'RECORDED' } }, select: { id: true, campusId: true, className: true, sectionName: true, _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } } } })
     for (const g of running.filter((x) => x._count.enrollments > 0 && x._count.enrollments < settings.shrinkBelow)) await want('GROUP_SHRANK', g.id, g.campusId, { title: `${autoKind('GROUP_SHRANK')!.ar}: ${g.className} ${g.sectionName} (${g._count.enrollments})`, href: `/dashboard/groups?group=${g.id}`, linkType: 'GROUP', linkId: g.id })
+    // S1720: red / yellow groups (the daily loss check stored them; «open it anyway» keeps one quiet) · S1725 expenses
+    if (settings.kinds.GROUP_LOSS?.on) for (const g of await (await import('@/lib/loss/engine')).lossForTasks()) await want('GROUP_LOSS', g.id, g.campusId, { title: `${autoKind('GROUP_LOSS')!.ar}: ${g.name} (${g.students}${g.breakEven != null ? ` من ${g.breakEven}` : ''})`, href: `/dashboard/groups?group=${g.id}`, linkType: 'GROUP', linkId: g.id })
+    if (settings.kinds.BRANCH_EXPENSES?.on) for (const c of await (await import('@/lib/loss/engine')).branchesMissingExpenses()) await want('BRANCH_EXPENSES', `${c.id}:${c.month}`, c.id, { title: `${autoKind('BRANCH_EXPENSES')!.ar}: ${c.name} (${c.month})` })
     const renewNo = await prisma.renewalRequest.findMany({ where: { status: 'NO', respondedAt: { gte: new Date(Date.now() - 14 * 86_400_000) } }, select: { id: true, studentId: true } })
     const renewStudents = new Map((await prisma.student.findMany({ where: { id: { in: renewNo.map((r) => r.studentId) } }, select: { id: true, firstName: true, lastName: true, campusId: true } })).map((x) => [x.id, x]))
     for (const r of renewNo) { const st = renewStudents.get(r.studentId); if (st) await want('RENEWAL_NO', r.id, st.campusId, { title: `${autoKind('RENEWAL_NO')!.ar}: ${st.firstName} ${st.lastName}`, href: `/dashboard/students/${r.studentId}`, linkType: 'STUDENT', linkId: r.studentId }) }
@@ -202,7 +249,19 @@ export async function autoTasksSweep() {
     }
     // step 4 (owner 4/12): high risk of leaving → the secretary calls the family (one task per student per 14 days)
     if (settings.kinds.CHURN_RISK?.on) for (const x of await (await import('@/lib/churn/engine')).churnForTasks()) await want('CHURN_RISK', x.ref, x.campusId, { title: `${autoKind('CHURN_RISK')!.ar}: ${x.name}`, href: `/dashboard/students/${x.studentId}`, linkType: 'STUDENT', linkId: x.studentId })
+    if (settings.kinds.LESSON_QUESTION?.on) for (const x of await (await import('@/lib/ask/engine')).questionsForTasks()) await want('LESSON_QUESTION', x.ref, x.campusId, { title: `${autoKind('LESSON_QUESTION')!.ar}: ${x.name}`, href: '/dashboard/lesson-questions', linkType: 'GROUP', linkId: x.groupId, assigneeId: x.assigneeId, deadlineAt: x.deadlineAt })
+    // 3-أ: today's and tomorrow's planned sessions (today's stays open until its session, so it can be late)
+    if (settings.kinds.LESSON_PREP?.on) for (const d of [today, tomorrow]) for (const x of await (await import('@/lib/lesson-plan/quality')).prepTomorrow(d)) await want('LESSON_PREP', x.ref, x.campusId, { title: `${autoKind('LESSON_PREP')!.ar}: ${x.name}`, href: `/dashboard/work`, linkType: 'GROUP', linkId: x.groupId, steps: x.steps, assigneeId: x.teacherUserId, deadlineAt: x.deadlineAt })
     if (settings.kinds.EXIT_REVIEW?.on) for (const h of await (await import('@/lib/followup/exits-engine')).exitHotspots()) await want('EXIT_REVIEW', h.key, null, { title: `${autoKind('EXIT_REVIEW')!.ar}: ${h.title}`, href: h.href })
+    // S2486 / S2487 (owner 24/12): the child's face — 😕 three sessions in a row → the secretary calls; a session most children disliked → review it
+    if (settings.kinds.CHILD_SAD?.on) for (const x of await (await import('@/lib/session-marks/engine')).sadChildren()) await want('CHILD_SAD', x.ref, x.campusId, { title: `${autoKind('CHILD_SAD')!.ar}: ${x.name}`, href: `/dashboard/students/${x.studentId}`, linkType: 'STUDENT', linkId: x.studentId })
+    if (settings.kinds.SESSION_DISLIKED?.on) for (const x of await (await import('@/lib/session-marks/engine')).dislikedSessions()) await want('SESSION_DISLIKED', x.ref, null, { title: `${autoKind('SESSION_DISLIKED')!.ar}: ${x.title}`, href: `/dashboard/curriculum/session/${x.sessionId}` })
+    // S547: incidents that need a look → the person given the follow-up, else the branch manager (closes by itself)
+    if (settings.kinds.INCIDENT_FOLLOW?.on) for (const x of await (await import('@/lib/incidents/engine')).incidentsForTasks()) await want('INCIDENT_FOLLOW', x.ref, x.campusId, { title: `${autoKind('INCIDENT_FOLLOW')!.ar}: ${x.title}`, href: `/dashboard/incidents?id=${x.id}`, ...(x.ownerId && { assigneeId: x.ownerId }) })
+    // S1730: schools with no workshop for a long time → one task per school and last workshop
+    if (settings.kinds.SCHOOL_QUIET?.on) for (const x of await (await import('@/lib/schools/board')).schoolsForTasks()) await want('SCHOOL_QUIET', x.ref, x.campusId, { title: `${autoKind('SCHOOL_QUIET')!.ar}: ${x.name}`, href: `/dashboard/schools/board?school=${x.id}` })
+    // S2409: a partner going quiet → one task a month for the person in charge of it (closes by itself when it picks up)
+    if (settings.kinds.PARTNER_QUIET?.on) for (const q of await (await import('@/lib/partners/quiet')).quietPartners()) await want('PARTNER_QUIET', `${q.id}:${today.slice(0, 7)}`, q.campusId, { title: `${autoKind('PARTNER_QUIET')!.ar}: ${q.name} — ${q.reasons.map((r) => r.ar).join('، ')}`, href: `/dashboard/partners/${q.id}?tab=card`, ...(q.managerId && { assigneeId: q.managerId }) })
 
     // NO_SUBSTITUTE: an approved instructor absence in the next 3 days with a group and no confirmed substitute
     const soon = await prisma.teacherAbsence.findMany({ where: { status: 'APPROVED', date: { gte: day(today), lte: day(addDays(today, 3)) } }, select: { id: true, date: true, scope: true, classSectionId: true, teacherId: true, teacher: { select: { firstName: true, lastName: true, campusId: true } } } })
@@ -217,18 +276,20 @@ export async function autoTasksSweep() {
     for (const k of AUTO_KINDS) if (!ASKED_KINDS.has(k.key)) out.closed += await closeSolved(k.key, need.get(k.key) ?? new Set())
 
     // ── S172: late ones climb ──
-    const late = await prisma.workTask.findMany({ where: { autoKind: { not: null }, status: { not: 'DONE' }, deadlineAt: { lt: new Date() }, escalation: { lt: 2 } }, select: { id: true, title: true, deadlineAt: true, escalation: true, campusId: true, assigneeId: true } })
+    const late = await prisma.workTask.findMany({ where: { autoKind: { not: null }, status: { not: 'DONE' }, deadlineAt: { lt: new Date() }, escalation: { lt: 2 } }, select: { id: true, autoKind: true, title: true, deadlineAt: true, escalation: true, campusId: true, assigneeId: true } })
     for (const t of late) {
-      const level = escalationLevel(t.deadlineAt!, new Date(), settings.escalateAfterHours)
+      // a session not prepared: the branch manager hears at once (never the owner)
+      const level = t.autoKind === 'LESSON_PREP' ? 1 : escalationLevel(t.deadlineAt!, new Date(), settings.escalateAfterHours)
       if (level <= t.escalation) continue
       await prisma.workTask.update({ where: { id: t.id }, data: { escalation: level } })
       await logTask(t.id, null, 'CLIMBED', level === 1 ? 'branch manager' : 'owner')
       const who = (await staffNames([t.assigneeId])).get(t.assigneeId) ?? ''
       const to = level === 1 ? await managerUserIds(t.campusId) : (await prisma.user.findMany({ where: { role: 'SUPER_ADMIN' as never, isActive: true }, select: { id: true } })).map((u) => u.id)
-      await notifyUsers(to.filter((x) => x !== t.assigneeId), 'WORK_TASK_LATE', { title: level === 1 ? `Late task: ${who}` : `Still late (to the owner): ${who}`, titleAr: level === 1 ? `مهمة متأخرة: ${who}` : `لسه متأخرة (للمالك): ${who}`, message: t.title, relatedId: t.id })
+      for (const u of to.filter((x) => x !== t.assigneeId)) lateBatch?.set(u, [...(lateBatch.get(u) ?? []), { id: t.id, title: t.title, who, level }])
       out.escalated++
     }
   } catch (e) { console.error('[WORK_AUTO]', e) }
+  await flushBatches().catch((e) => console.error('[WORK_AUTO] messages', e))
   return out
 }
 

@@ -9,6 +9,7 @@
  * Otherwise, creates a fresh enrollment as usual.
  */
 
+import { childClash, clashAnswer } from '@/lib/schedule/clash'
 import { placeInQueue } from '@/lib/waiting/engine'
 import { canSeeGroup, canSeeStudent } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
@@ -28,6 +29,8 @@ const bodySchema = z.object({
   override: z.boolean().optional(),
   /** Group is full: put the student on this group's waiting list instead */
   waitlist: z.boolean().optional(),
+  /** S2671: a manager goes on although the child has another session at this time */
+  goAhead: z.boolean().optional(),
 })
 
 export async function POST(
@@ -66,6 +69,8 @@ export async function POST(
   })
 
   if (existing?.status === 'ACTIVE') return errors.conflict('This student is already in the group')
+  const clash = await clashAnswer({ id: session.user.id, role }, await childClash(parsed.data.studentId, id), parsed.data.goAhead, { entityType: 'ClassSection', entityId: id, more: { studentId: parsed.data.studentId } })
+  if (clash) return clash
 
   // Capacity (phase A): a full group refuses unless "add anyway" (permission) or "wait".
   // X07: the check and the insert run together under the group's seat lock (two families, one last seat)

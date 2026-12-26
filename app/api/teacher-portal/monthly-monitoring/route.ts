@@ -7,6 +7,7 @@
  *   — Saves a snapshot MonthlyMonitoringReport for historical reference.
  */
 
+import { isRealDay } from '@/lib/validation/day'
 import { qInt } from '@/lib/http/query'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
@@ -59,7 +60,7 @@ const monthlyDataSchema = z.object({
 const monitoringTypeSchema = z.enum(['daily', 'monthly', 'yearly'])
 
 function parseLocalDate(value: string): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
+  if (!isRealDay(value)) return null
   const date = new Date(`${value}T00:00:00`)
   return Number.isNaN(date.getTime()) ? null : date
 }

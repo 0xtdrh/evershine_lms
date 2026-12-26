@@ -6,6 +6,7 @@
  * (components/portal/booking/*), the bookings and the e-mail confirmation. APIs /api/guardian-portal/family*.
  */
 
+import { HealthField } from '@/components/portal/HealthNote'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -24,7 +25,7 @@ import { ChildLogin } from './ChildLogin'
 import { ParentLinkCard } from './ParentLinkCard'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 
-type Family = { account: { firstName: string; email: string | null; emailVerified: boolean; selfAccount: boolean }; people: Person[]; settings: { unsuitable: string; emailCheck: boolean } }
+type Family = { account: { firstName: string; lastName?: string | null; email: string | null; emailVerified: boolean; selfAccount: boolean }; people: Person[]; settings: { unsuitable: string; emailCheck: boolean } }
 
 const input = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm'
 
@@ -35,7 +36,7 @@ export function FamilyAccountCard() {
   const [sel, setSel] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [welcome, setWelcome] = useState(false)
-  const [m, setM] = useState({ firstName: '', lastName: '', dob: '', gender: '', school: '' })
+  const [m, setM] = useState({ firstName: '', lastName: '', dob: '', gender: '', school: '', health: '' })
   const [busy, setBusy] = useState(false)
   /** the course page that is open / the children whose parent said «I know the course» */
   const [open, setOpen] = useState<string | null>(null)
@@ -43,6 +44,8 @@ export function FamilyAccountCard() {
   const [booking, setBooking] = useState<{ person: string; slug: string; link?: string | null } | null>(null)
   const [wantGroup, setWantGroup] = useState<string | null>(null)
   const [wantSlug, setWantSlug] = useState<string | null>(null)
+  // S2145 (22/12): ?add=1 opens «add a child» at once; ?back=/dashboard/daily… returns there after adding (the brain gym's free week)
+  const [backTo, setBackTo] = useState<string | null>(null)
 
   useEffect(() => {
     try {
@@ -52,8 +55,16 @@ export function FamilyAccountCard() {
       setWantGroup(sp.get('group'))
       // «أولادي» (9/12, S616): «احجزله» on a child with no group opens the family on that child
       if (sp.get('person')) setSel(sp.get('person'))
+      if (sp.get('add') === '1') setAdding(true)
+      const b = sp.get('back')
+      if (b && /^\/dashboard\/daily(\/|$|\?)/.test(b)) setBackTo(b)
     } catch { /* ignore */ }
   }, [])
+  // S2146 (23/12): a new child usually carries the parent's family name — filled in once the form opens (still editable)
+  const parentLast = data && !data.account.selfAccount ? (data.account.lastName ?? '').trim() : ''
+  useEffect(() => { if (adding && parentLast) setM((x) => (x.lastName ? x : { ...x, lastName: parentLast })) }, [adding, parentLast])
+  // S2147: say what is still missing instead of a grey button with no reason
+  const missing = [!m.firstName.trim() && L('first name', 'الاسم الأول'), !m.lastName.trim() && L('family name', 'اسم العيلة'), !m.dob && L('date of birth', 'تاريخ الميلاد'), !m.gender && L('boy / girl', 'ولد / بنت')].filter(Boolean) as string[]
   const people = data?.people ?? []
   // C03 (11/12): after the first booking a child turns from m:<member> into s:<student> — stay on the same child (it jumped to the first one)
   const current = people.find((p) => p.key === sel) ?? (sel?.startsWith('m:') ? people.find((p) => p.memberId === sel.slice(2)) : undefined) ?? people[0] ?? null
@@ -72,11 +83,12 @@ export function FamilyAccountCard() {
   const save = async () => {
     setBusy(true)
     try {
-      const row = await fetchApi<{ id: string }>('/api/guardian-portal/family/members', { method: 'POST', body: JSON.stringify({ ...m, gender: m.gender || undefined, school: m.school || null }) })
+      const row = await fetchApi<{ id: string }>('/api/guardian-portal/family/members', { method: 'POST', body: JSON.stringify({ ...m, gender: m.gender || undefined, school: m.school || null, health: m.health || null }) })
       notify.success(L('Added', 'اتضاف'))
-      setAdding(false); setM({ firstName: '', lastName: data.account.selfAccount ? '' : m.lastName, dob: '', gender: '', school: '' })
+      setAdding(false); setM({ firstName: '', lastName: data.account.selfAccount ? '' : m.lastName, dob: '', gender: '', school: '', health: '' })
       await qc.invalidateQueries({ queryKey: ['family'] })
       setSel(`m:${row.id}`)
+      if (backTo) location.assign(backTo)
     } catch (e) {
       notify.error((e as Error).message)
     } finally {
@@ -118,11 +130,13 @@ export function FamilyAccountCard() {
             <div className="text-sm">{L('Date of birth', 'تاريخ الميلاد')}<BirthDateSelect value={m.dob} onChange={(v) => setM({ ...m, dob: v })} className={input} /></div>
             <label className="text-sm">{L('Boy / girl', 'ولد / بنت')}<select className={input} value={m.gender} onChange={(e) => setM({ ...m, gender: e.target.value })}><option value="">—</option><option value="MALE">{L('Boy', 'ولد')}</option><option value="FEMALE">{L('Girl', 'بنت')}</option></select></label>
             <label className="text-sm sm:col-span-2">{L('School (optional)', 'المدرسة (اختياري)')}<input className={input} value={m.school} onChange={(e) => setM({ ...m, school: e.target.value })} /></label>
+            <div className="sm:col-span-2"><HealthField value={m.health} onChange={(v) => setM({ ...m, health: v })} className={input} /></div>
           </div>
           <div className="mt-3 flex gap-2">
-            <button type="button" disabled={busy || !m.firstName || !m.lastName || !m.dob || !m.gender} onClick={() => void save()} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? L('Saving…', 'بيتحفظ…') : L('Save', 'احفظ')}</button>
+            <button type="button" disabled={busy || missing.length > 0} onClick={() => void save()} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? L('Saving…', 'بيتحفظ…') : L('Save', 'احفظ')}</button>
             <button type="button" onClick={() => setAdding(false)} className="rounded-xl border border-slate-300 px-4 py-2 text-sm">{L('Cancel', 'إلغاء')}</button>
           </div>
+          {missing.length > 0 && !busy ? <p className="mt-2 text-xs text-amber-700">{L('Missing: ', 'ناقص: ')}{missing.join(L(', ', '، '))}</p> : null}
         </div>
       ) : null}
 

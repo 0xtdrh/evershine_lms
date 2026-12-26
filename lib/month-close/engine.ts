@@ -7,14 +7,15 @@
  * A company-wide close needs every place; a branch close needs that branch.
  */
 
+import { PENDING_PROOF } from '@/lib/fees/pending-proof'
 import { staffNames } from '@/lib/contacts/contact-log'
-import type { Prisma } from '@prisma/client'
+import { Prisma } from '@prisma/client'
+import { withNamedLock } from '@/lib/db/named-lock'
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { allowsCampus, loadPlaces } from '@/lib/places/server'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
-import { forgetLocks } from './guard'
 import { monthReport, type MonthReport, hidePay } from './report'
 import {
   ALL_SCOPE, addMonths, autoLockDue, canLockYm, cleanSettings, currentYm, DEFAULT_MONTH_CLOSE_SETTINGS, monthName, monthRange,
@@ -52,7 +53,7 @@ export async function pendingFor(ym: string, campusId: string | null): Promise<P
   const invoicePlace = campusId ? { OR: [{ classSection: { campusId } }, { classSectionId: null, student: { campusId } }] } : {}
   const accIds = campusId ? (await prisma.moneyAccount.findMany({ where: { campusId }, select: { id: true } })).map((a) => a.id).concat('__none__') : null
   const [proofs, refunds, topUps, withdrawals, expenses, transfers, counts, slips, notPlaced] = await Promise.all([
-    prisma.feeInvoice.count({ where: { proofStatus: 'PENDING', proofUploadedAt: inMonth, ...invoicePlace } }),
+    prisma.feeInvoice.count({ where: { ...PENDING_PROOF, proofUploadedAt: inMonth, ...invoicePlace } }),
     prisma.refund.count({ where: { status: 'PENDING', createdAt: inMonth, ...students } }),
     prisma.walletTopUp.count({ where: { status: 'PENDING', createdAt: inMonth, ...students } }),
     prisma.walletWithdrawal.count({ where: { status: 'PENDING', createdAt: inMonth, ...students } }),
@@ -103,7 +104,11 @@ async function tellFinance(campusId: string | null, title: string, message: stri
   } catch (err) { console.error('[MONTH_CLOSE_NOTIFY]', err) }
 }
 
-export async function lockMonth(user: Who | null, ym: string, campusId: string | null, opts: { auto?: boolean } = {}) {
+/** Closing and reopening one month go one after the other. */
+const oneMonth = <T>(ym: string, fn: () => Promise<T>) => withNamedLock(`tn-month:${ym}`, fn, () => { throw new MonthCloseError('This month is being closed or opened right now, try again · الشهر ده بيتقفل أو بيتفتح دلوقتي، جرّب تاني', 409) })
+
+export const lockMonth = (user: Who | null, ym: string, campusId: string | null, opts: { auto?: boolean } = {}) => oneMonth(ym, () => lockMonthOnce(user, ym, campusId, opts))
+async function lockMonthOnce(user: Who | null, ym: string, campusId: string | null, opts: { auto?: boolean }) {
   if (!YM.test(ym)) throw new MonthCloseError('Month must be YYYY-MM · الشهر لازم يبقى YYYY-MM')
   if (!canLockYm(ym)) throw new MonthCloseError('Only a month that is over can be closed · ينفع تقفل شهر خلص بس')
   if (user) {
@@ -119,13 +124,20 @@ export async function lockMonth(user: Who | null, ym: string, campusId: string |
     if (open.length) throw new MonthCloseError(`Close every branch first. Still open: ${open.join(', ')} · اقفل كل الفروع الأول. لسه مفتوح: ${open.join('، ')}`, 409)
   }
 
-  const snapshot = (await monthReport(ym, campusId)) as unknown as Prisma.InputJsonValue
-  const data = { status: 'LOCKED', auto: !!opts.auto, lockedAt: new Date(), lockedById: user?.id ?? null, reopenedAt: null, reopenedById: null, reopenReason: null, snapshot, campusId }
+  const data = { status: 'LOCKED', auto: !!opts.auto, lockedAt: new Date(), lockedById: user?.id ?? null, reopenedAt: null, reopenedById: null, reopenReason: null, campusId }
+  // night 25/12: closed FIRST (a save running now is waited for, lib/month-close/guard.ts), then the report is made: made before,
+  // it missed what was saved while it was being counted
   const row = existing
-    ? await prisma.monthLock.update({ where: { id: existing.id }, data })
+    ? await prisma.monthLock.update({ where: { id: existing.id }, data: { ...data, snapshot: Prisma.DbNull } })
     : await prisma.monthLock.create({ data: { ym, scopeKey, ...data } })
+  try {
+    await prisma.monthLock.update({ where: { id: row.id }, data: { snapshot: (await monthReport(ym, campusId)) as unknown as Prisma.InputJsonValue } })
+  } catch (e) {
+    // no report = not closed: as it was before
+    await (existing ? prisma.monthLock.update({ where: { id: row.id }, data: { status: existing.status, auto: existing.auto, lockedAt: existing.lockedAt, lockedById: existing.lockedById, reopenedAt: existing.reopenedAt, reopenedById: existing.reopenedById, reopenReason: existing.reopenReason, snapshot: existing.snapshot ?? Prisma.DbNull } }) : prisma.monthLock.delete({ where: { id: row.id } }))
+    throw e
+  }
   await prisma.monthLockEvent.create({ data: { ym, scopeKey, action: opts.auto ? 'AUTO_LOCK' : 'LOCK', byId: user?.id ?? null } })
-  forgetLocks()
   const place = campusId ? (await prisma.campus.findUnique({ where: { id: campusId }, select: { name: true } }))?.name ?? '' : ''
   await tellFinance(campusId,
     `${monthName(ym, 'en')} closed${place ? ` — ${place}` : ''}`, opts.auto ? 'Closed automatically. Its monthly report is saved.' : 'Its monthly report is saved.',
@@ -133,7 +145,8 @@ export async function lockMonth(user: Who | null, ym: string, campusId: string |
   return row
 }
 
-export async function reopenMonth(user: Who, ym: string, campusId: string | null, reason: string) {
+export const reopenMonth = (user: Who, ym: string, campusId: string | null, reason: string) => oneMonth(ym, () => reopenMonthOnce(user, ym, campusId, reason))
+async function reopenMonthOnce(user: Who, ym: string, campusId: string | null, reason: string) {
   if (!checkPermission(user.role, 'month_close', 'approve')) throw new MonthCloseError('Only a Super Admin can reopen a month · الـ Super Admin بس يقدر يفتح الشهر', 403)
   if (!reason || reason.trim().length < 5) throw new MonthCloseError('Write why the month is reopened · اكتب سبب فتح الشهر')
   if (!(await ownsScope(user, campusId))) throw new MonthCloseError('This branch is not yours · الفرع ده مش بتاعك', 403)
@@ -146,7 +159,6 @@ export async function reopenMonth(user: Who, ym: string, campusId: string | null
   if (!row || row.status !== 'LOCKED') throw new MonthCloseError('This month is not closed · الشهر ده مش مقفول', 409)
   const out = await prisma.monthLock.update({ where: { id: row.id }, data: { status: 'OPEN', reopenedAt: new Date(), reopenedById: user.id, reopenReason: reason.trim() } })
   await prisma.monthLockEvent.create({ data: { ym, scopeKey, action: 'REOPEN', reason: reason.trim(), byId: user.id } })
-  forgetLocks()
   await tellFinance(campusId, `${monthName(ym, 'en')} reopened`, reason.trim(), `اتفتح شهر ${monthName(ym, 'ar')} تاني`, reason.trim(), row.id)
   return out
 }

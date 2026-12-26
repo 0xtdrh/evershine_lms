@@ -14,19 +14,41 @@ import { syncGroupProgress } from '@/lib/groups/sync-progress'
 
 export class InvoiceChangedError extends Error {
   constructor() {
-    super('This invoice was just updated by someone else. Refresh the page and try again.')
+    super('This invoice was just updated by someone else. Refresh the page and try again. · الفاتورة دي اتغيرت دلوقتي، حدّث الصفحة وجرّب تاني')
     this.name = 'InvoiceChangedError'
   }
+}
+
+/**
+ * Security night 25/12: every action that changes the money of an invoice (payment cancelled, refund, edit, cancel, delete,
+ * discount) takes this row FIRST in its transaction, so two of them on the same invoice wait for each other and the
+ * second one reads what the first one saved. Before: a refund and «cancel the payment» approved at the same moment gave
+ * the money back twice, and an invoice edited during a payment ended «paid 100 of 40».
+ */
+export async function lockInvoice(tx: Prisma.TransactionClient, invoiceId: string) {
+  await tx.$queryRaw`SELECT id FROM FeeInvoice WHERE id = ${invoiceId} FOR UPDATE`
+}
+
+/** Lock + check: throws InvoiceChangedError when the money or the status is not what the caller read before. */
+export async function lockUnchangedInvoice(
+  tx: Prisma.TransactionClient,
+  seen: { id: string; paidAmount: Prisma.Decimal | number; totalAmount: Prisma.Decimal | number; status: string }
+) {
+  await lockInvoice(tx, seen.id)
+  const now = await tx.feeInvoice.findUnique({ where: { id: seen.id }, select: { paidAmount: true, totalAmount: true, status: true } })
+  if (!now || Number(now.paidAmount) !== Number(seen.paidAmount) || Number(now.totalAmount) !== Number(seen.totalAmount) || now.status !== seen.status) throw new InvoiceChangedError()
 }
 
 export async function updateInvoiceIfUnchanged(
   tx: Prisma.TransactionClient,
   invoiceId: string,
   paidAmountWhenChecked: Prisma.Decimal | number,
-  data: Prisma.FeeInvoiceUpdateManyMutationInput
+  data: Prisma.FeeInvoiceUpdateManyMutationInput,
+  /** what else must still be true (e.g. the same total, not cancelled) */
+  still: Prisma.FeeInvoiceWhereInput = {}
 ) {
   const result = await tx.feeInvoice.updateMany({
-    where: { id: invoiceId, paidAmount: paidAmountWhenChecked },
+    where: { ...still, id: invoiceId, paidAmount: paidAmountWhenChecked },
     data,
   })
   if (result.count !== 1) throw new InvoiceChangedError()

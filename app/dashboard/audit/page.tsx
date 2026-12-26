@@ -11,6 +11,7 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
 import { STATUS_NAMES, statusName } from '@/lib/i18n/status'
+import { roleName } from '@/lib/i18n/roles'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { AccessDenied } from '@/components/AccessDenied'
 import { Card, CardContent } from '@/components/ui/card'
@@ -107,7 +108,7 @@ export default function AuditPage() {
       <div className="space-y-2">
         {rows.map((r) => {
           const a = ACTION[r.action] ?? [r.action, r.action, 'bg-slate-50 text-slate-600 border-slate-200']
-          const c = (r.changes ?? {}) as { changed?: Record<string, [unknown, unknown]>; after?: Record<string, unknown>; before?: Record<string, unknown>; count?: number; fields?: string[] }
+          const c = (r.changes ?? {}) as { changed?: Record<string, [unknown, unknown]>; after?: Record<string, unknown>; before?: Record<string, unknown>; count?: number; fields?: string[]; rows?: Record<string, unknown>[] }
           const href = linkOf(r.entityType, r.entityId)
           return (
             <Card key={r.id}>
@@ -116,7 +117,7 @@ export default function AuditPage() {
                   <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${a[2]}`}>{ar ? a[1] : a[0]}</span>
                   <span className="font-semibold text-slate-800">{ar ? TYPE_AR[r.entityType] ?? r.entityType : r.entityType}</span>
                   {href ? <Link href={href} className="text-xs text-indigo-600 hover:underline">{L('open', 'افتح')}</Link> : r.entityId ? <span className="font-mono text-[11px] text-slate-400">{r.entityId}</span> : null}
-                  <span className="ms-auto text-xs text-slate-500">{r.who}{r.whoRole ? ` · ${r.whoRole}` : ''} · {fmt(r.at)}</span>
+                  <span className="ms-auto text-xs text-slate-500">{r.who}{r.whoRole ? ` · ${roleName(r.whoRole, locale === 'ar' ? 'ar' : 'en')}` : ''} · {fmt(r.at)}</span>
                 </div>
                 {c.changed && (
                   <ul className="space-y-0.5 text-xs">
@@ -126,6 +127,11 @@ export default function AuditPage() {
                   </ul>
                 )}
                 {c.count != null && <p className="text-xs text-slate-600">{L(`${c.count} rows`, arCount(c.count, { one: 'سطر', two: 'سطرين', few: 'سطور' }))}{c.fields?.length ? ` · ${c.fields.map((f) => (ar ? FIELD_AR[f] ?? f : f)).join('، ')}` : ''}</p>}
+                {!!c.rows?.length && (
+                  <details className="text-xs text-slate-500"><summary className="cursor-pointer">{L('Details', 'التفاصيل')}</summary>
+                    <ul className="mt-1 space-y-1">{c.rows.map((row, i) => <li key={i} className="break-words">{Object.entries(row).filter(([k, v]) => k !== 'id' && v !== null && v !== '').map(([f, v]) => `${ar ? FIELD_AR[f] ?? f : f}: ${show(v)}`).join(' · ')}</li>)}</ul>
+                  </details>
+                )}
                 {(c.after || c.before) && !c.changed && (
                   <details className="text-xs text-slate-500"><summary className="cursor-pointer">{L('Details', 'التفاصيل')}</summary>
                     <ul className="mt-1 space-y-0.5">{Object.entries(c.after ?? c.before ?? {}).filter(([, v]) => v !== null && v !== '').slice(0, 30).map(([f, v]) => <li key={f}><span className="font-semibold">{ar ? FIELD_AR[f] ?? f : f}:</span> {show(v)}</li>)}</ul>

@@ -11,7 +11,9 @@
  *   groups covered as a substitute; parent own children; student own.
  */
 
+import { cleanMarks, skillsToMark, type SkillDef } from '@/lib/skills/calc'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { quietly } from '@/lib/errors/quiet'
 import { canSeeGroup, groupWhere, requestPlaces } from '@/lib/places/server'
 import { Prisma, type Role } from '@prisma/client'
 import { logContact } from '@/lib/contacts/contact-log'
@@ -178,7 +180,7 @@ export async function sweepSessionReports(force = false) {
     const haveSet = new Set(have.map((h) => `${h.classSectionId}|${ymd(h.sessionDate)}`))
     for (const [k, p] of pairs) {
       if (haveSet.has(k)) continue
-      if (await ensureSessionReport(p.groupId, p.date, s).catch(() => null)) made++
+      if (await ensureSessionReport(p.groupId, p.date, s).catch(quietly('session report', null))) made++
     }
   }
   const due = await prisma.sessionReport.findMany({ where: { status: 'DRAFT', sendAt: { lte: new Date() } }, select: { id: true }, take: 200 })
@@ -198,21 +200,33 @@ export async function staffSession(user: User, groupId: string, date: string) {
     prisma.student.findMany({ where: { id: { in: studentIds } }, select: { id: true, firstName: true, lastName: true }, orderBy: { firstName: 'asc' } }),
     report ? prisma.sessionReportStudent.findMany({ where: { reportId: report.id } }) : Promise.resolve([]),
   ])
+  const skills = report && settings.skillMarks ? await skillsOf(groupId, report.sessionNumber) : []
   const missing = report ? await reportMissing(report.classSectionId, report.sessionNumber) : []
   return {
     ok: true,
     value: {
-      enabled: settings.enabled, mode: settings.mode, hours: settings.hours, phrases: settings.phrases, criteria: settings.criteria,
+      enabled: settings.enabled, mode: settings.mode, hours: settings.hours, phrases: settings.phrases, criteria: settings.criteria, skills,
       canRelease: checkPermission(user.role as Role, 'session_reports', 'approve'),
       canEdit: !!report && report.status === 'DRAFT' && (await canEditGroupReports(user, groupId)),
       report: report && { id: report.id, status: report.status, sendAt: report.sendAt, sentAt: report.sentAt, sessionNumber: report.sessionNumber, groupNote: report.groupNote, homeTip: report.homeTip },
       missing,
       students: students.map((st) => {
         const e = extras.find((x) => x.studentId === st.id)
-        return { id: st.id, name: name(st), attendance: att.find((a) => a.studentEnrollment.studentId === st.id)?.status ?? null, star: !!e?.star, phrases: (e?.phrases as string[] | null) ?? [], comment: e?.comment ?? '', scores: (e?.scores as Scores | null) ?? {}, lowReleased: !!e?.lowReleased, read: !!e?.readAt, reply: e?.parentReply ?? null }
+        return { id: st.id, name: name(st), attendance: att.find((a) => a.studentEnrollment.studentId === st.id)?.status ?? null, star: !!e?.star, phrases: (e?.phrases as string[] | null) ?? [], comment: e?.comment ?? '', skills: (e?.skills as Record<string, boolean> | null) ?? {}, scores: (e?.scores as Scores | null) ?? {}, lowReleased: !!e?.lowReleased, read: !!e?.readAt, reply: e?.parentReply ?? null }
       }),
     },
   }
+}
+
+/** 2-د: the skills to mark after this session (the lesson's own, else the course's first six). */
+async function skillsOf(groupId: string, sessionNumber: number | null): Promise<SkillDef[]> {
+  const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { level: { select: { subjectId: true } } } })
+  if (!g?.level?.subjectId) return []
+  const course = await prisma.courseSkill.findMany({ where: { subjectId: g.level.subjectId }, orderBy: [{ order: 'asc' }, { createdAt: 'asc' }], select: { id: true, nameEn: true, nameAr: true } })
+  if (!course.length) return []
+  const gl = sessionNumber ? await groupLessons(groupId).catch(() => null) : null, cur = gl?.sessions.find((x) => x.number === gl.range.from - 1 + sessionNumber!)
+  const s = cur && (await prisma.curriculumSession.findUnique({ where: { id: cur.id }, select: { skillIds: true } }))
+  return skillsToMark(course, s?.skillIds as string[] | null | undefined)
 }
 
 /** What is still missing for a session's report: previous homework not graded, quiz answers waiting for review. */
@@ -232,7 +246,7 @@ async function reportMissing(groupId: string, sessionNumber: number | null) {
   return missingPieces({ ungradedHomework, quizReview }).map((k) => ({ key: k, count: k === 'HOMEWORK_UNGRADED' ? ungradedHomework : quizReview }))
 }
 
-export async function updateExtras(user: User, reportId: string, input: { groupNote?: string | null; homeTip?: string | null; students?: { studentId: string; star?: boolean; phrases?: string[]; comment?: string | null; scores?: Scores | null }[] }): Promise<Outcome> {
+export async function updateExtras(user: User, reportId: string, input: { groupNote?: string | null; homeTip?: string | null; students?: { studentId: string; star?: boolean; phrases?: string[]; comment?: string | null; scores?: Scores | null; skills?: Record<string, boolean> | null }[] }): Promise<Outcome> {
   const r = await prisma.sessionReport.findUnique({ where: { id: reportId } })
   if (!r) return fail('NOT_FOUND', 'Report not found')
   if (!(await canEditGroupReports(user, r.classSectionId))) return fail('FORBIDDEN', 'Not your group')
@@ -243,6 +257,7 @@ export async function updateExtras(user: User, reportId: string, input: { groupN
   const absent = new Set(att.filter((a) => a.status !== 'PRESENT' && a.status !== 'LATE').map((a) => a.studentEnrollment.studentId))
   if (input.groupNote !== undefined) await prisma.sessionReport.update({ where: { id: r.id }, data: { groupNote: input.groupNote || null } })
   if (input.homeTip !== undefined) await prisma.sessionReport.update({ where: { id: r.id }, data: { homeTip: input.homeTip || null } })
+  const markable = input.students?.some((s) => s.skills) ? (await skillsOf(r.classSectionId, r.sessionNumber)).map((s) => s.id) : []
   for (const st of input.students ?? []) {
     if (!inSession.has(st.studentId)) continue
     const data = {
@@ -250,6 +265,7 @@ export async function updateExtras(user: User, reportId: string, input: { groupN
       ...(st.phrases !== undefined && { phrases: cleanPhrases(st.phrases, settings.phrases) }),
       ...(st.comment !== undefined && { comment: st.comment || null }),
       ...(st.scores !== undefined && !absent.has(st.studentId) && { scores: cleanScores(st.scores, settings.criteria) ?? Prisma.DbNull }),
+      ...(st.skills !== undefined && !absent.has(st.studentId) && { skills: cleanMarks(st.skills, markable) ?? Prisma.DbNull }),
     }
     await prisma.sessionReportStudent.upsert({ where: { reportId_studentId: { reportId: r.id, studentId: st.studentId } }, create: { reportId: r.id, studentId: st.studentId, ...data }, update: data })
   }
@@ -283,6 +299,12 @@ export async function releaseLowScores(user: User, reportId: string, studentId: 
 
 // ───────────────────────── one student's report ─────────────────────────
 
+/** a homework in both languages; without a title of its own it takes the lesson's */
+const workTitle = (a: { titleEn: string | null; titleAr: string | null; sessionTitleEn: string; sessionTitleAr: string }) => {
+  const title = a.titleEn || a.titleAr || a.sessionTitleEn || a.sessionTitleAr
+  return { title, titleAr: a.titleAr || a.titleEn || a.sessionTitleAr || title }
+}
+
 /** The report as the student / parent / staff sees it. Parents and students: SENT only. */
 export async function studentReport(user: User, reportId: string, studentId: string) {
   const r = await prisma.sessionReport.findUnique({ where: { id: reportId }, include: { students: { where: { studentId } } } })
@@ -308,10 +330,10 @@ export async function studentReport(user: User, reportId: string, studentId: str
   const cur = gl && r.sessionNumber ? gl.sessions.find((x) => x.number === gl.range.from - 1 + r.sessionNumber!) : undefined
   const now = new Date()
 
-  let previousHomework: { title: string; state: string; grade: string; score: number | null; maxScore: number | null; gradesAt: Date | null }[] = []
-  let nextHomework: { title: string; dueAt: Date | null }[] = []
-  let quizzes: { title: string; state: string; percent: number | null; passed: boolean | null }[] = []
-  let activities: { title: string; percent: number | null; completed: boolean }[] = []
+  let previousHomework: { title: string; titleAr: string; state: string; grade: string; score: number | null; maxScore: number | null; gradesAt: Date | null }[] = []
+  let nextHomework: { title: string; titleAr: string; dueAt: Date | null }[] = []
+  let quizzes: { title: string; titleAr: string; state: string; percent: number | null; passed: boolean | null }[] = []
+  let activities: { title: string; titleAr: string; percent: number | null; completed: boolean }[] = []
   if (gl && cur) {
     const [list, policy] = await Promise.all([groupAssignments(r.classSectionId, { lessons: gl }), policyForGroup(r.classSectionId)])
     const prevList = list.filter((a) => a.sessionNumber === cur.number - 1)
@@ -319,25 +341,29 @@ export async function studentReport(user: User, reportId: string, studentId: str
     previousHomework = prevList.map((a) => {
       const sub = subs.find((x) => x.blockId === a.blockId) ?? null
       const vis = visibility(policy, a, sub, now)
-      return { title: a.titleEn || a.sessionTitleEn, ...homeworkLine({ sub, dueAt: a.dueAt, now, gradesVisible: vis.grades }), gradesAt: vis.gradesAt }
+      return { ...workTitle(a), ...homeworkLine({ sub, dueAt: a.dueAt, now, gradesVisible: vis.grades }), gradesAt: vis.gradesAt }
     })
-    nextHomework = list.filter((a) => a.sessionNumber === cur.number).map((a) => ({ title: a.titleEn || a.sessionTitleEn, dueAt: a.dueAt }))
-    const qBlocks = await prisma.curriculumBlock.findMany({ where: { sessionId: cur.id, type: 'QUIZ' }, select: { id: true, titleEn: true, data: true } })
+    nextHomework = list.filter((a) => a.sessionNumber === cur.number).map((a) => ({ ...workTitle(a), dueAt: a.dueAt }))
+    const qBlocks = await prisma.curriculumBlock.findMany({ where: { sessionId: cur.id, type: 'QUIZ' }, select: { id: true, titleEn: true, titleAr: true, data: true } })
     const atts = qBlocks.length ? await prisma.quizAttempt.findMany({ where: { classSectionId: r.classSectionId, studentId, blockId: { in: qBlocks.map((b) => b.id) } }, select: { blockId: true, status: true, score: true, maxScore: true, createdAt: true } }) : []
-    const aBlocks = await prisma.curriculumBlock.findMany({ where: { sessionId: cur.id, type: 'H5P' }, select: { id: true, titleEn: true } })
+    const aBlocks = await prisma.curriculumBlock.findMany({ where: { sessionId: cur.id, type: 'H5P' }, select: { id: true, titleEn: true, titleAr: true } })
     if (aBlocks.length) {
       const res = await prisma.h5PResult.findMany({ where: { classSectionId: r.classSectionId, studentId, blockId: { in: aBlocks.map((b) => b.id) } } })
       activities = aBlocks.map((b) => {
         const x = res.find((y) => y.blockId === b.id)
-        return { title: b.titleEn || 'Activity', percent: x?.score != null && x.maxScore ? Math.round((x.score / x.maxScore) * 100) : null, completed: !!x?.completed }
+        return { title: b.titleEn || b.titleAr || 'Activity', titleAr: b.titleAr || b.titleEn || 'نشاط', percent: x?.score != null && x.maxScore ? Math.round((x.score / x.maxScore) * 100) : null, completed: !!x?.completed }
       })
     }
     quizzes = qBlocks.flatMap((b) => {
       const d = parseQuiz(b.data)
-      return d ? [{ title: b.titleEn || 'Quiz', ...quizLine(atts.filter((a) => a.blockId === b.id), d.scoring, d.passMark) }] : []
+      return d ? [{ title: b.titleEn || b.titleAr || 'Quiz', titleAr: b.titleAr || b.titleEn || 'كويز', ...quizLine(atts.filter((a) => a.blockId === b.id), d.scoring, d.passMark) }] : []
     })
   }
+  // S2748: what the class really did, from the lesson plan the instructor followed (an absent child: what he missed)
+  const recap = cur ? await (await import('@/lib/lesson-plan/links')).recapOf(r.classSectionId, cur.id, date).catch(() => null) : null
   const e = r.students[0]
+  const marks = (e?.skills as Record<string, boolean> | null) ?? {}
+  const marked = Object.keys(marks).length ? await prisma.courseSkill.findMany({ where: { id: { in: Object.keys(marks) } }, orderBy: { order: 'asc' }, select: { id: true, nameEn: true, nameAr: true } }) : []
   const phraseIds = (e?.phrases as string[] | null) ?? []
   // the family opened it: remember the first time (staff previews do not count)
   if (family && r.status === 'SENT' && !e?.readAt) await prisma.sessionReportStudent.upsert({ where: { reportId_studentId: { reportId: r.id, studentId } }, create: { reportId: r.id, studentId, readAt: new Date() }, update: { readAt: new Date() } })
@@ -352,8 +378,10 @@ export async function studentReport(user: User, reportId: string, studentId: str
     teacher: name(teacher),
     lesson: cur ? { id: cur.id, titleEn: cur.titleEn, titleAr: cur.titleAr, objectivesEn: cur.objectivesEn, objectivesAr: cur.objectivesAr } : null,
     attendance: rec.status,
+    recap: recap && { parts: recap.parts.map((p) => ({ title: p.title, titleEn: p.titleEn, icon: p.icon })), parentMessage: recap.parentMessage, homework: recap.homework },
     missedLessonLink: cur && (rec.status === 'ABSENT' || rec.status === 'EXCUSED') ? `/dashboard/my-lessons/${cur.id}?g=${r.classSectionId}` : null,
     previousHomework, quizzes, activities, nextHomework,
+    skills: marked.map((s) => ({ en: s.nameEn, ar: s.nameAr || s.nameEn, got: marks[s.id] })),
     star: !!e?.star,
     phrases: settings.phrases.filter((p) => phraseIds.includes(p.id)).map((p) => ({ en: p.en, ar: p.ar || p.en })),
     comment: e?.comment ?? null,

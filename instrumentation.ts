@@ -9,8 +9,11 @@ import type { Instrumentation } from 'next'
 
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
-    const { watchConsoleErrors } = await import('./lib/errors/report')
+    const { watchConsoleErrors, reportError } = await import('./lib/errors/report')
     watchConsoleErrors()
+    // S2662: work beside a save that fails is reported too (lib/errors/quiet.ts)
+    const { setQuietReporter } = await import('./lib/errors/quiet')
+    setQuietReporter(reportError)
     // step 2 (owner 5/12): every notification also goes to the person's phones (Web Push) — Node server only
     const { pushRows } = await import('./lib/push/engine')
     const { setPushSender } = await import('./lib/push/auto')

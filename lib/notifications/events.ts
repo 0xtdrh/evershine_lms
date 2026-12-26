@@ -11,10 +11,13 @@
  * Server-only.
  */
 
+import { PICKUP_EVENTS } from '@/lib/pickup/blocked-rules'
 import { prisma } from '@/lib/prisma'
+import { cairoToday } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { isAutoWhatsAppConfigured, sendWhatsAppText } from '@/lib/messaging/whatsapp'
 import { QUIET_EXEMPT } from '@/lib/quiet/rules'
+import { BULK_FROM, MARKETING_EVENTS } from '@/lib/whatsapp/rules'
 import { checkPermission } from '@/lib/rbac'
 import { daysInWords } from '@/lib/dates/in-words'
 
@@ -38,6 +41,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'PASSPORT_STAMP', label: 'New passport stamp', description: 'Parent and student: a new stamp in the TechNova passport (level, event, achievement)', audience: 'PARENT' },
   { key: 'PROFILE_UPDATE', label: 'Profile update', description: 'Parent and student: a new album moment or an approved thank-you note in the profile', audience: 'PARENT' },
   { key: 'PROFILE_RECAP', label: 'Year at TechNova', description: 'Parent and student: the yearly recap on the join anniversary', audience: 'PARENT' },
+  { key: 'SESSION_MARKS', label: 'What my child did today', description: 'Parent: after a session, the marks the child did alone (S2483) — never the empty ones, never the child’s face', audience: 'PARENT' },
   { key: 'SESSION_REPORT', label: 'Session report', description: 'Parent and student: the report of each session (what was done, attendance, homework, quiz, instructor note)', audience: 'PARENT' },
   { key: 'PERFECT_ATTENDANCE', label: 'Perfect attendance', description: 'Parent and student: no absence in the whole month', audience: 'PARENT' },
   { key: 'FEEDBACK_REQUEST', label: 'Rate the month', description: 'Parent: please rate the sessions, the instructor and TechNova', audience: 'PARENT' },
@@ -67,6 +71,7 @@ export const NOTIFICATION_EVENTS = [
   { key: 'ONE_TO_ONE_SESSION', label: 'One-to-One session changed', description: 'Parent: a session moved, the instructor cannot come, or the fixed time was released', audience: 'PARENT' },
   { key: 'ONE_TO_ONE_OFFER', label: 'One-to-One request for you', description: 'Instructor: a parent asks for a One-to-One, please accept or decline', audience: 'STAFF' },
   { key: 'ONE_TO_ONE_REQUEST', label: 'One-to-One needs an instructor', description: 'Staff: no instructor took a parent request, please place it', audience: 'STAFF' },
+  { key: 'MAKEUP_GUEST', label: 'A guest in your session', description: 'Instructor: a child of another group makes up a missed session with yours', audience: 'STAFF' },
   { key: 'EXCUSE_AHEAD', label: 'A student will be absent', description: 'Instructor: a parent said the child will miss a coming session (excuse accepted at once)', audience: 'STAFF' },
   { key: 'EXCUSE_PENDING', label: 'Excuse to review', description: 'Staff: a parent sent an excuse that needs approval', audience: 'STAFF' },
   { key: 'NEXT_LEVEL_WISH', label: 'Next level wanted', description: 'Renewals staff: a parent pressed "book the next level" in the level report', audience: 'STAFF' },
@@ -83,6 +88,13 @@ export const NOTIFICATION_EVENTS = [
   { key: 'COMPLAINT_ESCALATED', label: 'Complaint escalated', description: 'Managers: no reply before the deadline, or the sender says it is not solved', audience: 'STAFF' },
   { key: 'CURRICULUM_REVIEW', label: 'Curriculum to review', description: 'Approvers: a curriculum version was sent for review', audience: 'STAFF' },
   { key: 'FAMILY_INVITE_HELD', label: 'School list: link to approve', description: 'Managers: a family used a school-list code with a mobile different from the list; the link waits for approval (schools pack B)', audience: 'STAFF' },
+  { key: 'APPROVAL_ABOVE', label: 'Needs your approval', description: 'A decision above the limit of someone you manage', audience: 'STAFF' },
+  { key: 'TEACHER_WEEK', label: 'Instructor: the week', description: 'S2764: instructor, on Saturday — which students need him and the homework to grade (nothing waits = no message)', audience: 'STAFF' },
+  { key: 'TEAM_MONTH', label: 'Your month', description: 'S2764: on the 2nd — an instructor: his own numbers; a branch manager: the numbers of the branch are ready', audience: 'STAFF' },
+  { key: 'STUDENT_MONTH', label: 'My month', description: 'S2764: on the 2nd — a student who has a sign-in: the points of the month and the journey', audience: 'PARENT' },
+  { key: 'QUALITY_VISIT', label: 'Notes on your session', description: 'Instructor: somebody of the management visited a session and shared the notes', audience: 'STAFF' },
+  { key: 'STAFF_DEPUTY', label: 'Stand-in', description: 'You stand in for a colleague, or somebody stands in for you', audience: 'STAFF' },
+  { key: 'PAYROLL', label: 'Payroll waits for you', description: 'Who approves salaries: a pay deal or an advance waits for a second person', audience: 'STAFF' },
   { key: 'STAFF_FILE', label: 'Staff file & onboarding', description: 'Managers: a staff contract or probation is about to end (S310); a new staff member: welcome + first-week tasks (S306)', audience: 'STAFF' },
   { key: 'PARTNER_CONTRACT_ENDING', label: 'Partner contract ending', description: 'People with partner access: a partner contract is about to end, or has ended (M1)', audience: 'STAFF' },
   { key: 'PARTNER_PORTAL_ASLEEP', label: 'Partner portal asleep', description: 'Whoever looks after a partner: nobody from the partner opened the portal for 14 days (S803)', audience: 'STAFF' },
@@ -90,8 +102,15 @@ export const NOTIFICATION_EVENTS = [
   { key: 'PARTNER_MONEY', label: 'Partner money', description: 'A partner objected to a statement, sent a transfer picture, or a statement is late (B2)', audience: 'STAFF' },
   { key: 'PARTNER_REQUEST', label: 'Partner requests', description: 'A partner asked to cancel a session / sent its days off / reported a problem, and our answers to it (B2-b)', audience: 'STAFF' },
   { key: 'PARTNER_STATEMENT', label: 'Partner statement to approve', description: 'People who approve partner statements: a new statement is waiting (part 1-B)', audience: 'STAFF' },
+  { key: 'PARTNER_REPORT', label: 'Partner month report', description: 'A partner\'s managers: the month\'s report (+ the term report, + the month\'s statement in the same message) is ready (S2405, S2413)', audience: 'STAFF' },
+  { key: 'PARTNER_ATTENDANCE', label: 'Partner attendance sheet', description: 'A partner\'s managers, coordinators and the class teacher of that group: who came to a session (first names only), after the session or the next morning (S2406)', audience: 'STAFF' },
+  { key: 'PARTNER_SUBSTITUTE', label: 'Partner: another instructor', description: 'A partner\'s managers, coordinators and the class teacher of that group: a session will be given by another instructor (S2425)', audience: 'STAFF' },
+  { key: 'SALARY_RECEIVED', label: 'Salary received', description: 'The salary team: an employee / instructor confirmed «received» for a paid salary slip (S2421)', audience: 'STAFF' },
+  { key: 'PARTNER_FORM', label: 'Partner forms', description: 'The partner\'s managers: a new answer on a form of their place (S133)', audience: 'STAFF' },
+  { key: 'PARTNER_ADDON', label: 'Partner extras', description: 'Staff: a partner asked for / agreed to an extra; the partner\'s managers: its price or answer (S2426)', audience: 'STAFF' },
   { key: 'ANNOUNCEMENT_PENDING', label: 'Announcement to approve', description: 'Approvers: an announcement waits for approval', audience: 'STAFF' },
   { key: 'ANNOUNCEMENT_DECIDED', label: 'Announcement approved / not approved', description: 'Sender: the announcement was approved or not', audience: 'STAFF' },
+  { key: 'DISCOUNT_APPROVAL', label: 'A big discount on an invoice', description: 'Managers: a hand-typed discount above the limit waits for approval; the one who typed it hears the decision', audience: 'STAFF' },
   { key: 'TREASURY_APPROVAL', label: 'Money to approve', description: 'Approvers: a transfer between accounts, a cash count difference or a big expense waits for approval', audience: 'STAFF' },
   { key: 'PAYMENT_VOID_REQUEST', label: 'Payment to cancel', description: 'Approvers: someone asks to cancel a payment recorded by mistake; the person who asked hears the answer', audience: 'STAFF' },
   { key: 'PAYMENT_VOIDED', label: 'Receipt cancelled', description: 'Parent: a receipt recorded by mistake was cancelled and the invoice is due again', audience: 'PARENT' },
@@ -119,6 +138,8 @@ export const NOTIFICATION_EVENTS = [
   { key: 'BOOKING_UPDATE', label: 'Booking update', description: 'Parent: the course booking was confirmed, is held until paid, expired or was not accepted', audience: 'PARENT' },
   { key: 'EVENT_BOOKING', label: 'Event booking', description: 'Office: a family / guest booked an event, or cancelled a booking', audience: 'STAFF' },
   { key: 'EVENT_UPDATE', label: 'Event update', description: 'Parent: the event booking was confirmed / moved from the waiting list / cancelled, a reminder before it, the stamp after it', audience: 'PARENT' },
+  { key: 'EVENT_TEAM', label: 'Event team', description: "The event's team: the evening message before the day, the weather of an event outside, a volunteer's answer", audience: 'STAFF' },
+  { key: 'EVENT_INCIDENT', label: 'Event incident', description: 'Managers: something went wrong in an event (an injury, a lost child, behaviour)', audience: 'STAFF' },
   { key: 'EVENT_INVITE', label: 'New event', description: 'Parent: a new event that suits the child\'s age', audience: 'PARENT' },
   { key: 'SCHEDULE_WISH', label: 'A group at your time', description: 'Parent: a group opened on the days / time the family asked for (registration «when suits you?»)', audience: 'PARENT' },
   { key: 'REGISTER_WELCOME', label: 'Welcome card', description: 'Parent: the booking is confirmed — first session, place + map, what to bring (registration د5; WhatsApp too when connected)', audience: 'PARENT' },
@@ -129,11 +150,36 @@ export const NOTIFICATION_EVENTS = [
   { key: 'WAITING_CALL', label: 'Waiting list: call the family', description: 'Office: a seat is kept for a child whose family has no account, or two offers passed with no answer', audience: 'STAFF' },
   { key: 'GROUP_GATHERING', label: 'Completing a group', description: 'Parent: next month misses students — the seat is kept without an invoice, or a free seat is offered to a waiting child', audience: 'PARENT' },
   { key: 'GROUP_GATHERING_STAFF', label: 'Next month misses students', description: 'Office: a next month under its minimum, and the day its wait ends', audience: 'STAFF' },
+  { key: 'DAILY_REMIND', label: 'Brain gym: keep the streak', description: 'N2: a child with a streak has not played today (only while the reminder is on in Nova Daily settings)', audience: 'PARENT' },
+  { key: 'DAILY_TRIAL_END', label: 'Brain gym: the free week ends soon', description: 'N3: N days before a Nova Daily trial ends — the child\'s report is ready + the plans', audience: 'PARENT' },
+  { key: 'DAILY_MONTH', label: 'Brain gym: the monthly report', description: 'N2: on the 1st — the month in numbers, the skills to work on, a placement test for a child not in a course', audience: 'PARENT' },
+  { key: 'NOVA_RANK', label: 'New Nova rank / star', description: 'G1: the child reached a new rank (or a star after the last one) — family + child', audience: 'PARENT' },
+  { key: 'NOVA_CHALLENGE', label: 'Nova challenge done / refused', description: 'S2051: the child finished a Nova challenge, or the instructor approved / refused «we did it» — family + child', audience: 'PARENT' },
+  { key: 'NOVA_BADGE', label: 'New Nova badge', description: 'S2051: the child won a Nova badge (only while the family may see badges) — family + child', audience: 'PARENT' },
+  { key: 'LIVE_STARTED', label: 'Live lesson started', description: 'S2059: the instructor started the live lesson of an online / hybrid group — student + family, with the way in', audience: 'PARENT' },
+  { key: 'TEST_RESULT', label: 'Test result', description: 'S2059: a child of the family finished a placement / track test from the family account — the result card', audience: 'PARENT' },
+  { key: 'NOVA_STORE', label: 'Nova store: prize ready / cancelled', description: 'S2051: the prize taken with Nova coins was handed over, or cancelled (coins back) — family + child', audience: 'PARENT' },
+  { key: 'WHATSAPP_REPLY', label: 'A family replied on WhatsApp', description: 'Fix batch part د: a reply came through the WhatsApp API (the place desk)', audience: 'STAFF' },
+  { key: 'WHATSAPP_LIMIT', label: 'WhatsApp month limit almost used', description: 'Super Admin: the API messages reached the alert % of the month limit', audience: 'STAFF' },
+  { key: 'GROUP_ATTENDANCE_HELP', label: 'An instructor cannot take attendance', description: 'S32: the instructor tapped «tell the management» (group not started / month complete)', audience: 'STAFF' },
   { key: 'SCHEDULE_PERIOD', label: 'Temporary times', description: 'Parent and student: the group times for a period (sent days before + the day before), and «back to the normal times» after it (1-ج)', audience: 'PARENT' },
   { key: 'COMMUNITY_REVIEW', label: 'Community: to review', description: 'S144: a student posted a project, a question or a reply in the community — the instructor / manager reviews it', audience: 'STAFF' },
   { key: 'COMMUNITY_REPORT', label: 'Community: reported', description: 'S144: someone reported a post or a reply in the community', audience: 'STAFF' },
   { key: 'COMMUNITY_UPDATE', label: 'Community: your post', description: 'S144: the child’s post was shared (or not), or a question got an answer (child + family)', audience: 'PARENT' },
   { key: 'COMMUNITY_WIN', label: 'Community: challenge winner', description: 'S144: the child won a community challenge (stamp / discount)', audience: 'PARENT' },
+  { key: 'KIT_RENT', label: 'The rented kit', description: 'S2768: the answer to a family that asked to keep the kit longer or told us a part is missing', audience: 'PARENT' },
+  { key: 'TEAM_DAY_OFF', label: 'Day off / closed suddenly', description: 'S2509: the instructor whose sessions fall on the day off, and the partner whose place it is', audience: 'STAFF' },
+  { key: 'LESSON_RED', label: 'A must part was not taught', description: '3-A: a live lesson ended without one of its «must» parts', audience: 'STAFF' },
+  { key: 'COURSE_WORDS', label: 'May we show your words?', description: 'S2772: the family is asked before its good words go on the course page (no name)', audience: 'PARENT' },
+  { key: 'LESSON_ASK', label: 'A child asked under a lesson', description: 'S2769 «ask the engineer»: to the instructor of the group', audience: 'STAFF' },
+  { key: 'WEEKLY_CHECKIN', label: 'My week in 3 questions', description: 'S2734: the reminder once a week, the manager is told when somebody is stuck, and the answer of the manager', audience: 'STAFF' },
+  { key: 'WEEKLY_MEETING', label: 'The meeting: its date and its sheet', description: 'S2773 / S2791: when the date is set or moved, and an hour before — to the people in it', audience: 'STAFF' },
+  { key: 'FRIDAY_BOARD', label: 'Friday board', description: 'Friday at 10:00 — the numbers of the week that moved most, to the owner', audience: 'STAFF' },
+  { key: 'LESSON_ANSWER', label: 'The engineer answered', description: 'S2769: the child gets the answer to the question', audience: 'PARENT' },
+  { key: 'LESSON_ASK_MANY', label: 'Many children ask in one lesson', description: 'S2769: several children asked in the same lesson, so the explanation may need work', audience: 'STAFF' },
+  { key: 'PRACTICE_HOME', label: 'Finish the practical work at home', description: '3-A: the team did not finish; the instructor chose «finish at home»', audience: 'PARENT' },
+  { key: 'GUIDE_ALERT', label: 'A session file scanned again', description: 'S2783: the code on a printed session file was scanned after someone else used it, or by the teacher of another group', audience: 'STAFF' },
+  { key: 'INVENTORY_ALERT', label: 'Kits & tools stock', description: 'KITS 24/12: parts came back missing with an instructor, a unit was marked lost / damaged, and the morning stock summary (low stock, late returns, maintenance)', audience: 'STAFF' },
   { key: 'WORK_TASK', label: 'Tasks', description: 'S141: a task was given to you, a task you gave is done, or your task is late', audience: 'STAFF' },
   { key: 'WORK_TASK_LATE', label: 'Late tasks of the team', description: 'S141: managers (and the person who gave it): a task of someone in their place is late', audience: 'STAFF' },
   { key: 'BUILD_PHOTO', label: '«Build it» photo to check', description: 'Item 7: a student sent the photo of a «build it on the kit» stop in a lesson video — the instructor approves it', audience: 'STAFF' },
@@ -144,10 +190,19 @@ export const NOTIFICATION_EVENTS = [
   { key: 'MORNING_SUMMARY', label: 'Morning summary', description: 'Managers: today\'s sessions, missing attendance, overdue invoices, items waiting', audience: 'STAFF' },
   { key: 'CERT_APPROVAL_WAITING', label: 'Certificates waiting for approval', description: 'Branch managers: certificates waiting for their approval for days (S711)', audience: 'STAFF' },
   { key: 'STAFF_CERTIFICATE', label: 'Instructor certificates', description: 'Instructor: a new certificate · managers: an instructor certificate ends soon (S714)', audience: 'STAFF' },
+  { key: 'GROUP_LOSS', label: 'Group may lose money', description: 'S1720: a group with fewer students than it needs to cover its costs (red = loss, yellow = small profit) — how many it needs + what to do (owner + branch manager by default)', audience: 'STAFF' },
+  { key: 'BRANCH_EXPENSES', label: 'Record the branch expenses', description: 'S1725: early in the month — a branch has no expenses recorded for last month (rent, power…), so the profit numbers look better than they are', audience: 'STAFF' },
+  { key: 'INCIDENT_NEW', label: 'New incident', description: 'S547: the branch manager of the place (a serious one: the management too) — an injury, behaviour, something broken, a late pick-up', audience: 'STAFF' },
+  { key: 'INCIDENT_PARTNER', label: 'Incident at a partner', description: 'S547: the managers and coordinators of the body — the words the manager wrote, never a child’s name', audience: 'STAFF' },
+  { key: 'INCIDENT_FAMILY', label: 'Something happened to my child', description: 'S547: the family of the child — the message the manager wrote about their own child', audience: 'PARENT' },
+  { key: 'SESSION_PHOTOS', label: 'New photos of my child', description: 'S2402: the family — once per session, when a photo their child is in was approved (only with their consent)', audience: 'PARENT' },
+  { key: 'SCHOOLS_WEEKLY', label: 'Your week', description: 'S1731: once a week — the owner: new families, bookings, money, the problems and the schools; a branch manager: the schools of the branch (never money)', audience: 'STAFF' },
+  { key: 'OWNER_DIGEST', label: 'Your summary of the day', description: 'S2433: the notifications set to «the owner gets a summary only», together in one message at the end of the day', audience: 'STAFF' },
   { key: 'STUDENT_PAPER', label: 'A new paper in the file', description: 'RL06 / NG25: the office put a paper in the child\'s file and shows it to the family (signed contract, enrolment letter…)', audience: 'PARENT' },
 ] as const satisfies readonly EventDef[]
 
 export type EventKey = (typeof NOTIFICATION_EVENTS)[number]['key']
+const STAFF_KEYS = new Set<string>(NOTIFICATION_EVENTS.filter((e) => e.audience === 'STAFF').map((e) => e.key))
 export type EventSwitches = Partial<Record<EventKey, boolean>>
 
 const KEY = 'notifications.events'
@@ -177,11 +232,18 @@ const clip = (s: string, n = 190) => (s.length > n ? `${s.slice(0, n - 1)}…` :
 const arabic = (c: NotifyContent) => (c.titleAr ? { titleAr: clip(c.titleAr), messageAr: c.messageAr ? clip(c.messageAr, 1000) : null } : {})
 
 /** In-app notification to these users (deduplicated). */
-export async function notifyUsers(userIds: (string | null | undefined)[], key: EventKey, c: NotifyContent): Promise<number> {
+export async function notifyUsers(userIds: (string | null | undefined)[], key: EventKey, c: NotifyContent, opts: { campusId?: string | null } = {}): Promise<number> {
   try {
     // S1325: a stopped account is never told
-    const ids = await (await import('@/lib/users/active')).activeUserIds(userIds)
-    if (!ids.length || !(await isEventOn(key))) return 0
+    let ids = await (await import('@/lib/users/active')).activeUserIds(userIds)
+    if (!(await isEventOn(key))) return 0
+    // S2433: a team event follows «who receives it» (no rule = unchanged); the owner may take a summary only
+    if (STAFF_KEYS.has(key)) {
+      const r = await (await import('./recipients')).routeRecipients(key, ids, opts.campusId)
+      if (r.held.length) await (await import('./recipients')).holdForDigest(r.held, key, c)
+      ids = r.now
+    }
+    if (!ids.length) return 0
     await prisma.notification.createMany({ data: ids.map((userId) => ({ userId, title: clip(c.title), message: clip(c.message), ...arabic(c), type: key, relatedId: c.relatedId ?? null })) })
     return ids.length
   } catch (err) {
@@ -196,8 +258,9 @@ export async function notifyGuardian(guardianId: string, key: EventKey, c: Notif
     if (!(await isEventOn(key))) return false
     const g = await prisma.guardian.findUnique({ where: { id: guardianId }, select: { userId: true, phoneNumber: true, isActive: true } })
     if (!g?.userId || g.isActive === false) return false
+    if (await (await import('@/lib/students/stop')).familyMuted(guardianId, key)) return false
     await prisma.notification.create({ data: { userId: g.userId, title: clip(c.title), message: clip(c.message), ...arabic(c), type: key, relatedId: c.relatedId ?? null } })
-    if (g.phoneNumber && isAutoWhatsAppConfigured()) await sendWhatsAppText(g.phoneNumber, c.titleAr ? daysInWords(`${c.titleAr}\n${c.messageAr ?? ''}`) : `${c.title}\n${c.message}`, { now: QUIET_EXEMPT.has(key) })
+    if (g.phoneNumber && isAutoWhatsAppConfigured() && !(await (await import('./rhythm')).familyWaits(key))) await sendWhatsAppText(g.phoneNumber, c.titleAr ? daysInWords(`${c.titleAr}\n${c.messageAr ?? ''}`) : `${c.title}\n${c.message}`, { now: QUIET_EXEMPT.has(key), kind: MARKETING_EVENTS.has(key) ? 'MARKETING' : 'SERVICE', guardianId })
     return true
   } catch (err) {
     console.error('[NOTIFY_GUARDIAN]', key, err)
@@ -216,10 +279,11 @@ export async function notifyFamilies(
   studentIds: string[],
   key: EventKey,
   build: (s: { id: string; firstName: string; lastName: string; gender?: string | null }) => NotifyContent | null,
-  opts: { includeStudent?: boolean } = {}
+  opts: { includeStudent?: boolean; /** part of a message to many families: it goes through the slow queue */ bulk?: boolean } = {}
 ): Promise<number> {
   try {
-    const ids = [...new Set(studentIds.filter(Boolean))]
+    // S2665: nothing about a child who passed away; no offers to a family that wants no contact
+    const ids = await (await import('@/lib/students/stop')).mayHear([...new Set(studentIds.filter(Boolean))], key)
     if (!ids.length || !(await isEventOn(key))) return 0
     const students = await prisma.student.findMany({
       where: { id: { in: ids } },
@@ -229,19 +293,21 @@ export async function notifyFamilies(
     const whatsapp: { phone: string; text: string }[] = []
     // X13: a parent whose area for this child is switched off (or not the payer, for money) is left out
     const { accessRowsOf, areasOfRow, mayNotify } = await import('@/lib/family/access')
+    // S2663: a parent who must not collect the child gets no «come and collect» (also for a brother registered after the mark)
+    const barred = PICKUP_EVENTS.has(key) ? await (await import('@/lib/pickup/blocked')).pickupBlocked(ids) : null
     for (const s of students) {
       const c = build(s)
       if (!c) continue
       const users = new Set<string>()
       const acc = await accessRowsOf(s.id)
-      const areaOf = (gid: string) => areasOfRow(acc.find((a) => a.guardianId === gid))
+      const areaOf = (gid: string) => ({ ...areasOfRow(acc.find((a) => a.guardianId === gid)), noPickup: !!barred?.get(s.id)?.has(gid) })
       for (const g of s.guardians) if (g.isActive !== false && mayNotify(key, areaOf(g.id), s.guardians.filter((o) => o.id !== g.id).map((o) => areaOf(o.id)))) { users.add(g.userId); if (g.phoneNumber) whatsapp.push({ phone: g.phoneNumber, text: c.titleAr ? daysInWords(`${c.titleAr}\n${c.messageAr ?? ''}`) : `${c.title}\n${c.message}` }) }
       if (opts.includeStudent && s.userId) users.add(s.userId)
       for (const userId of users) rows.push({ userId, title: clip(c.title), message: clip(c.message), ...arabic(c), type: key, relatedId: c.relatedId ?? null })
     }
     if (rows.length) await prisma.notification.createMany({ data: rows })
-    if (whatsapp.length && isAutoWhatsAppConfigured()) {
-      for (const w of whatsapp) await sendWhatsAppText(w.phone, w.text, { now: QUIET_EXEMPT.has(key) })
+    if (whatsapp.length && isAutoWhatsAppConfigured() && !(await (await import('./rhythm')).familyWaits(key))) {
+      for (const w of whatsapp) await sendWhatsAppText(w.phone, w.text, { now: QUIET_EXEMPT.has(key), kind: MARKETING_EVENTS.has(key) ? 'MARKETING' : 'SERVICE', bulk: opts.bulk || whatsapp.length > BULK_FROM })
     }
     return rows.length
   } catch (err) {
@@ -259,14 +325,17 @@ export function joinNames(names: string[]): { en: string; ar: string } {
 /** S1388: one message per PARENT with the names of all his children among these students (the same parent rights per child as notifyFamilies). */
 export async function notifyFamiliesOnce(studentIds: string[], key: EventKey, build: (names: { en: string; ar: string }) => NotifyContent): Promise<number> {
   try {
-    const ids = [...new Set(studentIds.filter(Boolean))]
+    // S2665: nothing about a child who passed away; no offers to a family that wants no contact
+    const ids = await (await import('@/lib/students/stop')).mayHear([...new Set(studentIds.filter(Boolean))], key)
     if (!ids.length || !(await isEventOn(key))) return 0
     const students = await prisma.student.findMany({ where: { id: { in: ids } }, orderBy: { dateOfBirth: 'asc' }, select: { id: true, firstName: true, guardians: { select: { id: true, isActive: true } } } })
     const { accessRowsOf, areasOfRow, mayNotify } = await import('@/lib/family/access')
+    // S2663: a parent who must not collect the child gets no «come and collect» (also for a brother registered after the mark)
+    const barred = PICKUP_EVENTS.has(key) ? await (await import('@/lib/pickup/blocked')).pickupBlocked(ids) : null
     const families = new Map<string, string[]>()
     for (const s of students) {
       const acc = await accessRowsOf(s.id)
-      const areaOf = (gid: string) => areasOfRow(acc.find((a) => a.guardianId === gid))
+      const areaOf = (gid: string) => ({ ...areasOfRow(acc.find((a) => a.guardianId === gid)), noPickup: !!barred?.get(s.id)?.has(gid) })
       for (const g of s.guardians) if (g.isActive !== false && mayNotify(key, areaOf(g.id), s.guardians.filter((o) => o.id !== g.id).map((o) => areaOf(o.id)))) families.set(g.id, [...(families.get(g.id) ?? []), s.firstName])
     }
     let sent = 0
@@ -284,7 +353,10 @@ const ALL_STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 
 /** Staff (of that branch) whose role has this permission — e.g. complaint handlers. */
 export async function usersWithPermission(resource: Parameters<typeof checkPermission>[1], action: Parameters<typeof checkPermission>[2], campusId?: string | null): Promise<string[]> {
   const roles = ALL_STAFF_ROLES.filter((r) => checkPermission(r, resource, action))
-  return roles.length ? staffUserIds([...roles], campusId) : []
+  const ids = roles.length ? await staffUserIds([...roles], campusId) : []
+  // S2682: whoever stands in today with this very power hears it too
+  const stand = action === 'approve' ? await prisma.staffDeputy.findMany({ where: { userId: { in: ids }, endedAt: null, fromDate: { lte: cairoToday() }, toDate: { gte: cairoToday() } }, select: { deputyId: true, powers: true } }).catch(() => []) : []
+  return [...new Set([...ids, ...stand.filter((d) => Array.isArray(d.powers) && (d.powers as unknown[]).includes(`${resource}:${action}`)).map((d) => d.deputyId)])]
 }
 const BRANCH_STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'] as const
 

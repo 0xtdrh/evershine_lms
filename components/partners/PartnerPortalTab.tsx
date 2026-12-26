@@ -27,7 +27,8 @@ interface Data {
   programmes: { id: string; name: string; shape: Shape; coop: Coop; isActive: boolean; payer?: Payer; familyMessages?: boolean | null; plan?: PlanRow[] }[]
   groups: { id: string; name: string; programmeId: string | null; intensive: boolean; grade?: string | null; levelId?: string | null; level?: string | null }[]
   levels?: { id: string; name: string }[]
-  people: { id: string; name: string; email: string | null; phone: string | null; role: PartnerRole; isActive: boolean; lastSeenAt: string | null; linkWaiting: boolean; groups?: { id: string; name: string }[] }[]
+  people: { id: string; name: string; email: string | null; phone: string | null; role: PartnerRole; isActive: boolean; lastSeenAt: string | null; linkWaiting: boolean; groups?: { id: string; name: string }[]; places?: { id: string; name: string }[] }[]
+  places?: { id: string; name: string }[]
   seats: { id: string; studentId: string; name: string; reg: string | null; from: string; to: string | null; isActive: boolean }[]
   sleep: { asleep: boolean; days: number | null; accounts: number; limit: number } | null
 }
@@ -50,6 +51,7 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
   const [person, setPerson] = useState<{ name: string; phone: string; email: string; role: PartnerRole }>({ name: '', phone: '', email: '', role: 'MANAGER' })
   const [seat, setSeat] = useState('')
   const [pickFor, setPickFor] = useState<{ id: string; ids: string[] } | null>(null) // schools part ج: a viewer's classes
+  const [branchFor, setBranchFor] = useState<{ id: string; ids: string[] } | null>(null) // S2422: a person's branches
   const act = useMutation({
     mutationFn: (body: Record<string, unknown>) => fetchApi<{ path?: string } | null>(`/api/partners/${partnerId}/portal`, { method: 'POST', body: JSON.stringify(body) }),
     onSuccess: (r) => { if (r?.path) setLink(`${window.location.origin}${r.path}`); qc.invalidateQueries({ queryKey: key }) },
@@ -242,6 +244,19 @@ export function PartnerPortalTab({ partnerId, canEdit }: { partnerId: string; ca
                   <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={act.isPending} onClick={() => act.mutate({ action: 'person.change', personId: u.id, newLink: true })}>{L('New link', 'لينك جديد')}</Button>
                   <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={act.isPending} onClick={() => act.mutate({ action: 'person.change', personId: u.id, isActive: !u.isActive })}>{u.isActive ? L('Switch off', 'اقفل') : L('Switch on', 'افتح')}</Button>
                   {u.role === 'VIEWER' && <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setPickFor(pickFor?.id === u.id ? null : { id: u.id, ids: (u.groups ?? []).map((g) => g.id) })}>{L('Classes', 'الفصول')}</Button>}
+                  {(data.places?.length ?? 0) > 1 && <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setBranchFor(branchFor?.id === u.id ? null : { id: u.id, ids: (u.places ?? []).map((p) => p.id) })} data-testid="person-branches">{L('Branches', 'الفروع')}</Button>}
+                </span>
+              )}
+              {/* S2422 (owner 24/12): a person of one branch sees only that branch (its classes, requests, statements, reports) */}
+              {(data.places?.length ?? 0) > 1 && <span className="w-full text-xs text-slate-600">{L('Branches: ', 'الفروع: ')}<b>{u.places?.length ? u.places.map((p) => p.name).join('، ') : L('all', 'كلها')}</b></span>}
+              {canEdit && branchFor?.id === u.id && (
+                <span className="flex w-full flex-wrap items-center gap-1">
+                  {(data.places ?? []).map((p) => {
+                    const on = branchFor.ids.includes(p.id)
+                    return <button key={p.id} type="button" aria-pressed={on} onClick={() => setBranchFor({ ...branchFor, ids: on ? branchFor.ids.filter((x) => x !== p.id) : [...branchFor.ids, p.id] })} className={`rounded-full border px-2 py-0.5 text-xs ${on ? 'border-blue-500 bg-blue-50 font-semibold text-blue-800' : 'border-slate-200 bg-white text-slate-700'}`}>{p.name}</button>
+                  })}
+                  <span className="text-[11px] text-slate-500">{L('none chosen = every branch', 'من غير اختيار = كل الفروع')}</span>
+                  <Button size="sm" className="h-7 px-2 text-xs" disabled={act.isPending} onClick={() => { act.mutate({ action: 'person.change', personId: u.id, places: branchFor.ids }); setBranchFor(null) }}>{L('Save', 'احفظ')}</Button>
                 </span>
               )}
               {u.role === 'VIEWER' && (

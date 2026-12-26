@@ -1,5 +1,6 @@
 'use client'
 
+import { waitsForManager } from '@/components/discounts/waits'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
@@ -38,19 +39,19 @@ interface StudentSearchResult {
 // WHY amounts are 0: Fee structures are set by the Super Admin.
 // Presets are convenience labels for quick-add — the admin enters the actual amount.
 const PRESET_FEE_ITEMS = [
-  { label: 'Tuition Fee', amount: 0 },
-  { label: 'Computer Lab', amount: 0 },
-  { label: 'Sports Fee', amount: 0 },
-  { label: 'Library Fee', amount: 0 },
-  { label: 'Transport Fee', amount: 0 },
-  { label: 'Examination Fee', amount: 0 },
-  { label: 'Maintenance Fee', amount: 0 },
+  // S2536: what a centre really sells beside the course (it was a school's list: sports, library, exams)
+  { label: 'Course fee', ar: 'رسوم كورس', amount: 0 },
+  { label: 'Extra session', ar: 'حصة إضافية', amount: 0 },
+  { label: 'Tools / kit', ar: 'أدوات', amount: 0 },
+  { label: 'Workshop', ar: 'ورشة', amount: 0 },
+  { label: 'Competition', ar: 'مسابقة', amount: 0 },
 ]
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
 ]
+const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
 
 const renderBankAccountsTable = (bankAccountsStr: string) => {
   const rows = paymentDetailsRowsFromSnapshot(bankAccountsStr)
@@ -84,7 +85,7 @@ export default function GenerateChallanPage() {
     d.setDate(d.getDate() + 10)
     return d.toISOString().split('T')[0]
   })
-  const [items, setItems] = useState<FeeItem[]>([{ description: 'Tuition Fee', amount: 0 }])
+  const [items, setItems] = useState<FeeItem[]>([{ description: 'Course fee', amount: 0 }])
   const [discount, setDiscount] = useState(0)
   const [lateFee, setLateFee] = useState(0)
   // Preview only: the server stores its own snapshot from Settings > Payments.
@@ -131,7 +132,7 @@ export default function GenerateChallanPage() {
 
     setIsSubmitting(true)
     try {
-      await fetchApi('/api/fees', {
+      const made = await fetchApi<unknown>('/api/fees', {
         method: 'POST',
         body: JSON.stringify({
           studentId: selectedStudent.id,
@@ -145,7 +146,7 @@ export default function GenerateChallanPage() {
           notes: notes || undefined,
         }),
       })
-      notify.success(L('Challan generated successfully!', 'الفاتورة اتعملت!'))
+      if (!waitsForManager(made)) notify.success(L('Challan generated successfully!', 'الفاتورة اتعملت!'))
       queryClient.invalidateQueries({ queryKey: ['fees'] })
       router.push('/dashboard/fees')
     } catch (err: any) {
@@ -232,7 +233,7 @@ export default function GenerateChallanPage() {
                 <Select value={month} onValueChange={setMonth}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {MONTHS.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                    {MONTHS.map((m, i) => <SelectItem key={m} value={m}>{L(m, MONTHS_AR[i])}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
@@ -270,7 +271,7 @@ export default function GenerateChallanPage() {
                     onClick={() => addPreset(p)}
                     className="text-xs px-2.5 py-1 bg-gray-100 hover:bg-blue-100 hover:text-blue-700 rounded-md transition-colors border border-gray-200"
                   >
-                    {p.label}
+                    {L(p.label, p.ar)}
                   </button>
                 ))}
               </div>
@@ -322,7 +323,7 @@ export default function GenerateChallanPage() {
 
               <div className="space-y-1.5">
                 <Label className="text-xs">{L('Notes (optional)', 'ملاحظات (اختياري)')}</Label>
-                <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={L('Any additional notes...', 'أي ملاحظات...')} className="h-8 text-sm" />
+                <Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder={L('Any additional notes...', 'أي ملاحظات...')} className="h-8 text-sm" />
               </div>
             </CardContent>
           </Card>

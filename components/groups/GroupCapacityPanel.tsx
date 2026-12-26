@@ -1,5 +1,6 @@
 'use client'
 
+import { saveAskingClash } from '@/lib/clash-client'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -48,7 +49,7 @@ export function GroupCapacityPanel({
   })
   const place = useMutation({
     mutationFn: ({ studentId, toGroupId }: { studentId: string; toGroupId: string }) =>
-      fetchApi(`/api/groups/${toGroupId}/students`, { method: 'POST', body: JSON.stringify({ studentId }) }),
+      saveAskingClash(`/api/groups/${toGroupId}/students`, { studentId }),
     onSuccess: () => { notify.success(L('Student added to the group', 'الطالب اتضاف للجروب')); setOpenFor(null); refresh() },
     onError: (e: Error) => notify.error(e.message || L('Could not add the student', 'الطالب ماتضافش')),
   })

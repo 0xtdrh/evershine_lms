@@ -12,6 +12,7 @@
 
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { withNamedLock } from '@/lib/db/named-lock'
 import { seatLimit } from '@/lib/rooms/rules'
 import { groupRoomCapacities } from '@/lib/rooms/engine'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
@@ -47,7 +48,10 @@ export async function groupSeats(classSectionId: string, db: Db = prisma): Promi
   const awaiting = byStatus.find((r) => r.status === 'AWAITING_PAYMENT')?._count._all ?? 0
   const count = byStatus.reduce((n, r) => n + r._count._all, 0) + offers + joiners
   // a02 batch 3: never more students than the smallest room the group uses
-  const max = seatLimit(g?.maxStudents ?? null, g ? await groupRoomCapacities(g.scheduleSlots) : [])
+  // S2738: a package may promise a smaller group
+  const promised = await (await import('@/lib/family-packages/engine')).packageCap(classSectionId, db)
+  const own = g?.maxStudents ?? null
+  const max = seatLimit(promised === null ? own : Math.min(promised, own ?? promised), g ? await groupRoomCapacities(g.scheduleSlots) : [])
   const free = max == null ? null : Math.max(0, max - count)
   return { max, count, free, full: max != null && count >= max, waiting, awaiting, offers }
 }
@@ -59,16 +63,7 @@ export async function groupSeats(classSectionId: string, db: Db = prisma): Promi
  * job; the job itself may use any connection). A different group never waits for this one.
  */
 export async function withSeatLock<T>(classSectionId: string, fn: () => Promise<T>): Promise<T> {
-  const name = `tn-seat:${classSectionId}`.slice(0, 64)
-  return prisma.$transaction(async (tx) => {
-    const got = await tx.$queryRaw<{ ok: number | bigint | null }[]>`SELECT GET_LOCK(${name}, 20) AS ok`
-    if (Number(got[0]?.ok) !== 1) throw new Error('This group is busy right now, please try again · الجروب مشغول دلوقتي، جرّب تاني')
-    try {
-      return await fn()
-    } finally {
-      await tx.$queryRaw`SELECT RELEASE_LOCK(${name})`.catch(() => undefined)
-    }
-  }, { timeout: 90_000, maxWait: 30_000 })
+  return withNamedLock(`tn-seat:${classSectionId}`, fn, () => { throw new Error('This group is busy right now, please try again · الجروب مشغول دلوقتي، جرّب تاني') }, 20)
 }
 
 /** Puts a student on a full group's waiting list (no duplicates). */

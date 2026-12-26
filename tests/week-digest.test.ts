@@ -30,3 +30,20 @@ describe('the message', () => {
     expect(worthSending([{ sessions: 0 }, { sessions: 1 }])).toBe(true)
   })
 })
+
+import { cleanRhythm, GATHER_DEFAULT, MAY_GATHER, moreLine, RHYTHM_DEFAULT, waits } from '@/lib/notifications/rhythm-rules'
+import { NOTIFICATION_EVENTS } from '@/lib/notifications/events'
+describe('S2764: one message a week', () => {
+  it('absence, money, a cancelled session, pick-up and incidents can never wait', () => {
+    for (const k of ['ATTENDANCE_ABSENT', 'SESSION_CANCELLED', 'INVOICE_DUE_SOON', 'PICKUP', 'INCIDENT_FAMILY', 'SEAT_OFFER', 'MAKEUP_SESSION']) expect((MAY_GATHER as readonly string[]).includes(k)).toBe(false)
+    expect(cleanRhythm({ on: true, week: ['ATTENDANCE_ABSENT'] })).toEqual(RHYTHM_DEFAULT)
+    for (const k of MAY_GATHER) expect(NOTIFICATION_EVENTS.some((e) => e.key === k)).toBe(true)
+  })
+  it('it waits for a parent only, and only while it is on', () => {
+    expect(waits(RHYTHM_DEFAULT, 'ASSIGNMENT_NEW', 'PARENT')).toBe(true)
+    expect(waits(RHYTHM_DEFAULT, 'ASSIGNMENT_NEW', 'STUDENT')).toBe(false)
+    expect(waits({ on: false, week: GATHER_DEFAULT }, 'ASSIGNMENT_NEW', 'PARENT')).toBe(false)
+  })
+  it('the line of the rest, in Arabic', () => { expect([moreLine(0), moreLine(1)?.ar, moreLine(2)?.ar, moreLine(5)?.ar, moreLine(12)?.ar]).toEqual([null, 'وكمان حاجة في الصفحة.', 'وكمان حاجتين في الصفحة.', 'وكمان 5 حاجات في الصفحة.', 'وكمان 12 حاجة في الصفحة.']) })
+  it('the mark is in the line', () => expect(weekLine({ firstName: 'Ali', attended: 1, sessions: 2, homeworkDone: 1, homeworkOpen: 0, mark: 90, learning: true }).ar).toContain('درجة الواجب 90%'))
+})

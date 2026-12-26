@@ -14,6 +14,8 @@ import { errorResponse, errors, successResponse } from '@/lib/api-response'
 import { proofApprovalProblem } from '@/lib/fees/proof-guard'
 import { proofActionSchema } from '@/lib/validation/accountant-fee'
 import { notifyProofDecision } from '@/lib/fees/proof-notify'
+import { answerDoubleProof } from '@/lib/fees/double-proof'
+import { isDoubleProof } from '@/lib/fees/pending-proof'
 import { withMonthLock } from '@/lib/month-close/with-lock'
 
 async function PATCH_(
@@ -59,12 +61,23 @@ async function PATCH_(
 
   if (!existing) return errors.notFound('Invoice not found')
   if (existing.proofStatus !== 'PENDING') return errors.conflict('There is no pending proof to action')
-  if (existing.status === 'PAID') return errors.conflict('Invoice is already fully paid')
-  if (existing.status === 'CANCELLED') return errors.conflict('Cannot approve proof for a cancelled invoice')
 
   // M0: proofs on invoices of the person's places only
   if (!(await canSeeInvoice(session.user, invoiceId))) {
     return errors.forbidden('Cannot action proof for an invoice outside your places')
+  }
+
+  // S1393: the invoice was paid another way (or cancelled) → «paid twice» (wallet) or «the same payment» (closed)
+  const asked = action === 'TWICE' || action === 'SAME'
+  if (isDoubleProof(existing.status) !== asked) {
+    return errors.conflict(asked ? 'This invoice still needs money: approve or reject the receipt · الفاتورة لسه محتاجة فلوس: وافق على الإيصال أو ارفضه' : 'This invoice was paid or cancelled meanwhile. Refresh the list · الفاتورة اتدفعت أو اتلغت في الوقت ده. حدّث القايمة')
+  }
+  if (asked) {
+    const declared = existing.proofDeclaredAmount ? Number(existing.proofDeclaredAmount) : null
+    const bad = proofApprovalProblem({ seenProofUrl, currentProofUrl: existing.proofUrl, paidAmount: action === 'SAME' ? 1 : paidAmount, declaredAmount: declared })
+    if (bad) return errorResponse(bad.code, bad.message, bad.status)
+    const r = await answerDoubleProof(existing, action, paidAmount ?? declared ?? 0, session.user.id)
+    return r.ok ? successResponse({ topUpNumber: r.topUpNumber, balance: r.balance }) : errorResponse('REFUSED', (r as { message: string }).message, (r as { status: number }).status)
   }
 
   // S1314: the same receipt the staff member saw, and an amount when the parent wrote none

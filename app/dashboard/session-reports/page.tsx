@@ -34,7 +34,7 @@ interface Missing { key: 'HOMEWORK_UNGRADED' | 'QUIZ_REVIEW'; count: number }
 interface Row { id: string; groupId: string; date: string; sessionNumber: number | null; status: string; sendAt: string | null; sentAt: string | null; group: string; course: string; level: string; campus: string; teacher: string; extras: number; readCount: number; missing: Missing[] }
 interface ListData { reports: Row[]; noAttendance: { groupId: string; group: string; date: string; sessionNumber: number | null }[] }
 interface Phrase { id: string; en: string; ar: string }
-interface Settings { enabled: boolean; mode: 'AUTO' | 'MANUAL'; hours: number; phrases: Phrase[]; criteria: Phrase[] }
+interface Settings { enabled: boolean; mode: 'AUTO' | 'MANUAL'; hours: number; phrases: Phrase[]; criteria: Phrase[]; skillMarks: boolean }
 interface SessionData { students: { id: string; name: string; attendance: string | null; star: boolean; phrases: string[]; comment: string }[] }
 
 const DAY = 86_400_000
@@ -85,6 +85,7 @@ function SettingsCard() {
           </Select>
           {s.mode === 'AUTO' && <><Input type="number" min={0} max={72} className="h-9 w-20" value={s.hours} onChange={(e) => setS({ ...s, hours: Math.max(0, Number(e.target.value) || 0) })} /> <span>{L('hours after the session ends (the instructor always gets at least 30 minutes)', 'ساعة بعد نهاية الحصة (المدرب دايمًا ليه 30 دقيقة على الأقل)')}</span></>}
         </div>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={s.skillMarks} onChange={(e) => setS({ ...s, skillMarks: e.target.checked })} /> <span><span className="font-medium">{L('Skills after the session: «got it / not yet»', 'مهارات بعد الحصة: «أتقنها / لسه»')}</span><span className="block text-xs text-slate-500">{L('One tap per child. It fills the skills chart, also for small children with no account.', 'دوسة لكل طفل. بتملي رسم المهارات، حتى للصغيرين اللي مالهمش حساب.')}</span></span></label>
         <div className="space-y-2">
           <p className="font-medium">{L('Ready phrases for instructors', 'الجمل الجاهزة للمدربين')}</p>
           {s.phrases.map((p, i) => (

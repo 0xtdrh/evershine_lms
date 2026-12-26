@@ -1,5 +1,7 @@
 'use client'
 
+import { PackageMark, type Mark } from '@/components/family-packages/PackageMark'
+import { MakeupGuests, type Guest } from '@/components/makeup/MakeupGuests'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { ICONS } from '@/lib/ui/icons'
 import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
@@ -9,17 +11,21 @@ import { AttendanceNotice, type AttendanceNoticeData } from '@/components/attend
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { L } from '@/lib/i18n/client'
 import { PresenceInputs, type Presence } from '@/components/attendance/PresenceInputs'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { useSheetSave, useSheetsAhead } from '@/components/attendance/use-sheet-save'
 import dynamic from 'next/dynamic'
 // S445: the lessons and session-report panels (markdown reader etc.) load after the attendance list, not with it
 const EndSessionButton = dynamic(() => import('@/components/pickup/EndSessionButton').then((m) => m.EndSessionButton), { ssr: false })
 const GroupLessonsPanel = dynamic(() => import('@/components/lms/GroupLessonsPanel').then((m) => m.GroupLessonsPanel), { ssr: false })
+const SessionAlbumPanel = dynamic(() => import('@/components/albums/SessionAlbumPanel').then((m) => m.SessionAlbumPanel), { ssr: false })
+const ReportIncidentLink = dynamic(() => import('@/components/incidents/bits').then((m) => m.ReportIncidentLink), { ssr: false })
+const SessionMarksPanel = dynamic(() => import('@/components/session-marks/SessionMarksPanel').then((m) => m.SessionMarksPanel), { ssr: false })
 const SessionReportPanel = dynamic(() => import('@/components/session-reports/SessionReportPanel').then((m) => m.SessionReportPanel), { ssr: false })
 import { OnlineLinkField } from '@/components/online/OnlineLinkField'
 import { useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { fetchApi } from '@/lib/api-client'
+import { fetchApi, fetchDirect } from '@/lib/api-client'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -40,6 +46,7 @@ import { shortDay } from '@/lib/dates/session-day'
 import { ask } from '@/components/ui/confirm-dialog'
 import { daysBefore, isOldAttendanceDay } from '@/lib/attendance/old-date'
 import { MedicalMark } from '@/components/students/MedicalMark'
+import { sessionOfLabel } from '@/lib/groups/session-label'
 
 type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'
 
@@ -48,6 +55,7 @@ interface RosterRow {
   rollNumber: string
   student: { id: string; firstName: string; lastName: string }
   todayStatus: AttendanceStatus | null
+  package?: Mark | null
   isWithdrawn?: boolean
   excuse?: { status: string; reason: string; kind?: string | null } | null
   onlineJoinedAt?: string | null
@@ -80,11 +88,13 @@ export default function SectionAttendancePage() {
     if (fromUrl) setClassSectionId(fromUrl)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const [date, setDate] = useState(cairoToday())
+  // S2494: a link may also choose the day (?date=)
+  const [date, setDate] = useState(() => { const d = searchParams.get('date'); return d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= cairoToday() ? d : cairoToday() })
   const [batchId, setBatchId] = useState('')
   const [shiftId, setShiftId] = useState('')
   const [statusMap, setStatusMap] = useState<Record<string, AttendanceStatus>>({})
   // a02 batch 5: online detail + minutes per student (starts from what was saved)
+  const dirty = useRef(false), shownFor = useRef('')
   const [presence, setPresence] = useState<Record<string, Presence>>({})
   const [exportStartDate, setExportStartDate] = useState(() => cairoToday(new Date(Date.now() - 7 * 86_400_000)))
   const [exportEndDate, setExportEndDate] = useState(cairoToday())
@@ -123,11 +133,13 @@ export default function SectionAttendancePage() {
         ...(batchId && { batchId }),
         ...(shiftId && { shiftId }),
       })
-      return fetchApi<{ enrollments: RosterRow[]; stats: any; sessionMode?: string; notice?: AttendanceNoticeData | null }>(`/api/enrollment-attendance/roster?${params}`)
+      return fetchApi<{ enrollments: RosterRow[]; stats: any; sessionMode?: string; notice?: AttendanceNoticeData | null; guests?: Guest[] }>(`/api/enrollment-attendance/roster?${params}`)
     },
     enabled: !!classSectionId,
   })
 
+  const { data: todaySheets } = useQuery({ queryKey: ['home-today-sessions', cairoToday()], queryFn: () => fetchApi<{ sessions: { groupId: string; status: string }[] }>(`/api/groups/schedule?from=${cairoToday()}&to=${cairoToday()}`), enabled: isAllowed && can('class_sections', 'read'), staleTime: 60_000 })
+  useSheetsAhead('enrollment-roster', [...new Set((todaySheets?.sessions ?? []).filter((x) => x.status !== 'CANCELLED' && x.status !== 'HOLIDAY' && x.status !== 'HELD').map((x) => x.groupId))], (id, day) => `/api/enrollment-attendance/roster?classSectionId=${id}&date=${day}`, (id, day) => [id, day, '', ''])
   const [saved, flashSaved] = useSavedFlash() // S109: «saved ✓» on the button
   // S480: a day more than 14 days ago is a late correction — ask first (the server logs who changed what)
   const saveChecked = async () => {
@@ -138,22 +150,22 @@ export default function SectionAttendancePage() {
     }
     saveMutation.mutate()
   }
+  const saveSheet = useSheetSave()
   const saveMutation = useMutation({
-    mutationFn: () =>
-      fetchApi('/api/enrollment-attendance', {
-        method: 'POST',
-        body: JSON.stringify({
-          classSectionId,
-          attendanceDate: date,
-          records: (roster?.enrollments ?? []).map((row) => ({
+    networkMode: 'always', // 2-هـ (S2785): no internet → the sheet is kept on this phone (the default would wait for ever)
+    mutationFn: () => saveSheet({
+      classSectionId, date, label: (sections ?? []).filter((x) => x.id === classSectionId).map((x) => `${x.className ?? ''} ${x.sectionName ?? ''}`.trim())[0] || L('the group', 'الجروب'),
+      seen: Object.fromEntries((roster?.enrollments ?? []).map((r) => [r.studentEnrollmentId, r.todayStatus ?? null])),
+      records: (roster?.enrollments ?? []).map((row) => ({
             studentEnrollmentId: row.studentEnrollmentId,
             status: statusMap[row.studentEnrollmentId] ?? row.todayStatus ?? 'PRESENT',
             // a02 batch 5: online detail + minutes (the server keeps only what fits the way)
             ...(presence[row.studentEnrollmentId] ?? { detail: row.todayDetail ?? null, minutes: row.todayMinutes ?? null }),
           })),
-        }),
-      }),
-    onSuccess: () => {
+    }),
+    onSuccess: (r) => {
+      dirty.current = false
+      if (r === null) { notify.success(L('No internet: the attendance is kept on this phone and is sent when it is back', 'مفيش نت: الحضور اتحفظ على الموبايل وهيتبعت لما النت يرجع'), { duration: 10_000 }); return }
       notify.success(L('Attendance saved', 'الحضور اتحفظ'))
       flashSaved()
       refetch()
@@ -169,7 +181,7 @@ export default function SectionAttendancePage() {
 
   const exportMutation = useMutation({
     mutationFn: async () => {
-      const response = await fetch('/api/enrollment-attendance/export', {
+      const response = await fetchDirect('/api/enrollment-attendance/export', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -262,6 +274,10 @@ export default function SectionAttendancePage() {
     for (const row of roster.enrollments) {
       next[row.studentEnrollmentId] = row.todayStatus ?? (row.excuse?.status === 'APPROVED' ? 'EXCUSED' : 'PRESENT')
     }
+    // 2-هـ: the same sheet loaded again by itself (internet back, back to this tab): marks not saved yet stay
+    const id = `${classSectionId}|${date}`
+    if (dirty.current && shownFor.current === id) { setStatusMap((m) => ({ ...next, ...m })); return }
+    shownFor.current = id; dirty.current = false
     setStatusMap(next)
     setPresence({}) // a02: a new date / group starts from what was saved
   }, [roster])
@@ -375,13 +391,122 @@ export default function SectionAttendancePage() {
       </Card>
       </motion.div>
 
+      {/* S2540 (25/12): the children come right under the group. On a phone they were under the lesson plan, the reports and the
+          Excel export, so «take attendance» opened a screen with no child on it. */}
+      {classSectionId && (
+        <motion.div variants={fadeUp(0.4)}>
+          <Card className="border border-slate-200/60 shadow-soft-md">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle className="text-base">{L('Students', 'الطلاب')}</CardTitle>
+              <CardDescription>
+                {L(`${roster?.enrollments?.length ?? 0} students`, arCount(roster?.enrollments?.length ?? 0, AR_NOUN.student))}
+                {/* follows what is marked on the screen (live test: the count did not change while marking) */}
+                {!roster?.notice && !!roster?.enrollments?.length && ` • ${L('Present', 'حاضر')}: ${Object.values(statusMap).filter((x) => x === 'PRESENT' || x === 'LATE').length}`}
+              </CardDescription>
+            </div>
+            <Button
+              className="gap-2 max-md:hidden"
+              onClick={() => void saveChecked()}
+              disabled={
+                saveMutation.isPending ||
+                !(roster?.enrollments?.length) ||
+                !!roster?.notice ||
+                !activeYear ||
+                activeYear.isLocked
+              }
+            >
+              {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : saved ? null : <Save className="w-4 h-4" />}
+              {saved ? <SavedTick label={L('Saved', 'اتحفظ')} /> : L('Save attendance', 'احفظ الحضور')}
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <MakeupGuests guests={roster?.guests} onDone={() => refetch()} />
+            {isLoading ? (
+              <PageSkeleton variant="list" rows={6} title={false} />
+            ) : roster?.notice ? (
+              <AttendanceNotice notice={roster.notice} groupId={classSectionId} staff />
+            ) : !(roster?.enrollments?.length) ? (
+              <p className="text-sm text-amber-700">
+                {L('No students in this group yet. Add them from the group page.', 'مفيش طلاب في الجروب ده لسه. ضيفهم من صفحة الجروب.')}
+              </p>
+            ) : (
+              (roster?.enrollments ?? []).map((row) => {
+                const current =
+                  statusMap[row.studentEnrollmentId] ?? row.todayStatus ?? 'PRESENT'
+                return (
+                  <div
+                    key={row.studentEnrollmentId}
+                    className="flex flex-wrap items-center justify-between gap-2 border rounded-lg p-3"
+                  >
+                    <div>
+                      <p className="font-medium flex items-center gap-1.5">
+                        {row.student.firstName} {row.student.lastName}
+                        {row.isWithdrawn && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200 font-medium">
+                            {L('Excluded', 'اتشال من الجروب')}
+                          </span>
+                        )}
+                      </p>
+                      <PackageMark v={row.package} />{row.attendsAs === 'ONLINE' && <p className="mt-1 text-xs font-semibold text-indigo-700">💻 {L('Attends this session online', 'بيحضر الحصة دي أونلاين')}</p>}
+                      {row.recordedWatchPercent != null && <p className="mt-1 text-xs font-semibold text-violet-700">🎬 {L(`Watched ${row.recordedWatchPercent}% of the recorded session`, `اتفرج على ${row.recordedWatchPercent}% من الحصة المسجلة`)}</p>}
+                      <PresenceInputs mode={row.attendsAs ?? roster?.sessionMode} present={current === 'PRESENT' || current === 'LATE'}
+                        value={presence[row.studentEnrollmentId] ?? { detail: row.todayDetail ?? null, minutes: row.todayMinutes ?? null }}
+                        onChange={(v) => { dirty.current = true; setPresence({ ...presence, [row.studentEnrollmentId]: v }) }} />
+                      {row.hasMedical && <MedicalMark studentId={row.student.id} />}
+                      {row.onlineJoinedAt && <p className="mt-1 text-xs text-emerald-700">🟢 {L('Joined online', 'دخل أونلاين')} {new Date(row.onlineJoinedAt).toLocaleTimeString(L('en-GB', 'ar-EG-u-nu-latn'), { hour: '2-digit', minute: '2-digit' })}</p>}
+                      {row.excuse && (
+                        <p className={`mt-1 text-xs ${row.excuse.status === 'APPROVED' ? 'text-indigo-700' : 'text-amber-700'}`}>
+                          {row.excuse.status === 'APPROVED' ? L('Excused', 'بعذر') : L('Excuse waiting for approval', 'عذر مستني الموافقة')}: {row.excuse.reason}{row.excuse.kind === 'TECHNICAL' ? ` · ${L('technical problem', 'مشكلة تقنية')}` : ''}
+                        </p>
+                      )}
+                    </div>
+                    {/* S118 (30/11): on a phone the four buttons fill the row, thumb-sized */}
+                    <div className="flex gap-1 max-md:grid max-md:w-full max-md:grid-cols-4">
+                      {STATUS_BTNS.map((st) => (
+                        <Button
+                          key={st}
+                          size="sm"
+                          variant={current === st ? 'default' : 'outline'}
+                          aria-pressed={current === st}
+                          className="text-xs px-2 h-8 max-md:h-11 max-md:text-sm"
+                          onClick={() =>
+                            { dirty.current = true; setStatusMap((m) => ({ ...m, [row.studentEnrollmentId]: st })) }
+                          }
+                        >
+                          {STATUS_LABEL[st]()}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                )
+              })
+            )}
+          </CardContent>
+        </Card>
+        {/* item 4 (30/11): on a phone «save» stays at the bottom, under the thumb, above the bottom menu */}
+        {!!roster?.enrollments?.length && !roster?.notice && (
+          <div className="sticky bottom-[4.75rem] z-30 mt-3 md:hidden">
+            <Button
+              className="h-12 w-full gap-2 rounded-2xl text-base shadow-lg"
+              onClick={() => void saveChecked()}
+              disabled={saveMutation.isPending || !activeYear || activeYear.isLocked}
+            >
+              {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              {saved ? <SavedTick label={L('Saved', 'اتحفظ')} /> : <>{L('Save attendance', 'احفظ الحضور')} · {Object.values(statusMap).filter((x) => x === 'PRESENT' || x === 'LATE').length}/{roster.enrollments.length}</>}
+            </Button>
+          </div>
+        )}
+        </motion.div>
+      )}
+
       {/* Session progress + who actually taught (read-only additions) */}
       {classSectionId && sessionProgress?.hasLevel && (
         <motion.div variants={fadeUp(0.25)}>
           <Card className={`border shadow-soft-sm ${sessionProgress.isLastSessionOfCycle ? 'border-amber-300 bg-amber-50/50' : 'border-slate-200/60'}`}>
             <CardContent className="pt-5 space-y-3">
               <p className="text-sm font-semibold text-slate-800">
-                {sessionProgress.courseName} — {sessionProgress.levelName} · {L('Session', 'حصة')} {sessionProgress.nextSessionNumber} {L('of', 'من')} {sessionProgress.sessionsPerCycle} · {L('Month', 'شهر')} {sessionProgress.cycleNumber}
+                {sessionProgress.courseName} — {sessionProgress.levelName} · {sessionOfLabel(sessionProgress.nextSessionNumber, sessionProgress.sessionsPerCycle)} · {L('Month', 'شهر')} {sessionProgress.cycleNumber}
               </p>
               {sessionProgress.isLastSessionOfCycle && (
                 <p className="text-xs text-amber-700 font-medium">
@@ -486,7 +611,10 @@ export default function SectionAttendancePage() {
       {classSectionId && <OnlineLinkField groupId={classSectionId} date={date} />}
       {classSectionId && <EndSessionButton groupId={classSectionId} />}
       {classSectionId && <GroupLessonsPanel groupId={classSectionId} />}
+      {classSectionId && <SessionMarksPanel groupId={classSectionId} date={date} />}
       {classSectionId && <SessionReportPanel groupId={classSectionId} date={date} />}
+      {classSectionId && <SessionAlbumPanel groupId={classSectionId} date={date} />}
+      {classSectionId && <ReportIncidentLink groupId={classSectionId} />}
 
       {/* Export Card */}
       {classSectionId && (
@@ -528,112 +656,6 @@ export default function SectionAttendancePage() {
             </div>
           </CardContent>
         </Card>
-        </motion.div>
-      )}
-
-      {classSectionId && (
-        <motion.div variants={fadeUp(0.4)}>
-          <Card className="border border-slate-200/60 shadow-soft-md">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-base">{L('Students', 'الطلاب')}</CardTitle>
-              <CardDescription>
-                {L(`${roster?.enrollments?.length ?? 0} students`, arCount(roster?.enrollments?.length ?? 0, AR_NOUN.student))}
-                {/* follows what is marked on the screen (live test: the count did not change while marking) */}
-                {!roster?.notice && !!roster?.enrollments?.length && ` • ${L('Present', 'حاضر')}: ${Object.values(statusMap).filter((x) => x === 'PRESENT' || x === 'LATE').length}`}
-              </CardDescription>
-            </div>
-            <Button
-              className="gap-2 max-md:hidden"
-              onClick={() => void saveChecked()}
-              disabled={
-                saveMutation.isPending ||
-                !(roster?.enrollments?.length) ||
-                !!roster?.notice ||
-                !activeYear ||
-                activeYear.isLocked
-              }
-            >
-              {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : saved ? null : <Save className="w-4 h-4" />}
-              {saved ? <SavedTick label={L('Saved', 'اتحفظ')} /> : L('Save attendance', 'احفظ الحضور')}
-            </Button>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {isLoading ? (
-              <PageSkeleton variant="list" rows={6} title={false} />
-            ) : roster?.notice ? (
-              <AttendanceNotice notice={roster.notice} groupId={classSectionId} staff />
-            ) : !(roster?.enrollments?.length) ? (
-              <p className="text-sm text-amber-700">
-                {L('No students in this group yet. Add them from the group page.', 'مفيش طلاب في الجروب ده لسه. ضيفهم من صفحة الجروب.')}
-              </p>
-            ) : (
-              (roster?.enrollments ?? []).map((row) => {
-                const current =
-                  statusMap[row.studentEnrollmentId] ?? row.todayStatus ?? 'PRESENT'
-                return (
-                  <div
-                    key={row.studentEnrollmentId}
-                    className="flex flex-wrap items-center justify-between gap-2 border rounded-lg p-3"
-                  >
-                    <div>
-                      <p className="font-medium flex items-center gap-1.5">
-                        {row.student.firstName} {row.student.lastName}
-                        {row.isWithdrawn && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200 font-medium">
-                            {L('Excluded', 'اتشال من الجروب')}
-                          </span>
-                        )}
-                      </p>
-                      {row.attendsAs === 'ONLINE' && <p className="mt-1 text-xs font-semibold text-indigo-700">💻 {L('Attends this session online', 'بيحضر الحصة دي أونلاين')}</p>}
-                      {row.recordedWatchPercent != null && <p className="mt-1 text-xs font-semibold text-violet-700">🎬 {L(`Watched ${row.recordedWatchPercent}% of the recorded session`, `اتفرج على ${row.recordedWatchPercent}% من الحصة المسجلة`)}</p>}
-                      <PresenceInputs mode={row.attendsAs ?? roster?.sessionMode} present={current === 'PRESENT' || current === 'LATE'}
-                        value={presence[row.studentEnrollmentId] ?? { detail: row.todayDetail ?? null, minutes: row.todayMinutes ?? null }}
-                        onChange={(v) => setPresence({ ...presence, [row.studentEnrollmentId]: v })} />
-                      {row.hasMedical && <MedicalMark studentId={row.student.id} />}
-                      {row.onlineJoinedAt && <p className="mt-1 text-xs text-emerald-700">🟢 {L('Joined online', 'دخل أونلاين')} {new Date(row.onlineJoinedAt).toLocaleTimeString(L('en-GB', 'ar-EG-u-nu-latn'), { hour: '2-digit', minute: '2-digit' })}</p>}
-                      {row.excuse && (
-                        <p className={`mt-1 text-xs ${row.excuse.status === 'APPROVED' ? 'text-indigo-700' : 'text-amber-700'}`}>
-                          {row.excuse.status === 'APPROVED' ? L('Excused', 'بعذر') : L('Excuse waiting for approval', 'عذر مستني الموافقة')}: {row.excuse.reason}{row.excuse.kind === 'TECHNICAL' ? ` · ${L('technical problem', 'مشكلة تقنية')}` : ''}
-                        </p>
-                      )}
-                    </div>
-                    {/* S118 (30/11): on a phone the four buttons fill the row, thumb-sized */}
-                    <div className="flex gap-1 max-md:grid max-md:w-full max-md:grid-cols-4">
-                      {STATUS_BTNS.map((st) => (
-                        <Button
-                          key={st}
-                          size="sm"
-                          variant={current === st ? 'default' : 'outline'}
-                          aria-pressed={current === st}
-                          className="text-xs px-2 h-8 max-md:h-11 max-md:text-sm"
-                          onClick={() =>
-                            setStatusMap((m) => ({ ...m, [row.studentEnrollmentId]: st }))
-                          }
-                        >
-                          {STATUS_LABEL[st]()}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-                )
-              })
-            )}
-          </CardContent>
-        </Card>
-        {/* item 4 (30/11): on a phone «save» stays at the bottom, under the thumb, above the bottom menu */}
-        {!!roster?.enrollments?.length && !roster?.notice && (
-          <div className="sticky bottom-[4.75rem] z-30 mt-3 md:hidden">
-            <Button
-              className="h-12 w-full gap-2 rounded-2xl text-base shadow-lg"
-              onClick={() => void saveChecked()}
-              disabled={saveMutation.isPending || !activeYear || activeYear.isLocked}
-            >
-              {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              {saved ? <SavedTick label={L('Saved', 'اتحفظ')} /> : <>{L('Save attendance', 'احفظ الحضور')} · {Object.values(statusMap).filter((x) => x === 'PRESENT' || x === 'LATE').length}/{roster.enrollments.length}</>}
-            </Button>
-          </div>
-        )}
         </motion.div>
       )}
     </motion.div>

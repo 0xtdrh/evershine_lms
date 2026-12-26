@@ -11,6 +11,7 @@
  * This module is pure domain logic — no HTTP, no Next.js specifics.
  */
 
+import { cairoOffsetHours } from '@/lib/dates/cairo'
 import { prisma } from '@/lib/prisma'
 import { ATTENDANCE_POLICY, SESSION_SHIFT_TIMES } from '@/lib/validation/shift'
 import { timeToMinutes } from '@/lib/academic/engine'
@@ -43,8 +44,9 @@ export type ResolveAttendanceMarkInput = {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function minutesFromDate(date: Date): number {
-  return date.getHours() * 60 + date.getMinutes()
+/** Minutes of the day on the wall clock in Cairo: the shift is written in Cairo time and the server may run in UTC (a late person looked on time). */
+export function minutesFromDate(date: Date): number {
+  return ((Math.floor(date.getTime() / 60_000) + cairoOffsetHours(date) * 60) % 1440 + 1440) % 1440
 }
 
 /**

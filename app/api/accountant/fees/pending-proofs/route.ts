@@ -4,6 +4,7 @@
  * Admins/Super Admins see all campuses.
  */
 
+import { PENDING_PROOF } from '@/lib/fees/pending-proof'
 import { invoiceWhere, requestPlaces } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
@@ -24,8 +25,7 @@ export async function GET(request: NextRequest) {
 
   const invoices = await prisma.feeInvoice.findMany({
     where: {
-      proofStatus: 'PENDING',
-      status: { notIn: ['PAID', 'CANCELLED'] },
+      ...PENDING_PROOF,
       ...invoiceWhere(places),
     },
     select: {

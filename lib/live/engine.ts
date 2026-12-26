@@ -12,6 +12,7 @@
 import { randomBytes, randomInt } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { canManageGroupLessons, studentSafeData } from '@/lib/lms/engine'
+import { readPlan } from '@/lib/lesson-plan/rules'
 import { visibleTo } from '@/lib/curriculum/blocks'
 import { addRoomIp, attendanceFromLive, classCode, clampStep, deviceState, lateMinutes, liveSteps, nameFree, outsideRoom, shortName } from './rules'
 
@@ -35,20 +36,42 @@ async function stepsOf(sessionId: string) {
 export async function startLive(user: Who, groupId: string, sessionId: string) {
   if (!(await canManageGroupLessons(user, groupId))) fail('FORBIDDEN', 'Not your group', 'مش جروبك')
   const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { curriculumEditionId: true, levelId: true } })
-  const s = await prisma.curriculumSession.findUnique({ where: { id: sessionId }, select: { id: true, editionId: true } })
+  const s = await prisma.curriculumSession.findUnique({ where: { id: sessionId }, select: { id: true, editionId: true, plan: true } })
   const ed = s ? await prisma.curriculumEdition.findUnique({ where: { id: s.editionId }, select: { levelId: true, status: true } }) : null
   if (!g || !s || !ed || ed.levelId !== g.levelId || !['PUBLISHED', 'ARCHIVED'].includes(ed.status)) fail('INVALID', 'This lesson is not in the group’s published curriculum', 'الدرس ده مش في منهج الجروب المنشور')
-  if (!(await stepsOf(sessionId)).length) fail('EMPTY', 'The lesson has nothing for students yet', 'الدرس لسه مفيهوش حاجة للطلاب')
+  const guide = await (await import('@/lib/guide-access/engine')).guideFor(user, sessionId)
+  if (guide && !guide.open) fail('GUIDE_CLOSED', 'This session is not open now', 'الحصة دي مش مفتوحة دلوقتي')
+  // a practical session may have a plan for the instructor and nothing on the children's screens
+  if (!(await stepsOf(sessionId)).length && !readPlan(s!.plan)?.parts.length) fail('EMPTY', 'The lesson has nothing for students yet', 'الدرس لسه مفيهوش حاجة للطلاب')
   const open = await prisma.liveClass.findFirst({ where: { groupId, sessionId, ...openWhere() }, select: { id: true } })
   if (open) return { id: open.id, reopened: true }
-  await prisma.liveClass.updateMany({ where: { groupId, endedAt: null }, data: { endedAt: new Date() } })
+  const old = await prisma.liveClass.findMany({ where: { groupId, endedAt: null }, select: { id: true } })
+  await prisma.liveClass.updateMany({ where: { id: { in: old.map((o) => o.id) } }, data: { endedAt: new Date() } })
+  for (const o of old) await (await import('@/lib/lesson-plan/engine')).freezePlan(o.id)
   for (let i = 0; i < 6; i++) {
     const code = classCode(() => randomInt(0, 1_000_000) / 1_000_000) // security review 2: crypto, not Math.random
     if (await prisma.liveClass.findFirst({ where: { code, ...openWhere() }, select: { id: true } })) continue
     const l = await prisma.liveClass.create({ data: { groupId, sessionId, code, displayToken: token(), startedById: user.id } })
+    await tellOnlineGroup(groupId, code)
     return { id: l.id, reopened: false }
   }
   fail('BUSY', 'Try again', 'جرّب تاني')
+}
+
+/** S2059: an online / hybrid group hears that the live lesson started (children in the branch room need no message). Never throws. */
+async function tellOnlineGroup(groupId: string, code: string) {
+  try {
+    const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { deliveryMode: true, className: true, sectionName: true } })
+    if (!g || g.deliveryMode === 'PHYSICAL') return
+    const kids = (await roster(groupId)).map((r) => r.studentId)
+    const group = [g.className, g.sectionName].filter(Boolean).join(' ')
+    const { notifyFamilies } = await import('@/lib/notifications/events')
+    await notifyFamilies(kids, 'LIVE_STARTED', (st) => ({
+      title: `The live lesson of ${group} started`, titleAr: `الحصة المباشرة لـ ${group} بدأت`,
+      message: `${st.firstName} can join now from «Live lesson» — code ${code}.`, messageAr: `${st.firstName} يقدر يدخل دلوقتي من «الحصة المباشرة» — الكود ${code}.`,
+      relatedId: groupId,
+    }), { includeStudent: true })
+  } catch (e) { console.error('[LIVE_TELL]', e) }
 }
 
 async function ownLive(user: Who, id: string) {
@@ -110,6 +133,7 @@ export async function controlLive(user: Who, id: string, v: { step?: number; loc
   } else if (v.approve) await prisma.liveJoin.updateMany({ where: { liveId: id, approved: false, studentId: v.approve }, data: { approved: true } })
   if (v.refuse) await prisma.liveJoin.deleteMany({ where: { liveId: id, studentId: v.refuse, viaAccount: false } })
   await prisma.liveClass.update({ where: { id }, data: { ...data, version: { increment: 1 } } })
+  if (v.end) await (await import('@/lib/lesson-plan/engine')).freezePlan(id)
   return { ok: true }
 }
 
@@ -175,7 +199,7 @@ export async function pollScreen(displayToken: string, ip: string | null = null)
   if (!l) fail('NOT_FOUND', 'Live lesson not found', 'الحصة المباشرة مش موجودة')
   await noteRoomIp(l!.id, l!.roomIps, ip)
   const joined = await prisma.liveJoin.count({ where: { liveId: l!.id, approved: true } })
-  return { step: l!.step, locked: l!.locked, version: l!.version, ended: !!l!.endedAt, code: l!.code, joined }
+  return { step: l!.step, locked: l!.locked, version: l!.version, ended: !!l!.endedAt, code: l!.code, joined, plan: await (await import('@/lib/lesson-plan/teams')).screenPlan(l!.id) }
 }
 
 /** The whole lesson once (S233): student parts with media through the live link. For a student (approved) or the projector. */

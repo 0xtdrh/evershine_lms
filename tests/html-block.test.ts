@@ -112,8 +112,24 @@ describe('a lesson file that uses the browser storage (final test 14/12)', () =>
   })
   it('a turned slide is told to the lesson at once, so closing the page the same second keeps the place (final test 14/12)', () => {
     const js = injectBridge('<html><head></head><body></body></html>', 'b', { mode: 'student' })
+    // 26/12: an exam opened again marks the options he chose, without a tap waiting
+    expect(js).toContain('pend[d.k]||document.querySelector(')
     expect(js).toContain('last=c;if(gotRestore)autoNow()')
     // a file that marks its open slide in another way: the only slide that can be seen
     expect(js).toContain('offsetHeight>0')
+  })
+})
+
+describe('several questions on one page, no slides (26/12)', () => {
+  it('each tap is told under its own question, not the first one', async () => {
+    const { JSDOM } = await import('jsdom')
+    const page = (q: string, k: number) => `<section><p class="qtext">${q}</p><button data-ok="1" id="b${k}">yes</button><button data-ok="0">no</button></section>`
+    const dom = new JSDOM(injectBridge(`<html><head></head><body>${page('one', 1)}${page('two', 2)}${page('three', 3)}</body></html>`, 'b', { mode: 'preview' }), { runScripts: 'dangerously', url: 'http://localhost/' })
+    const got: { question: string; id: string }[] = []
+    dom.window.addEventListener('message', (e: { data?: { type?: string; answer?: { question: string; id: string } } }) => { if (e.data?.type === 'answer') got.push(e.data.answer!) })
+    for (const k of [1, 2, 3]) (dom.window.document.getElementById(`b${k}`) as unknown as { click(): void }).click()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(got.map((a) => a.question)).toEqual(['one', 'two', 'three'])
+    expect(new Set(got.map((a) => a.id)).size).toBe(3)
   })
 })

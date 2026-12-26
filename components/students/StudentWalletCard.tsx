@@ -25,6 +25,7 @@ interface WalletData {
   siblings?: { id: string; name: string }[]
   minimumTopUp?: number
   withdrawalAllowed?: boolean
+  bonusAtRisk?: number
   pendingTopUps?: number
   pendingWithdrawals?: { id: string; amount: number; payoutMethod: string; createdAt: string }[]
 }
@@ -106,6 +107,7 @@ export function StudentWalletCard({ studentId }: { studentId: string }) {
               {mode === 'topup' && L('The wallet then pays open invoices automatically, oldest first.', 'المحفظة بعدها بتدفع الفواتير المفتوحة لوحدها، الأقدم الأول.') + (data.minimumTopUp ? L(` Minimum ${egp(data.minimumTopUp)}.`, ` أقل مبلغ ${egp(data.minimumTopUp)}.`) : '')}
               {mode === 'transfer' && L(`Balance ${egp(data.balance)}.`, `الرصيد ${egp(data.balance)}.`)}
               {mode === 'withdraw' && L('Needs approval. The fee depends on how the money goes back.', 'محتاج موافقة. والرسوم حسب طريقة رجوع الفلوس.')}
+              {mode === 'withdraw' && (data.bonusAtRisk ?? 0) > 0 && <b className="mt-1 block text-amber-800">{L(`Tell the family: the top-up bonus not used yet (${data.bonusAtRisk} EGP) ends when they withdraw.`, `قول للأسرة: مكافأة الشحن اللي لسه ما اتستخدمتش (${data.bonusAtRisk} ج.م) هتنتهي لما يسحبوا.`)}</b>}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-sm">

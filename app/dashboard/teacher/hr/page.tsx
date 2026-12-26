@@ -18,6 +18,7 @@ import type { SessionShift } from '@/lib/validation/shift'
 import { useSession } from 'next-auth/react'
 import { shiftName, statusName } from '@/lib/i18n/status'
 import { L, useI18n } from '@/lib/i18n/client'
+import { payMonthName } from '@/lib/i18n/labels'
 import { egp } from '@/lib/i18n/money'
 
 interface SalarySlip { id: string; month: string; netSalary: number; status: string; createdAt: string }
@@ -179,10 +180,10 @@ export default function TeacherHRPage() {
           ═══════════════════════════════════════════════════════════════════ */}
       {activeTab === 'checkin' && (
         <div className="space-y-5">
-          <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-sm text-indigo-850 dark:text-indigo-900 flex items-start gap-3 shadow-sm">
+          <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-sm text-indigo-900 flex items-start gap-3 shadow-sm">
             <Info className="w-5 h-5 mt-0.5 text-indigo-600 flex-shrink-0" />
             <div>
-              <p className="font-bold text-indigo-905">{L('Official HR Attendance Log', 'سجل الحضور الرسمي')}</p>
+              <p className="font-bold">{L('Official HR Attendance Log', 'سجل الحضور الرسمي')}</p>
               <p className="text-xs mt-0.5 opacity-90 leading-relaxed">
                 {L('Your attendance and check-in times are officially managed by the campus administration. Discrepancies, leaves, or corrections must be processed through your campus administrator or by submitting an application.', 'حضورك ومواعيد وصولك بتسجّلها إدارة الفرع. أي تصحيح أو إجازة بيتم عن طريق إدارة الفرع أو بطلب.')}
               </p>
@@ -284,13 +285,13 @@ export default function TeacherHRPage() {
                     <p className="text-2xl font-bold text-red-700">{stats.absent}</p>
                     <p className="text-xs text-red-600 font-medium mt-1">{L('Absent', 'غايب')}</p>
                   </div>
-                  <div className={`border rounded-xl p-4 text-center ${graceRemaining > 0 ? 'bg-blue-50 border-blue-200' : 'bg-orange-50 border-orange-200'}`}>
+                  {!!stats.gracePassesAllowed && <div className={`border rounded-xl p-4 text-center ${graceRemaining > 0 ? 'bg-blue-50 border-blue-200' : 'bg-orange-50 border-orange-200'}`}>
                     <p className="text-2xl font-bold flex items-center justify-center gap-1">
                       {graceRemaining > 0 ? <ShieldCheck className="w-5 h-5 text-blue-600" /> : <ShieldAlert className="w-5 h-5 text-orange-600" />}
                       <span className={graceRemaining > 0 ? 'text-blue-700' : 'text-orange-700'}>{graceRemaining}</span>
                     </p>
                     <p className={`text-xs font-medium mt-1 ${graceRemaining > 0 ? 'text-blue-600' : 'text-orange-600'}`}>{L('Grace Left', 'السماح الباقي')}</p>
-                  </div>
+                  </div>}
                   <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center">
                     <p className="text-2xl font-bold text-slate-700">{egp(stats.totalPenalty)}</p>
                     <p className="text-xs text-slate-500 font-medium mt-1">{L('Total Penalty', 'إجمالي الجزاءات')}</p>
@@ -298,8 +299,9 @@ export default function TeacherHRPage() {
                 </div>
               )}
 
+              {/* S2569: with no free late day in the policy, a new instructor with no late day read «your monthly grace pass has been used» */}
               {/* ── Grace Policy Notice ───────────────────────────────── */}
-              <div className={`flex items-start gap-3 p-4 rounded-lg border text-sm ${graceRemaining > 0 ? 'bg-blue-50/50 border-blue-100 text-blue-800' : 'bg-orange-50/50 border-orange-100 text-orange-800'}`}>
+              {!!stats?.gracePassesAllowed && <div className={`flex items-start gap-3 p-4 rounded-lg border text-sm ${graceRemaining > 0 ? 'bg-blue-50/50 border-blue-100 text-blue-800' : 'bg-orange-50/50 border-orange-100 text-orange-800'}`}>
                 {graceRemaining > 0 ? <ShieldCheck className="w-5 h-5 mt-0.5 flex-shrink-0" /> : <ShieldAlert className="w-5 h-5 mt-0.5 flex-shrink-0" />}
                 <div>
                   <p className="font-semibold">{graceRemaining > 0 ? L('Grace pass available', 'عندك سماح تأخير') : L('Grace pass used', 'سماح التأخير اتستخدم')}</p>
@@ -309,7 +311,7 @@ export default function TeacherHRPage() {
                       : L('Your monthly grace pass has been used. Any further late arrivals will incur penalty deductions from your salary.', 'سماح التأخير بتاع الشهر اتستخدم. أي تأخير تاني هيتخصم من المرتب.')}
                   </p>
                 </div>
-              </div>
+              </div>}
 
               {/* ── Monthly History Table ─────────────────────────────── */}
               <Card>
@@ -385,7 +387,7 @@ export default function TeacherHRPage() {
                   <TableBody>
                     {salarySlips?.map((slip) => (
                       <TableRow key={slip.id}>
-                        <TableCell className="font-medium text-gray-900">{L(slip.month, (() => { const d = new Date(`1 ${slip.month} UTC`); return isNaN(d.getTime()) ? slip.month : d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' }) })())}</TableCell>
+                        <TableCell className="font-medium text-gray-900">{L(payMonthName(slip.month, 'en'), payMonthName(slip.month, 'ar'))}</TableCell>
                         <TableCell className="text-sm text-gray-500">{new Date(slip.createdAt).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}</TableCell>
                         <TableCell><span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${slip.status === 'PAID' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>{({ PAID: L('Paid', 'اتصرف'), ISSUED: L('Issued', 'اتطلعت'), CANCELLED: L('Cancelled', 'اتلغت') } as Record<string, string>)[slip.status] ?? slip.status}</span></TableCell>
                         <TableCell className="text-right font-medium text-gray-900">{egp(Number(slip.netSalary))}</TableCell>

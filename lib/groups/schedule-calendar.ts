@@ -59,6 +59,8 @@ export interface GroupForCalendar {
   modeOverrides?: Record<string, Mode>
   /** 1-ج: temporary periods (Ramadan) */
   periods?: PeriodTimes[]
+  /** S2631: also the weekly sessions after this cycle's last one (no number): the group goes on, so its instructor is not free then */
+  pastCycle?: boolean
 }
 
 export interface Occurrence {
@@ -103,7 +105,10 @@ export function buildOccurrences(g: GroupForCalendar, from: string, to: string, 
   const offOn = (d: string, s: { mode?: Mode; extra: boolean }) => !s.extra && holidays.has(d) && !(branchOnly.has(d) && modeOf(d, s) !== 'BRANCH') && !(onlineOnly.has(d) && modeOf(d, s) !== 'ONLINE')
   type DaySlot = Slot & { extra: boolean }
   const extraOn = (d: string): DaySlot[] => (g.extras ?? []).filter((e) => e.date === d).map((e) => ({ dayOfWeek: weekday(d), time: e.time, extra: true }))
-  const weeklyOn = (d: string): DaySlot[] => weeklySlotsOn(g.slots, g.periods, d).filter((s) => s.dayOfWeek === weekday(d)).map((s) => ({ ...s, extra: false }))
+  // S2574: a group opened for Saturday 26/12 that meets on Fridays was shown «session 1 today» on Friday 25/12 (family, student,
+  // instructor): before its start day a group has no weekly session (an extra session put there by hand still counts)
+  const weeklyOn = (d: string): DaySlot[] => d >= today && g.cycleStart && d < g.cycleStart ? []
+    : weeklySlotsOn(g.slots, g.periods, d).filter((s) => s.dayOfWeek === weekday(d)).map((s) => ({ ...s, extra: false }))
   const slotsOn = (d: string): DaySlot[] => {
     const all = [...weeklyOn(d), ...extraOn(d)]
     return all.filter((s, i) => all.findIndex((x) => x.time === s.time) === i).sort((a, b) => a.time.localeCompare(b.time))
@@ -150,8 +155,8 @@ export function buildOccurrences(g: GroupForCalendar, from: string, to: string, 
         continue
       }
       const n = projected.get(`${d}|${s.time}`)
-      if (n === undefined) continue // after the cycle's last session
-      out.push({ ...base, date: d, time: s.time, status: g.cycleStart ? 'SCHEDULED' : 'NOT_STARTED', sessionNumber: n, isLastOfCycle: n === per, mode, ...(s.extra && { isExtra: true }) })
+      if (n === undefined && !g.pastCycle) continue // after the cycle's last session
+      out.push({ ...base, date: d, time: s.time, status: g.cycleStart ? 'SCHEDULED' : 'NOT_STARTED', sessionNumber: n ?? null, isLastOfCycle: n === per, mode, ...(s.extra && { isExtra: true }) })
     }
   }
   return out

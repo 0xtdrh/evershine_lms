@@ -202,7 +202,7 @@ export default function MyCertificatesPage() {
       {isLoading ? (
         <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div>
       ) : awards.length === 0 ? (
-        <Card><CardContent className="py-8 text-center text-slate-500">{L('No certificates yet — keep learning!', 'لسه مفيش شهادات — كمّل تعلّم!')}</CardContent></Card>
+        <Card><CardContent className="py-8 text-center text-slate-500">{L('No certificates yet. The first one shows here when a level is finished and passed.', 'لسه مفيش شهادات. أول شهادة هتظهر هنا لما المستوى يخلص بنجاح.')}</CardContent></Card>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {awards.map((c) => <CertificateCard key={c.id} cert={c} />)}

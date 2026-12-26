@@ -172,6 +172,8 @@ export async function openForm(slug: string, viewer: Viewer) {
   const needsSignIn = (settings.account === 'SIGNED_IN' || settings.account === 'STAFF' || !settings.audience.includes('PUBLIC')) && !viewer
   return {
     form: publicForm({ slug: row.slug, titleEn: row.titleEn, titleAr: row.titleAr, introEn: row.introEn, introAr: row.introAr, fields, settings, version: row.version }),
+    // S133: a form of a partner's place carries its logo beside ours
+    brand: await (await import('@/lib/partners/forms-brand')).formBrand(row.campusId),
     state, needsSignIn, allowed: audienceOk(settings, viewer),
     placesLeft: settings.maxResponses != null ? Math.max(0, settings.maxResponses - count) : null,
     prefill: await prefillFor(viewer),
@@ -354,10 +356,15 @@ async function submitFormNow(slug: string, body: { answers: Answers; version?: n
       const adultsField = fields.find((f) => f.type === 'NUMBER' && f.id === 'adults')
       const photos = fields.find((f) => f.type === 'CONSENT' && f.id === 'photos')
       const terms = fields.find((f) => f.type === 'CONSENT' && f.id === 'terms')
+      // batch 5: a camp's days (for every child of this answer), a trip's permission, the address of the tools box
+      const said = (id: string) => (fields.some((f) => f.id === id) ? checked.clean[id] : undefined)
+      const days = Array.isArray(said('days')) ? (said('days') as string[]) : null
+      const text = (id: string) => (typeof said(id) === 'string' ? (said(id) as string) : null)
       const b = await book({
-        eventId: settings.link.id, guardianId: fam.guardianId, people: fam.people.map((p) => ({ memberId: p.memberId ?? null, studentId: p.studentId ?? null, name: p.name })),
+        eventId: settings.link.id, guardianId: fam.guardianId, people: fam.people.map((p) => ({ memberId: p.memberId ?? null, studentId: p.studentId ?? null, name: p.name, days })),
+        permission: said('permission') === true ? { name: contact.name ?? null, emergency: text('emergency') ?? '' } : null, shipping: text('address') ? { address: text('address')!, phone: null } : null,
         adults: adultsField ? Number(checked.clean[adultsField.id] ?? 0) || 0 : 0, source: ctx.viewer ? 'FAMILY' : 'FORM', channel: ctx.source ?? null,
-        photoConsent: photos ? checked.clean[photos.id] === true : null, termsAccepted: terms ? checked.clean[terms.id] === true : true, byUserId: ctx.viewer?.userId ?? null,
+        photoConsent: photos ? checked.clean[photos.id] === true : null, termsAccepted: terms ? checked.clean[terms.id] === true : true, partnerOk: fields.some((f) => f.id === 'sponsor') ? said('sponsor') === true : null, byUserId: ctx.viewer?.userId ?? null,
         // hunt 18/12: someone not signed in who typed a mobile that already has an account never spends that family's wallet
         noWallet: 'stranger' in fam && fam.stranger === true,
       })
@@ -368,6 +375,7 @@ async function submitFormNow(slug: string, body: { answers: Answers; version?: n
       throw new FormError('EVENT', e instanceof Error ? e.message : 'The booking failed · الحجز ما اتمش')
     }
   }
+  await (await import('@/lib/partners/forms-brand')).tellPartnerOfAnswer({ id: row.id, titleEn: row.titleEn, titleAr: row.titleAr, campusId: row.campusId }) // S133
   const done = await runActions({ id: row.id, titleEn: row.titleEn, titleAr: row.titleAr, campusId: row.campusId }, actions, {
     id: saved.id, name: contact.name, phone: contact.phone, email: contact.email, guardianUserId,
     children: (contact.children as ChildAnswer[]).map((c) => c.firstName ?? '').filter(Boolean), origin: ctx.origin, lang: ctx.lang,

@@ -1,4 +1,5 @@
 import { canSeeUser } from '@/lib/places/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
@@ -8,10 +9,13 @@ import { errors, successResponse } from '@/lib/api-response'
 import { z, ZodError, ZodIssueCode } from 'zod'
 import type { Role } from '@prisma/client'
 import { createTeacherLeaveAssessment } from '@/lib/penalties/assessments'
+import { closeLeaveAbsences, openLeaveAbsences } from '@/lib/leaves/engine'
+import { decisionGate } from '@/lib/approvals/engine'
+import { monthOfLeave } from '@/lib/leaves/rules'
 
 const reviewLeaveSchema = z.object({
   status: z.enum(['APPROVED', 'REJECTED']),
-  remarks: z.string().max(500).optional(),
+  remarks: z.string().max(SHORT_MAX, SHORT_TOO_LONG).optional(),
 })
 
 
@@ -64,6 +68,8 @@ export async function PUT(
   if (!leave) return errors.notFound('Leave request')
   // M0: decide only requests of the people in the person's places
   if (!(await canSeeUser(session.user, leave.applicantId))) return errors.forbidden()
+  // S2688: a person given both permissions cannot decide their own leave (the top of the company still can)
+  if (leave.applicantId === userId && userRole !== 'SUPER_ADMIN') return errors.forbidden('Your own leave is decided by someone else · إجازتك بيقرّر فيها حد تاني')
 
   if (leave.status !== 'PENDING') {
     return errors.validation(new ZodError([
@@ -88,6 +94,8 @@ export async function PUT(
   // EMERGENCY/SICK leaves bypass penalty logic per admin configuration
   const isExemptLeaveType = leave.leaveType === 'EMERGENCY' || leave.leaveType === 'SICK'
 
+  await decisionGate({ id: userId, role: userRole }, { power: 'leaves:approve', kind: null, amount: null, entityType: 'LeaveRequest', entityId: leaveId }) // S2683: «on behalf of» is written when he stands in
+
   class AlreadyReviewed extends Error {}
   let decided
   try {
@@ -106,10 +114,9 @@ export async function PUT(
 
       // ─── Penalty Logic (only on APPROVED non-exempt leaves) ────────────────
       if (isApproved && !isExemptLeaveType) {
-        const currentMonth = new Date().getMonth() + 1
-        const currentYear = new Date().getFullYear()
-        const monthStart = new Date(currentYear, currentMonth - 1, 1)
-        const monthEnd = new Date(currentYear, currentMonth, 0, 23, 59, 59, 999)
+        // S2687: the month the leave is IN (not the month of the click), and this leave is counted once — it was already
+        // APPROVED here and then counted again, so the last allowed leave was fined
+        const month = monthOfLeave(leave.startDate)
 
         if (leave.applicantRole === 'TEACHER') {
           // Look up teacher penalty policy
@@ -132,11 +139,12 @@ export async function PUT(
             if (teacherPolicy && teacherPolicy.allowedLeavesPerMonth > 0) {
               const approvedThisMonth = await tx.leaveRequest.count({
                 where: {
+                  id: { not: leaveId },
                   applicantId: leave.applicantId,
                   applicantRole: 'TEACHER',
                   status: 'APPROVED',
                   leaveType: { notIn: ['EMERGENCY', 'SICK'] },
-                  startDate: { gte: monthStart, lte: monthEnd },
+                  startDate: { gte: month.from, lt: month.before },
                 },
               })
 
@@ -228,7 +236,13 @@ export async function PUT(
   }
   const [updatedLeave] = decided
 
-  return successResponse(updatedLeave, {
+  // S2674: the sessions of an instructor on leave need a substitute
+  let cover = { days: 0, sessions: 0 }
+  if (isApproved) {
+    try { cover = await openLeaveAbsences(leaveId, userId) } catch (e) { console.error('[LEAVES] absences of the leave were not opened (the daily job tries again)', e) }
+  }
+
+  return successResponse({ ...updatedLeave, needSubstitute: cover }, {
     message: `Leave request ${status.toLowerCase()} and applicant notified.`,
   })
 }
@@ -252,14 +266,21 @@ export async function DELETE(
   if (!leave) return errors.notFound('Leave request')
 
   if (checkPermission(userRole, 'leaves', 'approve')) {
+    // hunt 25/12: an approver of one place could remove the leave of another place's person
+    if (!(await canSeeUser(session.user, leave.applicantId))) return errors.forbidden()
+    if (leave.applicantId === userId && leave.status !== 'PENDING' && userRole !== 'SUPER_ADMIN') return errors.forbidden()
+    if (leave.status === 'CANCELLED') return errors.conflict('This leave is already cancelled · الإجازة دي اتلغت قبل كده')
+    // S2689: an approved leave stays on record as cancelled — only a request nobody approved is removed
+    const wasApproved = leave.status === 'APPROVED'
     await prisma.$transaction(async (tx) => {
-      await tx.leaveRequest.delete({ where: { id: leaveId } })
+      if (wasApproved) await tx.leaveRequest.update({ where: { id: leaveId }, data: { status: 'CANCELLED', reviewedBy: userId, reviewedName: session.user.name || 'Administration' } })
+      else await tx.leaveRequest.delete({ where: { id: leaveId } })
       await tx.notification.create({
         data: {
           userId: leave.applicantId,
-          title: 'Leave Request Removed by Administration',
+          title: wasApproved ? 'Your leave was cancelled' : 'Leave Request Removed by Administration',
           message: `Your ${leave.leaveType.toLowerCase()} leave request from ${new Date(leave.startDate).toLocaleDateString('en-GB')} to ${new Date(leave.endDate).toLocaleDateString('en-GB')} was administratively removed. Please contact HR for clarification.`,
-          titleAr: 'الإدارة شالت طلب الإجازة',
+          titleAr: wasApproved ? 'إجازتك اتلغت' : 'الإدارة شالت طلب الإجازة',
           messageAr: `طلب إجازتك من ${new Date(leave.startDate).toLocaleDateString('en-GB')} لـ ${new Date(leave.endDate).toLocaleDateString('en-GB')} اتشال من الإدارة. كلّم الإدارة لو محتاج تفاصيل.`,
           type: 'INFO',
           relatedId: leaveId,
@@ -268,7 +289,7 @@ export async function DELETE(
       await logAudit({
         prismaClient: tx,
         userId,
-        action: 'DELETE',
+        action: wasApproved ? 'CANCEL' : 'DELETE',
         entityType: 'LeaveRequest',
         entityId: leaveId,
         changes: {
@@ -279,6 +300,7 @@ export async function DELETE(
         request,
       })
     })
+    if (wasApproved) await closeLeaveAbsences(leaveId)
   } else if (leave.applicantId === userId) {
     if (leave.status !== 'PENDING') {
       return errors.forbidden()

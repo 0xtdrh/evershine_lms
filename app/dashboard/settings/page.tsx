@@ -527,7 +527,7 @@ export default function SettingsPage() {
           <h1 className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
             {L('Settings', 'الإعدادات')} <Sparkles className="w-5 h-5 text-indigo-500 animate-pulse" />
           </h1>
-          <p className="text-xs text-gray-500 font-medium">{L('Manage your personal settings and administrative controls.', 'إعدادات حسابك، وإدارة حسابات الدخول والإداريين.')}</p>
+          <p className="text-xs text-gray-500 font-medium">{L('Your account, your password and your device.', 'حسابك والباسورد والجهاز بتاعك.')}</p>
         </div>
       </div>
 
@@ -589,7 +589,7 @@ export default function SettingsPage() {
                       <Input value={session?.user?.email || ''} disabled className="bg-gray-50 text-gray-500 text-xs h-9 border-gray-200 cursor-not-allowed" />
                       <div className="flex items-center gap-1.5 mt-1 text-[10px] text-gray-400">
                         <Info className="w-3.5 h-3.5" />
-                        <span>{L('Email cannot be modified by yourself. Contact system administrator.', 'مش هتقدر تغيّر الإيميل بنفسك. كلّم الأدمن.')}</span>
+                        <span>{L('Email cannot be modified by yourself. Ask your branch.', 'الإيميل بيتغيّر من الفرع. كلّمهم.')}</span>
                       </div>
                     </div>
                     
@@ -728,7 +728,7 @@ export default function SettingsPage() {
                                 <span className={strengthFeedback.text}>{strengthFeedback.label}</span>
                                 <span className="text-gray-400">{strengthScore}%</span>
                               </div>
-                              <div className="h-1 w-full bg-gray-150 rounded-full overflow-hidden">
+                              <div className="h-1 w-full bg-gray-200 rounded-full overflow-hidden">
                                 <div 
                                   className={`h-full ${strengthFeedback.color} transition-all duration-300`} 
                                   style={{ width: `${strengthScore}%` }} 
@@ -816,7 +816,7 @@ export default function SettingsPage() {
                   </div>
                 ) : users.length === 0 ? (
                   <div className="text-center py-12 border border-dashed rounded-xl bg-gray-50">
-                    <UserCircle className="w-8 h-8 mx-auto text-gray-350" />
+                    <UserCircle className="w-8 h-8 mx-auto text-gray-400" />
                     <p className="text-xs text-gray-500 font-medium mt-2">{L('No matching users found.', 'مفيش نتايج.')}</p>
                   </div>
                 ) : (
@@ -868,7 +868,7 @@ export default function SettingsPage() {
                                   size="sm"
                                   disabled={session?.user?.role === 'ADMIN' && u.role === 'SUPER_ADMIN'}
                                   onClick={() => openResetDialog(u)}
-                                  className="h-7 text-[10px] font-bold bg-indigo-50 hover:bg-indigo-100 active:scale-95 text-indigo-700 gap-1 border border-indigo-150 rounded-md transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                  className="h-7 text-[10px] font-bold bg-indigo-50 hover:bg-indigo-100 active:scale-95 text-indigo-700 gap-1 border border-indigo-200 rounded-md transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                   <Key className="w-3 h-3" /> {L('Reset Credentials', 'غيّر الدخول')}
                                 </Button>
@@ -1079,7 +1079,7 @@ export default function SettingsPage() {
                                       size="sm"
                                       disabled={session?.user?.role === 'ADMIN' && u.role === 'SUPER_ADMIN'}
                                       onClick={() => openEditAdminDialog(u)}
-                                      className="h-7 text-[10px] font-bold bg-white hover:bg-gray-50 active:scale-95 text-gray-700 border border-gray-250 rounded-md shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                      className="h-7 text-[10px] font-bold bg-white hover:bg-gray-50 active:scale-95 text-gray-700 border border-gray-200 rounded-md shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                       {L('Edit Scope', 'تعديل')}
                                     </Button>
@@ -1207,8 +1207,8 @@ export default function SettingsPage() {
         <Dialog open={isCreateAdminOpen} onOpenChange={(open) => !open && setIsCreateAdminOpen(false)}>
           <DialogContent className="sm:max-w-md p-6 rounded-xl border bg-white shadow-xl animate-scaleIn">
             <DialogHeader className="pb-4 border-b">
-              <div className="flex items-center gap-2 text-indigo-750">
-                <Shield className="w-5 h-5 text-indigo-650 animate-pulse" />
+              <div className="flex items-center gap-2 text-indigo-700">
+                <Shield className="w-5 h-5 text-indigo-600 animate-pulse" />
                 <DialogTitle className="text-base font-black text-gray-900">{L('Add New Administrator', 'حساب جديد (إداري / مدير فرع / سكرتارية / تسويق)')}</DialogTitle>
               </div>
               <DialogDescription className="text-xs text-gray-500">
@@ -1349,7 +1349,7 @@ export default function SettingsPage() {
         <Dialog open={!!editingAdmin} onOpenChange={(open) => !open && setEditingAdmin(null)}>
           <DialogContent className="sm:max-w-md p-6 rounded-xl border bg-white shadow-xl animate-scaleIn">
             <DialogHeader className="pb-4 border-b">
-              <div className="flex items-center gap-2 text-indigo-750">
+              <div className="flex items-center gap-2 text-indigo-700">
                 <Shield className="w-5 h-5 text-indigo-600 animate-pulse" />
                 <DialogTitle className="text-base font-black text-gray-900">{L('Edit Administrator Assignments', 'تعديل الحساب')}</DialogTitle>
               </div>

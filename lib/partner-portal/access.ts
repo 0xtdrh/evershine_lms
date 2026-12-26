@@ -9,9 +9,9 @@ export const PARTNER_ROLE = 'PARTNER'
 export const PARTNER_HOME = '/partner'
 
 /** pages a signed-in partner person may open (the path itself or anything under it) */
-const PAGES = ['/partner', '/change-password', '/setup-2fa', '/policies', '/offline', '/maintenance', '/login', '/verify', '/pk']
+const PAGES = ['/partner', '/change-password', '/setup-2fa', '/policies', '/offline', '/maintenance', '/login', '/verify', '/pk', '/e', '/ep']
 /** APIs: the portal, the account's own password / two-step sign-in, and public read-only ones */
-const APIS = ['/api/partner-portal', '/api/version', '/api/users/change-password', '/api/security/two-factor', '/api/security/csp-report', '/api/public/maintenance', '/api/public/policies', '/api/public/package-offer', '/api/perf', '/api/health']
+const APIS = ['/api/partner-portal', '/api/version', '/api/users/change-password', '/api/security/two-factor', '/api/security/csp-report', '/api/public/maintenance', '/api/public/policies', '/api/public/package-offer', '/api/public/event-partner', '/api/public/events', '/api/public/partner-logo', '/api/perf', '/api/health']
 
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`)
 

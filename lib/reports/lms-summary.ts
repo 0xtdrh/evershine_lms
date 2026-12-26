@@ -11,7 +11,7 @@ import { parseQuiz } from '@/lib/quizzes/engine'
 import { getSessionReportSettings } from '@/lib/session-reports/engine'
 import type { QuizQuestion, QuizResult } from '@/lib/quizzes/rules'
 import { avgOf, avgPercent, homeworkStats, quizResults } from '@/lib/lms/analytics-calc'
-import { countedAttempts, skillScores, strongWeak, topPhrase, type SkillItem } from '@/lib/skills/calc'
+import { countedAttempts, markItems, skillScores, strongWeak, topPhrase, type SkillItem } from '@/lib/skills/calc'
 import { parseInteractive, skillPointsOf } from '@/lib/videos/interactive'
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10)
@@ -21,20 +21,24 @@ export async function studentSkills(studentId: string, groupIds: string[], subje
   if (!subjectId || !groupIds.length) return null
   const skills = await prisma.courseSkill.findMany({ where: { subjectId }, orderBy: [{ order: 'asc' }, { createdAt: 'asc' }], select: { id: true, nameEn: true, nameAr: true } })
   if (!skills.length) return null
-  const [atts, subs, acts] = await Promise.all([
+  // 2-د: the instructor's «got it / not yet» after each session (a sent report only) — the only source for a child without an account
+  const [atts, subs, acts, marks] = await Promise.all([
     prisma.quizAttempt.findMany({ where: { studentId, classSectionId: { in: groupIds }, status: 'GRADED' }, select: { blockId: true, questions: true, detail: true, score: true, maxScore: true, createdAt: true, paper: true } }),
     prisma.assignmentSubmission.findMany({ where: { studentId, classSectionId: { in: groupIds }, status: 'GRADED' }, select: { blockId: true, score: true, maxScore: true } }),
     prisma.h5PResult.findMany({ where: { studentId, classSectionId: { in: groupIds }, maxScore: { gt: 0 } }, select: { blockId: true, score: true, maxScore: true } }),
+    prisma.sessionReportStudent.findMany({ where: { studentId, report: { classSectionId: { in: groupIds }, status: 'SENT' } }, select: { skills: true } }),
   ])
+  // 3-أ (S209): the stars of the practical work count on the skills of that session
+  const marked = [...marks.flatMap((m) => markItems(m.skills)), ...(await (await import('@/lib/lesson-plan/teams')).practiceItems(studentId, groupIds))]
   const blockIds = [...new Set([...atts.map((a) => a.blockId), ...subs.map((s) => s.blockId), ...acts.map((a) => a.blockId)])]
-  if (!blockIds.length) return { scores: skillScores([], skills), ...strongWeak([]) }
+  if (!blockIds.length) { const only = skillScores(marked, skills); return { scores: only, ...strongWeak(only) } }
   const blocks = await prisma.curriculumBlock.findMany({ where: { id: { in: blockIds } }, select: { id: true, sessionId: true, data: true } })
   const sessions = await prisma.curriculumSession.findMany({ where: { id: { in: [...new Set(blocks.map((b) => b.sessionId))] } }, select: { id: true, skillIds: true } })
   const sessionSkills = (blockId: string) => {
     const b = blocks.find((x) => x.id === blockId)
     return ((sessions.find((s) => s.id === b?.sessionId)?.skillIds as string[] | null) ?? [])
   }
-  const items: SkillItem[] = []
+  const items: SkillItem[] = [...marked]
   for (const blockId of new Set(atts.map((a) => a.blockId))) {
     const quiz = parseQuiz(blocks.find((b) => b.id === blockId)?.data)
     const counted = countedAttempts(atts.filter((a) => a.blockId === blockId), quiz?.scoring ?? 'BEST')
@@ -115,12 +119,12 @@ export async function lmsMonthSummary(studentId: string, groupId: string, subjec
   }
   // S75 reports: the interactive activities (videos, HTML files, H5P) of the month's lessons
   const monthSessions = gl?.edition ? gl.sessions.filter((s) => s.number >= gl.range.from && s.number <= gl.range.to).map((s) => s.id as string) : undefined
-  const [ex, skills, activities] = await Promise.all([extras(studentId, [groupId]), studentSkills(studentId, [groupId], subjectId), (await import('./activities')).activitySummary(studentId, [groupId], monthSessions)])
-  return { homework, quizAverage, ...ex, skills, activities }
+  const [ex, skills, activities, marks] = await Promise.all([extras(studentId, [groupId]), studentSkills(studentId, [groupId], subjectId), (await import('./activities')).activitySummary(studentId, [groupId], monthSessions), (await import('@/lib/session-marks/engine')).marksSummary(studentId, [groupId])])
+  return { homework, quizAverage, ...ex, skills, activities, marks }
 }
 
 /** Level report: every group of the level the student was in. */
 export async function lmsLevelSummary(studentId: string, groupIds: string[], subjectId: string | null | undefined) {
-  const [ex, skills, activities] = await Promise.all([extras(studentId, groupIds), studentSkills(studentId, groupIds, subjectId), (await import('./activities')).activitySummary(studentId, groupIds)])
-  return { ...ex, skills, activities }
+  const [ex, skills, activities, marks] = await Promise.all([extras(studentId, groupIds), studentSkills(studentId, groupIds, subjectId), (await import('./activities')).activitySummary(studentId, groupIds), (await import('@/lib/session-marks/engine')).marksSummary(studentId, groupIds)])
+  return { ...ex, skills, activities, marks }
 }

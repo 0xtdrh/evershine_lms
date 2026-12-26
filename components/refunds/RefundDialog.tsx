@@ -71,7 +71,7 @@ export function RefundDialog({ invoiceId, open, onOpenChange }: { invoiceId: str
         notify.success(L(`Refund ${r.refundNumber} done`, `الاسترداد ${r.refundNumber} اتعمل`))
         router.push(`/refunds/${r.refundId}`)
       } else {
-        notify.success(L('Refund sent for approval', 'الاسترداد اتبعت للموافقة'))
+        notify.success(L('Refund sent for approval', 'الاسترداد اتبعت للموافقة'), { description: L('Another person approves it on the Refunds page.', 'حد تاني هيوافق عليه من صفحة الاسترداد.') })
       }
     },
     onError: (err: Error) => notify.error(err.message || L('Could not create the refund', 'الاسترداد ماتعملش')),

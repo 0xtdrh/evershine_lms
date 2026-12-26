@@ -4,6 +4,7 @@ import { checkPermission } from '@/lib/rbac'
 import { errors, successResponse } from '@/lib/api-response'
 import { studentBulkImportSchema } from '@/lib/validation/student'
 import { importStudentsBulk } from '@/lib/students/bulk-import'
+import { loadPlaces } from '@/lib/places/server'
 import type { Role } from '@prisma/client'
 
 export async function POST(request: NextRequest) {
@@ -21,7 +22,7 @@ export async function POST(request: NextRequest) {
   const parsed = studentBulkImportSchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
 
-  const outcome = await importStudentsBulk(parsed.data.rows, session.user.id)
+  const outcome = await importStudentsBulk(parsed.data.rows, session.user.id, await loadPlaces(session.user))
 
   const { prisma } = await import('@/lib/prisma')
   await prisma.auditLog.create({

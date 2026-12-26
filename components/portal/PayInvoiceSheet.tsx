@@ -11,8 +11,9 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchApi } from '@/lib/api-client'
+import { fetchApi, fetchDirect } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
+import { fmtDate, useNextPart } from '@/components/fees/InstallmentsPanel'
 import { L } from '@/lib/i18n/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -44,6 +45,9 @@ export function PayInvoiceSheet({ invoice, open, onOpenChange }: { invoice: PayI
   const wallet = data?.wallets.find((w) => w.studentId === invoice?.studentId)
   const remaining = invoice ? r2(Number(invoice.totalAmount) - Number(invoice.paidAmount)) : 0
   const plan = wallet ? payPlan(remaining, wallet.balance, wallet.minimumTopUp) : null
+  // S2557: the part asked now, when the invoice is paid in instalments (what the wallet already has counts first)
+  const next = useNextPart(invoice?.id, open)
+  const partNeed = next && plan && next.left + 0.009 < remaining ? r2(next.left - Math.max(0, wallet!.balance)) : 0
   const shownAmount = amount || (plan?.kind === 'TOPUP' ? String(plan.topUp) : '')
 
   const done = (msg: string) => {
@@ -62,7 +66,7 @@ export function PayInvoiceSheet({ invoice, open, onOpenChange }: { invoice: PayI
       const fd = new FormData()
       fd.append('studentId', invoice!.studentId); fd.append('amount', shownAmount); fd.append('invoiceId', invoice!.id); fd.append('file', file!)
       if (remarks) fd.append('remarks', remarks)
-      const res = await fetch('/api/guardian-portal/wallet/topups', { method: 'POST', body: fd })
+      const res = await fetchDirect('/api/guardian-portal/wallet/topups', { method: 'POST', body: fd }, 'RECEIPT')
       const j = await res.json().catch(() => ({}))
       if (!res.ok || j?.success === false) throw new Error(j?.error?.message || L('Could not send the receipt', 'الإيصال ماتبعتش'))
       rememberAccount(data?.accounts.find((a) => accountKey(a) === account))
@@ -72,6 +76,8 @@ export function PayInvoiceSheet({ invoice, open, onOpenChange }: { invoice: PayI
   })
 
   const n = Number(shownAmount)
+  // S2557: the blue note named the whole invoice even after the parent chose «this instalment only»
+  const part = !!plan && partNeed > 0 && n === partNeed && n < plan.missing
   const canSend = !!file && n > 0 && (!plan || n + 0.001 >= (wallet?.minimumTopUp ?? 0))
 
   return (
@@ -99,7 +105,9 @@ export function PayInvoiceSheet({ invoice, open, onOpenChange }: { invoice: PayI
                 {/* 9/12 owner: «where is pay from the wallet?» — say why, and point at a sibling's wallet that has money */}
                 <p className="rounded-lg bg-sky-50 px-3 py-2 text-xs leading-relaxed text-sky-900" data-testid="pay-why-topup">
                   {wallet!.balance > 0
-                    ? L(`The wallet has ${money(wallet!.balance)} — send the ${money(plan.missing)} left; once the branch checks the receipt, the invoice is paid from the wallet by itself.`, `المحفظة فيها ${money(wallet!.balance)} بس — حوّل الباقي ${money(plan.missing)}، وأول ما الفرع يراجع الإيصال الفاتورة بتتدفع من المحفظة لوحدها.`)
+                    ? part ? L(`Send ${money(n)}; once the branch checks the receipt, this instalment is paid from the wallet by itself.`, `حوّل ${money(n)}، وأول ما الفرع يراجع الإيصال القسط ده بيتدفع من المحفظة لوحده.`)
+                    : L(`The wallet has ${money(wallet!.balance)} — send the ${money(plan.missing)} left; once the branch checks the receipt, the invoice is paid from the wallet by itself.`, `المحفظة فيها ${money(wallet!.balance)} بس — حوّل الباقي ${money(plan.missing)}، وأول ما الفرع يراجع الإيصال الفاتورة بتتدفع من المحفظة لوحدها.`)
+                    : part ? L(`${wallet!.name}'s wallet is empty — send ${money(n)}; once the branch checks the receipt, this instalment is paid from the wallet by itself.`, `محفظة ${wallet!.name} فاضية — حوّل ${money(n)}، وأول ما الفرع يراجع الإيصال القسط ده بيتدفع من المحفظة لوحده.`)
                     : L(`${wallet!.name}'s wallet is empty — send ${money(plan.missing)}; once the branch checks the receipt, the invoice is paid from the wallet by itself.`, `محفظة ${wallet!.name} فاضية — حوّل ${money(plan.missing)}، وأول ما الفرع يراجع الإيصال الفاتورة بتتدفع من المحفظة لوحدها.`)}
                 </p>
                 {(() => {
@@ -114,12 +122,21 @@ export function PayInvoiceSheet({ invoice, open, onOpenChange }: { invoice: PayI
                 <PayAccounts accounts={data.accounts} value={account} onChange={setAccount} />
                 <div className="space-y-1">
                   <Label>{L('Amount you transferred (EGP)', 'المبلغ اللي حوّلته (ج)')}</Label>
+                  {partNeed > 0 && partNeed < plan.missing && partNeed + 0.001 >= wallet!.minimumTopUp && (
+                    <div className="grid grid-cols-2 gap-2" data-testid="pay-part">
+                      {([[partNeed, L('This instalment', 'القسط ده بس'), L(`by ${fmtDate(next!.dueDate)}`, `لحد ${fmtDate(next!.dueDate)}`)], [plan.missing, L('All that is left', 'الباقي كله'), '']] as const).map(([v, t, d]) => (
+                        <button key={t} type="button" aria-pressed={Number(shownAmount) === v} onClick={() => setAmount(String(v))} className={`min-h-12 rounded-xl border-2 p-2 text-center ${Number(shownAmount) === v ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200'}`}>
+                          <span className="block text-xs text-slate-600">{t}{d && ` · ${d}`}</span><b className="text-slate-900">{money(v)}</b>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <Input type="number" inputMode="decimal" min={1} value={shownAmount} onChange={(e) => setAmount(e.target.value)} data-testid="pay-amount" />
                   {plan.topUp > plan.missing && <p className="text-xs text-slate-500">{L('Minimum top-up', 'أقل شحن')} {money(plan.topUp)} — {L('the rest stays in the wallet.', 'الباقي يفضل في المحفظة.')}</p>}
                   {n > plan.missing && plan.topUp <= plan.missing && <p className="text-xs text-slate-500">{L('The extra stays in the wallet for next month.', 'الزيادة تفضل في المحفظة للشهر الجاي.')}</p>}
                 </div>
                 <div className="space-y-1"><Label>{L('Transfer receipt (photo or PDF)', 'صورة إيصال التحويل (صورة أو PDF)')}</Label><Input type="file" accept="image/jpeg,image/png,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
-                <div className="space-y-1"><Label>{L('Note (optional)', 'ملاحظة (اختياري)')}</Label><Input value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder={L('e.g. InstaPay reference', 'مثلاً: رقم عملية إنستاباي')} /></div>
+                <div className="space-y-1"><Label>{L('Note (optional)', 'ملاحظة (اختياري)')}</Label><Input value={remarks} onChange={(e) => setRemarks(e.target.value)} maxLength={500} placeholder={L('e.g. InstaPay reference', 'مثلاً: رقم عملية إنستاباي')} /></div>
                 <Button className="h-12 w-full text-base" disabled={!canSend || sendReceipt.isPending} onClick={() => sendReceipt.mutate()} data-testid="pay-send">
                   {sendReceipt.isPending ? L('Sending…', 'بيتبعت…') : L('Send the receipt', 'ابعت الإيصال')}
                 </Button>

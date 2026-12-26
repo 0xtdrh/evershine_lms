@@ -1,5 +1,7 @@
 'use client'
 
+import { waitsForManager } from '@/components/discounts/waits'
+import { ReceiptRepeat } from '@/components/fees/ReceiptRepeat'
 import { cycleLabel } from '@/lib/i18n/labels'
 import { walletNote } from '@/components/wallet/WalletLedger'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
@@ -26,7 +28,7 @@ import { notify } from '@/lib/notify'
 import { paymentDetailsRowsFromSnapshot } from '@/lib/fees/payment-details'
 import { PaymentMethodSelect } from '@/components/fees/PaymentMethodSelect'
 import { useAfterPayment } from '@/lib/fees/use-after-payment'
-import { InstallmentsPanel } from '@/components/fees/InstallmentsPanel'
+import { fmtDate, InstallmentsPanel, useNextPart } from '@/components/fees/InstallmentsPanel'
 import { InvoiceMoneyActions } from '@/components/refunds/InvoiceMoneyActions'
 import { PayOnlineButton } from '@/components/fees/PayOnlineButton'
 import { DateInput } from '@/components/ui/date-input'
@@ -123,6 +125,7 @@ const renderBankAccountsTable = (bankAccountsStr: string) => {
 export default function FeeDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { locale } = useI18n() // re-render on a language switch
   const { id } = use(params)
+  const nextPart = useNextPart(id)
   const router = useRouter()
   const queryClient = useQueryClient()
 
@@ -210,8 +213,8 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
         items: editItems.map((item) => ({ description: item.description.trim(), amount: Number(item.amount) })),
       }),
     }),
-    onSuccess: () => {
-      notify.success(L('Challan updated and republished successfully', 'الفاتورة اتعدلت'))
+    onSuccess: (made) => {
+      if (!waitsForManager(made)) notify.success(L('Challan updated and republished successfully', 'الفاتورة اتعدلت'))
       setShowEditDialog(false)
       queryClient.invalidateQueries({ queryKey: ['fee-invoice', id] })
       queryClient.invalidateQueries({ queryKey: ['fees'] })
@@ -724,7 +727,8 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
           <div className="rounded-xl bg-slate-50 p-2"><p className="text-[11px] text-slate-500">{L('Paid', 'اتدفع')}</p><p className="text-sm font-bold text-emerald-700">{paid.toLocaleString('en-US')}</p></div>
           <div className={`rounded-xl p-2 ${balance > 0 ? 'bg-rose-50' : 'bg-slate-50'}`}><p className="text-[11px] text-slate-500">{L('Left', 'الباقي')}</p><p className={`text-sm font-bold ${balance > 0 ? 'text-rose-700' : 'text-slate-900'}`}>{balance.toLocaleString('en-US')}</p></div>
         </div>
-        {invoice.dueDate && <p className="mt-2 text-xs text-slate-500">{L('Pay by', 'آخر ميعاد للدفع')}: {new Date(invoice.dueDate).toLocaleDateString(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>}
+        {nextPart && nextPart.left + 0.009 < balance ? <p className="mt-2 text-xs text-slate-500" data-testid="next-part">{L('Next instalment', 'القسط الجاي')}: <b className="text-slate-900">{egp(nextPart.left)}</b> {L('by', 'لحد')} {fmtDate(nextPart.dueDate)}</p>
+        : invoice.dueDate && <p className="mt-2 text-xs text-slate-500">{L('Pay by', 'آخر ميعاد للدفع')}: {new Date(invoice.dueDate).toLocaleDateString(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' })}</p>}
         <button type="button" onClick={() => setShowCopies((v) => !v)} className="mt-3 h-10 w-full rounded-xl border border-slate-200 text-sm font-medium text-slate-700 transition active:scale-[0.98]">
           {showCopies ? L('Hide the printable copies', 'اقفل نسخ الطباعة') : L('Show the printable copies', 'اعرض نسخ الطباعة')}
         </button>
@@ -962,6 +966,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
                   value={transactionId}
                   onChange={(e) => setTransactionId(e.target.value)}
                 />
+                <ReceiptRepeat invoiceId={invoice.id} typed={transactionId} />
               </div>
             )}
             <div className="space-y-1.5">
@@ -969,7 +974,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
               <Input
                 placeholder={L('Remarks...', 'ملاحظات…')}
                 value={remarks}
-                onChange={(e) => setRemarks(e.target.value)}
+                onChange={(e) => setRemarks(e.target.value)} maxLength={500}
               />
             </div>
 
@@ -1060,6 +1065,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
                 </div>
               )}
             </div>
+            {invoice.proofUrl && <ReceiptRepeat invoiceId={invoice.id} />}
             {invoice.proofRemarks && (
               <div className="bg-amber-50 border border-amber-100 p-3 rounded-lg text-sm text-amber-900">
                 <strong>{L('Student Note:', 'ملاحظة ولي الأمر:')}</strong> {invoice.proofRemarks}
@@ -1096,7 +1102,7 @@ export default function FeeDetailPage({ params }: { params: Promise<{ id: string
                 <Input
                   placeholder={verifyAction === 'REJECT' ? L('Reason for rejection (Required)', 'سبب الرفض (لازم)') : L('Optional notes...', 'ملاحظات (اختياري)…')}
                   value={verifyRemarks}
-                  onChange={(e) => setVerifyRemarks(e.target.value)}
+                  onChange={(e) => setVerifyRemarks(e.target.value)} maxLength={500}
                   required={verifyAction === 'REJECT'}
                 />
               </div>

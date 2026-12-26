@@ -14,6 +14,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
 import { cairoToday } from '@/lib/dates/cairo'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
+import { LivePlanPanel } from '@/components/lesson-plan/LivePlanPanel'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, ArrowRight, Copy, Eye, EyeOff, MonitorUp } from 'lucide-react'
 
@@ -69,6 +70,8 @@ export default function LiveRemote() {
   if (error || !data) return <p className="p-4 text-sm text-rose-600">{(error as Error)?.message}</p>
   const screen = typeof window !== 'undefined' ? `${window.location.origin}/live/screen/${data.displayToken}` : ''
   const step = data.steps[data.step]
+  // who is here; nobody marked yet = the whole group
+  const here = data.attendance.filter((a) => a.joined || (att[a.studentEnrollmentId] ?? a.status) !== 'ABSENT')
   const waiting = data.joins.filter((j) => !j.approved)
   const counts = data.joins.reduce<Record<string, number>>((m, j) => ({ ...m, [j.state]: (m[j.state] ?? 0) + 1 }), {})
   const ended = !!data.endedAt
@@ -86,15 +89,16 @@ export default function LiveRemote() {
             <button type="button" onClick={() => { navigator.clipboard?.writeText(screen); notify.success(L('Copied', 'اتنسخ')) }} className="inline-flex min-h-10 items-center gap-1 rounded-full border border-indigo-200 px-3 text-sm"><Copy className="h-4 w-4" />{L('Copy link', 'انسخ اللينك')}</button>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white p-3">
-            <p className="text-xs text-slate-500">{L('Now', 'دلوقتي')} {data.step + 1} / {data.steps.length}</p>
-            <p className="text-base font-semibold text-slate-900">{step ? pick(step.titleEn, step.titleAr) || step.type : '—'}</p>
+            {step ? <><p className="text-xs text-slate-500">{L('Now', 'دلوقتي')} {data.step + 1} / {data.steps.length}</p>
+            <p className="text-base font-semibold text-slate-900">{pick(step.titleEn, step.titleAr) || step.type}</p>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <Button size="lg" variant="outline" className="h-14 gap-1" disabled={data.step === 0 || act.isPending} onClick={() => act.mutate({ step: data.step - 1 })}><ArrowLeft className="h-5 w-5 rtl:rotate-180" />{L('Back', 'السابق')}</Button>
               <Button size="lg" className="h-14 gap-1" disabled={data.step >= data.steps.length - 1 || act.isPending} onClick={() => act.mutate({ step: data.step + 1 })}>{L('Next', 'اللي بعده')}<ArrowRight className="h-5 w-5 rtl:rotate-180" /></Button>
-            </div>
+            </div></> : <p className="text-sm text-slate-600">{L('Nothing on the children’s screens in this session: follow the plan below.', 'مفيش حاجة على شاشات الأطفال في الحصة دي: امشي على الخطة اللي تحت.')}</p>}
             <Button disabled={act.isPending} size="lg" variant={data.locked ? 'default' : 'outline'} className="mt-2 h-12 w-full gap-1" onClick={() => act.mutate({ locked: !data.locked })}>{data.locked ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}{data.locked ? L('Free the screens', 'افتح الشاشات') : L('Eyes on me (lock screens)', 'كله يبص عليّا (اقفل الشاشات)')}</Button>
             {data.lesson.notes && <details className="mt-2 rounded-xl bg-amber-50 p-2 text-sm text-amber-900"><summary className="cursor-pointer font-semibold">{L('Your notes (only you)', 'ملاحظاتك (ليك بس)')}</summary><p className="mt-1 whitespace-pre-wrap">{data.lesson.notes}</p></details>}
           </div>
+          <LivePlanPanel liveId={id} groupId={data.group.id} kids={(here.length ? here : data.attendance).map((a) => ({ studentId: a.studentId, name: a.name }))} />
           {waiting.length > 0 && (
             <div className="space-y-1.5 rounded-2xl border border-sky-200 bg-sky-50 p-3 text-sm">
               <div className="flex items-center justify-between"><b className="text-sky-900">{L('Waiting to join', 'مستنيين يدخلوا')} ({waiting.length})</b><button disabled={act.isPending} type="button" onClick={() => act.mutate({ approve: 'ALL' })} className="min-h-9 rounded-full bg-sky-600 px-3 text-xs font-semibold text-white">{L('Let all in', 'دخّل الكل')}</button></div>

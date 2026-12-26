@@ -107,6 +107,10 @@ export default function StudentsListPage() {
   const { can, ready: permsReady } = useMyPermissions()
   const isPortalOrTeacher = ['TEACHER', 'STUDENT', 'PARENT', 'GUARDIAN'].includes(userRole ?? '')
   const canManage = can('students', 'update')
+  // S347 (fix batch 22/12): tick several students → one action for all (message their families)
+  const canBulk = can('bulk_messages', 'create')
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const togglePick = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const canAdmit = can('students', 'create')
   const canViewStudents = !isPortalOrTeacher && can('students', 'read') // teachers use Teacher Portal → My Students
   const canExport = canViewStudents
@@ -272,6 +276,14 @@ export default function StudentsListPage() {
 
         {/* S322: cards on a phone, short table + side panel on a tablet, full table on a computer */}
         <div className="p-3 md:p-0">
+        {picked.size > 0 && (
+          <div data-testid="students-bulk-bar" className="sticky top-0 z-20 mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm">
+            <span className="font-medium text-indigo-900">{L(`${picked.size} ticked`, `${arCount(picked.size, AR_NOUN.student)} متعلّم عليهم`)}</span>
+            <Link href={`/dashboard/bulk-messages?ids=${[...picked].slice(0, 300).join(',')}`} data-testid="students-bulk-message"
+              className="rounded-lg bg-emerald-600 px-3 py-1.5 font-medium text-white">{L('💬 Message their families', '💬 ابعت رسالة لأهاليهم')}</Link>
+            <button type="button" onClick={() => setPicked(new Set())} className="ms-auto text-indigo-700 underline">{L('Clear', 'شيل العلامات')}</button>
+          </div>
+        )}
         <DataList
           testId="students-list"
           loading={isLoading}
@@ -281,6 +293,13 @@ export default function StudentsListPage() {
             hint={L('Register the first student — or bring a list from Excel (Import).', 'سجّل أول طالب — أو هات القايمة من Excel (استيراد).')}
             action={canAdmit ? { label: L('Register a student', 'سجّل طالب'), href: '/dashboard/students/admission', icon: Plus } : null} />}
           columns={[
+            ...(canBulk ? [{ key: 'pick', compact: true, hideInPanel: true, header: (
+              <button type="button" data-testid="students-pick-all" aria-label={L('Tick all', 'علّم على الكل')} onClick={() => setPicked((p) => p.size >= (students?.length ?? 0) ? new Set() : new Set((students ?? []).map((x) => x.id)))}
+                className={`h-5 w-5 rounded border ${picked.size && picked.size >= (students?.length ?? 0) ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 bg-white'} text-[11px] leading-none`}>{picked.size && picked.size >= (students?.length ?? 0) ? '✓' : ''}</button>
+            ), cell: (student: (typeof students)[number]) => (
+              <button type="button" data-testid="students-pick" aria-pressed={picked.has(student.id)} aria-label={L('Tick', 'علّم')} onClick={() => togglePick(student.id)}
+                className={`h-5 w-5 rounded border ${picked.has(student.id) ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 bg-white'} text-[11px] leading-none`}>{picked.has(student.id) ? '✓' : ''}</button>
+            ) }] : []),
             { key: 'name', compact: true, header: L('Student', 'الطالب'), cell: (student) => (
               <div className="flex items-center gap-3">
                 {student.profilePicture ? (

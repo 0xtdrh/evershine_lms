@@ -96,7 +96,7 @@ export function SidebarNav({ items, role, userId, locale, isActive, badge, order
     <div className="space-y-2">
       <div className="relative">
         <Search className="pointer-events-none absolute start-2.5 top-2.5 h-4 w-4 text-gray-400" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={ar ? 'اسم صفحة في القايمة (مش طالب)…' : 'A page name in the menu (not a student)…'}
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={['PARENT', 'GUARDIAN', 'STUDENT'].includes(role) ? (ar ? 'اسم صفحة في القايمة…' : 'A page name in the menu…') : ar ? 'اسم صفحة في القايمة (مش طالب)…' : 'A page name in the menu (not a student)…'}
           className="h-9 w-full rounded-lg border border-gray-200 bg-gray-50 ps-8 pe-7 text-sm outline-none focus:border-blue-300 focus:bg-white" />
         {q && <button type="button" className="absolute end-2 top-2.5 text-gray-400" onClick={() => setQ('')} aria-label="clear"><X className="h-4 w-4" /></button>}
       </div>
@@ -127,7 +127,7 @@ export function SidebarNav({ items, role, userId, locale, isActive, badge, order
               const n = pages.reduce((s, i) => s + badge(i.name), 0)
               return (
                 <Link key={h.key} href={h.items[0].href} onClick={() => { try { sessionStorage.setItem('tn_hub', h.key) } catch { /* private window */ } window.dispatchEvent(new Event('tn-hub')) }} data-hub={h.key} className={linkCls(active)}>
-                  <span className="flex min-w-0 items-center gap-3"><Icon className="h-4 w-4 flex-shrink-0" /><span className="truncate">{hubLabel(h.key, ar)}</span></span>
+                  <span className="flex min-w-0 items-center gap-3"><Icon className="h-4 w-4 flex-shrink-0" /><span className="truncate">{hubLabel(h.key, ar, role)}</span></span>
                   {count(n)}
                 </Link>
               )

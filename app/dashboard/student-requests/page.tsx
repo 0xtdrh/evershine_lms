@@ -17,6 +17,7 @@ import { compactSlots } from '@/lib/groups/slot-text'
 import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
+import { StopsToConfirm } from '@/components/students/StudentStopCard'
 import { AccessDenied } from '@/components/AccessDenied'
 import { EXCEPTION_LABEL, KIND_LABEL, REASON_LABEL, type Kind } from '@/lib/student-requests/rules'
 import { Button } from '@/components/ui/button'
@@ -46,8 +47,8 @@ function RequestCard({ r, canApprove, refresh }: { r: Row; canApprove: boolean; 
   const [note, setNote] = useState('')
   const [target, setTarget] = useState('')
   const act = useMutation({
-    mutationFn: (b: { url: string; method: string; body: unknown }) => fetchApi<{ status?: string; needs?: string[]; waitlisted?: boolean }>(b.url, { method: b.method, body: JSON.stringify(b.body) }),
-    onSuccess: (v) => { notify.success(v?.status === 'APPROVAL' ? L('Sent to the manager for approval', 'اتبعت للمدير يوافق') : v?.waitlisted ? L('The group is full: on its waiting list', 'الجروب مليان: اتحط في الانتظار') : L('Done', 'تم')); refresh() },
+    mutationFn: (b: { url: string; method: string; body: unknown }) => fetchApi<{ status?: string; needs?: string[]; waitlisted?: boolean; refundNote?: string }>(b.url, { method: b.method, body: JSON.stringify(b.body) }),
+    onSuccess: (v) => { notify.success(v?.status === 'APPROVAL' ? L('Sent to the manager for approval', 'اتبعت للمدير يوافق') : v?.waitlisted ? L('The group is full: on its waiting list', 'الجروب مليان: اتحط في الانتظار') : L('Done', 'تم'), v?.refundNote ? { description: (L('en', 'ar') === 'ar' ? v.refundNote.split(' · ')[1] : v.refundNote.split(' · ')[0]) ?? v.refundNote } : undefined); refresh() },
     onError: (e: Error) => notify.error(e.message),
   })
   const name = r.student ? `${r.student.firstName} ${r.student.lastName}` : ''
@@ -201,6 +202,7 @@ export default function StudentRequestsPage() {
   return (
     <div className="space-y-4" dir={dir}>
       <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><PauseCircle className="h-7 w-7 text-[#1E7FA0]" /> {L('Freeze, stop and change requests', 'طلبات التجميد والإيقاف والتغيير')}</h1>
+      <StopsToConfirm />
       <Tabs value={tab ?? 'open'} onValueChange={setTab}>
         <TabsList className="flex w-full justify-start overflow-x-auto">
           <TabsTrigger value="open">{L('To answer', 'مستنية رد')}</TabsTrigger>

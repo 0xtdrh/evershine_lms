@@ -52,7 +52,7 @@ export async function resolveRecipients(audiences: Audience[], scopeType: ScopeT
   if (audiences.includes('PARENT') || audiences.includes('STUDENT')) {
     const students = await prisma.student.findMany({
       where: scopeType === 'STUDENTS'
-        ? { id: { in: scopeIds } }
+        ? { id: { in: await (await import('@/lib/students/stop')).mayHear(scopeIds, 'ANNOUNCEMENT') } }
         : { enrollments: { some: { status: 'ACTIVE', ...(groupIds ? { classSectionId: { in: groupIds.length ? groupIds : ['__none__'] } } : { classSection: activeGroup }) } } },
       select: { id: true, userId: true, user: { select: { isActive: true } }, guardians: { select: { userId: true, isActive: true } } },
       orderBy: { createdAt: 'asc' },

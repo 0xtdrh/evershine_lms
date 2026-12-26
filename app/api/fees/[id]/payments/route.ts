@@ -12,12 +12,14 @@ import { checkPermission } from '@/lib/rbac'
 import { errors, createdResponse } from '@/lib/api-response'
 import { paymentErrorResponse, recordPayment } from '@/lib/fees/record-payment'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
+import { noteText } from '@/lib/validation/note'
 
 const paymentSchema = z.object({
   amount: z.number().positive('Amount must be positive').max(10_000_000),
   paymentMethod: z.string().trim().min(1, 'Choose a payment method').max(50),
   transactionId: z.string().optional(),
-  remarks: z.string().optional(),
+  remarks: noteText().optional(),
 })
 
 async function POST_(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -57,4 +59,4 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
 }
 
 // a03: a write into a closed month answers 409 with the reason
-export const POST = withMonthLock(POST_)
+export const POST = withOnce(withMonthLock(POST_), ({ user, params }) => checkPermission(user.role, 'fees', 'create') && canSeeInvoice(user, params.id))

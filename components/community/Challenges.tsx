@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
-import { cairoToday } from '@/lib/dates/cairo'
+import { cairoDateTimeToUtc, cairoMidnight, cairoToday } from '@/lib/dates/cairo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
@@ -51,7 +51,7 @@ export function Challenges({ who, scopes, canCreate }: { who: string; scopes: { 
   const [form, setForm] = useState<null | { titleAr: string; bodyAr: string; scope: string; startsAt: string; endsAt: string; stampId: string; discountTypeId: string }>(null)
   const refresh = () => { qc.invalidateQueries({ queryKey: ['community-challenges'] }); qc.invalidateQueries({ queryKey: ['community'] }) }
   const save = useMutation({
-    mutationFn: () => fetchApi('/api/community/challenges', { method: 'POST', body: JSON.stringify({ ...form, startsAt: `${form!.startsAt}T00:00:00+02:00`, endsAt: `${form!.endsAt}T23:59:00+02:00`, stampId: form!.stampId || null, discountTypeId: form!.discountTypeId || null }) }),
+    mutationFn: () => fetchApi('/api/community/challenges', { method: 'POST', body: JSON.stringify({ ...form, startsAt: cairoMidnight(form!.startsAt).toISOString(), endsAt: cairoDateTimeToUtc(form!.endsAt, '23:59').toISOString(), stampId: form!.stampId || null, discountTypeId: form!.discountTypeId || null }) }),
     onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); setForm(null); refresh() },
     onError: (e: Error) => notify.error(e.message),
   })

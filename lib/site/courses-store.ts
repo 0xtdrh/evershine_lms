@@ -1,5 +1,6 @@
 /** Six phases, 1-a: course listings — admin list, save, settings and the public catalog (server only). */
 
+import { publicRatings } from '@/lib/course-rating/engine'
 import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { effectiveModes } from '@/lib/delivery/modes'
@@ -74,7 +75,7 @@ export interface PublicCourse {
   nextLevel: { title: string; slug: string | null } | null
   sections: Sections; on: Record<SectionKey, boolean>; sortOrder: number
   /** 13/12: every photo and video this audience may see (cover first), the owner's controls, the order of the sections */
-  media: PublicMedia[]; control: Pick<CourseControl, 'badge' | 'button' | 'familyPrice' | 'otherAge' | 'website' | 'recordedSoon'>; order: SectionKey[]
+  media: PublicMedia[]; /** S2772: words the family allowed, no name */ reviews: { id: string; stars: number; text: string; by: 'PARENT' | 'STUDENT' }[]; control: Pick<CourseControl, 'badge' | 'button' | 'familyPrice' | 'otherAge' | 'website' | 'recordedSoon'>; order: SectionKey[]
 }
 
 async function levelsOf(refType: 'TRACK' | 'COURSE', refId: string) {
@@ -156,6 +157,7 @@ export async function publicCatalog(opts: { slug?: string; where?: 'FAMILY' | 'W
         summary: { en: l.summaryEn || l.summaryAr || '', ar: l.summaryAr || l.summaryEn || '' },
         // the old single links serve only a course whose photos were never added in the new place
         imageUrl: coverOf(media, mine.length ? null : l.imageUrl), introVideoUrl: mine.length ? null : l.introVideoUrl,
+        reviews: await publicRatings(courses.flatMap((c) => c.levels.map((x) => x.id))),
         media, control: { badge: control.badge, button: control.button, familyPrice: control.familyPrice, otherAge: control.otherAge, website: control.website, recordedSoon: control.recordedSoon }, order: orderSections(control.order),
         minAge: track?.minAge ?? null, maxAge: track?.maxAge ?? null, trackName: refType === 'COURSE' ? first.track?.name ?? null : null, color: track?.color ?? null,
         levels: courses.flatMap((c) => c.levels.map((lv) => ({ id: lv.id, name: lv.name, course: c.name, sessions: lv.numberOfSessions, months: lv.numberOfMonths }))),

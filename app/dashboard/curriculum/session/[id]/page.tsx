@@ -5,14 +5,17 @@
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { ask } from '@/components/ui/confirm-dialog'
 import { SessionGateCard } from '@/components/curriculum/SessionGateCard'
+import { LessonPlanCard } from '@/components/lesson-plan/LessonPlanCard'
+import { SessionMarksCard } from '@/components/curriculum/SessionMarksCard'
 import { HomeActivityCard } from '@/components/curriculum/HomeActivityCard'
+import { WorkCard } from '@/components/exam/WorkCard'
 import { SessionDisplayCard } from '@/components/curriculum/SessionDisplayCard'
 import type { SessionGate } from '@/lib/lms/gate'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchApi } from '@/lib/api-client'
+import { ApiError, fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { BLOCK_TYPES, moveInOrder, type BlockType } from '@/lib/curriculum/blocks'
@@ -31,7 +34,9 @@ interface SessionData {
   session: {
     id: string; number: number; titleEn: string; titleAr: string; objectivesEn: string | null; objectivesAr: string | null
     materialsEn: string | null; materialsAr: string | null; instructorNotes: string | null; durationMin: number | null; skillIds: string[] | null
+    missionEn?: string | null; missionAr?: string | null
     gate?: SessionGate | null
+    marks?: { key: string; ar: string; en: string; noteAr?: string; noteEn?: string; skillId?: string | null }[] | null
     homeActivity?: unknown
   }
   blocks: Block[]; prevId: string | null; nextId: string | null; editable: boolean
@@ -48,7 +53,7 @@ function Fields({ data, skills, onSaved }: { data: SessionData; skills: Skill[];
   const [f, setF] = useState({
     titleEn: s.titleEn, titleAr: s.titleAr, objectivesEn: s.objectivesEn ?? '', objectivesAr: s.objectivesAr ?? '',
     materialsEn: s.materialsEn ?? '', materialsAr: s.materialsAr ?? '', instructorNotes: s.instructorNotes ?? '',
-    durationMin: s.durationMin ?? 0, skillIds: (s.skillIds ?? []) as string[],
+    durationMin: s.durationMin ?? 0, skillIds: (s.skillIds ?? []) as string[], missionEn: s.missionEn ?? '', missionAr: s.missionAr ?? '',
   })
   const save = useMutation({
     mutationFn: () => fetchApi(`/api/curriculum/sessions/${s.id}`, { method: 'PATCH', body: JSON.stringify({ ...f, durationMin: f.durationMin || null }) }),
@@ -62,6 +67,8 @@ function Fields({ data, skills, onSaved }: { data: SessionData; skills: Skill[];
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="space-y-1"><span className="text-xs text-slate-500">{L('Title (English)', 'العنوان (إنجليزي)')}</span><Input value={f.titleEn} onChange={(e) => setF({ ...f, titleEn: e.target.value })} /></label>
           <label className="space-y-1" dir="rtl"><span className="text-xs text-slate-500">العنوان (عربي)</span><Input value={f.titleAr} onChange={(e) => setF({ ...f, titleAr: e.target.value })} /></label>
+          <label className="space-y-1"><span className="text-xs text-slate-500">{L('Mission story for the child (English, optional)', 'قصة المهمة للطفل (إنجليزي، اختياري)')}</span><textarea className={area} maxLength={600} value={f.missionEn} onChange={(e) => setF({ ...f, missionEn: e.target.value })} placeholder="e.g. The robot lost its way home — today you teach it to follow the line!" /* S2144: the English box shows an English example */ /></label>
+          <label className="space-y-1" dir="rtl"><span className="text-xs text-slate-500">قصة المهمة للطفل (عربي، اختياري)</span><textarea className={area} maxLength={600} value={f.missionAr} onChange={(e) => setF({ ...f, missionAr: e.target.value })} placeholder="مثلاً: الروبوت تاه عن البيت — النهارده هتعلّمه يمشي على الخط!" data-testid="cur-mission-ar" /></label>
           <label className="space-y-1"><span className="text-xs text-slate-500">{L('Objectives (English)', 'الأهداف (إنجليزي)')}</span><textarea className={area} value={f.objectivesEn} onChange={(e) => setF({ ...f, objectivesEn: e.target.value })} /></label>
           <label className="space-y-1" dir="rtl"><span className="text-xs text-slate-500">الأهداف (عربي)</span><textarea className={area} value={f.objectivesAr} onChange={(e) => setF({ ...f, objectivesAr: e.target.value })} /></label>
           <label className="space-y-1"><span className="text-xs text-slate-500">{L('Materials / kits (English)', 'الأدوات (إنجليزي)')}</span><textarea className={area} value={f.materialsEn} onChange={(e) => setF({ ...f, materialsEn: e.target.value })} /></label>
@@ -180,6 +187,13 @@ export default function CurriculumSessionPage() {
   })
 
   if (isLoading) return <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+  // 2-د: a partner's teacher before / after the session's days, or without its file
+  if (error instanceof ApiError && error.code?.startsWith('GUIDE_')) return (
+    <div className="mx-auto max-w-md space-y-3 rounded-2xl border border-slate-200 bg-white p-6 text-center">
+      <p className="text-3xl" aria-hidden>🔒</p><p className="text-slate-800">{error.message}</p>
+      <Link href="/dashboard/week-file" className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 px-5 text-sm font-semibold">{L('I have a code', 'معايا كود')}</Link>
+    </div>
+  )
   if (error || !data) return <p className="text-sm text-slate-500">{(error as Error)?.message ?? L('Not found', 'مش موجود')}</p>
   const s = data.session
   const isEdit = mode === 'edit' && data.editable
@@ -246,6 +260,14 @@ export default function CurriculumSessionPage() {
         </Card>
       )}
 
+      {mode !== 'STUDENT' && (data.can.edit || !!(s as { plan?: unknown }).plan) && (
+        <LessonPlanCard key={`${s.id}-plan`} sessionId={s.id} plan={(s as { plan?: unknown }).plan ?? null} duration={s.durationMin ?? null} canEdit={isEdit} canPrint={data.can.edit || data.can.approve} title={pick(s.titleEn, s.titleAr) || t('cur.session', { n: s.number })} marks={s.marks ?? []}
+          blocks={data.blocks.filter((b) => b.audience !== 'INSTRUCTOR').map((b) => ({ id: b.id, type: b.type, titleEn: b.titleEn ?? null, titleAr: b.titleAr ?? null }))} onSaved={refresh} />
+      )}
+      {mode !== 'STUDENT' && (data.can.edit || data.can.approve) && <WorkCard key={`${s.id}-work`} sessionId={s.id} work={(s as { work?: unknown }).work ?? null} onSaved={refresh} />}
+      {mode !== 'STUDENT' && (data.can.edit || data.can.approve || !!s.marks?.length) && (
+        <SessionMarksCard key={`${s.id}-marks-${JSON.stringify(s.marks ?? [])}`} sessionId={s.id} sessionNumber={s.number} marks={s.marks ?? null} canEdit={data.can.edit || data.can.approve} onSaved={refresh} />
+      )}
       {mode !== 'STUDENT' && (data.can.edit || data.can.approve || s.gate) && (
         <SessionGateCard key={`${s.id}-gate`} sessionId={s.id} sessionNumber={s.number} gate={s.gate ?? null} canEdit={data.can.edit || data.can.approve}
           hasHomework={data.blocks.some((b) => b.type === 'ASSIGNMENT')} hasQuiz={data.blocks.some((b) => b.type === 'QUIZ')} onSaved={refresh} />

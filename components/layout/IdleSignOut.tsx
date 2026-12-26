@@ -12,6 +12,8 @@ import { signOut } from 'next-auth/react'
 import { fetchApi } from '@/lib/api-client'
 import { L } from '@/lib/i18n/client'
 import { idleState } from '@/lib/security/idle'
+import { clockWarning, PHONE_CLOCK_EVENT } from '@/lib/ui/phone-clock'
+import { notify } from '@/lib/notify'
 
 const EVENTS = ['pointerdown', 'keydown', 'scroll', 'touchstart'] as const
 
@@ -20,6 +22,12 @@ export function IdleSignOut() {
   const [left, setLeft] = useState<number | null>(null) // seconds left while warning
   const last = useRef(Date.now())
   const warned = useRef(false)
+  // S2519: a wrong clock on this device proposes the wrong day (attendance, payments): say it once, when the screens open
+  useEffect(() => {
+    const say = (e: Event) => { const w = clockWarning((e as CustomEvent<number>).detail); if (w) notify.warning(L(w.en, w.ar), { duration: 20_000, id: 'phone-clock' }) }
+    window.addEventListener(PHONE_CLOCK_EVENT, say)
+    return () => window.removeEventListener(PHONE_CLOCK_EVENT, say)
+  }, [])
   useEffect(() => { fetchApi<{ idleMinutes: number }>('/api/security/policy').then((p) => setMinutes(p.idleMinutes)).catch(() => {}) }, [])
 
   const stay = () => {
@@ -60,7 +68,7 @@ export function IdleSignOut() {
         <p id="idle-title" className="mt-2 text-base font-bold text-slate-900">{L('Are you still here?', 'إنت لسه هنا؟')}</p>
         <p className="mt-1 text-sm text-slate-600">{L('Nothing was used for a while. For safety you will be signed out in', 'مفيش استخدام من فترة. علشان الأمان هتخرج بعد')}</p>
         <p className="my-3 font-mono text-4xl font-bold tabular-nums text-amber-600" dir="ltr" aria-live="polite">{mm}:{ss}</p>
-        <p className="mb-4 text-xs text-slate-500">{L('Anything you typed and did not save will be lost.', 'أي حاجة كتبتها ومحفظتهاش هتضيع.')}</p>
+        <p className="mb-4 text-xs text-slate-500">{L('Long texts you typed are kept on this device and offered back when you sign in again.', 'الكلام الطويل اللي كتبته هيتحفظ على الجهاز ده، وتلاقيه لما تدخل تاني.')}</p>
         <div className="flex flex-col gap-2 sm:flex-row-reverse">
           <button type="button" autoFocus onClick={stay} className="min-h-11 flex-1 rounded-xl bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700">{L('Keep me signed in', 'خليني داخل')}</button>
           <button type="button" onClick={leave} className="min-h-11 flex-1 rounded-xl border border-slate-300 px-4 text-slate-700 hover:bg-slate-50">{L('Sign out now', 'اخرج دلوقتي')}</button>

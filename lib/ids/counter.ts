@@ -20,8 +20,8 @@ export interface NumberSpec {
   prefix: string
   pad: number
   /** table + column that store the number (trusted constants, never user input) */
-  table: 'FeePayment' | 'FeeInvoice' | 'WalletTopUp' | 'WalletWithdrawal' | 'Refund' | 'MoneyTransfer' | 'CrmQuote' | 'Certificate' | 'StaffCertificate' | 'PartnerPackage'
-  column: 'receiptNumber' | 'challanNumber' | 'topUpNumber' | 'withdrawalNumber' | 'refundNumber' | 'number' | 'certificateNumber'
+  table: 'FeePayment' | 'FeeInvoice' | 'WalletTopUp' | 'WalletWithdrawal' | 'Refund' | 'MoneyTransfer' | 'CrmQuote' | 'Certificate' | 'StaffCertificate' | 'PartnerPackage' | 'EventHost' | 'InvUnit' | 'PartnerStatementPayment' | 'Incident'
+  column: 'receiptNumber' | 'challanNumber' | 'topUpNumber' | 'withdrawalNumber' | 'refundNumber' | 'number' | 'certificateNumber' | 'code'
 }
 
 export const formatNumber = (prefix: string, n: number, pad: number) => `${prefix}${String(n).padStart(pad, '0')}`

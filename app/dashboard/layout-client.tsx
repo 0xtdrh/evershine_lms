@@ -47,7 +47,7 @@ import { MonitorPlay, UserX,
   Megaphone,
   CalendarDays,
   Building,
-  Handshake,
+  Handshake, ShieldAlert,
   Settings,
   CalendarClock,
   RefreshCcw,
@@ -70,6 +70,7 @@ import { MonitorPlay, UserX,
   LineChart,
   Target,
   Check,
+  MessageCircleQuestion,
   MessageSquare,
   Info,
   AlertCircle,
@@ -92,7 +93,7 @@ import { MonitorPlay, UserX,
   PlayCircle,
   TrendingUp as TrendingUpIcon,
   Search,
-  Lock, PartyPopper } from 'lucide-react'
+  Lock, PartyPopper, PackageOpen } from 'lucide-react'
 import { AcademyLogo } from '@/components/AcademyLogo'
 import { PlaceSwitcher } from '@/components/places/PlaceSwitcher'
 import { Breadcrumbs, pageItem } from '@/components/layout/Breadcrumbs'
@@ -107,6 +108,7 @@ import { AgreementsGate } from '@/components/agreements/AgreementsGate'
 import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 import { daysInWords } from '@/lib/dates/in-words'
 import { SidebarNav } from '@/components/layout/SidebarNav'
+import { TourButton } from '@/components/onboarding/TourButton'
 import { HubTabs } from '@/components/layout/HubTabs'
 import type { HubKey } from '@/lib/navigation/sections'
 import { ActivityPing } from '@/components/layout/ActivityPing'
@@ -115,6 +117,8 @@ import { PerfWatch } from '@/components/layout/PerfWatch'
 import { SessionExpiredHold } from '@/components/layout/SessionExpiredHold'
 import { DbDownBanner } from '@/components/layout/DbDownBanner'
 import { DownloadLinks } from '@/components/layout/DownloadLinks'
+import { OfflineAttendance } from '@/components/attendance/OfflineAttendance'
+import { KeepText } from '@/components/layout/KeepText'
 import { IdleSignOut } from '@/components/layout/IdleSignOut'
 import { ListMemory } from '@/components/layout/ListMemory'
 // S333 (speed): pieces only some people use load on their own (parents / students / staff), not with every page
@@ -122,6 +126,7 @@ const GuardianFeedbackModal = dynamic(() => import('@/components/feedback/Guardi
 const FeeOverdueModal = dynamic(() => import('@/components/student/FeeOverdueModal').then((m) => m.FeeOverdueModal), { ssr: false })
 const GroupRulesGate = dynamic(() => import('@/components/agreements/GroupRulesGate').then((m) => m.GroupRulesGate), { ssr: false })
 const GlobalSearch = dynamic(() => import('@/components/layout/GlobalSearch').then((m) => m.GlobalSearch), { ssr: false })
+const ScreenTour = dynamic(() => import('@/components/onboarding/ScreenTour').then((m) => m.ScreenTour), { ssr: false })
 const StaffTour = dynamic(() => import('@/components/onboarding/StaffTour').then((m) => m.StaffTour), { ssr: false })
 
 // ─── Role-gated nav items ─────────────────────────────────────────────────────
@@ -180,6 +185,9 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Students',        href: '/dashboard/students',     icon: Users,           roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['students', 'read']] },
   { name: 'Waiting List',    href: '/dashboard/waiting-list', icon: Hourglass,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['waiting_list', 'read']] },
   { name: 'All Staff',        href: '/dashboard/staff',        icon: Users,           roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING'], perm: [['users', 'read']] },
+  { name: 'Who Works Today',  href: '/dashboard/staff/today',  icon: CalendarCheck,   roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING'], perm: [['users', 'read']] },
+  { name: 'Limits & Leave Rules', href: '/dashboard/staff/settings', icon: SlidersHorizontal, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['account_management', 'update']] },
+  { name: 'Team Needs & Goals', href: '/dashboard/staff/goals', icon: Target, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['education_stats', 'approve'], ['teachers', 'update']] },
   { name: 'Staff Directory',  href: '/dashboard/teachers',     icon: Users,           roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['teachers', 'read']] },
   { name: 'Fees',            href: '/dashboard/fees',         icon: CreditCard,      roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'STUDENT', 'PARENT', 'GUARDIAN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['fees', 'read']] },
   { name: 'Accounting Hub',   href: '/dashboard/accountant',    icon: Wallet,          roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER'], perm: [['fee_collection', 'read'], ['expenses', 'read'], ['profit_loss', 'read']] },
@@ -191,12 +199,15 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Family Invoice',  href: '/dashboard/family-invoice', icon: CreditCard,     roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['fees', 'read']] },
   { name: 'Family Accounts', href: '/dashboard/family-accounts', icon: Users,           roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['family_accounts', 'read']] },
   { name: 'Enrolment Codes', href: '/dashboard/enrolment-codes', icon: BadgePercent,    roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['discounts', 'read']] },
+  { name: 'Family Packages', href: '/dashboard/family-packages', icon: BadgePercent,   roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['family_packages', 'read']] },
   { name: 'Discounts',       href: '/dashboard/discounts',    icon: BadgePercent,    roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['discounts', 'read'], ['discount_approvals', 'read'], ['discount_types', 'read']] },
   { name: 'First-Session Guarantee', href: '/dashboard/guarantee', icon: ShieldCheck,     roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['guarantee', 'read']] },
   { name: 'Refunds',         href: '/dashboard/refunds',      icon: Undo2,           roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['refunds', 'read']] },
   { name: 'Expense Ledger',  href: '/dashboard/accountant/expenses', icon: Wallet,     roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER'], perm: [['expenses', 'read']] },
   { name: 'Financial Reports', href: '/dashboard/accountant/reports', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER'], perm: [['financial_reports', 'read'], ['profit_loss', 'read']] },
-  { name: 'Leaves',          href: '/dashboard/leaves',       icon: CalendarClock,   roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER'], perm: [['leaves', 'create'], ['leaves', 'approve']] },
+  { name: 'My File',         href: '/dashboard/my-file',      icon: UserRound,       roles: ['ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING'] },
+  { name: 'My Salary',       href: '/dashboard/my-salary',    icon: Wallet,          roles: ['ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING'] },
+  { name: 'Leaves',          href: '/dashboard/leaves',       icon: CalendarClock,   roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['leaves', 'create'], ['leaves', 'approve']] },
   { name: 'Help & FAQ',      href: '/dashboard/help',         icon: HelpCircle },
   { name: 'Tasks & Projects', href: '/dashboard/work',         icon: ClipboardCheck,  roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING', 'TEACHER'] },
   { name: 'Events',          href: '/dashboard/events',       icon: PartyPopper,     roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING', 'ACCOUNTANT', 'TEACHER', 'PARENT', 'GUARDIAN'] },
@@ -204,6 +215,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Complaints',      href: '/dashboard/complaints',   icon: AlertOctagon,    roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'STUDENT', 'PARENT', 'GUARDIAN'] },
   { name: 'Referrals',       href: '/dashboard/referrals',    icon: Gift,            roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING'], perm: [['referrals', 'read']] },
   { name: 'Academic Queries',href: '/dashboard/queries',      icon: HelpCircle,      roles: ['SUPER_ADMIN', 'ADMIN', 'TEACHER', 'STUDENT'] },
+  { name: 'Payroll',         href: '/dashboard/payroll',      icon: Banknote,        roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER'], perm: [['salaries', 'read']] },
   { name: 'Staff Salaries',  href: '/dashboard/salaries',     icon: Banknote,        roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER'], perm: [['salaries', 'read'], ['salaries', 'approve']] },
   { name: 'Attendance', href: '/dashboard/attendance/sections', icon: ClipboardCheck, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['attendance', 'read']] },
   { name: 'Attendance Report', href: '/dashboard/reports/attendance', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['attendance', 'read']] },
@@ -217,15 +229,19 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Results',         href: '/dashboard/results',      icon: BarChart2,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['results', 'read']] },
   { name: 'Announcements',   href: '/dashboard/announcements',icon: Megaphone,       roles: ['SUPER_ADMIN', 'ADMIN', 'GUARDIAN', 'PARENT', 'STUDENT', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING', 'ACCOUNTANT'], perm: [['announcements', 'read']] },
   { name: 'Bulk WhatsApp',   href: '/dashboard/bulk-messages', icon: Megaphone,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['bulk_messages', 'read']] },
+  // fix batch part د (22/12): the WhatsApp API outbox / replies / «send by hand» list (off until the keys exist)
+  { name: 'WhatsApp Inbox',  href: '/dashboard/whatsapp',      icon: Megaphone,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['bulk_messages', 'read']] },
   { name: 'Calendar',        href: '/dashboard/calendar',     icon: CalendarDays },
   { name: 'My Courses',      href: '/dashboard/enrollment',   icon: BookOpen,        roles: ['STUDENT'] },
   { name: 'Timetable',       href: '/dashboard/timetable',    icon: CalendarClock,   roles: ['SUPER_ADMIN', 'ADMIN', 'TEACHER', 'STUDENT', 'BRANCH_MANAGER', 'SECRETARY'] },
+  { name: 'Prints',          href: '/dashboard/prints',       icon: FileText,        roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['documents', 'read']] },
   { name: 'Documents',       href: '/dashboard/documents',    icon: FileText,        roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['documents', 'read']] },
   { name: 'ID Cards',        href: '/dashboard/cards',        icon: FileText,        roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['documents', 'read']] },
   { name: 'Certificate Designer', href: '/dashboard/certificate-templates', icon: Palette, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['certificates', 'approve']] },
   { name: 'All Certificates',     href: '/dashboard/certificates/manage',    icon: Award, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['certificates', 'read']] },
   { name: 'Certificate Reveal',   href: '/dashboard/certificate-reveal',    icon: Sparkles, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['documents', 'update']] },
   { name: 'Campuses',        href: '/dashboard/campuses',     icon: Building,        roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['campuses', 'read']] },
+  { name: 'Kits & Tools',  href: '/dashboard/inventory',            icon: PackageOpen,     roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'TEACHER'], perm: [['inventory', 'read']], module: 'inventory' },
   { name: 'Partners',        href: '/dashboard/partners',     icon: Handshake,       roles: ['SUPER_ADMIN', 'ADMIN'], perm: [['partners', 'read']] },
   { name: 'Classes (Legacy)', href: '/dashboard/classes',      icon: GraduationCap,   roles: ['SUPER_ADMIN', 'ADMIN'], legacy: true },
   { name: 'Academic Engine', href: '/dashboard/academic',     icon: ClipboardList,   roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['subject_offerings', 'create']] },
@@ -241,11 +257,24 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Wallet & Top-ups', href: '/dashboard/wallet', icon: Wallet, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['wallet', 'read']] },
   { name: 'Instructor Performance', href: '/dashboard/teacher-performance', icon: Award, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['education_stats', 'read']] },
   { name: 'Passport & Stamps', href: '/dashboard/admin/passport', icon: BookMarked, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['passport', 'read']] }, // 2026-10-25: not instructors (they give stamps from the student page)
+  // G1 (22/12): «نوفا» settings — points, ranks, badges (off until the gamification module is on)
+  { name: 'Nova',            href: '/dashboard/nova',          icon: Sparkles, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['gamification', 'read']] },
+  // S2080 (owner 22/12 «أيوه ضيفها»): the instructor confirms «تحدّي المدرب» claims — only while the gamification module is on
+  { name: 'Nova Challenges', href: '/dashboard/nova?tab=challenges', icon: Sparkles, roles: ['TEACHER'], perm: [['gamification', 'read']], module: 'gamification' },
+  // N1 (22/12): Nova Daily — the games library + settings (staff) and the child's brain gym
+  { name: 'Nova Daily',      href: '/dashboard/nova-daily',    icon: Sparkles, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'TEACHER'], perm: [['nova_daily', 'read']] },
+  { name: 'Brain Gym',       href: '/dashboard/daily',         icon: Sparkles, roles: ['STUDENT'] },
+  { name: 'Brain Gym (family)', href: '/dashboard/daily/family', icon: Sparkles, roles: ['PARENT', 'GUARDIAN'] },
   { name: 'Learning Follow-up', href: '/dashboard/learning-follow-up', icon: UserX, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['learning_followup', 'read']] },
   { name: 'Education Stats', href: '/dashboard/education',   icon: BarChart2,       roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'TEACHER'], perm: [['education_stats', 'read']] },
   { name: 'Team Rankings', href: '/dashboard/team-rankings', icon: Trophy,          roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'TEACHER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING'] },
   { name: 'Live Lessons',    href: '/dashboard/live',          icon: MonitorPlay,     roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['learning_followup', 'approve']] },
+  { name: 'Lesson Quality', href: '/dashboard/lesson-quality', icon: ListChecks, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'TEACHER'], perm: [['lesson_quality', 'read']] },
+  { name: 'Student Questions', href: '/dashboard/lesson-questions', icon: MessageCircleQuestion, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'TEACHER'] },
   { name: 'Session Reports', href: '/dashboard/session-reports', icon: FileText, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['session_reports', 'read']] },
+  { name: 'Incidents', href: '/dashboard/incidents', icon: ShieldAlert, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'TEACHER'], perm: [['incidents', 'create']] },
+  { name: 'Session Photos', href: '/dashboard/session-photos', icon: Images, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['session_reports', 'update']] },
+  { name: 'Schools Board', href: '/dashboard/schools/board', icon: Handshake, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['crm', 'read']] },
   { name: 'Schools', href: '/dashboard/schools', icon: School, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['students', 'read']] },
   // S1105 (owner 16/12): a partner school's class list → its children in their classes + family codes
   { name: 'School Class Lists', href: '/dashboard/class-lists', icon: School, roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['students', 'create']] },
@@ -294,6 +323,7 @@ export const TEACHER_NAV_ITEMS: NavItem[] = [
   { name: 'Exam Results',       href: '/dashboard/teacher/results',           icon: BarChart2 },
   { name: 'Monthly Monitoring', href: '/dashboard/teacher/monthly-monitoring', icon: LineChart },
   { name: 'Student Leaves',     href: '/dashboard/teacher/leaves',            icon: UserCheck },
+  { name: 'My File',            href: '/dashboard/my-file',                   icon: UserRound },
   { name: 'HR & Salary',        href: '/dashboard/teacher/hr',                icon: Wallet },
 ]
 
@@ -570,8 +600,9 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             <Menu className="w-5 h-5 text-gray-600" />
           </button>
 
-          <div className="flex-1 min-w-0">
-            <Breadcrumbs pathname={pathname} items={[...NAV_ITEMS, ...TEACHER_NAV_ITEMS]} locale={locale} title={pageTitle} />
+          <div className="flex-1 min-w-0 flex items-center gap-1">
+            <div className="min-w-0"><Breadcrumbs pathname={pathname} items={[...NAV_ITEMS, ...TEACHER_NAV_ITEMS]} locale={locale} title={pageTitle} /></div>
+            <TourButton pathname={pathname} />
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
@@ -621,7 +652,10 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             <DbDownBanner />
             <DownloadLinks />
             {role && <StaffTour role={role} />}
+            {role && <ScreenTour role={role} pathname={pathname} />}
             <IdleSignOut />
+            <OfflineAttendance />
+            <KeepText />
             {/* 2026-10-24 (owner): the template's monthly questionnaire (CompulsoryFeedbackBlocker, English, wrong month) is
                 gone for students; the student's rating of each session + the instructor comes with lib/ratings (plan). */}
             {role === 'STUDENT' && <FeeOverdueModal />}

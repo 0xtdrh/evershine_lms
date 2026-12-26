@@ -17,7 +17,7 @@ describe('owner 5/12 step 2 — phone notifications', () => {
     expect(payloadOf({ userId: 'u', title: 'Hi', message: 'there', type: 'X' }).title).toBe('Hi')
   })
   it('a tap opens the right page; gone subscriptions are removed', () => {
-    expect(urlFor('SALARY_SLIP_ISSUED')).toBe('/dashboard/accountant/salary-slips')
+    expect(urlFor('SALARY_SLIP_ISSUED')).toBe('/dashboard/my-salary') // S2677: my own slip opens my page
     expect(urlFor('ATTENDANCE_ABSENT')).toBe('/dashboard')
     expect(isGone(410)).toBe(true)
     expect(isGone(404)).toBe(true)

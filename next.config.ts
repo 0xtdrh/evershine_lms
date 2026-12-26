@@ -1,5 +1,22 @@
+import fs from "node:fs";
 import type { NextConfig } from "next";
 import { browserProtectionHeaders, WORKER_CSP } from "./lib/security/csp";
+
+// 25/12: the build's tracing step opens every built file at the same moment; with 1,200+ routes Windows refused it
+// («EMFILE: too many open files», three builds of four). There, whole-file reads wait their turn, 256 at a time.
+function limitOpenFiles(max: number) {
+  const api = fs.promises as { readFile: (...a: unknown[]) => Promise<unknown>; readFileLimited?: boolean };
+  if (api.readFileLimited) return;
+  api.readFileLimited = true;
+  const read = api.readFile.bind(fs.promises), queue: (() => void)[] = [];
+  let open = 0;
+  api.readFile = async (...a) => {
+    if (open >= max) await new Promise<void>((go) => queue.push(go)); // the place is handed over: `open` stays the same
+    else open++;
+    try { return await read(...a); } finally { const next = queue.shift(); if (next) next(); else open--; }
+  };
+}
+if (process.platform === "win32" && process.env.NODE_ENV === "production") limitOpenFiles(256);
 
 const nextConfig: NextConfig = {
   poweredByHeader: false, // final test 15/11 (Z10): do not tell visitors which server software runs the site

@@ -2,6 +2,7 @@
  * Owner 11/12 (item 18): instructor certificates. GET (certificates:read) → the list in the person's places ·
  * POST { teacherId, kind, scopeType?, scopeId?, title?, issuedOn?, note? } (certificates:create) → one certificate.
  */
+import { realDay } from '@/lib/validation/day'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { requireSession } from '@/lib/academic/api-helpers'
@@ -28,7 +29,7 @@ const schema = z.object({
   scopeType: z.enum(['TRACK', 'COURSE', 'LEVEL']).nullable().optional(),
   scopeId: z.string().max(40).nullable().optional(),
   title: z.string().max(200).nullable().optional(),
-  issuedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  issuedOn: realDay().nullable().optional(),
   note: z.string().max(300).nullable().optional(),
 })
 

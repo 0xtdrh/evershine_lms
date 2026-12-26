@@ -87,7 +87,7 @@ export function PWARegister() {
 
       const handleOffline = () => {
         notify.warning(L('Working Offline', 'مفيش نت'), {
-          description: L('You can still open the last pages you saw. Nothing is saved until the internet is back.', 'تقدر تشوف آخر صفحات فتحتها، بس مفيش حاجة هتتحفظ لحد ما النت يرجع.'),
+          description: L('You can still open the last pages you saw. What needs the internet waits until it is back.', 'تقدر تشوف آخر صفحات فتحتها، واللي محتاج نت هيستنى لحد ما يرجع.'),
           duration: 6000
         });
       };

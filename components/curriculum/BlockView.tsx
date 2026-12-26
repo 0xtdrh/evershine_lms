@@ -41,7 +41,7 @@ const noMenu = (e: React.MouseEvent) => e.preventDefault()
 const FILL_TYPES = ['VIDEO', 'EMBED', 'FILE', 'TOOL']
 const ZOOM_TYPES = ['TEXT', 'CODE', 'IMAGE']
 
-export function BlockView({ block, watermark, groupId }: { block: Block; watermark?: string | null; groupId?: string | null }) {
+export function BlockView({ block, watermark, groupId, exam }: { block: Block; watermark?: string | null; groupId?: string | null; exam?: boolean }) {
   const { pick, t } = useI18n()
   const [full, setFull] = useState(false)
   const [zoom, setZoom] = useState(1)
@@ -112,7 +112,7 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
       body = <a href={d.url as string} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-indigo-600 underline"><ExternalLink className="h-4 w-4" /> {title || (d.url as string)}</a>
       break
     case 'CODE':
-      body = <pre dir="ltr" className="overflow-x-auto rounded-lg bg-slate-900 p-3 text-xs leading-relaxed text-slate-100"><code>{d.code as string}</code></pre>
+      body = <pre dir="ltr" className="overflow-x-auto rounded-lg bg-slate-900 p-3 text-xs leading-relaxed text-white/90"><code>{d.code as string}</code></pre>
       break
     case 'EMBED':
       body = <iframe loading="lazy" src={d.url as string} style={fill ? undefined : { height: Number(d.height) || 480 }} className={`w-full rounded-lg border border-slate-200 ${fill ? 'h-full' : ''}`} sandbox="allow-scripts allow-same-origin allow-popups allow-forms" allow="fullscreen" allowFullScreen title={title || 'embed'} />
@@ -121,7 +121,7 @@ export function BlockView({ block, watermark, groupId }: { block: Block; waterma
       body = <H5PFrame blockId={block.id} groupId={groupId} height={Number(d.height) || 640} />
       break
     case 'HTML':
-      body = <HtmlFrame blockId={block.id} groupId={groupId} height={Number(d.height) || 640} doneButton={d.doneButton !== false} />
+      body = <HtmlFrame blockId={block.id} groupId={groupId} height={Number(d.height) || 640} doneButton={d.doneButton !== false} exam={exam} />
       break
     case 'TOOL': {
       const name = pick(d.toolNameEn as string, d.toolNameAr as string) || (d.url as string)

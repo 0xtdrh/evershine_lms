@@ -3,9 +3,9 @@ import { L } from '@/lib/i18n/client'
 
 export const KIND_TEXT = (): Record<string, string> => ({
   WORKSHOP: L('Workshop', 'ورشة'), CAMP: L('Camp', 'معسكر'), COMPETITION: L('Competition', 'مسابقة'), OPEN_DAY: L('Open day', 'يوم مفتوح'),
-  TRIP: L('Trip', 'رحلة'), TALK: L('Parents talk', 'لقاء أولياء أمور'), ONLINE: L('Online', 'أونلاين'), OTHER: L('Other', 'أخرى'),
+  TRIP: L('Trip', 'رحلة'), TALK: L('Parents talk', 'لقاء أولياء أمور'), ONLINE: L('Online', 'أونلاين'), BIRTHDAY: L('Birthday', 'عيد ميلاد'), OTHER: L('Other', 'أخرى'),
 })
-export const KIND_ICON: Record<string, string> = { WORKSHOP: '🛠️', CAMP: '🏕️', COMPETITION: '🏆', OPEN_DAY: '🎪', TRIP: '🚌', TALK: '👨‍👩‍👧', ONLINE: '💻', OTHER: '✨' }
+export const KIND_ICON: Record<string, string> = { WORKSHOP: '🛠️', CAMP: '🏕️', COMPETITION: '🏆', OPEN_DAY: '🎪', TRIP: '🚌', TALK: '👨‍👩‍👧', ONLINE: '💻', BIRTHDAY: '🎂', OTHER: '✨' }
 export const PLACE_TEXT = (): Record<string, string> => ({ BRANCH: L('Our branch', 'فرعنا'), PARTNER: L('Partner place', 'مكان شريك'), ONLINE: L('Online', 'أونلاين'), OUTSIDE: L('Outside place', 'مكان بره') })
 export const AUDIENCE_TEXT = (): Record<string, string> => ({
   ANYONE: L('Anyone (guests too)', 'أي حد (والضيوف كمان)'), FAMILIES: L('Our families (brothers and sisters too)', 'عيلاتنا (والإخوات كمان)'), OURS: L('Our students only', 'طلابنا بس'),
@@ -19,6 +19,13 @@ export const PAY_TEXT = (): Record<string, string> => ({ NONE: L('No pay', 'من
 
 export const dayText = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })
 export const money = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${L('EGP', 'ج')}`
+
+// ─── batch 5 ───
+export const HOST_TEXT = (): Record<string, string> => ({ FAMILY: L('A family', 'عيلة'), COMPANY: L('A company', 'شركة'), SCHOOL: L('A school', 'مدرسة'), HOTEL: L('A hotel', 'فندق'), OTHER: L('Other', 'أخرى') })
+export const INCIDENT_TEXT = (): Record<string, string> => ({ INJURY: L('An injury', 'إصابة'), LOST: L('A child or a thing lost', 'طفل أو حاجة ضاعت'), BEHAVIOUR: L('Behaviour', 'سلوك'), OTHER: L('Other', 'حاجة تانية') })
+export const SHIP_TEXT = (): Record<string, string> => ({ TO_SEND: L('To send', 'لسه هتتبعت'), SENT: L('On the way', 'في الطريق'), ARRIVED: L('Arrived', 'وصلت') })
+/** «by day», «3 days» beside a price */
+export const unitText = (p: { unit?: string; packDays?: number | null }) => (p.unit === 'DAY' ? L('a day', 'اليوم') : p.unit === 'PACK' ? L(`${p.packDays} days`, `${p.packDays} أيام`) : '')
 
 // ─── templates (batch 2) ───
 export const GOAL_TEXT = (): Record<string, string> => ({ NEW_STUDENTS: L('New students', 'طلاب جدد'), INCOME: L('Income', 'دخل'), NAME: L('Our name', 'اسمنا'), OUR_STUDENTS: L('Serve our students', 'خدمة طلابنا') })

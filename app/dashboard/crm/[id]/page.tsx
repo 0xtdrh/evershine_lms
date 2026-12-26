@@ -26,6 +26,7 @@ type Contact = {
   step: NextStep & { dueAt: string | null }; owner: { id: string; displayName: string | null } | null; ownerId: string | null; campusId: string | null; guardianId: string | null; partnerId: string | null
   firstSource: string | null; lastSource: string | null; campaign: string | null; notNowUntil: string | null; lostReason: string | null; note: string | null; createdAt: string; firstDueAt: string | null; firstContactAt: string | null
   children: { firstName?: string }[] | null
+  familyStop?: 'DECEASED' | 'NO_CONTACT' | null
   waits: { id: string; child: string; course: string; branch: string; since: string; queue: string }[]
   events: { id: string; kind: string; outcome: string | null; note: string | null; at: string; by: string | null }[]
   tasks: { id: string; title: string; dueAt: string; doneAt: string | null }[]
@@ -62,6 +63,7 @@ export default function CrmContactPage({ params }: { params: Promise<{ id: strin
     <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6">
       <Link href="/dashboard/crm" className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-slate-500"><ArrowRight className="h-4 w-4 ltr:rotate-180" />{L('All contacts', 'كل العملاء')}</Link>
 
+      {c.familyStop && <p className="rounded-2xl border border-slate-300 bg-slate-100 p-4 font-bold text-slate-900" data-testid="family-stop">{c.familyStop === 'DECEASED' ? L('Do not contact the family. Go back to the manager.', 'ماتتواصلوش مع الأسرة، ارجعوا للمدير.') : L('The family asked for no contact: no offers and no follow-up calls.', 'الأسرة مش عايزة تواصل: من غير عروض ولا مكالمات متابعة.')}</p>}
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-start gap-2">
           <span className="text-2xl" aria-hidden>{KIND_TEXT[c.kind]?.[2]}</span>
@@ -75,7 +77,7 @@ export default function CrmContactPage({ params }: { params: Promise<{ id: strin
           {c.phone && <span dir="ltr">📱 {c.phone}</span>}
           {c.email && <span dir="ltr">✉️ {c.email}</span>}
           {c.children?.length ? <span>👧 {c.children.map((x) => x.firstName).filter(Boolean).join('، ')}</span> : null}
-          <span>{L('Came from', 'جه من')}: {sourceName(c.firstSource, ar)}{c.lastSource && c.lastSource !== c.firstSource ? `${ar ? ' ← ' : ' → '}${sourceName(c.lastSource, ar)}` : ''}</span>
+          <span>{L('Came from', 'جه من')}: {sourceName(c.firstSource, ar)}{c.lastSource && c.lastSource !== c.firstSource ? `${ar ? ' ← ' : ' → '}${sourceName(c.lastSource, ar)}` : ''}{c.campaign ? ` · 📣 ${c.campaign}` : ''}</span>
           {c.status !== 'OPEN' && <span className="rounded bg-slate-100 px-1.5">{t3(STATUS_TEXT, c.status)}{c.status === 'NOT_NOW' && c.notNowUntil ? ` — ${fmtWhen(c.notNowUntil)}` : ''}{c.status === 'LOST' && c.lostReason ? ` — ${t3(LOST_TEXT, c.lostReason)}` : ''}</span>}
           {c.guardianId && <Link href="/dashboard/family-accounts" className="font-semibold text-indigo-600">{L('Has a family account', 'عنده حساب عيلة')}</Link>}
         </div>

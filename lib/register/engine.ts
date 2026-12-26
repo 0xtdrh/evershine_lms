@@ -11,6 +11,7 @@
 import { prisma } from '@/lib/prisma'
 import { bookableGroupPlaces, partnerOnlyFor } from '@/lib/partners/join'
 import { cairoToday } from '@/lib/dates/cairo'
+import { packageOffers } from '@/lib/family-packages/engine'
 import { publicCatalog, type PublicCourse } from '@/lib/site/courses-store'
 import { cyclePrice } from '@/lib/pricing/group-price'
 import { effectiveModes } from '@/lib/delivery/modes'
@@ -40,7 +41,7 @@ async function cardsForCourse(c: PublicCourse, partnerId: string | null, today: 
   const level = (await courseLevels(c))[0]
   if (!level) return []
   const modes = effectiveModes({ level: level.allowedModes, course: level.subject?.allowedModes, track: level.subject?.track?.allowedModes }).modes
-  const base = { slug: c.slug, title: c.title, levelId: level.id, levelName: level.name, course: level.subject?.name ?? '', perMonth: level.pricingType === 'MONTHLY' }
+  const base = { slug: c.slug, title: c.title, levelId: level.id, levelName: level.name, course: level.subject?.name ?? '', perMonth: level.pricingType === 'MONTHLY', ...(c.minAge == null && c.maxAge == null && { ageUnknown: true }) }
   const out: Card[] = []
   if (modes.includes('BRANCH') || modes.includes('ONLINE')) {
     const groups = await prisma.classSection.findMany({
@@ -60,7 +61,7 @@ async function cardsForCourse(c: PublicCourse, partnerId: string | null, today: 
       out.push({
         ...base, key: `${c.slug}:${g.id}`, mode: online ? 'ONLINE' : 'BRANCH', groupId: g.id, groupName: [g.className, g.sectionName].filter(Boolean).join(' '),
         campusId: g.campus.id, campusName: g.campus.name, ...(g.campus.kind === 'PARTNER' ? { partnerPlace: true } : {}), slots, startDate, nextSession: nextSessionOf(slots, startDate, today, new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())),
-        free: seats.free, full: seats.full, price: await cyclePrice(level, g.campus.id, g.priceOverride), installments: g.installmentsAllowed,
+        free: seats.free, full: seats.full, price: await cyclePrice(level, g.campus.id, g.priceOverride), installments: g.installmentsAllowed, packages: await packageOffers(g.id),
       })
     }
   }
@@ -231,7 +232,7 @@ export async function register(actor: Actor, v: RegisterInput) {
       if (same.doubt) await askBirthDate(guardianId, same.person, c.dob!, v.choices.find((x) => x.campusId)?.campusId ?? null)
       continue
     }
-    const m = await addMember(guardianId, { firstName: c.firstName!, lastName: c.lastName?.trim() || g.lastName, dob: c.dob!, gender: c.gender!, school: null, experience: null })
+    const m = await addMember(guardianId, { firstName: c.firstName!, lastName: c.lastName?.trim() || g.lastName, dob: c.dob!, gender: c.gender!, school: null, experience: null, health: c.health })
     keys.push(`m:${m.id}`)
   }
 
@@ -244,11 +245,11 @@ export async function register(actor: Actor, v: RegisterInput) {
   // 3. one normal booking per choice
   const holdHours = v.pay === 'BRANCH' ? branchHoldHours(new Date(), (await registerSettings()).holdWorkingHours, (await (await import('@/lib/crm/engine')).crmSettings()).workHours) : undefined
   const source = actor.kind === 'STAFF' ? 'BRANCH_DESK' : 'REGISTER'
-  const results: { child: number; ok: boolean; bookingId?: string; status?: string; error?: string }[] = []
+  const results: { child: number; ok: boolean; bookingId?: string; studentId?: string | null; status?: string; error?: string }[] = []
   for (const ch of v.choices) {
     try {
-      const b = await book(g, { person: keys[ch.child], slug: ch.slug, mode: ch.mode, groupId: ch.groupId ?? null, campusId: ch.campusId ?? null, plan: ch.plan ?? null, code: v.code ?? null, experience: ch.experience ?? null, link: null, agree: true }, { holdHours, source, campaign: v.source ?? null })
-      let row = b as unknown as { id?: string; status?: string }
+      const b = await book(g, { person: keys[ch.child], slug: ch.slug, mode: ch.mode, groupId: ch.groupId ?? null, campusId: ch.campusId ?? null, plan: ch.plan ?? null, packageId: ch.packageId ?? null, packagePlan: ch.packagePlan ?? null, code: v.code ?? null, experience: ch.experience ?? null, link: null, agree: true }, { holdHours, source, campaign: v.source ?? null })
+      let row = b as unknown as { id?: string; status?: string; studentId?: string | null }
       // training note 2 (16/12): the front desk is WITH the family — a desk booking that would wait for «TechNova confirms»
       // is approved at once when the person at the desk may approve bookings (no second trip to Family accounts → Bookings)
       if (actor.kind === 'STAFF' && actor.role && row?.id && row.status === 'REVIEW') {
@@ -258,7 +259,7 @@ export async function register(actor: Actor, v: RegisterInput) {
           row = ((await decide({ id: actor.userId, role: actor.role }, row.id, 'APPROVE').catch((e) => { console.warn('[REGISTER] desk approve', e); return null })) as unknown as typeof row) ?? row
         }
       }
-      results.push({ child: ch.child, ok: true, bookingId: row?.id, status: row?.status })
+      results.push({ child: ch.child, ok: true, bookingId: row?.id, status: row?.status, ...(actor.kind === 'STAFF' ? { studentId: row?.studentId ?? null } : {}) })
     } catch (e) {
       results.push({ child: ch.child, ok: false, error: e instanceof BookingError || e instanceof Error ? e.message : 'Error' })
     }
@@ -306,11 +307,11 @@ export async function registerSettings() {
   const { mergeSettings, DEFAULT_REGISTER_SETTINGS } = await import('./settings')
   return mergeSettings(await getSetting(SETTINGS_KEY, DEFAULT_REGISTER_SETTINGS))
 }
-export async function saveRegisterSettings(userId: string, patch: { holdWorkingHours?: number; offerHours?: number; texts?: Partial<Record<string, { en: string; ar: string }>> }) {
+export async function saveRegisterSettings(userId: string, patch: { holdWorkingHours?: number; offerHours?: number; priceHoldDays?: number; texts?: Partial<Record<string, { en: string; ar: string }>> }) {
   const { setSetting } = await import('@/lib/settings/app-settings')
   const { mergeSettings } = await import('./settings')
   const cur = await registerSettings()
-  const next = mergeSettings({ holdWorkingHours: patch.holdWorkingHours ?? cur.holdWorkingHours, offerHours: patch.offerHours ?? cur.offerHours, texts: { ...cur.texts, ...(patch.texts ?? {}) } as never })
+  const next = mergeSettings({ holdWorkingHours: patch.holdWorkingHours ?? cur.holdWorkingHours, offerHours: patch.offerHours ?? cur.offerHours, priceHoldDays: patch.priceHoldDays ?? cur.priceHoldDays, texts: { ...cur.texts, ...(patch.texts ?? {}) } as never })
   await setSetting(SETTINGS_KEY, next, userId)
   return next
 }

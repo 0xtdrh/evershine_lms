@@ -9,7 +9,7 @@
 import { QuestionInput, type PQ } from '@/components/quizzes/QuizPlayer'
 import { CodeBlock } from '@/components/quizzes/CodeBlock'
 import { useEffect, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { onlineManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi, retrySave } from '@/lib/api-client'
 import { localizeMessage } from '@/lib/i18n/api-messages'
 import { notify } from '@/lib/notify'
@@ -17,6 +17,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { Markdown } from '@/components/curriculum/BlockView'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { dropWork, keepWork, readWork } from '@/lib/ui/work-copy'
 import { CodeWork, useCodeRunner, type TestCase, type TestResult } from './CodeRunner'
 import { TOOL_RULES, type ToolCheck } from '@/lib/assignments/tool-checks'
 import { Camera, CheckCircle2, ClipboardList, FileText, Link2, Loader2, Mic, Paperclip, Send, Square, Trash2, XCircle } from 'lucide-react'
@@ -26,10 +27,10 @@ interface QView { id: string; type: string; textEn: string; textAr: string; opti
 interface Crit { id: string; titleEn: string; titleAr: string; levels: { labelEn: string; labelAr: string; points: number; descEn: string; descAr: string }[] }
 interface FileRef { publicId: string; resourceType: 'image' | 'video' | 'raw'; format?: string; bytes?: number; originalName?: string; url?: string }
 interface Data {
-  blockId: string; groupId: string; titleEn: string | null; titleAr: string | null; asParent: boolean; parentMaySubmit: boolean
+  blockId: string; groupId: string; studentId?: string; titleEn: string | null; titleAr: string | null; asParent: boolean; parentMaySubmit: boolean
   assignment: { instructionsEn: string; instructionsAr: string; kinds: string[]; questions: QView[]; scale: string; maxPoints: number; rubric: { criteria: Crit[]; kidStars: boolean } | null; gradingMode: string; finalProject: boolean; maxScore: number
     code: { language: 'python' | 'javascript' | 'arduino'; starter: string; tests: TestCase[] } | null; toolCheck: ToolCheck | null; autoCheck: boolean }
-  submission: null | { status: string; attempt: number; code: string | null; codeResults: TestResult[] | null; toolResult: { ok: boolean; error?: string; detail: { id: string; kind: string; ok: boolean }[] } | null; feedbackAudio: string | null; galleryStatus: string | null; text: string | null; links: string[] | null; files: FileRef[]; answers: Record<string, Ans> | null; score: number | null; maxScore: number | null; feedback: string | null; late: boolean; rubricScores: Record<string, number> | null; autoDetail: { id: string; correct: boolean }[] | { items?: { id: string; correct: boolean }[] } | null }
+  submission: null | { status: string; attempt: number; code: string | null; codeResults: TestResult[] | null; toolResult: { ok: boolean; error?: string; detail: { id: string; kind: string; ok: boolean }[] } | null; feedbackAudio: string | null; galleryStatus: string | null; text: string | null; links: string[] | null; files: FileRef[]; answers: Record<string, Ans> | null; updatedAt?: string; score: number | null; maxScore: number | null; feedback: string | null; late: boolean; rubricScores: Record<string, number> | null; autoDetail: { id: string; correct: boolean }[] | { items?: { id: string; correct: boolean }[] } | null }
   dueAt: string | null; policy: { maxAttempts: number; resubmit: boolean }; canSubmit: { ok: boolean; late: boolean; message?: string }
   answerKey: Record<string, { correct: (string | number)[]; tolerance: number | null; explain?: string | null }> | null
   gradesHiddenUntil: string | null; answersAt: string | null
@@ -56,6 +57,8 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
   const qc = useQueryClient()
   const key = ['assignment', groupId, blockId, studentId ?? '']
   const { data, isLoading, error } = useQuery({ queryKey: key, queryFn: () => fetchApi<Data>(`/api/assignments/item?g=${groupId}&b=${blockId}${studentId ? `&s=${studentId}` : ''}`) })
+  // the child's own copy: two children on one device never see each other's words
+  const copyKey = `hw:${[groupId, blockId, data?.studentId ?? ''].join('/')}`
   const [text, setText] = useState('')
   const [links, setLinks] = useState<string[]>([])
   const [files, setFiles] = useState<FileRef[]>([])
@@ -67,22 +70,35 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
   const [uploading, setUploading] = useState(false)
   const [recorder, setRecorder] = useState<MediaRecorder | null>(null)
   const [savedAt, setSavedAt] = useState<number | null>(null)
-  const dirty = useRef(false)
+  const dirty = useRef(false), shownFor = useRef('')
 
   useEffect(() => {
     if (!data) return
-    const s = data.submission
+    const s = data.submission, id = [groupId, blockId, studentId].join('/')
+    // S2657: the same homework loaded again by itself (the internet came back) → what is not saved yet stays, ticks and files too
+    if (dirty.current && shownFor.current === id && (again || !['SUBMITTED', 'GRADED'].includes(s?.status ?? ''))) return
+    shownFor.current = id
     setText(s?.text ?? ''); setLinks(s?.links ?? []); setFiles(s?.files ?? []); setAnswers(s?.answers ?? {}); setCode(s?.code ?? data.assignment.code?.starter ?? ''); setResults(s?.codeResults ?? null); dirty.current = false
-  }, [data])
+    // 2-هـ (S2658): what was typed on this device and did not reach the server (closed too early, no internet) comes back
+    const c = !data.asParent && !['SUBMITTED', 'GRADED'].includes(s?.status ?? '') ? readWork<[string, string[], FileRef[], Record<string, Ans>, string]>(copyKey, s?.updatedAt) : null
+    if (c) { setText(c[0]); setLinks(c[1]); setFiles(c[2]); setAnswers(c[3]); setCode(c[4]); dirty.current = true; notify.success(L('What you wrote is back', 'اللي كتبته رجع')) }
+  }, [data]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const status = data?.submission?.status ?? 'TODO'
   const mayAct = !!data && (!data.asParent || data.parentMaySubmit)
   const editable = mayAct && (status === 'TODO' || status === 'DRAFT' || status === 'RETURNED' || again) && (data?.canSubmit.ok || status === 'DRAFT' || status === 'TODO')
   const body = (submit: boolean, codeResults?: TestResult[] | null) => JSON.stringify({ groupId, blockId, studentId: studentId ?? null, text: text || null, links: links.filter(Boolean), files: files.map(({ url: _u, ...f }) => f), answers, code: data?.assignment.kinds.includes('CODE') ? code : undefined, codeResults: codeResults ?? undefined, submit })
 
+  // S2657: words typed while a save is on its way are not saved yet: only the save that carried what is on the screen ends «not saved»
+  const now = JSON.stringify([text, links, files, answers, code]), latest = useRef(now), sent = useRef('')
+  useEffect(() => { latest.current = now; if (dirty.current && data && !data.asParent) keepWork(copyKey, JSON.parse(now)) }, [now]) // eslint-disable-line react-hooks/exhaustive-deps
   const save = useMutation({
     retry: retrySave,
+    // its own key: a waiting save keeps its own work when the screen moves to another one; scope: one after the other, in order
+    mutationKey: ['homework-save', ...key], scope: { id: `homework-${key.join('/')}` },
+    networkMode: 'online', // S2657: this one waits for the internet on purpose (the screen says so); always the latest answers of the same work
     mutationFn: async (submit: boolean) => {
+      sent.current = now
       // the author's code tests run in this browser right before handing in
       let res = results
       const c = data?.assignment.code
@@ -90,7 +106,7 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
       return fetchApi<{ status: string; score: number | null }>('/api/assignments/item', { method: 'PUT', body: body(submit, res) })
     },
     onSuccess: (r, submit) => {
-      dirty.current = false
+      if (submit || sent.current === latest.current) { dirty.current = false; dropWork(copyKey) }
       if (submit) { notify.success(t('hw.handedIn')); setAgain(false); qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: ['my-assignments'] }); qc.invalidateQueries({ queryKey: ['my-lessons'] }); qc.invalidateQueries({ queryKey: ['lesson'] }) }
       else setSavedAt(Date.now())
     },
@@ -102,7 +118,7 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
     if (!editable || status === 'SUBMITTED' || status === 'GRADED' || !dirty.current) return
     const tm = setTimeout(() => { if (dirty.current && !save.isPending) save.mutate(false) }, 3000)
     return () => clearTimeout(tm)
-  }, [text, links, files, answers, code]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [text, links, files, answers, code, savedAt]) // eslint-disable-line react-hooks/exhaustive-deps
   const touch = <T,>(fn: (v: T) => void) => (v: T) => { dirty.current = true; fn(v) }
 
   if (isLoading) return <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
@@ -304,6 +320,7 @@ export function AssignmentWork({ groupId, blockId, studentId, compact = false }:
       {!data.canSubmit.ok && data.canSubmit.message && status !== 'GRADED' && <p className="text-xs text-rose-600">{localizeMessage(data.canSubmit.message, locale)}</p>}
       {editable && data.canSubmit.ok && data.canSubmit.late && <p className="rounded-lg bg-amber-50 p-2 text-xs font-semibold text-amber-800">{L('The deadline has passed — you can still hand it in, but it will be marked late.', 'الميعاد عدّى — تقدر تسلّم، بس هيتعلّم «متأخر».')}</p>}
 
+      {save.isPaused && !onlineManager.isOnline() && <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm font-semibold text-amber-900" data-testid="waits-net">📶 {L('No internet. Your work is on this screen only: do not close it. It is sent by itself when the internet is back.', 'مفيش نت. شغلك على الشاشة دي بس، ماتقفلهاش. أول ما النت يرجع بيتبعت لوحده.')}</p>}
       {mayAct && !(kinds.length === 1 && kinds[0] === 'IN_CLASS' && !a.questions.length) && (
         <div className="flex flex-wrap items-center gap-2">
           {editable ? (

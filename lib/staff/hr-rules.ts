@@ -12,6 +12,8 @@ const day = realDay().nullable().optional()
 export const staffFileSchema = z.object({
   hireDate: day, contractType: z.enum(CONTRACT_TYPES).nullable().optional(), contractStart: day, contractEnd: day, probationEnd: day,
   jobDescription: z.string().trim().max(2000).nullable().optional(), notes: z.string().trim().max(2000).nullable().optional(),
+  /** S2731: leave days a year for this person (empty = the company's number) */
+  leaveDays: z.coerce.number().int().min(0).max(90).nullable().optional(),
 }).refine((v) => !v.contractStart || !v.contractEnd || v.contractEnd >= v.contractStart, { message: 'Contract end is before its start · نهاية العقد قبل بدايته', path: ['contractEnd'] })
 export type StaffFileInput = z.infer<typeof staffFileSchema>
 

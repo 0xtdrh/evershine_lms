@@ -117,7 +117,7 @@ async function POST_(
       where: { id: invoiceId },
       data: {
         proofUrl,
-        proofRemarks: remarks,
+        proofRemarks: remarks.slice(0, 500),
         proofUploadedAt: new Date(),
         proofStatus: 'PENDING',
         proofDeclaredAmount: declaredAmount,

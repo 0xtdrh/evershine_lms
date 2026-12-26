@@ -10,7 +10,7 @@
 import { NOT_PAPER } from '@/lib/certificates/title'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
-import { viewerGroups } from './server'
+import { placeOrAllWhere, placeWhere, viewerGroups } from './server'
 import { cairoToday } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
@@ -73,9 +73,9 @@ async function leadRoom(ctx: PortalCtx, want: number): Promise<boolean> {
   const since = new Date(Date.now() - 86_400_000)
   return (await prisma.partnerLead.count({ where: { partnerId: ctx.partnerId, createdAt: { gte: since } } })) + want <= DAILY_LEADS
 }
-async function ownGroup(partnerId: string, groupId: unknown) {
+async function ownGroup(ctx: Pick<PortalCtx, 'partnerId' | 'places'>, groupId: unknown) {
   if (typeof groupId !== 'string' || !groupId) return null
-  return prisma.classSection.findFirst({ where: { id: groupId, status: 'ACTIVE', campus: { partnerId } }, select: { id: true, campusId: true } })
+  return prisma.classSection.findFirst({ where: { id: groupId, status: 'ACTIVE', campus: { partnerId: ctx.partnerId }, ...placeWhere(ctx) }, select: { id: true, campusId: true } })
 }
 
 /** One child: registration, a trial session, or the body's waiting list. */
@@ -84,10 +84,10 @@ export async function addLead(ctx: PortalCtx, kind: unknown, raw: LeadInput & { 
   if (!(LEAD_KINDS as readonly unknown[]).includes(kind)) return bad('Choose what it is · اختار نوعه')
   const v = leadOf(raw, cairoToday())
   if ('message' in v) return bad(v.message)
-  const g = await ownGroup(ctx.partnerId, raw.groupId)
+  const g = await ownGroup(ctx, raw.groupId)
   if (raw.groupId && !g) return bad('Group not found · الجروب مش موجود', 'NOT_FOUND')
   if (!(await leadRoom(ctx, 1))) return bad('Too many today — try tomorrow or send us the list · كتير النهارده — جرّب بكرة أو ابعتلنا القايمة', 'CONFLICT')
-  const place = g?.campusId ?? (await prisma.campus.findFirst({ where: { partnerId: ctx.partnerId }, select: { id: true } }))?.id ?? null
+  const place = g?.campusId ?? (await prisma.campus.findFirst({ where: { partnerId: ctx.partnerId, ...(ctx.places?.length && { id: { in: ctx.places } }) }, select: { id: true } }))?.id ?? null
   const r = await saveLeads(ctx, kind as LeadKind, [v.lead], null, g?.id ?? null, place)
   if (!r.added) return bad('This child is already on your list · الطفل ده متسجّل عندك قبل كده', 'CONFLICT')
   await tellStaff(ctx.partnerId, kind === 'TRIAL' ? 'A partner asked for a trial session' : kind === 'WAITING' ? 'A partner added a child to its waiting list' : 'A partner registered a child', kind === 'TRIAL' ? 'شريك طلب حصة تجريبية' : kind === 'WAITING' ? 'شريك ضاف طفل لقايمة الانتظار' : 'شريك سجّل طفل')
@@ -123,7 +123,7 @@ export async function uploadClassList(ctx: PortalCtx, base64: unknown, check: bo
   if (check) return { ok: true, value: { good: read.good.length, added: 0, twice: 0, bad: read.bad } }
   if (!read.good.length) return bad('No row can be added — fix the file and send it again · مفيش صف ينفع يتضاف — صلّح الملف وابعته تاني')
   if (!(await leadRoom(ctx, read.good.length))) return bad('Too many today — try tomorrow · كتير النهارده — جرّب بكرة', 'CONFLICT')
-  const place = (await prisma.campus.findFirst({ where: { partnerId: ctx.partnerId }, select: { id: true } }))?.id ?? null
+  const place = (await prisma.campus.findFirst({ where: { partnerId: ctx.partnerId, ...(ctx.places?.length && { id: { in: ctx.places } }) }, select: { id: true } }))?.id ?? null
   const batch = `${cairoToday()}-${Date.now().toString(36)}`
   const r = await saveLeads(ctx, 'REGISTER', read.good, batch, null, place)
   if (r.added) await tellStaff(ctx.partnerId, `A partner sent a class list: ${r.added} children`, `شريك بعت قايمة فصل: ${arCount(r.added, AR_NOUN.child)}`)
@@ -195,10 +195,10 @@ export async function portalGrowth(ctx: PortalCtx) {
   const s = await growthSettings()
   const only = await viewerGroups(ctx)
   const [leads, queues, groups, b, notices, asks] = await Promise.all([
-    prisma.partnerLead.findMany({ where: { partnerId: ctx.partnerId }, orderBy: { createdAt: 'desc' }, take: 300, select: { id: true, kind: true, childName: true, className: true, phone: true, status: true, createdAt: true, batch: true } }),
+    prisma.partnerLead.findMany({ where: { partnerId: ctx.partnerId, ...placeOrAllWhere(ctx) }, orderBy: { createdAt: 'desc' }, take: 300, select: { id: true, kind: true, childName: true, className: true, phone: true, status: true, createdAt: true, batch: true } }),
     // the children waiting for a group at the body's own places (the desk's queues)
     teaches(ctx.coops) ? import('@/lib/waiting/queues').then((m) => m.partnerQueues(ctx.partnerId)) : [],
-    teaches(ctx.coops) ? prisma.classSection.findMany({ where: { status: 'ACTIVE', campus: { partnerId: ctx.partnerId }, ...(only && { id: { in: only } }) }, select: { id: true, className: true, sectionName: true }, orderBy: { className: 'asc' }, take: 100 }) : [],
+    teaches(ctx.coops) ? prisma.classSection.findMany({ where: { status: 'ACTIVE', campus: { partnerId: ctx.partnerId }, ...placeWhere(ctx), ...(only && { id: { in: only } }) }, select: { id: true, className: true, sectionName: true }, orderBy: { className: 'asc' }, take: 100 }) : [],
     brought(ctx.partnerId, s), noticesFor(ctx), myAsks(ctx),
   ])
   const waiting = leads.filter((l) => l.kind === 'WAITING' && (l.status === 'NEW' || l.status === 'CONTACTED')).length
@@ -233,12 +233,15 @@ export async function monthReport(partnerId: string, raw: unknown, only: string[
   const { from, to } = monthRange(ym)
   const rep = await partnerReport(partnerId, date(from), date(to), only)
   if (!rep) return null
-  const places = (await prisma.campus.findMany({ where: { partnerId }, select: { id: true } })).map((p) => p.id)
+  // S2422: a branch person / a class teacher counts only the places of his classes
+  const places = only ? [...new Set((await prisma.classSection.findMany({ where: { id: { in: only }, campus: { partnerId } }, select: { campusId: true } })).map((g) => g.campusId))] : (await prisma.campus.findMany({ where: { partnerId }, select: { id: true } })).map((p) => p.id)
   const [certificates, op] = await Promise.all([
     places.length ? prisma.certificate.count({ where: { ...NOT_PAPER, issuedDate: { gte: date(from), lte: new Date(date(to).getTime() + DAY_END) }, student: { enrollments: { some: { classSection: { campusId: { in: places }, ...(only && { id: { in: only } }) } } } } } }).catch(() => 0) : 0,
     opinion(places, date(from), new Date(date(to).getTime() + DAY_END), only),
   ])
-  return { ym, from, to, partner: rep.partner.name, totals: rep.totals, groups: rep.groups.map((g) => ({ name: g.name, place: g.place, level: g.level, students: g.students, sessionsHeld: g.sessionsHeld, sessionsCancelled: g.sessionsCancelled, attendancePct: g.attendancePct })), certificates, opinion: op }
+  return { ym, from, to, partner: rep.partner.name, totals: rep.totals, groups: rep.groups.map((g) => ({ name: g.name, place: g.place, level: g.level, students: g.students, sessionsHeld: g.sessionsHeld, sessionsCancelled: g.sessionsCancelled, attendancePct: g.attendancePct })), certificates, opinion: op,
+    // S2488: what the children learned to do alone + their own faces (counts only, no names)
+    children: await (await import('@/lib/session-marks/engine')).placeMarks({ campusIds: places, groupIds: only }, date(from), new Date(date(to).getTime() + DAY_END)) }
 }
 
 /** The term «impact» report: the last 4 months side by side + the totals. */
@@ -257,6 +260,9 @@ export async function impactReport(partnerId: string, raw: unknown, only: string
     partner: p?.name ?? '', from: months[0], to: ym, months: rows,
     totals: { sessionsHeld: rows.reduce((n, r) => n + r.sessionsHeld, 0), students: Math.max(0, ...rows.map((r) => r.students)), certificates: rows.reduce((n, r) => n + r.certificates, 0), attendancePct: withPct.length ? Math.round(withPct.reduce((n, r) => n + (r.attendancePct ?? 0), 0) / withPct.length) : null },
     opinion: op,
+    children: await (await import('@/lib/session-marks/engine')).placeMarks({ campusIds: places.map((x) => x.id), groupIds: only }, date(monthRange(months[0]).from), new Date(date(monthRange(ym).to).getTime() + DAY_END)),
+    // S2424: how well we kept our word in these months
+    commitment: await (await import('./commitment')).partnerCommitment(partnerId, monthRange(months[0]).from, monthRange(ym).to, only),
   }
 }
 
@@ -300,7 +306,7 @@ export async function sendNotice(userId: string, partnerId: string | null, raw: 
   const title = String(raw.title ?? '').trim().slice(0, 160), body = String(raw.body ?? '').trim().slice(0, 4000)
   const problem = noticeProblem(title, body)
   if (problem) return bad(problem)
-  const coop = !partnerId && typeof raw.coop === 'string' && ['HOSTING', 'PROGRAMME', 'LICENCE', 'REFERRAL', 'SPONSOR'].includes(raw.coop) ? raw.coop : null
+  const coop = !partnerId && typeof raw.coop === 'string' && ['HOSTING', 'PROGRAMME', 'LICENCE', 'REFERRAL', 'SPONSOR', 'EVENTS'].includes(raw.coop) ? raw.coop : null
   const n = await prisma.partnerNotice.create({ data: { partnerId, coop, title, body, createdById: userId }, select: { id: true } })
   let ids: string[] = []
   try {

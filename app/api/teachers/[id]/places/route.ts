@@ -38,9 +38,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   ])
   const canBody = checkPermission(session.user.role as Role, 'partners', 'update')
   const partners = canBody || t.partnerId ? await prisma.partner.findMany({ where: canBody ? {} : { id: t.partnerId! }, select: { id: true, name: true }, orderBy: { name: 'asc' } }) : []
+  // S2580: the running groups, so the card can ask before the instructor is given to a partner while still teaching ours
+  const running = !canBody ? [] : await prisma.classSection.findMany({ where: { isActive: true, status: 'ACTIVE', subjectOfferings: { some: { teacherId: id } } }, select: { className: true, sectionName: true, campus: { select: { partnerId: true } } }, take: 100 })
   const n = (v: unknown) => (v != null ? Number(v) : null)
   return successResponse({
     primary: t.campusId, allLocations: !!t.user?.allLocations, campusIds: extra.map((e) => e.campusId), bodyPartnerId: t.partnerId, partners, canBody,
+    runningGroups: running.map((g) => ({ name: `${g.className} ${g.sectionName}`, partnerId: g.campus.partnerId })),
     pay: !checkPermission(session.user.role as Role, 'salaries', 'read') ? [] : pay.map((p) => ({ campusId: p.campusId, fixed: n(p.fixedAmount), percent: n(p.percentOfStudentPayment), perSession: n(p.perSessionAmount), onlineFixed: n(p.onlineFixedAmount), onlinePercent: n(p.onlinePercent), onlinePerSession: n(p.onlinePerSessionAmount), oneToOnePerSession: n(p.oneToOnePerSession) })),
     employment: employment.map((e) => ({ employer: e.employer, partnerName: e.partnerName, kind: e.kind, fromDate: e.fromDate.toISOString().slice(0, 10), toDate: e.toDate?.toISOString().slice(0, 10) ?? null, note: e.note })),
   })

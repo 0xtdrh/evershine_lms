@@ -1,5 +1,6 @@
 /** Salary settings — GET (staff with salaries:read + instructors), PUT { teacherSeesOwnSlips } (Super Admin / Admin). */
 
+import { ownRightOnly } from '@/lib/approvals/engine'
 import type { Role } from '@prisma/client'
 import { z } from 'zod'
 import { errors, successResponse } from '@/lib/api-response'
@@ -20,6 +21,7 @@ export async function PUT(req: Request) {
   if (error || !session) return error!
   const role = session.user.role as Role
   if (!checkPermission(role, 'salaries', 'approve')) return errors.forbidden()
+  try { await ownRightOnly(session.user, 'salaries:approve') } catch (e) { return errors.forbidden((e as Error).message) } // S2683: not for a stand-in
   const parsed = z.object({ teacherSeesOwnSlips: z.boolean() }).safeParse(await req.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
   await saveSalarySettings({ teacherSeesOwnSlips: parsed.data.teacherSeesOwnSlips }, session.user.id)

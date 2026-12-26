@@ -12,9 +12,12 @@
  */
 
 import { canSeeGroup, canSeeTeacher } from '@/lib/places/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
+import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 import { errors, createdResponse, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission, campusScope } from '@/lib/academic/api-helpers'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
@@ -22,13 +25,13 @@ import type { Role } from '@prisma/client'
 
 const bodySchema = z.object({
   amount: z.number().min(-1_000_000).max(1_000_000).refine((n) => n !== 0, 'Amount cannot be zero'),
-  reason: z.string().trim().min(3, 'Give a short reason').max(300),
+  reason: z.string().trim().min(3, 'Give a short reason').max(SHORT_MAX, SHORT_TOO_LONG),
   cycleNumber: z.number().int().min(1).optional().nullable(),
   teacherId: z.string().min(1).optional(),
   substituteAssignmentId: z.string().min(1).optional(),
 })
 
-export async function POST(
+async function POST_(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -94,6 +97,7 @@ export async function POST(
 
   return createdResponse(adjustment, 'Adjustment recorded')
 }
+export const POST = withOnce(withMonthLock(POST_), ({ user, params }) => !requirePermission(user.role, 'fees', 'create') && !requirePermission(user.role, 'salaries', 'create') && canSeeGroup(user, params.id))
 
 export async function DELETE(
   request: NextRequest,

@@ -25,13 +25,17 @@ import { logSystemContact } from '@/lib/contacts/contact-log'
 import { createApprovedTopUp, nextWithdrawalNumber } from './numbers'
 import { cairoToday } from '@/lib/dates/cairo'
 import { retryTx } from '@/lib/db/retry' // money deep check 28/11: a conflict at the same moment runs again instead of a 500
-import { REWARD_IN_NOTE, rewardLeft, rewardPartOf, withdrawable } from './reward'
+import { REWARD_IN_NOTE, isRewardIn, rewardLeft, rewardPartOf, withdrawable } from './reward'
 
 /** Owner 8/12: the part of this wallet that is referral reward (courses only, never cash). Inside a transaction call it
  *  AFTER walletBalance(.., tx), which already locked the wallet's rows. */
 export async function walletReward(studentId: string, balance: number, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<number> {
-  const rows = await db.walletTransaction.findMany({ where: { studentId, type: { in: ['REFERRAL', 'ADJUSTMENT', 'TRANSFER_IN', 'TRANSFER_OUT', 'PAYMENT'] } }, select: { type: true, amount: true, note: true, topUpId: true }, orderBy: { createdAt: 'asc' } })
-  return rewardLeft(rows.map((r) => ({ type: r.type, amount: Number(r.amount), note: r.note, topUpId: r.topUpId })), balance)
+  const rows = await db.walletTransaction.findMany({ where: { studentId, type: { in: ['REFERRAL', 'ADJUSTMENT', 'TRANSFER_IN', 'TRANSFER_OUT', 'PAYMENT', 'REFUND'] } }, select: { type: true, amount: true, note: true, topUpId: true, paymentId: true, refundId: true }, orderBy: { createdAt: 'asc' } })
+  if (!rows.some((r) => isRewardIn({ ...r, amount: Number(r.amount) }))) return 0 // most wallets: nothing to follow
+  const ids = (k: 'paymentId' | 'refundId') => rows.flatMap((r) => (r[k] ? [r[k]!] : []))
+  const [paid, back] = await Promise.all([db.feePayment.findMany({ where: { id: { in: ids('paymentId') } }, select: { id: true, invoiceId: true } }), db.refund.findMany({ where: { id: { in: ids('refundId') } }, select: { id: true, invoiceId: true } })])
+  const invoice = new Map([...paid, ...back].map((x) => [x.id, x.invoiceId]))
+  return rewardLeft(rows.map((r) => ({ type: r.type, amount: Number(r.amount), note: r.note, topUpId: r.topUpId, invoiceId: invoice.get(r.refundId ?? r.paymentId ?? '') ?? null })), balance)
 }
 
 type Db = Prisma.TransactionClient | typeof prisma
@@ -160,7 +164,7 @@ export async function autoPay(studentId: string, opts: { userId: string; preferI
 async function notifyAutoPaid(studentId: string, paid: { invoiceId: string; paymentId: string; amount: number; receiptNumber: string }[]) {
   try {
     const { isEventOn } = await import('@/lib/notifications/events')
-    if (!(await isEventOn('WALLET_PAYMENT'))) return
+    if (!(await isEventOn('WALLET_PAYMENT')) || (await (await import('@/lib/students/stop')).isDeceased(studentId))) return
     const s = await prisma.student.findUnique({ where: { id: studentId }, select: { firstName: true, lastName: true, guardians: { select: { userId: true } } } })
     if (!s?.guardians.length) return
     const invoices = await prisma.feeInvoice.findMany({ where: { id: { in: paid.map((p) => p.invoiceId) } }, select: { id: true, challanNumber: true, status: true, totalAmount: true, paidAmount: true } })
@@ -241,7 +245,7 @@ export async function requestProofTopUp(input: { studentId: string; amount: numb
   return { ok: true, topUpId: row.id }
 }
 
-export async function approveTopUp(topUpId: string, userId: string): Promise<WalletOutcome<{ topUpNumber: string | null; payments: Awaited<ReturnType<typeof autoPay>>; balance: number }>> {
+export async function approveTopUp(topUpId: string, userId: string, opts: { promo?: boolean } = {}): Promise<WalletOutcome<{ topUpNumber: string | null; payments: Awaited<ReturnType<typeof autoPay>>; balance: number }>> {
   const t = await prisma.walletTopUp.findUnique({ where: { id: topUpId } })
   if (!t) return { ok: false, status: 404, message: 'Top-up not found' }
   if (t.status !== 'PENDING') return { ok: false, status: 409, message: 'This top-up was already handled' }
@@ -267,7 +271,7 @@ export async function approveTopUp(topUpId: string, userId: string): Promise<Wal
     if (err instanceof Error && err.message === 'HANDLED') return { ok: false, status: 409, message: 'This top-up was already handled' }
     throw err
   }
-  const after = await afterTopUp(t.studentId, topUpId, Number(t.amount), userId, { promo: true, preferInvoiceId: t.invoiceId })
+  const after = await afterTopUp(t.studentId, topUpId, Number(t.amount), userId, { promo: opts.promo ?? true, preferInvoiceId: t.invoiceId })
   await notifyParents(t.studentId, 'Top-up approved', `Your top-up of ${Number(t.amount)} EGP (${number}) was added to the wallet.`, topUpId, { title: 'الشحن اتقبل', message: `شحن ${Number(t.amount)} ج.م (${number}) اتضاف للمحفظة.` })
   return { ok: true, topUpNumber: number, payments: after.payments, balance: after.balance }
 }
@@ -329,6 +333,12 @@ export async function transferBetweenSiblings(input: { fromId: string; toId: str
 }
 
 // ── withdrawals ─────────────────────────────────────────────────────────────
+const unusedBonus = (studentId: string) => ({ studentId, status: 'ACTIVE', timesUsed: 0, discountType: { name: 'Top-up bonus', kind: 'PROMO' as const } })
+/** S2606 (owner 25/12): the top-up bonus not used yet — it ends when money is withdrawn (shown before the family asks). */
+export async function bonusAtRisk(studentId: string): Promise<number> {
+  return round2(Number((await prisma.discountAssignment.aggregate({ where: unusedBonus(studentId), _sum: { value: true } }))._sum.value ?? 0))
+}
+
 export async function requestWithdrawal(input: { studentId: string; amount: number; payoutMethod: string; reason?: string | null; via: 'PARENT' | 'STAFF'; userId: string }): Promise<WalletOutcome<{ withdrawalId: string; fee: number }>> {
   const amount = round2(input.amount)
   if (!(amount > 0)) return { ok: false, status: 400, message: 'The amount must be more than zero' }
@@ -366,6 +376,7 @@ export async function decideWithdrawal(id: string, userId: string, approve: bool
     return { ok: true, withdrawalNumber: null }
   }
   let number: string | null = null
+  let bonusEnded = 0
   try {
     await retryTx(async (tx) => {
       const bal = await walletBalance(w.studentId, tx)
@@ -384,13 +395,15 @@ export async function decideWithdrawal(id: string, userId: string, approve: bool
         }
       }
       await tx.walletTransaction.create({ data: { studentId: w.studentId, amount: -Number(w.amount), type: 'WITHDRAW', withdrawalId: id, note: `Withdrawal ${number} (${w.payoutMethod}, fee ${Number(w.fee)})`, createdById: userId } })
+      // S2606: the bonus was for keeping the money here
+      bonusEnded = (await tx.discountAssignment.updateMany({ where: unusedBonus(w.studentId), data: { status: 'ENDED', endedAt: new Date(), endedById: userId } })).count
     })
   } catch (err) {
     if (err instanceof Error && err.message === 'HANDLED') return { ok: false, status: 409, message: 'This request was already handled' }
     if (err instanceof Error && err.message.startsWith('NOT_ENOUGH:')) return { ok: false, status: 409, message: `The wallet no longer has that much (${err.message.split(':')[1]} EGP)` }
     throw err
   }
-  await notifyParents(w.studentId, 'Withdrawal approved', `${Number(w.amount) - Number(w.fee)} EGP will be paid back by ${w.payoutMethod} (${number}).`, id, { title: 'السحب اتوافق عليه', message: `${Number(w.amount) - Number(w.fee)} ج.م هترجع بـ ${w.payoutMethod} (${number}).` })
+  await notifyParents(w.studentId, 'Withdrawal approved', `${Number(w.amount) - Number(w.fee)} EGP will be paid back by ${w.payoutMethod} (${number}).${bonusEnded ? ' The top-up bonus not used yet has ended.' : ''}`, id, { title: 'السحب اتوافق عليه', message: `${Number(w.amount) - Number(w.fee)} ج.م هترجع بـ ${w.payoutMethod} (${number}).${bonusEnded ? ' ومكافأة الشحن اللي لسه ما اتستخدمتش انتهت.' : ''}` })
   return { ok: true, withdrawalNumber: number }
 }
 
@@ -418,6 +431,7 @@ async function notifyApprovers(title: string, message: string, relatedId: string
 }
 export async function notifyParents(studentId: string, title: string, message: string, relatedId: string, ar?: { title: string; message: string }) {
   try {
+    if (await (await import('@/lib/students/stop')).isDeceased(studentId)) return // S2665
     const s = await prisma.student.findUnique({ where: { id: studentId }, select: { guardians: { select: { userId: true } } } })
     const rows = (s?.guardians ?? []).map((g) => ({ userId: g.userId, title, message, titleAr: ar?.title ?? null, messageAr: ar?.message ?? null, type: 'WALLET', relatedId }))
     if (rows.length) await prisma.notification.createMany({ data: rows })
@@ -456,9 +470,11 @@ export async function lowBalanceAlerts(): Promise<{ checked: number; alerted: nu
     const ends = allEnds.get(g.id)!
     if (!ends.cycleEnd || ends.cycleEnd > limit) continue
     if (g.unnamedHeadcount !== null) continue // a class without names has no family wallets
-    const price = await cyclePrice(g.level, g.campusId, g.priceOverride)
-    if (!(price > 0)) continue
+    const groupPrice = await cyclePrice(g.level, g.campusId, g.priceOverride)
+    const { monthPriceFor } = await import('@/lib/family-packages/engine')
     for (const e of g.enrollments) {
+      const price = await monthPriceFor(e.studentId, g.id, groupPrice)
+      if (!(price > 0)) continue
       checked++
       const balance = await walletBalance(e.studentId)
       if (balance + 0.001 >= price) continue

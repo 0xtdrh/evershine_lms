@@ -8,6 +8,7 @@
  *           Acceptable for LMS use case; upgrade to SSE/WS when concurrent load demands.
  */
 
+import { cutText } from '@/lib/db/note'
 import { prisma } from '@/lib/prisma'
 import type { PrismaClient } from '@prisma/client'
 
@@ -183,7 +184,8 @@ export async function dispatchToRoleUsers({
       return { role: 'SUPER_ADMIN' as ValidRole, isActive: true }
     }
     if (role === 'ADMIN' && campusId) {
-      return { role: 'ADMIN' as ValidRole, isActive: true, campusId }
+      // S2697: User has no campusId (it sits on the Admin row) — the whole message failed, so nobody heard of a leave request
+      return { role: 'ADMIN' as ValidRole, isActive: true, OR: [{ allLocations: true }, { admin: { campusId } }] }
     }
     return { role: role as ValidRole, isActive: true }
   })
@@ -199,8 +201,8 @@ export async function dispatchToRoleUsers({
   await prisma.notification.createMany({
     data: userIds.map((userId) => ({
       userId,
-      title,
-      message,
+      title: cutText(title, 190),
+      message: cutText(message, 190), // the column holds 191; a long name + reason lost the whole message
       titleAr: titleAr ?? null,
       messageAr: messageAr ?? null,
       type,

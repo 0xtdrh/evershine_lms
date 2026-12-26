@@ -20,8 +20,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { StudentEnrollmentsPanel } from '@/components/students/StudentEnrollmentsPanel'
 import type { StudentEnrollmentRow } from '@/components/students/StudentEnrollmentsPanel'
 import { StudentGuardianPanel } from '@/components/students/StudentGuardianPanel'
+import { StudentStopBanner, StudentStopCard } from '@/components/students/StudentStopCard'
 import { GuardianAccessPanel } from '@/components/students/GuardianAccessPanel'
 import { StudentCertificatesPanel } from '@/components/students/StudentCertificatesPanel'
+import { StudentNow } from '@/components/students/StudentNow'
 import { StudentTimelineCard } from '@/components/students/StudentTimelineCard'
 import { StudentAdminToolbar } from '@/components/students/StudentAdminToolbar'
 import { SensitivePhone } from '@/components/students/SensitivePhone'
@@ -29,6 +31,8 @@ import { MedicalNoteCard } from '@/components/students/MedicalNoteCard'
 import { StudentPortalAccessCard } from '@/components/students/StudentPortalAccessCard'
 import { StudentDiscountsCard } from '@/components/students/StudentDiscountsCard'
 import { StudentWalletCard } from '@/components/students/StudentWalletCard'
+import { MakeupCard } from '@/components/makeup/MakeupCard'
+import { StudentPackageCard } from '@/components/family-packages/StudentPackageCard'
 import { StudentFeesCard } from '@/components/students/StudentFeesCard'
 import { StudentTransferCard } from '@/components/students/StudentTransferCard'
 import { StudentContactLogCard } from '@/components/students/StudentContactLogCard'
@@ -40,6 +44,8 @@ import { StudentMarketingFlag } from '@/components/students/StudentMarketingFlag
 import { L, useI18n } from '@/lib/i18n/client'
 import { egp } from '@/lib/i18n/money'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { StudentConsentCard } from '@/components/albums/StudentConsentCard'
+import { StudentIncidentsCard } from '@/components/incidents/bits'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { invoiceStatusText } from '@/lib/i18n/labels'
 import { QuickTaskButton } from '@/components/work/QuickTaskButton'
@@ -288,6 +294,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
           {canEditStudent && (
             <>
               <StudentAdminToolbar
+                name={`${student.firstName} ${student.lastName}`.trim()}
                 studentId={student.id}
                 registrationNumber={student.registrationNumber}
                 enrollmentStatus={student.enrollmentStatus}
@@ -324,6 +331,9 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
           </div>
         </div>
       </div>
+
+      <StudentStopBanner studentId={student.id} />
+      {isStaff && <StudentNow studentId={student.id} />}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Left: Avatar + status */}
@@ -432,6 +442,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
             </TabsList>
 
             <TabsContent value="groups" className="space-y-4 pt-3">
+              <MakeupCard studentId={student.id} />
               <Card>
                 <CardHeader className="pb-2 flex flex-row items-center justify-between">
                   <CardTitle className="text-sm flex items-center gap-2"><GraduationCap className="w-4 h-4 text-indigo-600" />{L('Groups', 'الجروبات')}</CardTitle>
@@ -493,6 +504,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
 
             <TabsContent value="money" className="space-y-4 pt-3">
               <StudentWalletCard studentId={student.id} />
+              <StudentPackageCard studentId={student.id} groups={activeGroups} />
               <StudentFeesCard studentId={student.id} />
               <StudentDiscountsCard
                 studentId={student.id}
@@ -534,10 +546,14 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
                 canManage={canEditStudent}
               />
               {/* X13: separated parents — what each parent follows */}
+              {/* S2665: why he stopped (staff only) */}
+              <StudentStopCard studentId={student.id} />
               <GuardianAccessPanel studentId={student.id} canManage={canEditStudent} />
               {/* RL06 + NG25: the signed contract + issued documents, «show to the parent» (hidden without student_papers:read) */}
               <StudentPapersCard studentId={student.id} firstName={student.firstName} />
               <StudentContactLogCard studentId={student.id} />
+              <StudentConsentCard studentId={student.id} />
+              <StudentIncidentsCard studentId={student.id} />
               {(can('account_management', 'update') || can('students', 'update')) && <StudentPortalAccessCard
                 studentId={student.id}
                 studentName={`${student.firstName} ${student.lastName}`}
@@ -617,7 +633,7 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
                     <PhoneRow label={L('Phone', 'التليفون')}><SensitivePhone studentId={student.id} who="student" value={student.phoneNumber} /></PhoneRow>
                     <PhoneRow label={L('Emergency', 'رقم الطوارئ')}><SensitivePhone studentId={student.id} who="emergency" value={student.emergencyContact} /></PhoneRow>
                     <InfoRow label={L('Email', 'الإيميل')} value={student.email} />
-                    <InfoRow label={L('Address', 'العنوان')} value={student.address} />
+                    {student.address != null && <InfoRow label={L('Address', 'العنوان')} value={student.address} />}
                     <InfoRow label={L('City', 'المدينة')} value={student.city} />
                   </dl>
                 </CardContent>

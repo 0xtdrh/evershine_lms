@@ -6,6 +6,7 @@
  * Places follow the person: a branch manager sees his branch only, and never company profit (owner 2/12).
  * Pure rules: ./calc.ts. Server-only.
  */
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
 import type { Places } from '@/lib/places/rules'
@@ -78,6 +79,12 @@ export async function ownerBoard(user: { id: string; role: string }, places: Pla
       href: '/dashboard/ratings' }),
   ]
 
+  // S1724 (owner 21/12): groups that may lose money NOW (the daily loss check, lib/loss) — counts only, so a branch manager sees it too
+  const risk = await (await import('@/lib/loss/engine')).riskGroups(places).catch(() => [])
+  tiles.push(tile({ key: 'groupsLosing', en: 'Groups that may lose', ar: 'جروبات في خطر', unit: 'count', value: risk.length, prev: null, higherIsBetter: false, badAbove: 0,
+    subEn: risk.length ? `${risk.filter((r) => r.flag === 'LOSS').length} red · ${risk.filter((r) => r.flag === 'LOW').length} yellow` : 'every group covers its costs', subAr: risk.length ? `${risk.filter((r) => r.flag === 'LOSS').length} أحمر · ${risk.filter((r) => r.flag === 'LOW').length} أصفر` : 'كل الجروبات بتغطي تكلفتها',
+    details: risk.slice(0, 5).map((r) => ({ en: r.name, ar: r.name, value: r.breakEven != null ? `${r.students}/${r.breakEven}` : `${r.students}` })), href: '/dashboard/profitability#risk' }))
+
   // S1122 (owner 18/12): the partners (schools, nurseries…) — children learning at their places, the biggest 3, and (money
   // people only) what is still open on approved statements. Shown only when the person's places include a partner place.
   const pPlaces = await prisma.campus.findMany({ where: { kind: 'PARTNER', partnerId: { not: null }, ...(places.all ? {} : { id: { in: places.campusIds } }) }, select: { id: true, partnerId: true, partner: { select: { name: true } } } })
@@ -103,14 +110,19 @@ export async function ownerBoard(user: { id: string; role: string }, places: Pla
     const money = checkPermission(user.role as never, 'partner_finance' as never, 'read' as never)
     const owed = money ? (await (await import('@/lib/partners/statement-engine')).openBalances()).filter((b) => byPartner.has(b.partnerId) || places.all).reduce((s, b) => s + (b.rest > 0 ? b.rest : 0), 0) : null
     tiles.push(tile({ key: 'partners', en: 'Children at partners', ar: 'أطفال عند الشركاء', unit: 'count', value: total, prev: null, higherIsBetter: true,
-      subEn: `${byPartner.size} partners${owed != null ? ` · partners owe us ${fmtMoney(owed)} EGP` : ''}`, subAr: `${byPartner.size} شريك${owed != null ? ` · لينا عندهم ${fmtMoney(owed)} جنيه` : ''}`,
+      subEn: `${byPartner.size} partners${owed != null ? ` · partners owe us ${fmtMoney(owed)} EGP` : ''}`, subAr: `${arCount(byPartner.size, AR_NOUN.partner)}${owed != null ? ` · لينا عندهم ${fmtMoney(owed)} جنيه` : ''}`,
       details: [...byPartner.values()].sort((a, b) => b.n - a.n).slice(0, 3).map((x) => ({ en: x.name, ar: x.name, value: x.n })), href: '/dashboard/partners' }))
   }
 
   // S1331: what the events bring — guests of the last 90 days who became students
   const guests = await (await import('@/lib/events/guest-staff')).guestConversion(places.all ? null : places.campusIds)
   if (guests.guests) tiles.push(tile({ key: 'eventGuests', en: 'Event guests who registered (90 days)', ar: 'ضيوف الفعاليات اللي سجّلوا (90 يوم)', unit: 'count', value: guests.registered, prev: null, higherIsBetter: true,
-    subEn: `of ${guests.guests} guests · paid ${fmtMoney(guests.money)} EGP`, subAr: `من ${guests.guests} ضيف · دفعوا ${fmtMoney(guests.money)} جنيه`, href: '/dashboard/events?when=guests' }))
+    subEn: `of ${guests.guests} guests · paid ${fmtMoney(guests.money)} EGP`, subAr: `من ${arCount(guests.guests, AR_NOUN.guest)} · دفعوا ${fmtMoney(guests.money)} جنيه`, href: '/dashboard/events?when=guests' }))
+
+  // S1289: the events of the last 90 days — what they left and how many children joined after them
+  const ev = checkPermission(user.role as never, 'fees', 'read') ? await (await import('@/lib/events/money')).eventsTile(places) : null
+  if (ev?.events) tiles.push(tile({ key: 'events', en: 'Students who joined after an event (90 days)', ar: 'طلاب انضموا بعد فعالية (90 يوم)', unit: 'count', value: ev.joined, prev: null, higherIsBetter: true,
+    subEn: `${ev.events} events · ${ev.came} children · ${ev.profit >= 0 ? 'left' : 'cost'} ${fmtMoney(Math.abs(ev.profit))} EGP`, subAr: `${ev.events} فعالية · ${ev.came} طفل · ${ev.profit >= 0 ? 'سابت' : 'كلّفت'} ${fmtMoney(Math.abs(ev.profit))} جنيه`, href: '/dashboard/events?when=report' }))
 
   return { current: g.current, lastDone: g.lastDone, today, companyMoney: g.companyMoney, scopeKey: g.scopeKey, tiles, attention: g.attention.slice(0, 6) }
 }

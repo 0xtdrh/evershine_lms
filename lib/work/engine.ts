@@ -275,6 +275,10 @@ export async function setProjectStatus(user: User, id: string, status: 'ACTIVE' 
 export async function workDailyJob() {
   const today = cairoToday()
   const late = await prisma.workTask.findMany({ where: { status: { not: 'DONE' }, dueDate: { lt: today }, lateNotifiedAt: null }, take: 300 })
+  type Late = { id: string; line: string; who: string }
+  const mine = new Map<string, Late[]>(), theirs = new Map<string, Late[]>()
+  const add = (m: Map<string, Late[]>, k: string, v: Late) => m.set(k, [...(m.get(k) ?? []), v])
+  const lines = (l: Late[], who: boolean) => l.slice(0, 4).map((x) => `• ${who ? `${x.who}: ` : ''}${x.line.slice(0, 60)}`).join('\n') + (l.length > 4 ? `\n+ ${l.length - 4}` : '')
   for (const t of late) {
     const done = await prisma.workTask.updateMany({ where: { id: t.id, lateNotifiedAt: null }, data: { lateNotifiedAt: new Date() } })
     if (!done.count) continue
@@ -283,8 +287,17 @@ export async function workDailyJob() {
     // the owner's own late task is not news for the people who work for him
     const managers = role === 'SUPER_ADMIN' ? [] : (await managerUserIds(places.primary)).filter((x) => x !== t.assigneeId)
     const who = (await staffNames([t.assigneeId])).get(t.assigneeId) ?? ''
-    await notifyUsers([t.assigneeId], 'WORK_TASK', { title: 'A task is late', titleAr: 'مهمة متأخرة', message: `${t.title} — ${t.dueDate}`, relatedId: t.id })
-    await notifyUsers([...managers, ...(t.createdById !== t.assigneeId ? [t.createdById] : [])], 'WORK_TASK_LATE', { title: `Late task: ${who}`, titleAr: `مهمة متأخرة: ${who}`, message: `${t.title} — ${t.dueDate}`, relatedId: t.id })
+    add(mine, t.assigneeId, { id: t.id, line: `${t.title} — ${t.dueDate}`, who })
+    for (const u of new Set([...managers, ...(t.createdById !== t.assigneeId ? [t.createdById] : [])])) add(theirs, u, { id: t.id, line: `${t.title} — ${t.dueDate}`, who })
+  }
+  // S932 (owner 15/12): one message per person — «3 of your tasks are late» / «5 tasks are late» — not one per task
+  for (const [uid, list] of mine) {
+    if (list.length === 1) await notifyUsers([uid], 'WORK_TASK', { title: 'A task is late', titleAr: 'مهمة متأخرة', message: list[0].line, relatedId: list[0].id })
+    else await notifyUsers([uid], 'WORK_TASK', { title: `${list.length} of your tasks are late`, titleAr: `مهامك المتأخرة (${list.length})`, message: lines(list, false), messageAr: lines(list, false), relatedId: list[0].id })
+  }
+  for (const [uid, list] of theirs) {
+    if (list.length === 1) await notifyUsers([uid], 'WORK_TASK_LATE', { title: `Late task: ${list[0].who}`, titleAr: `مهمة متأخرة: ${list[0].who}`, message: list[0].line, relatedId: list[0].id })
+    else await notifyUsers([uid], 'WORK_TASK_LATE', { title: `${list.length} tasks are late`, titleAr: `مهام متأخرة (${list.length})`, message: lines(list, true), messageAr: lines(list, true), relatedId: list[0].id })
   }
   return { late: late.length }
 }

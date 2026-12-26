@@ -3,6 +3,8 @@
  * PATCH /api/students/[id] — update student details (Admin/Super Admin only)
  */
 
+import { keepsMedicalNote } from '@/lib/students/medical-write'
+import { studentMoney } from '@/lib/students/money-summary'
 import { studentLeft } from '@/lib/waiting/engine'
 import { PAYMENT_REASONS, seesFees, withoutFeeFields } from '@/lib/fees/hide-money'
 import { changedSince, SEEN_HEADER, STALE_EDIT_MESSAGE } from '@/lib/http/stale-edit'
@@ -18,7 +20,7 @@ import { syncGuardianPhonesAfterStudentEdit } from '@/lib/students/guardian-phon
 import { enrollmentInclude } from '@/lib/students/enrollment-sync'
 import { isProfileImageDataUrl, sanitizeCloudinaryError, uploadProfileImageToCloudinary } from '@/lib/cloudinary'
 import type { Role } from '@prisma/client'
-import { maskPhone, maskStudentPhones, phonesHidden } from '@/lib/sensitive/rules'
+import { maskPhone, maskStudentPhones, phonesHidden, seesAddress } from '@/lib/sensitive/rules'
 import { canReadMedical, logSensitive } from '@/lib/sensitive/engine'
 
 export async function GET(
@@ -90,6 +92,7 @@ export async function GET(
       ...maskStudentPhones(rest),
       guardians: (rest.guardians ?? []).map((g) => ({ ...g, phoneNumber: maskPhone(g.phoneNumber) ?? '' })),
     }),
+    ...(!seesAddress(role) && { address: null }), // S2667
     hasMedical: !!medicalNotes?.trim(),
     ...(forEdit && { medicalNotes: medicalOk ? medicalNotes : null, medicalLocked: !!medicalNotes && !medicalOk }),
   }
@@ -103,7 +106,7 @@ export async function GET(
     ...forRole,
     enrollments: (forRole.enrollments ?? []).map((e) => ({ ...e, inMyPlaces: viewerPlaces.all || allowsGroup(viewerPlaces, { id: e.classSection.id, campusId: e.classSection.campusId }) })),
   }
-  return successResponse(seesFees(session.user.role) ? withMine : withoutFeeFields(withMine))
+  return successResponse(seesFees(session.user.role) ? { ...withMine, ...(await studentMoney([id])).get(id) } : withoutFeeFields(withMine))
 }
 
 export async function PATCH(
@@ -124,7 +127,7 @@ export async function PATCH(
 
   const existing = await prisma.student.findUnique({
     where: { id },
-    select: { id: true, registrationNumber: true, phoneNumber: true, fatherPhoneNumber: true, motherPhoneNumber: true, updatedAt: true },
+    select: { id: true, registrationNumber: true, phoneNumber: true, fatherPhoneNumber: true, motherPhoneNumber: true, updatedAt: true, medicalNotes: true },
   })
   if (!existing) return errors.notFound('Student')
   // Q06 (owner 15/12): the edit form says when it was opened; a change made since (another tab / person) is never wiped
@@ -149,7 +152,9 @@ export async function PATCH(
   // Step 8: a hidden number («010•••••678») sent back is never saved over the real one, and a medical note can only be
   // changed by someone who may read it (otherwise an empty box would wipe it)
   for (const f of ['phoneNumber', 'fatherPhoneNumber', 'motherPhoneNumber', 'emergencyContact']) if (typeof safeData[f] === 'string' && (safeData[f] as string).includes('•')) delete safeData[f]
-  if ('medicalNotes' in safeData && !(await canReadMedical(session.user as never, id))) delete safeData.medicalNotes
+  // S2579: the front desk typed «peanut allergy» for a child with no note, read «updated», and nothing was saved: a FIRST note is
+  // kept from anyone who may edit the child; a note that is already there stays out of their reach
+  if ('medicalNotes' in safeData && !keepsMedicalNote({ stored: existing.medicalNotes, typed: safeData.medicalNotes, mayRead: await canReadMedical(session.user as never, id) })) delete safeData.medicalNotes
   if (safeData.email === '') safeData.email = null
 
   const submittedProfilePicture = typeof safeData.profilePicture === 'string' ? safeData.profilePicture : null

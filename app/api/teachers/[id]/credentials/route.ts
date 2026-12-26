@@ -5,6 +5,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { z } from 'zod'
 import { webUrl } from '@/lib/validation/web-url'
 import { prisma } from '@/lib/prisma'
@@ -15,7 +16,7 @@ import { canSeeTeacherFile } from '@/lib/places/server'
 
 const bodySchema = z.object({
   type: z.enum(['QUALIFICATION', 'TRAINING', 'CERTIFICATE']),
-  title: z.string().min(1).max(200),
+  title: z.string().min(1).max(SHORT_MAX, SHORT_TOO_LONG),
   institution: z.string().max(200).optional(),
   dateObtained: z.string().optional(),
   fileUrl: webUrl.optional(),

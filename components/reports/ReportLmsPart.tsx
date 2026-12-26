@@ -8,6 +8,7 @@
 import { useState } from 'react'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
+import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 
 export interface SkillScore { id: string; nameEn: string; nameAr: string; percent: number | null; items: number }
 export interface LmsPart {
@@ -15,6 +16,8 @@ export interface LmsPart {
   quizAverage?: number | null
   /** S75 reports: interactive activities finished + average */
   activities?: { done: number; average: number | null }
+  /** S2482 / S2484: session marks done alone (information, never pass / fail) */
+  marks?: { done: number; total: number; pct: number | null; learned: { ar: string; en: string }[] } | null
   stars: number
   projects: { titleEn: string; titleAr: string }[]
   quote: { text: string; date: string } | null
@@ -60,6 +63,27 @@ function EventsPart({ events, ar }: { events?: ReportEvent[]; ar: boolean }) {
   )
 }
 
+export interface ReportPlay { gym: { days: number; pct: number } | null; nova: { points: number | null; rankAr: string | null; rankEn: string | null } | null; needs: { homework: number; focusEn: string[]; focusAr: string[] } }
+export function PlayPart({ play, ar }: { play?: ReportPlay | null; ar: boolean }) {
+  if (!play) return null
+  return (
+    <>
+      {(play.nova || play.gym) && <h3 className="mt-4 border-b border-gray-400 font-bold">{L('Nova and the brain gym', 'نوفا وجيم المخ')}</h3>}
+      <ul className="my-1 space-y-1">
+        {play.nova && <li>⭐ {play.nova.rankAr && <>{L('Rank', 'رتبته')}: <strong>{ar ? play.nova.rankAr : play.nova.rankEn}</strong></>}{play.nova.points !== null && <> · {L(`${play.nova.points} points this month`, `${play.nova.points} نقطة الشهر ده`)}</>}</li>}
+        {play.gym && <li>🧠 {L(`Played on ${play.gym.days} days, ${play.gym.pct}% right`, `لعب ${arCount(play.gym.days, AR_NOUN.day)}، و${play.gym.pct}% صح`)}</li>}
+      </ul>
+      {(play.needs.homework > 0 || play.needs.focusAr.length > 0) && <>
+        <h3 className="mt-4 border-b border-gray-400 font-bold">{L('What helps at home', 'المطلوب من البيت')}</h3>
+        <ul className="my-1 space-y-1">
+          {play.needs.homework > 0 && <li>📝 {L(`${play.needs.homework} homework not handed in yet`, `${arCount(play.needs.homework, AR_NOUN.homework)} لسه ماتسلمش`)}</li>}
+          {play.needs.focusAr.length > 0 && <li>🧠 {L('Practise in the brain gym: ', 'تدريب في جيم المخ على: ')}{(ar ? play.needs.focusAr : play.needs.focusEn).join('، ')}</li>}
+        </ul>
+      </>}
+    </>
+  )
+}
+
 export function ReportLmsPart({ lms, events, kind, nextLevel, studentId, groupId, isParent }: {
   lms: LmsPart | null | undefined; events?: ReportEvent[]; kind: 'MONTHLY' | 'LEVEL'
   nextLevel?: { nextLevel: string | null; asked: boolean } | null; studentId: string; groupId: string; isParent: boolean
@@ -76,7 +100,7 @@ export function ReportLmsPart({ lms, events, kind, nextLevel, studentId, groupId
     setBusy(true); setErr(null)
     try { await fetchApi(`/api/students/${studentId}/next-level`, { method: 'POST', body: JSON.stringify({ group: groupId }) }); setAsked(true) } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
-  const hasLearning = (lms.homework && lms.homework.due > 0) || lms.quizAverage != null || (lms.activities?.done ?? 0) > 0 || lms.stars > 0 || lms.projects.length > 0 || lms.quote || lms.topPhrase
+  const hasLearning = (lms.homework && lms.homework.due > 0) || lms.quizAverage != null || (lms.activities?.done ?? 0) > 0 || (lms.marks?.done ?? 0) > 0 || lms.stars > 0 || lms.projects.length > 0 || lms.quote || lms.topPhrase
 
   return (
     <>
@@ -87,6 +111,7 @@ export function ReportLmsPart({ lms, events, kind, nextLevel, studentId, groupId
             {lms.homework && lms.homework.due > 0 && <p>{L('Homework handed in', 'الواجبات اللي اتسلّمت')}: <strong>{pct(lms.homework.handedInPct)}</strong> {L('of', 'من')} {lms.homework.due} · {L('on time', 'في معادها')} {pct(lms.homework.onTimePct)} · {L('average grade', 'متوسط الدرجة')} <strong>{pct(lms.homework.average)}</strong></p>}
             {lms.quizAverage != null && <p>{L('Quiz average', 'متوسط الكويزات')}: <strong>{pct(lms.quizAverage)}</strong></p>}
             {!!lms.activities?.done && <p>{L('Interactive activities finished', 'أنشطة تفاعلية خلّصها')}: <strong>{lms.activities.done}</strong>{lms.activities.average != null && <> · {L('average', 'المتوسط')} <strong>{pct(lms.activities.average)}</strong></>}</p>}
+            {!!lms.marks?.done && <p>✅ {L('Learned to do alone', 'اتعلّم يعمل لوحده')}: <strong>{lms.marks.learned.map((m) => (ar ? m.ar : m.en)).join('، ')}</strong> <span className="text-xs text-gray-500">({lms.marks.done} {L('of', 'من')} {lms.marks.total} {L('session marks', 'علامة حصة')})</span></p>}
             {lms.stars > 0 && <p>⭐ {L(`Star of the session ${lms.stars} time(s)`, `نجم الحصة ${lms.stars} مرة`)}</p>}
             {lms.projects.length > 0 && <p>{L('Projects in the gallery', 'مشاريع في المعرض')}: {lms.projects.map((p) => (ar ? p.titleAr : p.titleEn)).join(' · ')}</p>}
             {lms.topPhrase && <p>{L('The instructor says most often', 'أكتر جملة قالها المدرب')}: <strong>“{ar ? lms.topPhrase.ar : lms.topPhrase.en}”</strong></p>}

@@ -1,6 +1,6 @@
 /**
  * Registration د4 S426: GET — the instructors this person can see, with «photo on the group card» on / off;
- * PUT { photoTeacherIds } — switch photos (family_accounts:update, like the other register settings). Off for everyone at first.
+ * PUT { photoTeacherIds } — switch photos (platform_settings:update, like the other register settings; S2646). Off for everyone at first.
  */
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
@@ -19,7 +19,7 @@ async function visibleTeachers(user: { id: string; role: string }) {
 async function gate() {
   const s = await auth()
   if (!s?.user) return { error: errors.unauthorized() }
-  if (!checkPermission(s.user.role as never, 'family_accounts', 'update')) return { error: errors.forbidden() }
+  if (!checkPermission(s.user.role as never, 'platform_settings', 'update')) return { error: errors.forbidden() }
   return { user: { id: s.user.id as string, role: s.user.role as string } }
 }
 

@@ -92,7 +92,10 @@ export async function weeklySummary(force = false) {
   const since = new Date(Date.now() - 7 * 86_400_000)
   const managers = await prisma.user.findMany({ where: { isActive: true, role: { in: ['SUPER_ADMIN', 'BRANCH_MANAGER'] as never } }, select: { id: true, role: true } })
   let sent = 0
+  const friday = await getSetting<string>('work.fridaySent', '')
   for (const m of managers) {
+    // the owner read the Friday board yesterday: one message a week, not two
+    if (!force && m.role === 'SUPER_ADMIN' && friday === addDays(today, -1)) continue
     const ids = m.role === 'SUPER_ADMIN' ? null : await visibleIds({ id: m.id, role: String(m.role) })
     const who = ids && ids.length ? { assigneeId: { in: ids } } : {}
     const [done, late, projects] = await Promise.all([
@@ -102,9 +105,11 @@ export async function weeklySummary(force = false) {
     ])
     const tasks = await prisma.workTask.findMany({ where: { projectId: { in: projects.map((p) => p.id) } }, select: { projectId: true, status: true, dueDate: true } })
     const atRisk = projects.filter((p) => projectRisk({ ...p, ...projectProgress(tasks.filter((t) => t.projectId === p.id), today) }, today).risk).length
+    // S1724: + the groups that may lose now (red / yellow, not «opened anyway»), in his places
+    const losing = await (async () => { try { const { riskGroups } = await import('@/lib/loss/engine'); return (await riskGroups(await loadPlaces({ id: m.id, role: String(m.role) } as never))).length } catch { return 0 } })()
     await notifyUsers([m.id], 'WORK_WEEKLY', {
       title: 'This week in tasks', titleAr: 'المهام الأسبوع ده',
-      message: `${done} done · ${late} late now · ${atRisk} project(s) at risk`, messageAr: `${done} خلصت · ${late} متأخرة دلوقتي · ${atRisk} مشروع في خطر`, relatedId: null,
+      message: `${done} done · ${late} late now · ${atRisk} project(s) at risk${losing ? ` · ${losing} group(s) may lose` : ''}`, messageAr: `${done} خلصت · ${late} متأخرة دلوقتي · ${atRisk} مشروع في خطر${losing ? ` · ${losing} جروب ممكن يخسر` : ''}`, relatedId: null,
     })
     sent++
   }

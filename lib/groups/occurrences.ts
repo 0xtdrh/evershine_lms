@@ -27,7 +27,7 @@ export async function occurrencesFor(
   where: { groupIds?: string[]; campusId?: string | null },
   from: string,
   to: string,
-  opts: { activeYearId?: string | null } = {}
+  opts: { activeYearId?: string | null; /** S2631: see GroupForCalendar.pastCycle */ pastCycle?: boolean; /** what the calendar would show after a session moves from one day to another (nothing is saved) */ ifMoved?: { from: string; to: string; time: string } } = {}
 ): Promise<GroupOccurrences[]> {
   const fromD = new Date(`${from}T00:00:00.000Z`)
   const groups = await prisma.classSection.findMany({
@@ -63,7 +63,9 @@ export async function occurrencesFor(
   const exceptions = await groupExceptions(groups.map((g) => ({ id: g.id, campusId: g.campusId })))
   const today = cairoToday()
 
+  const m = opts.ifMoved
   return groups.map((g) => {
+    const cancelled = cancelledBy.get(g.id) ?? [], extras = exceptions.get(g.id)?.extras ?? []
     const held = heldBy.get(g.id) ?? []
     const cycleStartDate = g.currentCycleStartDate ?? g.startDate
     const cycleStart = cycleStartDate ? toDay(cycleStartDate) : held.length ? [...held].sort()[0] : null
@@ -82,13 +84,14 @@ export async function occurrencesFor(
           cycleStart,
           sessionsPerCycle: g.level ? sessionsPerCycle(g.level, g.cycleSessions) : 1,
           heldDates: cycleStart ? held.filter((d) => d >= cycleStart) : [],
-          cancelledDates: cancelledBy.get(g.id) ?? [],
+          cancelledDates: m ? [...cancelled.filter((d) => d !== m.to), m.from] : cancelled,
           holidayDates: exceptions.get(g.id)?.holidays ?? [],
           branchHolidayDates: exceptions.get(g.id)?.branchHolidays ?? [],
           onlineHolidayDates: exceptions.get(g.id)?.onlineHolidays ?? [],
           modeOverrides: exceptions.get(g.id)?.modeOverrides ?? {},
           periods: exceptions.get(g.id)?.periods ?? [],
-          extras: exceptions.get(g.id)?.extras ?? [],
+          extras: m ? [...extras.filter((e) => e.date !== m.to), { date: m.to, time: m.time }] : extras,
+          pastCycle: opts.pastCycle,
         },
         from, to, today
       ),

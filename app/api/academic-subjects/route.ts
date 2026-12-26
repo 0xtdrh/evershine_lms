@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse, createdResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
@@ -11,7 +12,7 @@ const createSubjectSchema = z.object({
   name: z.string().min(2),
   /** empty = made from the name (owner 2026-10-30: filled in automatically, can be changed) */
   code: z.string().max(20).toUpperCase().optional(),
-  description: z.string().optional(),
+  description: z.string().max(SHORT_MAX, SHORT_TOO_LONG).optional(),
   trackId: z.string().min(1).optional().nullable(),
 })
 

@@ -50,7 +50,7 @@ async function finalize(a: { id: string; questions: Prisma.JsonValue; answers: P
   const htmlKeys: Record<string, { k: number; ok: boolean; group: string }[]> = {}
   for (const q of qs) if (q.type === 'HTML' && (q.htmlRule ?? 'KEY') === 'KEY' && q.htmlFile) htmlKeys[q.id] = await (await import('@/lib/h5p/engine')).fileKey(q.htmlFile.fileId)
   const g = gradeQuiz(qs, (a.answers as Record<string, QuizAnswer>) ?? {}, { seed: a.id, hints: (a.hints as string[] | null) ?? [], htmlKeys })
-  return prisma.quizAttempt.update({
+  const done = await prisma.quizAttempt.update({
     where: { id: a.id },
     data: {
       status: g.needsReview ? 'SUBMITTED' : 'GRADED', submittedAt: new Date(), autoScore: g.score, maxScore: g.max,
@@ -58,6 +58,8 @@ async function finalize(a: { id: string; questions: Prisma.JsonValue; answers: P
       ...(g.needsReview ? {} : { gradedAt: new Date() }),
     },
   })
+  ;(await import('@/lib/nova/learning')).novaQuiz(done) // S2050
+  return done
 }
 
 /** Submits every attempt whose time ran out (called before reading attempts). */
@@ -73,7 +75,7 @@ export async function finishExpired(where: Prisma.QuizAttemptWhereInput) {
 async function context(studentId: string, groupId: string, blockId: string) {
   const qb = await loadQuizBlock(blockId)
   if (!qb) return { err: fail('NOT_FOUND', 'Quiz not found') }
-  const access = await studentLessonAccess(studentId, groupId, qb.b.sessionId)
+  const access = await studentLessonAccess(studentId, groupId, qb.b.sessionId, 'OPEN')
   if (!access.ok) return { err: fail(access.code!, access.message!) }
   await finishExpired({ blockId, studentId, classSectionId: groupId })
   const [attempts, win] = await Promise.all([
@@ -103,7 +105,7 @@ function attemptForStudent(a: Prisma.QuizAttemptGetPayload<object>, data: QuizDa
   const qs = (a.questions as unknown as QuizQuestion[]) ?? []
   const done = a.status !== 'IN_PROGRESS'
   return {
-    id: a.id, attemptNo: a.attemptNo, status: a.status, paper: a.paper, startedAt: a.startedAt, deadlineAt: a.deadlineAt, submittedAt: a.submittedAt,
+    id: a.id, attemptNo: a.attemptNo, status: a.status, paper: a.paper, startedAt: a.startedAt, savedAt: a.updatedAt, deadlineAt: a.deadlineAt, submittedAt: a.submittedAt,
     serverNow: new Date(), score: a.score, maxScore: a.maxScore, feedback: done ? a.feedback : null, needsReview: a.needsReview,
     questions: a.paper ? [] : qs.map((q) => stripQuestion(q, a.id, data.shuffleOptions)),
     // S104: the hints asked in this try (shown again after a reload)
@@ -225,7 +227,8 @@ export async function saveAttempt(studentId: string, attemptId: string, answers:
   const clean = Object.fromEntries(Object.entries(answers ?? {}).filter(([k]) => ids.has(k))) as Record<string, QuizAnswer>
   if (isExpired(a.deadlineAt, new Date())) {
     const done = await finalize(a)
-    return fail('TIME_UP', `Time is up — your answers were handed in${done.score !== null ? ` (${done.score}/${done.maxScore})` : ''}`)
+    const score = done.score !== null ? ` (${done.score}/${done.maxScore})` : ''
+    return fail('TIME_UP', `Time is up. What reached us in time was handed in${score} · الوقت خلص، واللي وصل قبل ما يخلص اتسلّم${score}`)
   }
   const put = await prisma.quizAttempt.updateMany({ where: { id: a.id, status: 'IN_PROGRESS' }, data: { answers: clean as unknown as Prisma.InputJsonValue } })
   if (put.count !== 1) return fail('LOCKED', 'This try is already handed in')
@@ -336,6 +339,7 @@ export async function reviewAttempt(user: { id: string; role: string; campusId?:
   if (detail.some((d) => d.review)) return fail('INVALID', 'Give points to every written-code answer')
   const score = Math.round(detail.reduce((s, d) => s + d.points, 0) * 100) / 100
   await prisma.quizAttempt.update({ where: { id: a.id }, data: { detail: detail as unknown as Prisma.InputJsonValue, score, manualScore: score, needsReview: false, status: 'GRADED', feedback: feedback?.trim().slice(0, 5000) || null, gradedById: user.id, gradedAt: new Date() } })
+  ;(await import('@/lib/nova/learning')).novaQuiz({ ...a, status: 'GRADED', score }) // S2050
   await (await import('@/lib/recorded/engine')).tryCertificate(a.studentId, a.classSectionId)
   return { ok: true, value: { score } }
 }
@@ -373,11 +377,13 @@ export async function quizLevelScores(studentId: string, levelId: string): Promi
   // L5: interactive (H5P / HTML) activities count in "task" like session quizzes — S100: only when the LMS setting allows,
   // and never a flagged score (FAST / MISMATCH: checked in the browser, the instructor sees the flag)
   const countActs = (await (await import('@/lib/lms/settings')).getLmsSettings()).countActivityScores !== false
-  const h5p = (countActs ? await prisma.h5PResult.findMany({ where: { studentId, classSectionId: { in: groups.map((g) => g.id) }, maxScore: { gt: 0 }, flag: null }, select: { score: true, maxScore: true } }) : [])
+  // S2771: a lecture that is an exam counts once with its own mark, whatever the activities setting says
+  const exams = await (await import('@/lib/exam/engine')).examMarks(studentId, groups.map((g) => g.id))
+  const h5p = (countActs ? await prisma.h5PResult.findMany({ where: { studentId, classSectionId: { in: groups.map((g) => g.id) }, maxScore: { gt: 0 }, flag: null, sessionId: { notIn: exams.sessionIds } }, select: { score: true, maxScore: true } }) : [])
     .filter((r) => r.score != null).map((r) => Math.round((r.score! / r.maxScore!) * 10000) / 100)
-  if (!atts.length && !h5p.length) return { task: null, mcq: null }
+  if (!atts.length && !h5p.length && !exams.percents.length) return { task: null, mcq: null }
   const blocks = await prisma.curriculumBlock.findMany({ where: { id: { in: [...new Set(atts.map((a) => a.blockId))] } }, select: { id: true, data: true } })
-  const session: number[] = [...h5p], final: number[] = []
+  const session: number[] = [...h5p, ...exams.percents], final: number[] = []
   for (const b of blocks) {
     const data = parseQuiz(b.data)
     if (!data) continue

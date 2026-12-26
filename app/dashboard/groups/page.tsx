@@ -1,5 +1,6 @@
 'use client'
 
+import { saveAskingClash } from '@/lib/clash-client'
 import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { ListEmpty } from '@/components/ui/list-empty'
 import { ICONS } from '@/lib/ui/icons'
@@ -18,11 +19,12 @@ import { GroupBookingLink } from '@/components/groups/GroupBookingLink'
 import { GroupAwaitingPanel } from '@/components/groups/GroupAwaitingPanel'
 import { GroupStartPanel } from '@/components/groups/GroupStartPanel'
 import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
-import { useMemo, useState, useEffect, useCallback } from 'react'
+import { useMemo, useRef, useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchApi, ApiError } from '@/lib/api-client'
+import { seenHeaders } from '@/lib/http/stale-edit'
 import { CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -43,7 +45,10 @@ import { cairoToday } from '@/lib/dates/cairo'
 import type { GroupApplies } from '@/lib/groups/applies'
 import { TransferStudentDialog } from '@/components/groups/TransferStudentDialog'
 import { GroupCapacityPanel, type Seats, type WaitingRow } from '@/components/groups/GroupCapacityPanel'
+import { GroupPackagePanel } from '@/components/family-packages/GroupPackagePanel'
 import { GroupPricePanel } from '@/components/groups/GroupPricePanel'
+import { GroupLossPanel } from '@/components/groups/GroupLossPanel'
+import { WeekFilesPanel } from '@/components/guide-access/WeekFilesPanel'
 import { GroupRulesPanel } from '@/components/rules/GroupRulesPanel'
 import { GroupCurriculumPicker } from '@/components/groups/GroupCurriculumPicker'
 import { GroupSessionModePanel } from '@/components/groups/GroupSessionModePanel'
@@ -84,6 +89,11 @@ interface GroupSummary {
   displayStatus: 'ACTIVE' | 'COMPLETED' | 'UPCOMING'
 }
 
+/** S2507: finishing a group does not move its children, so the question says how many are still in it. */
+const finishQuestion = (left: number) => (left
+  ? L(`${left} student(s) are still active in this group. They will have no sessions and no new invoice until you move them. Mark it completed anyway?`, `لسه ${arCount(left, AR_NOUN.student)} في الجروب ده. مش هيبقى ليهم حصص ولا فاتورة جديدة لحد ما تنقلهم لجروب تاني. تعتبره خلص برضه؟`)
+  : L('Mark this group completed?', 'تعتبر الجروب ده خلص؟'))
+
 interface GroupDetail extends Omit<GroupSummary, 'campus' | 'level'> {
   className: string
   sectionName: string
@@ -95,6 +105,7 @@ interface GroupDetail extends Omit<GroupSummary, 'campus' | 'level'> {
   partialPaymentCounts: boolean
   installmentsAllowed: boolean
   startForced?: boolean
+  updatedAt?: string
   startConfirmedAt?: string | null
   campus: { id: string; name: string }
   batch: { id: string; name: string }
@@ -114,6 +125,7 @@ interface GroupDetail extends Omit<GroupSummary, 'campus' | 'level'> {
   maxStudents: number | null
   // Partners part 1
   priceOverride: number | string | null
+  familyPackageId?: string | null
   effectivePrice: number | null
   unnamedHeadcount: number | null
   seats: Seats
@@ -177,6 +189,8 @@ export default function GroupsPage() {
   })
   const canMoveStudents = !!myPerms?.permissions?.group_transfers?.includes('create')
   const canEditGroups = !!myPerms?.permissions?.class_sections?.includes('update')
+  // S1719 (owner 21/12): «the group will lose» — people who see the profitability page (a branch manager sees counts only)
+  const seesProfit = !!myPerms?.permissions?.business_growth?.includes('read')
   // owner 15/12: the secretary may add a student to a group (group_students) without editing the group itself
   const canAddStudents = canEditGroups || !!myPerms?.permissions?.group_students?.includes('create')
   const canEditPrice = !!myPerms?.permissions?.fees?.includes('update')
@@ -256,13 +270,15 @@ export default function GroupsPage() {
   const applies = detail?.applies ?? null
   const nextSession = useMemo(() => {
     if (!detail || detail.status !== 'ACTIVE' || !detail.scheduleSlots?.length) return null
-    const ymd = nextSlotDate(detail.scheduleSlots, cairoToday())
+    const today = cairoToday(), start = detail.startDate?.slice(0, 10)
+    // S2574: a group that starts tomorrow has no «next session» today
+    const ymd = nextSlotDate(detail.scheduleSlots, start && start > today ? start : today)
     if (!ymd) return null
     const dow = new Date(`${ymd}T00:00:00Z`).getUTCDay()
     const time = detail.scheduleSlots.filter((s) => s.dayOfWeek === dow).map((s) => s.time).sort()[0]
     return `${dayName(dow)} ${formatDate(`${ymd}T12:00:00Z`)}${time ? ` ${time12(time, locale === 'ar')}` : ''}` // S1034: «4:00 م» like the group rules
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [detail?.id, detail?.status, detail?.scheduleSlots, locale])
+  }, [detail?.id, detail?.status, detail?.scheduleSlots, detail?.startDate, locale])
 
   // ── Reference data used by the create/edit forms ─────────────────────
   const { data: campuses = [] } = useQuery<Campus[]>({ queryKey: ['campuses'], queryFn: () => fetchApi('/api/campuses') })
@@ -336,12 +352,10 @@ ${L('Assign anyway? (Super Admin, it is logged)', 'تعيّنه برضه؟ (Supe
 
   const resetCreateForm = () => setCreateForm({ campusId: isCampusLocked ? (myCampusId ?? '') : '', batchId: '', shiftId: '', className: '', sectionName: '', trackId: '', courseId: '', levelId: '', startDate: '', requireFullPaymentToStart: false, partialPaymentCounts: false, installmentsAllowed: false, maxStudents: '' })
 
-  // Branch-scoped roles never pick a campus — it's fixed to their own.
+  // The person's own branch is chosen first. S2575: a place that came with the link («Add group» on a partner's page) is kept —
+  // it was replaced by the admin's own branch, so the partner's group was created in the branch without a word
   useEffect(() => {
-    if (isCampusLocked && myCampusId && !createForm.campusId) {
-      setCreateForm((f) => ({ ...f, campusId: myCampusId }))
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (isCampusLocked && myCampusId) setCreateForm((f) => (f.campusId ? f : { ...f, campusId: myCampusId }))
   }, [isCampusLocked, myCampusId])
 
   const createGroupMutation = useMutation({
@@ -396,8 +410,10 @@ ${L('Assign anyway? (Super Admin, it is logged)', 'تعيّنه برضه؟ (Supe
   })
   const roomsHere = placeRooms?.campus.roomMode === 'FIXED' ? placeRooms.rooms.filter((r) => r.isActive) : []
 
+  const openedAt = useRef<string | undefined>(undefined)
   const openEdit = () => {
     if (!detail) return
+    openedAt.current = detail.updatedAt
     const course = courses.find((c) => c.id === detail.course?.id)
     setEditForm({
       className: detail.className,
@@ -425,9 +441,10 @@ ${L('Assign anyway? (Super Admin, it is logged)', 'تعيّنه برضه؟ (Supe
   })
 
   const updateGroupMutation = useMutation({
-    mutationFn: (force?: boolean) =>
+    mutationFn: (force?: { rooms?: boolean; kids?: boolean }) =>
       fetchApi(`/api/groups/${selectedGroupId}`, {
         method: 'PATCH',
+        headers: seenHeaders(openedAt.current), // refused if somebody changed the group since the form was opened
         body: JSON.stringify({
           className: editForm.className,
           sectionName: editForm.sectionName,
@@ -438,7 +455,7 @@ ${L('Assign anyway? (Super Admin, it is logged)', 'تعيّنه برضه؟ (Supe
           requireFullPaymentToStart: editForm.requireFullPaymentToStart,
           partialPaymentCounts: editForm.partialPaymentCounts,
           installmentsAllowed: editForm.installmentsAllowed,
-          ...(force && { forceRooms: true }),
+          ...(force?.rooms && { forceRooms: true }), ...(force?.kids && { goAhead: true }),
         }),
       }),
     onSuccess: () => {
@@ -447,12 +464,17 @@ ${L('Assign anyway? (Super Admin, it is logged)', 'تعيّنه برضه؟ (Supe
       notify.success(L('Group updated', 'الجروب اتحدّث'))
       setEditOpen(false)
     },
-    onError: async (err: unknown) => {
+    onError: async (err: unknown, force) => {
+      // S2672: some of its children have another group then
+      if (err instanceof ApiError && err.code === 'CLASH_ASK' && !force?.kids) {
+        if (await ask(`${err.message}\n\n${L('Go on anyway?', 'تكمّل برضه؟')}`)) updateGroupMutation.mutate({ ...force, kids: true })
+        return
+      }
       // a02 batch 3: a room problem — only a Super Admin may go ahead anyway (it is logged)
       if (err instanceof ApiError && (err.code === 'ROOM_PROBLEM' || err.code === 'TEACHER_PROBLEM') && session?.user?.role === 'SUPER_ADMIN' && (await ask(`${err.message}
 
 ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admin، وبيتسجّل)')}`))) {
-        updateGroupMutation.mutate(true)
+        updateGroupMutation.mutate({ ...force, rooms: true })
         return
       }
       notify.error(apiErrorMessage(err, L('Failed to update group', 'الجروب ماتحفظش')))
@@ -541,7 +563,9 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
       }[]
     }[]
     totals: { expected: number; collected: number; outstanding: number; teacherPay: number | null; profit: number | null }
+    formerTeachersPay?: { teacherId: string; teacherName: string; total: number; share?: { mine: number; of: number } }[]
     teacherPay: {
+      share?: { mine: number; of: number }
       teacherId: string; teacherName: string
       fixedAmount: number; percentOfStudentPayment: number | null; percentAmount: number
       perSessionAmount: number | null; sessionsCounted: number; sessionAmount: number
@@ -632,10 +656,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
   const addStudentMutation = useMutation({
     mutationFn: async (studentId: string) => {
       // The server also bills the student for the current cycle (idempotent).
-      return fetchApi<{ awaitingPayment?: boolean; waitlisted?: boolean }>(`/api/groups/${selectedGroupId}/students`, {
-        method: 'POST',
-        body: JSON.stringify({ studentId }),
-      })
+      return saveAskingClash<{ awaitingPayment?: boolean; waitlisted?: boolean }>(`/api/groups/${selectedGroupId}/students`, { studentId })
     },
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['group-detail', selectedGroupId] })
@@ -734,12 +755,18 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
 
       {isLoading ? (
         <PageSkeleton variant="cards" rows={6} title={false} />
-      ) : filtered.length === 0 ? (
+      ) : filtered.length === 0 ? (<>
+        {/* a search looked in one tab only and said «nothing» while the group was under «coming» (night test 25/12) */}
+        {!groupsFailed && (['ACTIVE', 'UPCOMING', 'COMPLETED'] as const).filter((f) => f !== filter && counts[f] > 0 && (gf.q || gf.quick || gf.teacher || gf.day || gf.course || gf.track)).map((f) => (
+          <button key={f} type="button" onClick={() => setGf({ status: f })} className="mb-2 flex min-h-11 w-full items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-sm font-semibold text-indigo-800" data-testid={`groups-found-${f}`}>
+            {f === 'ACTIVE' ? L(`${counts[f]} found under «Active»`, `لقينا ${counts[f]} في «شغال»`) : f === 'UPCOMING' ? L(`${counts[f]} found under «Upcoming»`, `لقينا ${counts[f]} في «جاي»`) : L(`${counts[f]} found under «Completed»`, `لقينا ${counts[f]} في «خلص»`)}
+          </button>
+        ))}
         <ListEmpty failed={groupsFailed} onRetry={() => { void refetchGroups() }} icon={ICONS.group} filtered={[gf.q, gf.campus, gf.track, gf.course, gf.teacher, gf.day, gf.quick].some(Boolean)} onClear={() => resetGf()}
           title={gf.status === 'COMPLETED' ? L('No finished groups yet', 'لسه مفيش جروبات خلصت') : L('No running groups yet', 'لسه مفيش جروبات شغالة')}
           hint={L('Make a group (level, times, instructor), then add students to it.', 'اعمل جروب (المستوى والمواعيد والمدرب) وبعدين ضيف عليه الطلاب.')}
           action={canCreateGroups && gf.status !== 'COMPLETED' ? { label: L('New group', 'جروب جديد'), onClick: () => setCreateOpen(true), icon: Plus } : null} />
-      ) : (
+      </>) : (
         <div className="tn-stagger grid grid-cols-1 sm:grid-cols-2 gap-3">
           {filtered.map((g) => (
             <button
@@ -857,7 +884,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                         <DropdownMenuItem onClick={openAdvanceDialog}>{L('Advance cycle', 'رحّل للشهر الجاي')}</DropdownMenuItem>
                       )}
                       {canEditGroups && (detail.status === 'ACTIVE'
-                        ? <DropdownMenuItem disabled={toggleStatusMutation.isPending} onClick={async () => { if ((await ask(L('Mark this group completed?', 'تعتبر الجروب ده خلص؟')))) toggleStatusMutation.mutate('COMPLETED') }}><CheckCircle2 className="w-3.5 h-3.5 me-2" />{L('Mark completed', 'اعتبره خلص')}</DropdownMenuItem>
+                        ? <DropdownMenuItem disabled={toggleStatusMutation.isPending} onClick={async () => { if ((await ask(finishQuestion(detail.enrollments.filter((e) => e.status === 'ACTIVE').length)))) toggleStatusMutation.mutate('COMPLETED') }}><CheckCircle2 className="w-3.5 h-3.5 me-2" />{L('Mark completed', 'اعتبره خلص')}</DropdownMenuItem>
                         : <DropdownMenuItem disabled={toggleStatusMutation.isPending} onClick={() => toggleStatusMutation.mutate('ACTIVE')}>{L('Reopen', 'افتحه تاني')}</DropdownMenuItem>)}
                       {canDeleteGroups && (
                         <DropdownMenuItem className="text-red-600" onClick={() => setConfirmDelete(true)}><Trash2 className="w-3.5 h-3.5 me-2" />{L('Delete', 'امسح')}</DropdownMenuItem>
@@ -893,6 +920,8 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                           ? L(`Ready to start: it has the ${applies.minStudents} students it needs`, `جاهز يبدأ: وصل لـ ${arCount(applies.minStudents, AR_NOUN.student)}`)
                           : L(`Starts with ${have} students (approved below the minimum of ${applies.minStudents})`, `هيبدأ بـ ${arCount(have, AR_NOUN.student)} (اتوافق عليه أقل من الحد ${applies.minStudents})`)
                       })()}
+                      {/* S847 (owner 15/12): ready → one button that starts it (the first attendance starts the group) */}
+                      {!detail.startDate && <a href={`/dashboard/attendance/sections?classSectionId=${detail.id}`} className="ms-auto shrink-0 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700" data-testid="group-start-now">{L('Start the group: take the first attendance', 'ابدأ الجروب: سجّل أول حضور')}</a>}
                     </p>
                   )) : null}
                   {(detail.feeBlocked?.length ?? 0) > 0 && (
@@ -904,7 +933,8 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
               ) : null}
 
               <Tabs value={detailTab} onValueChange={setDetailTab}>
-                <TabsList className="grid w-full grid-cols-4">
+                {/* S2077: two rows of tabs on a phone, one row from sm */}
+                <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4">
                   <TabsTrigger value="students">{L('Students', 'الطلاب')}</TabsTrigger>
                   <TabsTrigger value="sessions">{L('Sessions', 'الحصص')}</TabsTrigger>
                   <TabsTrigger value="money">{L('Money', 'الفلوس')}</TabsTrigger>
@@ -912,6 +942,8 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                 </TabsList>
 
                 <TabsContent value="students" className="space-y-4 pt-3">
+                  {detail.level && <GroupPackagePanel key={`pkg-${detail.id}`} groupId={detail.id} value={detail.familyPackageId ?? null} />}
+                  {seesProfit && detail.level && detail.status === 'ACTIVE' ? <GroupLossPanel key={`loss-line-${detail.id}`} groupId={detail.id} compact /> : null}
                   {applies?.awaiting && myPerms?.permissions?.group_entry?.includes('read') ? <GroupAwaitingPanel key={`await-${detail.id}`} groupId={detail.id} canApprove={!!myPerms?.permissions?.group_entry?.includes('approve')} /> : null}
               <div>
                 <p className="text-sm font-medium text-slate-700 mb-2 flex items-center gap-1.5">
@@ -1072,6 +1104,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                       partnerPlace={applies ? applies.partnerPlace : true}
                     />
                   )}
+                  {seesProfit && detail.level && detail.status === 'ACTIVE' ? <GroupLossPanel key={`loss-${detail.id}`} groupId={detail.id} /> : null}
                   <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setFinancialsOpen(true)}>
                     <Wallet className="w-3.5 h-3.5" /> {L('Open the group financials', 'افتح حسابات الجروب')}
                   </Button>
@@ -1083,6 +1116,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                   )}
                   {applies?.beforeStart ? <GroupStartPanel key={`start-${detail.id}`} groupId={detail.id} levelId={detail.level?.id ?? null} students={detail.enrollments.filter((e) => e.status === 'ACTIVE' || e.status === 'AWAITING_PAYMENT').map((e) => ({ id: e.student.id, name: e.student.fullNameEn || `${e.student.firstName} ${e.student.lastName}` }))} can={{ update: !!myPerms?.permissions?.group_start?.includes('update'), approve: !!myPerms?.permissions?.group_start?.includes('approve'), remove: !!myPerms?.permissions?.group_start?.includes('delete') }} /> : null}
                   {detail.level && <GroupCurriculumPicker key={`cur-${detail.id}`} groupId={detail.id} canEdit={canEditGroups} />}
+                  {applies?.partnerPlace && canEditGroups ? <WeekFilesPanel key={`wk-${detail.id}`} groupId={detail.id} /> : null}
                   <GroupRulesPanel groupId={detail.id} canEditRules={!!myPerms?.permissions?.agreements?.includes('update')} />
                   {myPerms?.permissions?.family_accounts?.includes('read') && detail.status === 'ACTIVE' ? <GroupBookingLink groupId={detail.id} groupName={detail.className} /> : null}
                 </TabsContent>
@@ -1130,6 +1164,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                 </div>}
               </div>
 
+              {(financials.formerTeachersPay ?? []).map((p) => <p key={p.teacherId} className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700" data-testid="former-pay">{p.teacherName}: <b>{p.total.toLocaleString('en-US')}</b>{p.share && ` · ${L(`${p.share.mine} of ${p.share.of} sessions before the group changed instructor`, `${p.share.mine} من ${p.share.of} حصص قبل ما الجروب يتنقل لمدرب تاني`)}`}</p>)}
               {financials.teacherPay && (
                 <div className="border border-slate-100 rounded-xl p-3 space-y-2">
                   <p className="text-sm font-medium text-slate-700">{financials.teacherPay.teacherName}&apos;s pay this cycle</p>
@@ -1139,6 +1174,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                     {financials.teacherPay.perSessionAmount != null && !financials.teacherPay.onlineSessions && ` · ${L(`${financials.teacherPay.sessionsCounted} sessions`, arCount(financials.teacherPay.sessionsCounted, AR_NOUN.session))} × ${financials.teacherPay.perSessionAmount} = ${financials.teacherPay.sessionAmount.toLocaleString('en-US')}`}
                     {!!financials.teacherPay.onlineSessions && ` · ${L('branch', 'فرع')} ${financials.teacherPay.sessionsCounted - financials.teacherPay.onlineSessions} × ${financials.teacherPay.perSessionAmount ?? 0} + ${L('online', 'أونلاين')} ${financials.teacherPay.onlineSessions} × ${financials.teacherPay.onlinePerSessionAmount ?? 0} = ${financials.teacherPay.sessionAmount.toLocaleString('en-US')}`}
                     {!!financials.teacherPay.recordedSessions && ` · ${L('recorded (not paid per session)', 'مسجلة (من غير أجر بالحصة)')} ${financials.teacherPay.recordedSessions}`}
+                    {financials.teacherPay.share && ` · ${L(`${financials.teacherPay.share.mine} of ${financials.teacherPay.share.of} sessions`, `${financials.teacherPay.share.mine} من ${financials.teacherPay.share.of} حصص`)}`}
                     {financials.teacherPay.groupOnline && ` · 💻 ${L('online group', 'جروب أونلاين')}`}
                     {financials.teacherPay.adjustmentsTotal !== 0 && ` · adjustments ${financials.teacherPay.adjustmentsTotal.toLocaleString('en-US')}`}
                   </p>
@@ -1305,6 +1341,12 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
             ))}
           </div>
           <p className="text-xs text-slate-400">{continuingIds.size} {L('of', 'من')} {detail?.enrollments.filter((e) => e.status === 'ACTIVE').length ?? 0} {L('continuing', 'مكمّل')}</p>
+          {/* S938 (owner 15/12): say it BEFORE pressing — fewer than the minimum = the new group waits with no invoices */}
+          {!!applies?.minStudents && continuingIds.size < applies.minStudents && (
+            <p className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800" data-testid="advance-below-min">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />{L(`Only ${continuingIds.size} continuing — the minimum is ${applies.minStudents}: the new group will wait with no invoices until it reaches it.`, `${arCount(continuingIds.size, AR_NOUN.student)} بس مكمّلين والحد الأدنى ${applies.minStudents}: الجروب الجديد هيستنى من غير فواتير لحد ما يوصل له.`)}
+            </p>
+          )}
 
           <DialogFooter>
             <Button disabled={advanceCycleMutation.isPending} onClick={() => advanceCycleMutation.mutate()}>
@@ -1321,7 +1363,8 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
             <DialogTitle>{L('New group', 'جروب جديد')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            {!isCampusLocked && (
+            {/* S2575: anyone with more than one place says where the group is (only Super Admin was asked) */}
+            {(!isCampusLocked || campuses.length > 1) && (
               <Select value={createForm.campusId} onValueChange={(v) => setCreateForm({ ...createForm, campusId: v, batchId: '' })}>
                 <SelectTrigger><SelectValue placeholder={L('Branch', 'الفرع')} /></SelectTrigger>
                 <SelectContent>{campuses.map((c) => <SelectItem key={c.id} value={c.id}>{campusLabel(c)}</SelectItem>)}</SelectContent>
@@ -1446,7 +1489,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
                     <SelectContent>{[0, 1, 2, 3, 4, 5, 6].map((idx) => <SelectItem key={idx} value={String(idx)}>{dayName(idx)}</SelectItem>)}</SelectContent>
                   </Select>
                   <Input
-                    className="w-32 flex-1"
+                    className="w-32 min-w-28 flex-1"
                     type="time" value={slot.time}
                     onChange={(e) => { const next = [...scheduleSlots]; next[i] = { ...slot, time: e.target.value }; setScheduleSlots(next) }}
                   />
@@ -1507,7 +1550,7 @@ ${L('Save anyway? (Super Admin, it is logged)', 'تحفظ برضه؟ (Super Admi
             </label>
           </div>
           <DialogFooter>
-            <Button disabled={updateGroupMutation.isPending} onClick={() => updateGroupMutation.mutate(false)}>
+            <Button disabled={updateGroupMutation.isPending} onClick={() => updateGroupMutation.mutate({})}>
               {updateGroupMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : L('Save changes', 'احفظ التعديلات')}
             </Button>
           </DialogFooter>

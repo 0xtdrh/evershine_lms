@@ -29,6 +29,17 @@ export function skillScores(items: SkillItem[], skills: SkillDef[]): SkillScore[
   })
 }
 
+/** 2-د: the instructor's marks after a session { skillId: true | false } as skill items (one point each). */
+export const markItems = (marks: unknown): SkillItem[] => Object.entries((marks && typeof marks === 'object' && !Array.isArray(marks) ? marks : {}) as Record<string, unknown>).filter(([, v]) => typeof v === 'boolean').map(([id, v]) => ({ skillIds: [id], points: v ? 1 : 0, max: 1 }))
+export const MARK_SKILLS = 6
+/** The skills to mark after a session: the lesson's own; a lesson with none = the first six of the course. */
+export const skillsToMark = (course: SkillDef[], lesson: string[] | null | undefined): SkillDef[] => { const own = course.filter((s) => lesson?.includes(s.id)); return (own.length ? own : course).slice(0, MARK_SKILLS) }
+/** Only known skills, only true / false; nothing left = null. */
+export function cleanMarks(v: Record<string, boolean> | null | undefined, allowed: string[]): Record<string, boolean> | null {
+  const out = Object.fromEntries(Object.entries(v ?? {}).filter(([k, x]) => allowed.includes(k) && typeof x === 'boolean'))
+  return Object.keys(out).length ? out : null
+}
+
 /** Which tries of one quiz count (same rule as the quiz score: best, last or all for an average). */
 export function countedAttempts<T extends { score: number | null; maxScore: number | null; createdAt: Date }>(attempts: T[], scoring: 'BEST' | 'LAST' | 'AVERAGE'): T[] {
   const done = attempts.filter((a) => a.score != null && !!a.maxScore)

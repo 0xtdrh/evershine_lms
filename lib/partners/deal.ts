@@ -9,6 +9,7 @@
  * Extras (tools, transport, …) are added on top for whoever pays them.
  * The result is the balance for TechNova: positive = TechNova should RECEIVE it, negative = TechNova should PAY it.
  */
+import { isRealDay } from '@/lib/validation/day'
 
 export const COLLECTORS = ['TECHNOVA', 'PARTNER', 'INSTITUTION'] as const
 export type Collector = (typeof COLLECTORS)[number]
@@ -32,9 +33,56 @@ export interface Deal {
   components: DealComponent[]
   extras?: DealExtra[] | null
   countPartnerCancelled: boolean
+  /** S2415 / S533 / S552 (owner 24/12): what a cancelled session means in THIS deal; missing = countPartnerCancelled only */
+  cancellation?: CancelRule | null
   period: 'MONTH' | 'TERM'
   /** schools part د (owner 16/12: «تواريخ الترم: إحنا»): the terms of the deal, set by TechNova; a statement picks one */
   terms?: DealTerm[] | null
+}
+
+/**
+ * S2415 / S533 / S552 (owner 24/12 «ممكن يكون الاتفاق ان مفيش حصص تتحسب عليا او عليه او يكون بالشهر رقم ثابت»):
+ * - partner: their cancellation COUNTs like a held session / is FREE (not counted) / counts only when LATE (told < lateHours before);
+ *   `freePerMonth` of them are forgiven each month before any counts.
+ * - ours: our cancellation is NONE (simply not counted) / MAKEUP (owed back; the statement shows how many are still owed) /
+ *   DEDUCT (an amount per session in the partner's favour — for fixed-amount deals).
+ * A fixed monthly amount never changes with sessions, so only DEDUCT and the makeup count matter there.
+ */
+export const PARTNER_CANCEL = ['COUNT', 'FREE', 'LATE'] as const
+export const OUR_CANCEL = ['NONE', 'MAKEUP', 'DEDUCT'] as const
+export interface CancelRule {
+  partner: (typeof PARTNER_CANCEL)[number]
+  lateHours?: number
+  freePerMonth?: number
+  ours: (typeof OUR_CANCEL)[number]
+  deductPerSession?: number
+}
+
+/** The rule a deal really follows (old deals: only «partner cancellations count» yes / no). */
+export function cancelRuleOf(d: Pick<Deal, 'countPartnerCancelled' | 'cancellation'>): Required<CancelRule> {
+  const c = d.cancellation
+  const partner = c && PARTNER_CANCEL.includes(c.partner) ? c.partner : d.countPartnerCancelled ? 'COUNT' : 'FREE'
+  const ours = c && OUR_CANCEL.includes(c.ours) ? c.ours : 'NONE'
+  const num = (v: unknown, def: number, max: number) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(max, n) : def }
+  return { partner, lateHours: num(c?.lateHours, 24, 24 * 14), freePerMonth: Math.floor(num(c?.freePerMonth, 0, 31)), ours, deductPerSession: num(c?.deductPerSession, 0, 1_000_000) }
+}
+
+/** Cleans a rule sent by a screen (unknown values dropped); null = use the old switch only. */
+export function cleanCancelRule(v: unknown): CancelRule | null {
+  if (!v || typeof v !== 'object') return null
+  const o = v as Record<string, unknown>
+  if (!PARTNER_CANCEL.includes(o.partner as never) || !OUR_CANCEL.includes(o.ours as never)) return null
+  const r = cancelRuleOf({ countPartnerCancelled: true, cancellation: o as unknown as CancelRule })
+  return { partner: r.partner, ours: r.ours, ...(r.partner === 'LATE' && { lateHours: r.lateHours }), ...(r.partner !== 'FREE' && r.freePerMonth > 0 && { freePerMonth: r.freePerMonth }), ...(r.ours === 'DEDUCT' && { deductPerSession: r.deductPerSession }) }
+}
+
+/** How many of the partner's cancellations count, and our cancellations still owed as make-ups. */
+export function cancelCounts(rule: Required<CancelRule>, f: Pick<DealFacts, 'sessionsCancelledByPartner' | 'partnerLateCancels' | 'sessionsCancelledByUs' | 'makeupsHeld' | 'months'>) {
+  const raw = rule.partner === 'FREE' ? 0 : rule.partner === 'LATE' ? (f.partnerLateCancels ?? 0) : f.sessionsCancelledByPartner
+  const partnerCounted = Math.max(0, raw - rule.freePerMonth * Math.max(1, f.months))
+  const ours = f.sessionsCancelledByUs ?? 0
+  const owed = rule.ours === 'MAKEUP' ? Math.max(0, ours - (f.makeupsHeld ?? 0)) : 0
+  return { partnerCounted, ours, owed }
 }
 
 /** One term of a deal (dates YYYY-MM-DD, both days included). */
@@ -50,6 +98,12 @@ export interface DealFacts {
   discounts: number
   sessionsHeld: number
   sessionsCancelledByPartner: number
+  /** S2415: of those, the ones the partner told us about less than the rule's hours before (missing = 0) */
+  partnerLateCancels?: number
+  /** S2415: sessions TechNova cancelled in the period (missing = 0) */
+  sessionsCancelledByUs?: number
+  /** S2415: make-up sessions held in the period (missing = 0) */
+  makeupsHeld?: number
   /** students (named) + children of unnamed classes active in the period */
   students: number
   /** groups that had at least one session in the period */
@@ -109,7 +163,9 @@ export function dealAdjustment(collector: string, balanceForTechNova: number, fa
 export function computeDeal(deal: Deal, f: DealFacts): DealResult {
   const net = r2(f.collected - f.refunds)
   const gross = r2(net + f.discounts)
-  const sessions = f.sessionsHeld + (deal.countPartnerCancelled ? f.sessionsCancelledByPartner : 0)
+  const rule = cancelRuleOf(deal)
+  const cc = cancelCounts(rule, f)
+  const sessions = f.sessionsHeld + cc.partnerCounted
   const months = Math.max(1, f.months)
   // the pieces are paid by whoever does NOT receive them
   const sharePayer: 'TECHNOVA' | 'PARTNER' = deal.collector === 'TECHNOVA' ? 'TECHNOVA' : 'PARTNER'
@@ -147,6 +203,9 @@ export function computeDeal(deal: Deal, f: DealFacts): DealResult {
     lines.push({ label: 'Top-up to the guaranteed minimum', labelAr: 'تكملة للحد الأدنى المضمون', quantity: 1, rate: r2(minimum - shareTotal), amount: r2(minimum - shareTotal), payer: sharePayer })
     shareTotal = r2(minimum)
   }
+  // S2415: our cancellations — an amount per session in the partner's favour, or the make-ups still owed (shown, no money)
+  if (rule.ours === 'DEDUCT' && cc.ours > 0 && rule.deductPerSession > 0) lines.push({ label: 'Sessions TechNova cancelled (taken off)', labelAr: 'حصص اتلغت مننا (بتتخصم)', quantity: cc.ours, rate: rule.deductPerSession, amount: r2(cc.ours * rule.deductPerSession), payer: 'TECHNOVA' })
+  if (rule.ours === 'MAKEUP' && cc.owed > 0) lines.push({ label: 'Sessions TechNova owes you as make-ups (no money)', labelAr: 'حصص علينا تعويض لسه (من غير فلوس)', quantity: cc.owed, rate: 0, amount: 0, payer: 'TECHNOVA' })
   // 16/12: the partner collects, but some of that money reached TechNova directly → the partner owes that much less
   const held = deal.collector === 'PARTNER' ? r2(Math.max(0, Number(f.technovaHeld) || 0)) : 0
   if (held > 0) lines.push({ label: 'Money TechNova collected itself (taken off)', labelAr: 'فلوس حصّلتها TechNova بنفسها (بتتخصم)', quantity: 1, rate: held, amount: held, payer: 'TECHNOVA' })
@@ -181,7 +240,7 @@ export function dealProblem(d: Deal): string | null {
   return termsProblem(d)
 }
 
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
+const DAY_RE = { test: isRealDay }
 /** schools part د: terms need a name and real dates, never overlap; a «per student per term» piece needs a term deal. */
 export function termsProblem(d: Pick<Deal, 'terms' | 'period' | 'components'>): string | null {
   const terms = d.terms ?? []

@@ -11,6 +11,16 @@
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 
+/**
+ * S2506 (owner 25/12): a student who comes in the middle of the month pays only the sessions still to come.
+ * `sessions` null = nothing held yet (or the cycle length is unknown): the whole price.
+ */
+export function restOfCycle(price: number, cycle: number | null, held: number): { amount: number; sessions: number | null } {
+  if (!cycle || cycle <= 0 || held <= 0) return { amount: round2(price), sessions: null }
+  const sessions = Math.max(0, cycle - held)
+  return { amount: round2((price * sessions) / cycle), sessions }
+}
+
 export interface TransferMoneyInput {
   /** Old invoice (after discounts) */
   totalAmount: number

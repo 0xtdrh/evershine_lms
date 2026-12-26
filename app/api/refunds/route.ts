@@ -1,7 +1,7 @@
 /**
  * GET  /api/refunds?status=&studentId= — refunds
  * POST /api/refunds — request a refund { invoiceId, amount, method CASH|WALLET, payoutMethod?, reason?, withdrawStudent? }
- *      refunds:create requests (PENDING); someone with refunds:approve is approved at once.
+ *      refunds:create requests (PENDING); someone with refunds:approve is approved at once, except a big cash refund (S2615: a second person).
  */
 
 import { canSeeInvoice, requestPlaces, visibleStudentIds } from '@/lib/places/server'
@@ -9,12 +9,16 @@ import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import type { Prisma, Role } from '@prisma/client'
 import { auth } from '@/lib/auth'
+import { staffNames } from '@/lib/contacts/contact-log'
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import { createdResponse, errorResponse, errors, successResponse } from '@/lib/api-response'
 import { canApproveRefunds, requestRefund } from '@/lib/refunds/engine'
 import { isActivePaymentMethod } from '@/lib/fees/payment-settings'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { getTreasurySettings } from '@/lib/treasury/engine'
+import { refundNeedsTwo } from '@/lib/treasury/rules'
+import { withOnce } from '@/lib/http/once'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,6 +35,7 @@ export async function GET(request: NextRequest) {
   const session = await auth()
   if (!session?.user) return errors.unauthorized()
   if (!checkPermission(session.user.role as Role, 'refunds', 'read')) return errors.forbidden()
+  const role = session.user.role as Role
   const sp = new URL(request.url).searchParams
   const where: Prisma.RefundWhereInput = {}
   const status = sp.get('status')
@@ -42,14 +47,14 @@ export async function GET(request: NextRequest) {
   if (visible) where.studentId = studentId ? (visible.includes(studentId) ? studentId : '__none__') : { in: visible }
   const rows = await prisma.refund.findMany({ where, orderBy: { createdAt: 'desc' }, take: 300 })
   const userIds = [...new Set(rows.flatMap((r) => [r.requestedById, r.approvedById]).filter(Boolean))] as string[]
-  const [students, invoices, users] = await Promise.all([
+  const [students, invoices, U] = await Promise.all([
     prisma.student.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.studentId))] } }, select: { id: true, firstName: true, lastName: true, registrationNumber: true } }),
     prisma.feeInvoice.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.invoiceId))] } }, select: { id: true, challanNumber: true, month: true } }),
-    prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, email: true, displayName: true } }),
+    staffNames(userIds),
   ])
+  const ts = await getTreasurySettings()
   const S = new Map(students.map((x) => [x.id, x]))
   const I = new Map(invoices.map((x) => [x.id, x]))
-  const U = new Map(users.map((x) => [x.id, x.displayName || 'الإدارة' /* never an e-mail on screen (owner: names only) */]))
   return successResponse(
     rows.map((r) => ({
       ...r,
@@ -58,6 +63,8 @@ export async function GET(request: NextRequest) {
       student: S.get(r.studentId) ?? null,
       invoice: I.get(r.invoiceId) ?? null,
       requestedBy: U.get(r.requestedById) ?? null,
+      // S2615: I asked for it, so I cannot approve it
+      otherApproves: r.status === 'PENDING' && r.requestedById === session.user.id && role !== 'SUPER_ADMIN' && refundNeedsTwo({ method: r.method, amount: Number(r.amount) }, ts),
       approvedBy: r.approvedById ? U.get(r.approvedById) ?? null : null,
     }))
   )
@@ -97,4 +104,4 @@ async function POST_(request: NextRequest) {
 }
 
 // a03: a write into a closed month answers 409 with the reason
-export const POST = withMonthLock(POST_)
+export const POST = withOnce(withMonthLock(POST_), ({ user, body }) => (checkPermission(user.role, 'refunds', 'create') || canApproveRefunds(user.role)) && canSeeInvoice(user, String(body?.invoiceId)))

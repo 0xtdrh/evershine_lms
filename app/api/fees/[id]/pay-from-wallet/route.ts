@@ -14,6 +14,7 @@ import { createdResponse, errors } from '@/lib/api-response'
 import { paymentErrorResponse } from '@/lib/fees/record-payment'
 import { payFromWallet } from '@/lib/refunds/engine'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 
 const bodySchema = z.object({ amount: z.number().positive().max(10_000_000).optional() })
 
@@ -42,4 +43,4 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
 }
 
 // a03: a write into a closed month answers 409 with the reason
-export const POST = withMonthLock(POST_)
+export const POST = withOnce(withMonthLock(POST_), ({ user, params }) => (checkPermission(user.role, 'fees', 'update') || checkPermission(user.role, 'fee_collection', 'create')) && canSeeInvoice(user, params.id))

@@ -21,6 +21,7 @@ function excelRows(r: MonthReport): Row[] {
     { section: 'Summary', item: 'Payments received', itemAr: 'الفلوس اللي اتحصّلت', amount: t.income },
     { section: 'Summary', item: 'Refunds approved', itemAr: 'المرتجعات', amount: -t.refunds },
     { section: 'Summary', item: 'From partners (statements)', itemAr: 'من الشركاء (الكشوف)', amount: t.partnerIncome ?? 0 },
+    { section: 'Summary', item: 'Private events (companies, schools)', itemAr: 'فعاليات خاصة (شركات ومدارس)', amount: t.eventIncome ?? 0 },
     { section: 'Summary', item: 'Net income', itemAr: 'صافي الإيراد', amount: t.netIncome },
     { section: 'Summary', item: 'Partners share (statements)', itemAr: 'نصيب الشركاء (الكشوف)', amount: t.partnerCost ?? 0 },
     { section: 'Summary', item: 'Expenses', itemAr: 'المصاريف', amount: -t.expenses },

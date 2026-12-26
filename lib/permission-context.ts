@@ -7,13 +7,16 @@
  *
  * Order ("the most specific wins"): UserPermissionOverride > LocationPermissionOverride (the person's PRIMARY place,
  * their role first, then ALL roles) > Permissions page (role) > the code matrix. Super Admin is never affected.
- * Loaded at most every 30 s per person; a failure never blocks a request (the role rules apply).
+ * Loaded at most every 30 s per person, and again as soon as a right changes (lib/cache/rights-stamp.ts); a failure never blocks a request (the role rules apply).
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { prisma } from '@/lib/prisma'
+import { cairoToday } from '@/lib/dates/cairo'
 import { setPermissionContextProvider, type PermissionContext } from '@/lib/rbac'
+import { onRightsChanged } from '@/lib/cache/rights-stamp'
 import { setActorProvider } from '@/lib/audit/actor'
+import { setTxStore, type TxScope } from '@/lib/db/tx-scope'
 
 interface Store { ctx?: PermissionContext; userId?: string }
 const als = new AsyncLocalStorage<Store>()
@@ -24,6 +27,9 @@ setActorProvider(() => als.getStore()?.userId ?? null, {
   get: () => pinnedActor.getStore(),
   run: (actor, fn) => pinnedActor.run(actor, fn),
 })
+// the save the code runs in (lib/db/tx-scope.ts)
+const txScope = new AsyncLocalStorage<TxScope>()
+setTxStore({ get: () => txScope.getStore(), run: (s, fn) => txScope.run(s, fn) })
 
 const TTL_MS = 30_000
 const cache = new Map<string, { at: number; ctx: PermissionContext }>()
@@ -63,6 +69,9 @@ export async function loadPermissionContext(user: { id: string; role: string }):
       const now = new Date()
       const grants = await prisma.temporaryGrant.findMany({ where: { userId: user.id, revokedAt: null, startsAt: { lte: now }, endsAt: { gt: now } }, select: { resource: true, actions: true } })
       for (const g of grants) for (const a of Array.isArray(g.actions) ? (g.actions as string[]) : []) ctx.user.set(`${g.resource}:${a}`, true)
+      // S2683: what he stands in for today (the amount is checked by decisionGate, lib/approvals/engine.ts)
+      const day = cairoToday()
+      for (const d of await prisma.staffDeputy.findMany({ where: { deputyId: user.id, endedAt: null, fromDate: { lte: day }, toDate: { gte: day } }, select: { powers: true } })) for (const p of Array.isArray(d.powers) ? (d.powers as string[]) : []) ctx.user.set(p, true)
     } catch (e) {
       console.error('[TEMP_GRANTS_LOAD_FAILED]', e)
     }
@@ -105,3 +114,4 @@ export function forgetPermissionContext(userId: string | null = null) {
   if (userId) cache.delete(userId)
   else cache.clear()
 }
+onRightsChanged(forgetPermissionContext)

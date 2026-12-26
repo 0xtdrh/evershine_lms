@@ -5,10 +5,11 @@
  *  - the instructor's arrival by the QR in the hall (S795) and the body's «the session happened» (S497);
  *  - money a body takes from families while the deal says the body collects: it notes it, we confirm → a normal payment + receipt.
  */
+import { isRealDay } from '@/lib/validation/day'
 import type { Prisma } from '@prisma/client'
 import { randomBytes } from 'crypto'
 import { prisma } from '@/lib/prisma'
-import { viewerGroups } from './server'
+import { placeOrAllWhere, placeWhere, viewerGroups } from './server'
 import { cairoToday } from '@/lib/dates/cairo'
 import { sessionDay, shortDay } from '@/lib/dates/session-day'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
@@ -41,8 +42,8 @@ const canAct = (ctx: PortalCtx) => !ctx.preview && ctx.role !== 'VIEWER'
 async function partnerPlaces(partnerId: string) {
   return prisma.campus.findMany({ where: { partnerId }, select: { id: true, name: true } })
 }
-async function partnerGroup(partnerId: string, groupId: string) {
-  return prisma.classSection.findFirst({ where: { id: groupId, campus: { partnerId } }, select: { id: true, campusId: true, className: true, sectionName: true, scheduleSlots: true, status: true, programmeId: true } })
+async function partnerGroup(ctx: Pick<PortalCtx, 'partnerId' | 'places'>, groupId: string) {
+  return prisma.classSection.findFirst({ where: { id: groupId, campus: { partnerId: ctx.partnerId }, ...placeWhere(ctx) }, select: { id: true, campusId: true, className: true, sectionName: true, scheduleSlots: true, status: true, programmeId: true } })
 }
 const groupName = (g: { className: string; sectionName: string | null }) => `${g.className} ${g.sectionName ?? ''}`.trim()
 
@@ -71,11 +72,11 @@ async function applyCancel(userId: string, groupId: string, day: string, reason:
 
 export async function askCancel(ctx: PortalCtx, groupId: unknown, day: unknown, text: unknown): Promise<Outcome<{ id: string; state: string; urgent: boolean }>> {
   if (!canAct(ctx)) return bad('Not allowed · مش مسموح', 'FORBIDDEN')
-  const g = typeof groupId === 'string' ? await partnerGroup(ctx.partnerId, groupId) : null
+  const g = typeof groupId === 'string' ? await partnerGroup(ctx, groupId) : null
   if (!g || g.status !== 'ACTIVE') return bad('Group not found · الجروب مش موجود', 'NOT_FOUND')
   const reason = String(text ?? '').trim().slice(0, 1000)
   const today = cairoToday()
-  const d = typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) ? day : null
+  const d = typeof day === 'string' && isRealDay(day) ? day : null
   const settings = await opsSettings()
   let sessionTime: string | null = null, alreadyOff = false, recorded = false, openSame = false, approvedThisMonth = 0
   if (d) {
@@ -133,9 +134,9 @@ async function absenceOptionsFor(partnerId: string, g: { campusId: string; progr
 export async function askTeacherOff(ctx: PortalCtx, groupId: unknown, day: unknown, option: unknown, text: unknown): Promise<Outcome<{ id: string }>> {
   if (!canAct(ctx)) return bad('Not allowed · مش مسموح', 'FORBIDDEN')
   if (!ctx.coops.includes('LICENCE')) return bad('Not part of your portal · مش في بوابتك', 'FORBIDDEN')
-  const g = typeof groupId === 'string' ? await partnerGroup(ctx.partnerId, groupId) : null
+  const g = typeof groupId === 'string' ? await partnerGroup(ctx, groupId) : null
   if (!g || g.status !== 'ACTIVE') return bad('Group not found · الجروب مش موجود', 'NOT_FOUND')
-  const d = typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) ? day : null
+  const d = typeof day === 'string' && isRealDay(day) ? day : null
   if (!d) return bad('Choose the day · اختار اليوم')
   if (d < cairoToday()) return bad('That day has passed · اليوم ده عدّى', 'CONFLICT')
   if (!isAbsenceOption(option)) return bad('Choose what should happen · اختار يحصل إيه')
@@ -155,7 +156,7 @@ export async function partnerIssue(ctx: PortalCtx, topic: unknown, text: unknown
   const t = String(text ?? '').trim().slice(0, 1000)
   const problem = issueProblem('PARTNER', topic, t)
   if (problem) return bad(problem)
-  const g = typeof groupId === 'string' && groupId ? await partnerGroup(ctx.partnerId, groupId) : null
+  const g = typeof groupId === 'string' && groupId ? await partnerGroup(ctx, groupId) : null
   if (typeof groupId === 'string' && groupId && !g) return bad('Group not found · الجروب مش موجود', 'NOT_FOUND')
   if ((await prisma.partnerRequest.count({ where: { partnerId: ctx.partnerId, kind: 'ISSUE', side: 'PARTNER', status: 'OPEN' } })) >= 20) return bad('Too many open problems — talk to TechNova · مشاكل مفتوحة كتير — كلّم TechNova', 'CONFLICT')
   const row = await prisma.partnerRequest.create({ data: { partnerId: ctx.partnerId, campusId: g?.campusId ?? null, kind: 'ISSUE', side: 'PARTNER', byUserId: ctx.userId, groupId: g?.id ?? null, day: cairoToday(), topic: topic as string, text: t }, select: { id: true } })
@@ -167,7 +168,7 @@ export async function partnerIssue(ctx: PortalCtx, topic: unknown, text: unknown
 export async function solveIssue(ctx: PortalCtx, id: unknown, note: unknown): Promise<Outcome> {
   if (!canAct(ctx)) return bad('Not allowed · مش مسموح', 'FORBIDDEN')
   if (typeof id !== 'string') return bad('Not found · مش موجود', 'NOT_FOUND')
-  const claimed = await prisma.partnerRequest.updateMany({ where: { id, partnerId: ctx.partnerId, kind: 'ISSUE', side: 'STAFF', status: 'OPEN' }, data: { status: 'DONE', answer: String(note ?? '').trim().slice(0, 500) || null, decidedById: ctx.userId, decidedAt: new Date() } })
+  const claimed = await prisma.partnerRequest.updateMany({ where: { id, partnerId: ctx.partnerId, ...placeOrAllWhere(ctx), kind: 'ISSUE', side: 'STAFF', status: 'OPEN' }, data: { status: 'DONE', answer: String(note ?? '').trim().slice(0, 500) || null, decidedById: ctx.userId, decidedAt: new Date() } })
   if (!claimed.count) return bad('Not found · مش موجود', 'NOT_FOUND')
   await tellStaff(ctx.partnerId, 'The place says a problem is solved', 'المكان بيقول المشكلة اتحلّت')
   return { ok: true, value: null }
@@ -176,7 +177,7 @@ export async function solveIssue(ctx: PortalCtx, id: unknown, note: unknown): Pr
 /** S497: the body says «yes, today's session happened» — or that something is not right. One answer per session. */
 export async function markSession(ctx: PortalCtx, groupId: unknown, ok: unknown, note: unknown): Promise<Outcome> {
   if (!canAct(ctx)) return bad('Not allowed · مش مسموح', 'FORBIDDEN')
-  const g = typeof groupId === 'string' ? await partnerGroup(ctx.partnerId, groupId) : null
+  const g = typeof groupId === 'string' ? await partnerGroup(ctx, groupId) : null
   if (!g) return bad('Group not found · الجروب مش موجود', 'NOT_FOUND')
   const today = cairoToday(), date = dayDate(today)
   const held = (await prisma.enrollmentAttendanceRecord.count({ where: { attendanceDate: date, studentEnrollment: { classSectionId: g.id } } })) > 0
@@ -198,8 +199,8 @@ const REQ = { id: true, kind: true, side: true, groupId: true, day: true, dayTo:
 export async function portalOps(ctx: PortalCtx) {
   const only = await viewerGroups(ctx) // schools part ج
   const [rows, groups, places, settings, collect] = await Promise.all([
-    prisma.partnerRequest.findMany({ where: { partnerId: ctx.partnerId }, orderBy: { createdAt: 'desc' }, take: 60, select: REQ }),
-    prisma.classSection.findMany({ where: { campus: { partnerId: ctx.partnerId }, status: 'ACTIVE', kind: { not: 'RECORDED' }, ...(only && { id: { in: only } }) }, select: { id: true, className: true, sectionName: true }, orderBy: { className: 'asc' }, take: 200 }),
+    prisma.partnerRequest.findMany({ where: { partnerId: ctx.partnerId, ...placeOrAllWhere(ctx) }, orderBy: { createdAt: 'desc' }, take: 60, select: REQ }),
+    prisma.classSection.findMany({ where: { campus: { partnerId: ctx.partnerId }, ...placeWhere(ctx), status: 'ACTIVE', kind: { not: 'RECORDED' }, ...(only && { id: { in: only } }) }, select: { id: true, className: true, sectionName: true }, orderBy: { className: 'asc' }, take: 200 }),
     partnerPlaces(ctx.partnerId),
     opsSettings(),
     collectorNow(ctx.partnerId),
@@ -383,16 +384,25 @@ async function collectScope(partnerId: string): Promise<Prisma.FeeInvoiceWhereIn
   return some ? { classSection: { campus: { partnerId }, payTo: { in: ['SCHOOL', 'BOTH'] } } } : null
 }
 
+/** … and only of the classes this person may see (security night 25/12: a person of one branch, or a class teacher, saw the unpaid invoices of every branch). */
+async function myCollectScope(ctx: PortalCtx): Promise<Prisma.FeeInvoiceWhereInput | null> {
+  const scope = await collectScope(ctx.partnerId)
+  const only = scope && (await viewerGroups(ctx))
+  return only ? { AND: [scope, { classSectionId: { in: only } }] } : scope
+}
+
 /** Unpaid invoices of the children in the body's groups — shown ONLY while the body is the collector (owner 11/12). */
 export async function portalCollect(ctx: PortalCtx) {
-  const scope = await collectScope(ctx.partnerId)
+  const scope = await myCollectScope(ctx)
   if (!scope) return null
   const invoices = await prisma.feeInvoice.findMany({
     where: { status: { in: [...OPEN_INVOICE] }, ...scope },
     select: { id: true, challanNumber: true, totalAmount: true, paidAmount: true, dueDate: true, student: { select: { firstName: true, lastName: true } }, classSection: { select: { className: true, sectionName: true, installmentsAllowed: true } } },
     orderBy: { dueDate: 'asc' }, take: 300,
   })
-  const notes = await prisma.partnerCollection.findMany({ where: { partnerId: ctx.partnerId }, orderBy: { createdAt: 'desc' }, take: 60, select: { id: true, invoiceId: true, amount: true, method: true, paidOn: true, status: true, note: true, receiptNumber: true, childName: true } })
+  const only = await viewerGroups(ctx)
+  const mineNotes = only ? { invoiceId: { in: (await prisma.feeInvoice.findMany({ where: { classSectionId: { in: only } }, select: { id: true } })).map((i) => i.id) } } : {}
+  const notes = await prisma.partnerCollection.findMany({ where: { partnerId: ctx.partnerId, ...mineNotes }, orderBy: { createdAt: 'desc' }, take: 60, select: { id: true, invoiceId: true, amount: true, method: true, paidOn: true, status: true, note: true, receiptNumber: true, childName: true } })
   const pending = new Map<string, number>()
   for (const n of notes) if (n.status === 'PENDING') pending.set(n.invoiceId, (pending.get(n.invoiceId) ?? 0) + Number(n.amount))
   return {
@@ -404,7 +414,7 @@ export async function portalCollect(ctx: PortalCtx) {
 
 export async function noteCollection(ctx: PortalCtx, invoiceId: unknown, p: CollectInput): Promise<Outcome<{ id: string }>> {
   if (!canAct(ctx)) return bad('Not allowed · مش مسموح', 'FORBIDDEN')
-  const scope = await collectScope(ctx.partnerId)
+  const scope = await myCollectScope(ctx)
   if (!scope) return bad('Not part of your portal · مش في بوابتك', 'FORBIDDEN')
   const inv = typeof invoiceId === 'string' ? await prisma.feeInvoice.findFirst({ where: { id: invoiceId, status: { in: [...OPEN_INVOICE] }, ...scope }, select: { id: true, studentId: true, totalAmount: true, paidAmount: true, student: { select: { firstName: true, lastName: true } }, classSection: { select: { installmentsAllowed: true } } } }) : null
   if (!inv) return bad('Invoice not found · الفاتورة مش موجودة', 'NOT_FOUND')

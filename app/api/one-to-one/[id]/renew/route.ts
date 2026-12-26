@@ -6,11 +6,14 @@
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { errorResponse, successResponse } from '@/lib/api-response'
+import { canSeeGroup } from '@/lib/places/server'
+import { checkPermission } from '@/lib/rbac'
 import { callRoute } from '@/lib/api/call-route'
 import { assertOneToOne } from '@/lib/one-to-one/engine'
 import { httpCtx, oneToOneError, oneToOneUser } from '@/lib/one-to-one/http'
 import { POST as advance } from '@/app/api/groups/[id]/advance-cycle/route'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 
 async function POST_(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const u = await oneToOneUser('update')
@@ -25,4 +28,4 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
   return successResponse(r.data)
 }
 
-export const POST = withMonthLock(POST_)
+export const POST = withOnce(withMonthLock(POST_), ({ user, params }) => checkPermission(user.role, 'one_to_one', 'update') && canSeeGroup(user, params.id))

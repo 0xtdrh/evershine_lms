@@ -26,7 +26,7 @@ interface Saved { state: unknown; progress?: number | null; version?: string | n
 
 const previewKey = (blockId: string) => `tn_html_preview_${blockId}`
 
-export function HtmlFrame({ blockId, groupId, height = 640, doneButton = true }: { blockId: string; groupId?: string | null; height?: number; doneButton?: boolean }) {
+export function HtmlFrame({ blockId, groupId, height = 640, doneButton = true, exam = false }: { blockId: string; groupId?: string | null; height?: number; doneButton?: boolean; /** S2771: nothing says if an answer is right */ exam?: boolean }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const fs = useFullScreen(box)
@@ -70,16 +70,17 @@ export function HtmlFrame({ blockId, groupId, height = 640, doneButton = true }:
   }, [flush])
 
   const restore = useCallback(async () => {
-    let saved: Saved | null = null
+    let saved: Saved | null = null, kept: number[] = []
     if (groupId) {
       const r = await fetch(`/api/h5p/state?blockId=${encodeURIComponent(blockId)}&groupId=${encodeURIComponent(groupId)}`).then((x) => x.json()).catch(() => null)
-      saved = r?.data?.saved ?? null
+      saved = r?.data?.saved ?? null; kept = r?.data?.kept ?? []
     } else {
       try { const raw = sessionStorage.getItem(previewKey(blockId)); saved = raw ? JSON.parse(raw) : null } catch { saved = null }
     }
     if (saved?.progress != null) setProgress(saved.progress)
     setResumed(!!saved?.state)
     ref.current?.contentWindow?.postMessage({ type: 'tn:restore', saved: saved ? { state: saved.state, version: saved.version ?? '', savedAt: saved.savedAt ?? null } : null }, '*')
+    for (const k of kept) ref.current?.contentWindow?.postMessage({ type: 'tn:kept', k }, '*')
   }, [blockId, groupId])
 
   // ── the result + answers ──
@@ -109,7 +110,7 @@ export function HtmlFrame({ blockId, groupId, height = 640, doneButton = true }:
       if (m.type === 'check' && groupId) {
         const c = m as unknown as { k: number; question?: string; answer?: string }
         fetch('/api/h5p/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groupId, blockId, k: c.k, question: c.question, answer: c.answer }) })
-          .then((r) => r.json()).then((j) => { if (j?.success) ref.current?.contentWindow?.postMessage({ type: 'tn:verdict', k: c.k, ok: j.data.ok, right: j.data.right }, '*'); else throw new ApiError(j?.error?.message ?? '', 1, 'REFUSED') })
+          .then((r) => r.json()).then((j) => { if (j?.success && j.data.exam) ref.current?.contentWindow?.postMessage({ type: 'tn:kept', k: c.k }, '*'); else if (j?.success) ref.current?.contentWindow?.postMessage({ type: 'tn:verdict', k: c.k, ok: j.data.ok, right: j.data.right }, '*'); else throw new ApiError(j?.error?.message ?? '', 1, 'REFUSED') })
           // the tap did not arrive: free the option (it stayed dead for good) and say so
           .catch((e) => { ref.current?.contentWindow?.postMessage({ type: 'tn:verdict-fail', k: c.k }, '*'); notify.error((e instanceof ApiError && e.message) || L('Your answer did not reach us — tap it again', 'إجابتك ماوصلتش، دوس عليها تاني'), { id: 'tn-tap' }) })
       }
@@ -148,14 +149,15 @@ export function HtmlFrame({ blockId, groupId, height = 640, doneButton = true }:
       {progress != null && <div className="h-1.5 overflow-hidden rounded-full bg-slate-100" aria-label={L('Progress', 'التقدم')}><div className="h-full rounded-full bg-[#1E7FA0]" style={{ width: `${Math.min(100, progress)}%` }} /></div>}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" size="sm" variant="outline" className="min-h-9 gap-1" onClick={() => void fs.toggle()}><Maximize2 className="h-4 w-4" /> {L('Full screen', 'ملء الشاشة')}</Button>
-        {doneButton && !done && <Button type="button" size="sm" className="min-h-9 gap-1" onClick={finish}><CheckCircle2 className="h-4 w-4" /> {L('I finished', 'خلّصت')}</Button>}
-        <Button type="button" size="sm" variant="ghost" className="min-h-9 gap-1 text-slate-600" onClick={() => void startAgain(true)}><RotateCcw className="h-4 w-4" /> {L('Start again', 'ابدأ من الأول')}</Button>
+        {doneButton && !done && !exam && <Button type="button" size="sm" className="min-h-9 gap-1" onClick={finish}><CheckCircle2 className="h-4 w-4" /> {L('I finished', 'خلّصت')}</Button>}
+        {!exam && <Button type="button" size="sm" variant="ghost" className="min-h-9 gap-1 text-slate-600" onClick={() => void startAgain(true)}><RotateCcw className="h-4 w-4" /> {L('Start again', 'ابدأ من الأول')}</Button>}
         {resumed && <span className="text-xs text-sky-700">{L('Continued from where you stopped', 'كمّلت من مكان ما وقفت')}</span>}
-        {answers.length > 0 && <span className="text-xs text-slate-600">{L(`Questions answered: ${answers.length} · right first time: ${firstRight}`, `أسئلة اتجاوبت: ${answers.length} · صح من أول مرة: ${firstRight}`)}</span>}
-        {done && <span className="text-xs font-medium text-emerald-700">{score?.max ? `${L('Score', 'الدرجة')}: ${score.score ?? 0} / ${score.max} · ` : ''}{groupId ? L('Done', 'خلصت') : L('Preview — not saved', 'معاينة — مش بتتسجل')}</span>}
+        {exam && answers.length > 0 && <span className="text-xs text-slate-600">{L(`Questions answered: ${answers.length}`, `أسئلة اتجاوبت: ${answers.length}`)}</span>}
+        {!exam && answers.length > 0 && <span className="text-xs text-slate-600">{L(`Questions answered: ${answers.length} · right first time: ${firstRight}`, `أسئلة اتجاوبت: ${answers.length} · صح من أول مرة: ${firstRight}`)}</span>}
+        {done && !exam && <span className="text-xs font-medium text-emerald-700">{score?.max ? `${L('Score', 'الدرجة')}: ${score.score ?? 0} / ${score.max} · ` : ''}{groupId ? L('Done', 'خلصت') : L('Preview — not saved', 'معاينة — مش بتتسجل')}</span>}
         {done && groupId && <SaveScoreNote s={saver} />}
         {!groupId && !done && <span className="text-xs text-slate-500">{L('Try as a student: saving works in this tab only, nothing is kept', 'جرّب كطالب: الحفظ شغال في التاب ده بس، ومفيش حاجة بتتسجل')}</span>}
-        {answers.length > 0 && <button type="button" className="text-xs font-medium text-[#1E7FA0] underline" onClick={() => setShow(!show)}>{show ? L('Hide my answers', 'اخفي إجاباتي') : L('My answers', 'إجاباتي')}</button>}
+        {!exam && answers.length > 0 && <button type="button" className="text-xs font-medium text-[#1E7FA0] underline" onClick={() => setShow(!show)}>{show ? L('Hide my answers', 'اخفي إجاباتي') : L('My answers', 'إجاباتي')}</button>}
       </div>
       {show && (
         <ul className="space-y-1 rounded-lg bg-slate-50 p-2 text-xs">

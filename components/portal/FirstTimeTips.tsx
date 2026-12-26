@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react'
 import { L } from '@/lib/i18n/client'
 import { trackTap } from '@/lib/perf/client'
+import { TURN, useDialogTurn } from '@/hooks/use-dialog-turn'
 
 const KEY = 'tn_home_tips_v1'
 const TIPS = [
@@ -25,17 +26,22 @@ function visible(sel: string): HTMLElement | null {
 
 export function FirstTimeTips({ ready }: { ready: boolean }) {
   const [step, setStep] = useState<number | null>(null)
+  const [want, setWant] = useState(false)
   useEffect(() => {
     if (!ready) return
     try { if (localStorage.getItem(KEY)) return } catch { return }
-    const t = setTimeout(() => setStep(0), 600) // after the page has painted
+    const t = setTimeout(() => setWant(true), 600) // after the page has painted
     return () => clearTimeout(t)
   }, [ready])
+  // FB08 (22/12): the tips wait their turn like the tour (agreements → rules → late fees first). They were a dialog outside
+  // the queue, so the late-fee reminder saw «another window» and hid itself for good. A window that comes later pauses them.
+  const myTurn = useDialogTurn(TURN.TOUR, want)
+  useEffect(() => { if (want && myTurn && step == null) setStep(0) }, [want, myTurn, step])
 
   // skip tips whose part is not on the page; outline the current one
   useEffect(() => {
-    if (step == null) return
-    if (step >= TIPS.length) { try { localStorage.setItem(KEY, '1') } catch { /* ignore */ } setStep(null); return }
+    if (step == null || !myTurn) return
+    if (step >= TIPS.length) { try { localStorage.setItem(KEY, '1') } catch { /* ignore */ } setWant(false); setStep(null); return }
     const el = visible(TIPS[step].sel)
     if (!el) { setStep(step + 1); return }
     // 9/12 screenshot: a smooth «center» scroll did not move a long section — put it at the top (under the header), at once
@@ -43,15 +49,15 @@ export function FirstTimeTips({ ready }: { ready: boolean }) {
     if (!fixed) el.scrollIntoView({ block: 'start', behavior: 'auto' })
     el.classList.add(...RING)
     return () => el.classList.remove(...RING)
-  }, [step])
+  }, [step, myTurn])
 
-  if (step == null || step >= TIPS.length) return null
+  if (!myTurn || step == null || step >= TIPS.length) return null
   const last = step === TIPS.length - 1
-  const finish = (how: 'done' | 'skip' = 'skip') => { trackTap(`home:tips-${how}`); try { localStorage.setItem(KEY, '1') } catch { /* ignore */ } setStep(null) }
+  const finish = (how: 'done' | 'skip' = 'skip') => { trackTap(`home:tips-${how}`); try { localStorage.setItem(KEY, '1') } catch { /* ignore */ } setWant(false); setStep(null) }
   return (
     <>
       <div className="fixed inset-0 z-[60] bg-slate-900/30" onClick={() => finish()} aria-hidden />
-      <div role="dialog" aria-live="polite" data-testid="first-tips"
+      <div role="dialog" aria-live="polite" data-testid="first-tips" data-turn={TURN.TOUR}
         className="fixed inset-x-3 bottom-24 z-[62] mx-auto max-w-md rounded-2xl bg-white p-4 shadow-xl">
         <p className="text-sm leading-relaxed text-slate-800">{L(TIPS[step].en, TIPS[step].ar)}</p>
         <div className="mt-3 flex items-center justify-between">

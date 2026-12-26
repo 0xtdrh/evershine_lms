@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   if (!g || !b) return errors.badRequest('g and b are required')
   const r = (await studentAssignment(v!.studentId, g, b)) as { ok: boolean; code?: string; message?: string; value?: object }
   if (!r.ok) return outcomeError(r)
-  return successResponse({ ...r.value, asParent: v!.asParent })
+  return successResponse({ ...r.value, asParent: v!.asParent, studentId: v!.studentId })
 }
 
 const fileSchema = z.object({ publicId: z.string().min(1).max(300), resourceType: z.enum(['image', 'video', 'raw']), format: z.string().max(10).optional(), bytes: z.number().optional(), originalName: z.string().max(200).optional() })

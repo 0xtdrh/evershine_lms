@@ -35,9 +35,10 @@ import { compare } from 'bcryptjs'
 import { loginSchema } from '@/lib/validation/user'
 import { authConfig } from '@/lib/auth.config'
 import { ensurePermissionOverrides } from '@/lib/rbac-overrides'
+import { hearRightsChanges } from '@/lib/cache/rights-stamp'
 import { beginPermissionContext, fillPermissionContext } from '@/lib/permission-context'
 import { isDefaultPortalPassword, resolveLoginEmail } from '@/lib/portal-login'
-import { accountKey, clearLoginFailures, clientIp, isLoginLocked, recordLoginFailure } from '@/lib/login-throttle'
+import { accountKey, clearLoginFailures, clientIp, dropLoginTry, isLoginLocked, openLoginTry, recordLoginFailure } from '@/lib/login-throttle'
 import { guardSession, markSignedOut } from '@/lib/session-guard'
 
 /** Shown on the login page as ?code=default_password */
@@ -62,6 +63,21 @@ class OtpInvalidSignin extends CredentialsSignin {
 /** Shown on the login page: too many failed attempts (lib/login-throttle.ts). */
 class TooManyAttemptsSignin extends CredentialsSignin {
   code = 'too_many_attempts'
+}
+
+/** S842 (owner 15/12): a switched-off account with the RIGHT password hears «your account is stopped» — a wrong password still hears «wrong data», so nobody learns which accounts exist. */
+class AccountStoppedSignin extends CredentialsSignin {
+  code = 'account_stopped'
+}
+
+async function passwordMatches(hash: string, password: string): Promise<boolean> {
+  try {
+    if (hash.startsWith('$2a$') || hash.startsWith('$2b$') || hash.startsWith('$2y$')) return await compare(password, hash)
+    return await verify(hash, password)
+  } catch (err) {
+    console.error('[AUTH] Password verification failed. Expected Argon2id or Bcrypt. Hash prefix:', hash.substring(0, 24), 'Error:', err instanceof Error ? err.message : String(err))
+    return false
+  }
 }
 
 export const { handlers, signIn, signOut, auth: nextAuthSession } = NextAuth({
@@ -106,10 +122,12 @@ export const { handlers, signIn, signOut, auth: nextAuthSession } = NextAuth({
         const key = accountKey(email ?? identifier)
         const ip = clientIp(request as Request | undefined)
         if (await isLoginLocked(key, ip)) throw new TooManyAttemptsSignin()
+        const opened = await openLoginTry(key, ip) // S2640: counted before the password is looked at
+        if (!opened) throw new TooManyAttemptsSignin()
 
         if (!email) {
           await spendPasswordTime(password)
-          await recordLoginFailure(key, ip)
+          await recordLoginFailure(key, ip, opened.id)
           return null
         }
 
@@ -131,36 +149,22 @@ export const { handlers, signIn, signOut, auth: nextAuthSession } = NextAuth({
 
         // Return null (not throw) to signal "invalid credentials" to NextAuth.
         // Throwing would trigger a 500; returning null triggers a 401.
-        if (!user || !user.isActive) {
+        if (!user) {
           await spendPasswordTime(password)
-          await recordLoginFailure(key, ip)
+          await recordLoginFailure(key, ip, opened.id)
           return null
         }
 
         // ── Password verification ─────────────────────────────────────────
-        // @node-rs/argon2 verifies Argon2id hashes (preferred) and Argon2i/d.
-        // If the hash in the DB was created with bcrypt or plain SHA-256,
-        // verify() will throw — we catch and log, then reject the login.
-        // The operator must re-hash the password with Argon2id via the
-        // admin credential management panel.
-        let passwordValid = false
-        try {
-          // Check if hash is bcrypt (starts with $2a$, $2b$, or $2y$)
-          if (user.passwordHash.startsWith('$2a$') || user.passwordHash.startsWith('$2b$') || user.passwordHash.startsWith('$2y$')) {
-            passwordValid = await compare(password, user.passwordHash)
-          } else {
-            passwordValid = await verify(user.passwordHash, password)
-          }
-        } catch (err) {
-          console.error(
-            '[AUTH] Password verification failed.',
-            'Expected Argon2id or Bcrypt. Check DB hash for user:', user.email,
-            'Hash prefix:', user.passwordHash.substring(0, 24),
-            'Error:', err instanceof Error ? err.message : String(err),
-          )
+        // @node-rs/argon2 verifies Argon2id hashes (preferred) and Argon2i/d; bcrypt hashes from old data are still read.
+        const passwordValid = await passwordMatches(user.passwordHash, password)
+        if (!user.isActive) {
+          await recordLoginFailure(key, ip, opened.id)
+          if (passwordValid) throw new AccountStoppedSignin()
+          return null
         }
         if (!passwordValid) {
-          await recordLoginFailure(key, ip)
+          await recordLoginFailure(key, ip, opened.id)
           return null
         }
 
@@ -169,9 +173,9 @@ export const { handlers, signIn, signOut, auth: nextAuthSession } = NextAuth({
         const need = await signInNeed(user.id, String(user.role))
         if (need === 'CODE') {
           const otp = String((credentials as { otp?: unknown } | undefined)?.otp ?? '').trim()
-          if (!otp) throw new OtpRequiredSignin()
+          if (!otp) { await dropLoginTry(opened.id); throw new OtpRequiredSignin() }
           if (!(await checkSignInCode(user.id, otp))) {
-            await recordLoginFailure(key, ip)
+            await recordLoginFailure(key, ip, opened.id)
             throw new OtpInvalidSignin()
           }
         }
@@ -193,6 +197,8 @@ export const { handlers, signIn, signOut, auth: nextAuthSession } = NextAuth({
         }).catch(() => {})
         // 2026-10-18 usage report: count the sign-in (never blocks the login)
         void import('@/lib/activity/usage').then((m) => m.recordLogin(user.id, String(user.role))).catch(() => {})
+        // S312 (fix batch 22/12): a staff sign-in from a new device / at night tells the owner (never blocks)
+        void import('@/lib/security/odd-signin').then((m) => m.checkSignIn(user.id, String(user.role), (request as Request | undefined)?.headers?.get('user-agent') ?? '', ip)).catch(() => {})
 
         return sessionUserOf({ id: user.id, email: user.email, role: String(user.role), mustChangePassword: user.mustChangePassword }, email, need === 'SETUP')
       },
@@ -232,6 +238,7 @@ export const auth = (async (...args: unknown[]) => {
   // awaits auth() keeps the same context (lib/permission-context.ts).
   const permissionStore = args.length === 0 ? beginPermissionContext() : null
   const result = await (nextAuthSession as (...a: unknown[]) => Promise<unknown>)(...args)
+  if (args.length === 0) await hearRightsChanges(prisma) // a right changed on another copy of the server (S2526)
   await ensurePermissionOverrides()
   // auth() is also used as a middleware wrapper (auth(handler)); only plain
   // session lookups (no arguments) return a session object to re-check.
@@ -247,6 +254,8 @@ export const auth = (async (...args: unknown[]) => {
 
 /** What the session keeps for a signed-in person (shared by the password and the passkey doors). */
 async function sessionUserOf(user: { id: string; email: string; role: string; mustChangePassword: boolean }, email: string, twoFactorSetup: boolean): Promise<import('next-auth').User> {
+  // 2-د (S2784): a partner's teacher on «one device»: the older devices are signed out before this session is made
+  if (user.role === 'TEACHER') await (await import('@/lib/guide-access/engine')).oneDevice({ id: user.id, role: user.role })
   // ── Profile resolution ────────────────────────────────────────────
   // WHY after password verify: the expensive profile JOIN is only paid
   // for valid logins, not for every failed attempt (which would be the

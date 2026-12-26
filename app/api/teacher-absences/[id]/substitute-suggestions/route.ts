@@ -2,17 +2,18 @@
  * GET /api/teacher-absences/[id]/substitute-suggestions
  * For an APPROVED absence, returns each affected session with a list of
  * candidate substitutes — teachers qualified for that level/course/track
- * AND free at that exact time (checked against their own assigned groups'
- * schedules). Read-only; assigning happens via /assign-substitute.
+ * AND free at that time on that very day (S2633: their working hours and what
+ * is really on that day, not their usual week). Read-only; assigning happens via /assign-substitute.
  */
 
-import { teachersOfPlaceWhere } from '@/lib/places/server'
+import { canSeeTeacher, teachersOfPlaceWhere } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { getTeacherSessionsOnDate } from '@/lib/teachers/schedule'
-import { teacherFreeFor } from '@/lib/teachers/availability'
+import { busyOnDate, sessionTime } from '@/lib/teachers/busy-on-date'
+import { worksAt } from '@/lib/teachers/availability'
 import type { Role } from '@prisma/client'
 
 export async function GET(
@@ -27,6 +28,7 @@ export async function GET(
   const { id } = await params
   const absence = await prisma.teacherAbsence.findUnique({ where: { id } })
   if (!absence) return errors.notFound('Absence request')
+  if (!(await canSeeTeacher(session.user, absence.teacherId))) return errors.forbidden() // S2690
   if (absence.status !== 'APPROVED') return errors.conflict('Substitutes can only be suggested for an approved absence')
 
   const sessionsThatDay = await getTeacherSessionsOnDate(absence.teacherId, absence.date)
@@ -64,12 +66,12 @@ export async function GET(
     const qualifiedTeacherIds = [...new Set(qualified.map((q) => q.teacherId))].filter((tid) => tid !== absence.teacherId && servesPlace.has(tid))
 
     const candidates = []
+    const day = absence.date.toISOString().slice(0, 10), at = (await sessionTime(affected.classSectionId, day)) ?? { time: affected.time, minutes: null, mode: undefined }
     for (const tid of qualifiedTeacherIds) {
-      const theirSessions = await getTeacherSessionsOnDate(tid, absence.date)
-      const hasConflict = theirSessions.some((s) => s.time === affected.time)
-      if (hasConflict) continue
-      // a02 batch 4: only instructors whose working hours cover it and who have nothing overlapping then
-      if (group && !(await teacherFreeFor(tid, { dayOfWeek: absence.date.getUTCDay(), time: affected.time, campusId: group.campusId }))) continue
+      // a02 batch 4: only instructors whose working hours cover it
+      if (group && !(await worksAt(tid, { day, ...at, campusId: group.campusId }))) continue
+      // S2626: and nothing of theirs on that day overlaps it (own sessions, covers, moved sessions)
+      if (await busyOnDate(tid, day, { ...at, groupId: affected.classSectionId })) continue
       const teacher = await prisma.teacher.findUnique({ where: { id: tid }, select: { id: true, firstName: true, lastName: true, isActive: true, partnerId: true } })
       if (!teacher?.isActive) continue
       // schools part و: a body's own instructor covers only her body's groups

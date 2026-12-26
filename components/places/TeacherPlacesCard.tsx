@@ -17,10 +17,12 @@ import { MapPin, Plus, Trash2 } from 'lucide-react'
 import { DateInput } from '@/components/ui/date-input'
 import { campusLabel } from '@/lib/places/label'
 import { cairoToday } from '@/lib/dates/cairo'
+import { ask } from '@/components/ui/confirm-dialog'
+import { groupsLeftOutside } from '@/lib/partners/body-teacher'
 
 interface Pay { campusId: string; fixed: number | null; percent: number | null; perSession: number | null; onlineFixed?: number | null; onlinePercent?: number | null; onlinePerSession?: number | null; oneToOnePerSession?: number | null }
 interface Period { employer: 'TECHNOVA' | 'PARTNER'; partnerName?: string | null; kind: 'TEACHER' | 'TRAINEE'; fromDate: string; toDate?: string | null; note?: string | null }
-interface Data { primary: string; allLocations: boolean; campusIds: string[]; pay: Pay[]; employment: Period[]; bodyPartnerId?: string | null; partners?: { id: string; name: string }[]; canBody?: boolean }
+interface Data { primary: string; allLocations: boolean; campusIds: string[]; pay: Pay[]; employment: Period[]; bodyPartnerId?: string | null; partners?: { id: string; name: string }[]; canBody?: boolean; runningGroups?: { name: string; partnerId: string | null }[] }
 interface Campus { id: string; name: string; kind?: string }
 
 export function TeacherPlacesCard({ teacherId }: { teacherId: string }) {
@@ -35,6 +37,14 @@ export function TeacherPlacesCard({ teacherId }: { teacherId: string }) {
     onError: (e: Error) => notify.error(e.message),
   })
   if (!d) return null
+  // S2580: this used to save in silence while the instructor still had our groups — and TechNova stops paying from that second
+  const saveAsked = async () => {
+    const left = d.bodyPartnerId && d.bodyPartnerId !== data?.bodyPartnerId ? groupsLeftOutside(d.runningGroups ?? [], d.bodyPartnerId) : []
+    if (left.length && !(await ask(L(
+      `This instructor still teaches: ${left.join(', ')}. TechNova stops paying for them from now. Give the groups to someone else first. Save anyway?`,
+      `المدرب ده لسه بيدرّس: ${left.join('، ')}. لو حفظت، TechNova هتبطّل تحسبله أجر من دلوقتي. الأحسن تدّي الجروبات لمدرب تاني الأول. تحفظ برضه؟`)))) return
+    save.mutate()
+  }
   const places = campuses?.data ?? []
   const serves = d.allLocations ? places : places.filter((c) => c.id === d.primary || d.campusIds.includes(c.id))
   const payOf = (campusId: string) => d.pay.find((p) => p.campusId === campusId) ?? { campusId, fixed: null, percent: null, perSession: null }
@@ -97,7 +107,7 @@ export function TeacherPlacesCard({ teacherId }: { teacherId: string }) {
           ))}
           <Button type="button" size="sm" variant="outline" className="gap-1" onClick={() => setD({ ...d, employment: [...d.employment, { employer: 'TECHNOVA', kind: 'TEACHER', fromDate: cairoToday(), toDate: null }] })}><Plus className="h-3 w-3" /> {L('Period', 'فترة')}</Button>
         </div>
-        <Button disabled={save.isPending} onClick={() => save.mutate()}>{L('Save', 'حفظ')}</Button>
+        <Button disabled={save.isPending} onClick={saveAsked}>{L('Save', 'حفظ')}</Button>
       </CardContent>
     </Card>
   )

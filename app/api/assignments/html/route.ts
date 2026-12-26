@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   if (err || !v || v.asParent) return page('Not allowed', 403)
   const b = await prisma.curriculumBlock.findUnique({ where: { id: blockId }, select: { type: true, audience: true, sessionId: true, data: true } })
   if (!b || b.type !== 'ASSIGNMENT' || !visibleTo(b.audience, 'STUDENT')) return page('Not found', 404)
-  const access = await studentLessonAccess(v.studentId, groupId, b.sessionId)
+  const access = await studentLessonAccess(v.studentId, groupId, b.sessionId, 'OPEN')
   if (!access.ok) return page('Not allowed', 403)
   const raw = ((b.data as { questions?: unknown[] } | null)?.questions ?? []).find((x) => (x as { id?: string }).id === qid)
   const q = quizQuestionSchema.safeParse(raw)

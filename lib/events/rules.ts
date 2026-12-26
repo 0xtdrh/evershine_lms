@@ -2,11 +2,13 @@
  * Events base (owner 18/12, docs/design-events.md + docs/plan-events.md batch 1) — PURE rules, tests/events-rules.test.ts.
  * Engine: lib/events/engine.ts. Nothing here touches the database.
  */
+import { realDay } from '@/lib/validation/day'
 import { z } from 'zod'
 import { cairoDateTimeToUtc } from '@/lib/dates/cairo'
 import { eventGuestSchema } from './guest-rules'
+import { PRICE_UNITS, dayPlanSchema, kitSchema, ticketsSchema, tripSchema } from './special-input'
 
-export const EVENT_KINDS = ['WORKSHOP', 'CAMP', 'COMPETITION', 'OPEN_DAY', 'TRIP', 'TALK', 'ONLINE', 'OTHER'] as const
+export const EVENT_KINDS = ['WORKSHOP', 'CAMP', 'COMPETITION', 'OPEN_DAY', 'TRIP', 'TALK', 'ONLINE', 'BIRTHDAY', 'OTHER'] as const
 export type EventKind = (typeof EVENT_KINDS)[number]
 /** BRANCH / PARTNER = a Campus row (campusId) · ONLINE = a link · OUTSIDE = an address written by hand */
 export const PLACE_KINDS = ['BRANCH', 'PARTNER', 'ONLINE', 'OUTSIDE'] as const
@@ -33,10 +35,12 @@ export const PAY_MODES = ['NONE', 'FIXED', 'HOURLY', 'DAILY', 'PERCENT'] as cons
 export type PayMode = (typeof PAY_MODES)[number]
 
 const t = (n: number) => z.string().trim().max(n)
-const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const ymd = realDay()
 const hm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 
-export const daySchema = z.object({ date: ymd, start: hm, end: hm, note: t(200).optional().nullable() })
+export const daySchema = z.object({ date: ymd, start: hm, end: hm, note: t(200).optional().nullable(),
+  /** batch 5: the day's own plan (missing = leave what is saved), the families' show day */
+  plan: dayPlanSchema.nullish(), isShow: z.boolean().default(false) })
   .refine((d) => d.end > d.start, { message: 'The end must be after the start · النهاية لازم تبقى بعد البداية', path: ['end'] })
 export const priceSchema = z.object({
   who: z.enum(PRICE_WHO).default('CHILD'),
@@ -45,6 +49,9 @@ export const priceSchema = z.object({
   amount: z.number().min(0).max(1_000_000),
   labelEn: t(80).optional().nullable(),
   labelAr: t(80).optional().nullable(),
+  /** batch 5: the whole event / one day / a pack of days (a camp) */
+  unit: z.enum(PRICE_UNITS).default('ALL'),
+  packDays: z.number().int().min(2).max(60).nullish(),
 }).refine((p) => (p.group === 'COURSE' || p.group === 'PARTNER') === !!p.refId, { message: 'Choose the course / partner of this price · اختار الكورس / الشريك للسعر ده', path: ['refId'] })
 export const teamSchema = z.object({
   userId: z.string().min(1).max(40),
@@ -63,6 +70,7 @@ export const eventInputSchema = z.object({
   campusId: z.string().max(40).optional().nullable(),
   address: t(300).optional().nullable(),
   onlineUrl: z.string().trim().url().max(500).optional().nullable().or(z.literal('')),
+  showLiveUrl: z.string().trim().url().max(500).refine((s) => s.startsWith('https://'), 'The link starts with https:// · اللينك يبدأ بـ https://').optional().nullable().or(z.literal('')),
   audience: z.enum(AUDIENCES).default('ANYONE'),
   ageFrom: z.number().int().min(2).max(99).optional().nullable(),
   ageTo: z.number().int().min(2).max(99).optional().nullable(),
@@ -84,7 +92,21 @@ export const eventInputSchema = z.object({
   team: z.array(teamSchema).max(40).default([]),
   /** S1331: this event's own choices for the guests' passport (missing = the company's) */
   guest: eventGuestSchema.nullish(),
+  /** batch 5 (missing = leave what is saved): the language of the page, tickets, a trip, the box to the house, the budget */
+  lang: z.enum(['AR', 'EN']).default('AR'),
+  tickets: ticketsSchema.nullish(),
+  trip: tripSchema.nullish(),
+  kit: kitSchema.nullish(),
+  budget: z.number().min(0).max(100_000_000).nullish(),
 }).superRefine((e, ctx) => {
+  for (const [i, p] of e.prices.entries()) {
+    if (p.unit === 'ALL') continue
+    const bad = p.who === 'ADULT' ? 'An adult pays for the whole event only · الكبير بيدفع للفعالية كلها بس'
+      : e.days.length < 2 ? 'A price by day needs two days or more · السعر باليوم محتاج يومين أو أكتر'
+      : p.unit === 'PACK' && (!p.packDays || p.packDays >= e.days.length) ? 'A pack is smaller than the whole event: 2 days or more · الباقة أقل من الفعالية كلها: يومين أو أكتر' : null
+    if (bad) ctx.addIssue({ code: 'custom', path: ['prices', i, 'packDays'], message: bad })
+  }
+  if (e.tickets && (!!e.tickets.groupMin !== !!e.tickets.groupPct)) ctx.addIssue({ code: 'custom', path: ['tickets'], message: 'Group discount: write how many children and the % · خصم المجموعة: اكتب كام طفل والنسبة' })
   if ((e.placeKind === 'BRANCH' || e.placeKind === 'PARTNER') && !e.campusId) ctx.addIssue({ code: 'custom', path: ['campusId'], message: 'Choose the place · اختار المكان' })
   if (e.placeKind === 'OUTSIDE' && !e.address) ctx.addIssue({ code: 'custom', path: ['address'], message: 'Write the address · اكتب العنوان' })
   if (e.ageFrom && e.ageTo && e.ageFrom > e.ageTo) ctx.addIssue({ code: 'custom', path: ['ageTo'], message: 'The age «to» is smaller than «from» · السن «لحد» أصغر من «من»' })
@@ -113,7 +135,7 @@ export function ageFits(e: { ageFrom?: number | null; ageTo?: number | null }, a
 
 /** What the system knows about the person a price is chosen for. */
 export interface PriceFacts { ours: boolean; subjectIds: string[]; partnerIds: string[] }
-export interface PriceLine { id: string; who: PriceWho; group: PriceGroup; refId: string | null; amount: number }
+export interface PriceLine { id: string; who: PriceWho; group: PriceGroup; refId: string | null; amount: number; unit?: string; packDays?: number | null }
 const RANK: Record<PriceGroup, number> = { COURSE: 4, PARTNER: 3, OURS: 2, GUEST: 2, ANY: 1 }
 
 /** The most specific line that fits; the cheaper one on a tie. null = this person cannot book (no line fits). No lines at all = free. */

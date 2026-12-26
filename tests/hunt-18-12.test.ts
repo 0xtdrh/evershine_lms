@@ -102,7 +102,7 @@ describe('S1333 / S1340 / S1339 (owner 18/12)', () => {
   it('an automatic statement at 0 EGP is held by the daily job, not sent', () => {
     const s = read('lib/partner-portal/money.ts')
     expect(s).toContain('byJob && Number(s.periodBalance) === 0')
-    expect((s.match(/await shareOrHold\(/g) ?? []).length).toBe(2)
+    expect((s.match(/await shareOrHold\(/g) ?? []).length).toBe(3) // + events-only partners (events batch 4)
     expect(s).not.toMatch(/if \(settings\.autoShare\) await shareStatement\(r\.value\.id/)
   })
   it('portal help gives a WhatsApp contact', () => {

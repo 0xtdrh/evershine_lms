@@ -17,6 +17,7 @@ import { Prisma, type Role } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import { coveredGroupIds, getTeacherByUserId, teacherCanAccessClassSection } from '@/lib/academic/teacher-scope'
+import { readWork } from '@/lib/exam/rules'
 import { sessionsPerCycle } from '@/lib/groups/cycle-rules'
 import { occurrencesFor } from '@/lib/groups/occurrences'
 import { cairoDateTimeToUtc, cairoToday } from '@/lib/dates/cairo'
@@ -117,7 +118,7 @@ export interface GroupLessons {
   heldCount: number
   /** a02 M4: a recorded course's access; null otherwise */
   access?: { state: string; plan: string | null; endsAt: Date | null; applied: number } | null
-  sessions: (SessionState & { id: string; titleEn: string; titleAr: string; objectivesEn: string | null; objectivesAr: string | null; durationMin: number | null; scheduledAt: string | null; override: 'OPEN' | 'LOCKED' | null; gate: SessionGate | null; lockedReason: { en: string; ar: string } | null })[]
+  sessions: (SessionState & { workKind: import('@/lib/exam/rules').WorkKind; id: string; titleEn: string; titleAr: string; objectivesEn: string | null; objectivesAr: string | null; durationMin: number | null; scheduledAt: string | null; override: 'OPEN' | 'LOCKED' | null; gate: SessionGate | null; lockedReason: { en: string; ar: string } | null })[]
 }
 
 /** All curriculum sessions of a group with their open / locked state (per student when studentId is given). */
@@ -137,7 +138,7 @@ export async function groupLessons(groupId: string, opts: { studentId?: string }
 
   const sessions = await prisma.curriculumSession.findMany({
     where: { editionId: edition.id }, orderBy: { number: 'asc' },
-    select: { id: true, number: true, titleEn: true, titleAr: true, objectivesEn: true, objectivesAr: true, durationMin: true, releaseAt: true },
+    select: { id: true, number: true, titleEn: true, titleAr: true, objectivesEn: true, objectivesAr: true, durationMin: true, releaseAt: true, work: true },
   })
   const today = cairoToday()
   const from = day(new Date(Date.now() - 200 * DAY))
@@ -238,7 +239,7 @@ export async function groupLessons(groupId: string, opts: { studentId?: string }
       const st = states[i]
       const blocker = st.blockedBy != null ? gates.get(st.blockedBy) : undefined
       return {
-        ...s, ...st,
+        ...s, ...st, work: undefined, workKind: readWork(s.work).kind,
         ...((accessLock || relLock(i) || dripLock(i)) && { open: false }),
         ...(drip?.[i]?.opensOn && { opensOn: drip[i].opensOn }),
         scheduledAt: s.number > offset ? startsByNo[s.number - offset] ?? null : null,
@@ -483,7 +484,9 @@ export async function studentLessonsOverview(studentId: string) {
 export interface LessonAccess { ok: boolean; code?: string; message?: string; group?: GroupLessons; state?: GroupLessons['sessions'][number] }
 
 /** Checks that a student may open one curriculum session through one of their groups. */
-export async function studentLessonAccess(studentId: string, groupId: string, sessionId: string): Promise<LessonAccess> {
+/** `door: 'OPEN'` = the lecture page itself, its quizzes and its homework (they have their own rules); every other part of an
+ *  EXAM lecture opens only while the child's clock runs (S2771). */
+export async function studentLessonAccess(studentId: string, groupId: string, sessionId: string, door: 'EXAM' | 'OPEN' = 'EXAM'): Promise<LessonAccess> {
   if (!(await studentInGroup(studentId, groupId))) return { ok: false, code: 'FORBIDDEN', message: 'Not your group' }
   // FIN-2: an unpaid platform fee set to "lock the learning platform" (S960: finished courses stay open for revision,
   // S962: recorded courses without this fee are never closed, S963: staff may open them for a week)
@@ -495,18 +498,27 @@ export async function studentLessonAccess(studentId: string, groupId: string, se
   const state = gl?.sessions.find((s) => s.id === sessionId)
   if (!gl || !state) return { ok: false, code: 'NOT_FOUND', message: 'Lesson not found' }
   if (!state.open) return { ok: false, code: 'LOCKED', message: state.lockedReason ? `${state.lockedReason.en} · ${state.lockedReason.ar}` : 'This lesson is not open yet' }
+  if (door === 'EXAM') { const shut = await (await import('@/lib/exam/engine')).examDoor(studentId, sessionId, groupId); if (shut) return { ok: false, ...shut } }
   return { ok: true, group: gl, state }
 }
 
 /** Student view of an open lesson: student-visible blocks (media through the logged proxy), ticks, group notes. */
 export async function studentLesson(studentId: string, groupId: string, sessionId: string) {
-  const access = await studentLessonAccess(studentId, groupId, sessionId)
+  const access = await studentLessonAccess(studentId, groupId, sessionId, 'OPEN')
   if (!access.ok) return access
   const s = await prisma.curriculumSession.findUnique({ where: { id: sessionId } })
-  const blocks = (await prisma.curriculumBlock.findMany({ where: { sessionId }, orderBy: [{ order: 'asc' }, { createdAt: 'asc' }] }))
-    .filter((b) => visibleTo(b.audience, 'STUDENT'))
+  // S2771: an exam lecture is hidden until he starts it, and closed again after it (its quizzes and homework stay)
+  const { examOf, examForStudent } = await import('@/lib/exam/engine')
+  const { workInteractive } = await import('@/lib/exam/rules')
+  const ex = await examOf(studentId, sessionId, groupId)
+  const all = (await prisma.curriculumBlock.findMany({ where: { sessionId }, orderBy: [{ order: 'asc' }, { createdAt: 'asc' }] })).filter((b) => visibleTo(b.audience, 'STUDENT'))
+  const own = (t: string) => t === 'QUIZ' || t === 'ASSIGNMENT'
+  const blocks = all
+    .filter((b) => ex.state === 'NONE' || ex.state === 'RUNNING' || own(b.type))
     .map((b) => {
-      let data = studentSafeData(b.type, (b.data ?? {}) as Record<string, unknown>, studentId, b.id)
+      const raw = (b.data ?? {}) as Record<string, unknown>
+      const iv = b.type === 'VIDEO' && ex.work.kind !== 'EXPLAIN' ? parseInteractive(raw.interactive) : null
+      let data = studentSafeData(b.type, iv ? { ...raw, interactive: workInteractive(iv, ex.work.kind) } : raw, studentId, b.id)
       // a02 M4: a protected video is played through /api/videos/play
       if (b.type === 'VIDEO' && (data.protected as { videoId?: string } | undefined)?.videoId) data = { ...data, videoRef: { g: groupId, s: studentId } }
       const hasMedia = !!(data.media as { publicId?: string } | undefined)?.publicId
@@ -522,9 +534,11 @@ export async function studentLesson(studentId: string, groupId: string, sessionI
     ok: true,
     value: {
       group: access.group!.group,
-      session: { id: s!.id, number: s!.number, titleEn: s!.titleEn, titleAr: s!.titleAr, objectivesEn: s!.objectivesEn, objectivesAr: s!.objectivesAr, materialsEn: s!.materialsEn, materialsAr: s!.materialsAr, durationMin: s!.durationMin },
-      blocks, done,
+      session: { id: s!.id, number: s!.number, titleEn: s!.titleEn, titleAr: s!.titleAr, missionEn: s!.missionEn ?? null, missionAr: s!.missionAr ?? null, objectivesEn: s!.objectivesEn, objectivesAr: s!.objectivesAr, materialsEn: s!.materialsEn, materialsAr: s!.materialsAr, durationMin: s!.durationMin },
+      blocks, done, workKind: ex.work.kind, exam: examForStudent(ex, all.filter((b) => !own(b.type)).length),
       notes: await groupNotes(groupId, s!.number),
+      // S2748: an absent child sees the parts his group did without him (never while an exam lecture is closed)
+      missed: ex.state === 'NONE' ? await (await import('@/lib/lesson-plan/links')).missedOf(studentId, groupId, sessionId).catch(() => null) : null,
       prevId: open[i - 1]?.id ?? null,
       nextId: open[i + 1]?.id ?? null,
     },
@@ -552,6 +566,7 @@ export async function setProgress(studentId: string, groupId: string, blockId: s
       update: {},
     })
   } else await prisma.lessonProgress.deleteMany({ where: { studentId, blockId } })
+  if (done) (await import('@/lib/nova/learning')).novaLesson(studentId, groupId, blockId) // S2050 (once per item, a second tick gives nothing)
   if (done && access.group?.group.kind === 'RECORDED') await (await import('@/lib/recorded/engine')).tryCertificate(studentId, groupId)
   return { ok: true }
 }
@@ -567,9 +582,10 @@ export async function logLessonView(row: { userId: string; studentId?: string | 
 /** Parent view: per group, the sessions already open with what was learned (titles + objectives). */
 export async function parentLessonsSummary(studentId: string) {
   const groups = await studentLessonsOverview(studentId)
+  const asked = await prisma.lessonQuestion.groupBy({ by: ['sessionId'], where: { studentId, status: { not: 'CLOSED' } }, _count: { _all: true } })
   return groups.map((g) => ({
     group: g.group, edition: g.edition, feeLocked: g.feeLocked,
-    sessions: g.sessions.filter((s) => s.open).map((s) => ({ number: s.number, titleEn: s.titleEn, titleAr: s.titleAr, objectivesEn: s.objectivesEn, objectivesAr: s.objectivesAr, items: s.items, done: s.done })),
+    sessions: g.sessions.filter((s) => s.open).map((s) => ({ id: s.id, asked: asked.find((a) => a.sessionId === s.id)?._count._all ?? 0, number: s.number, titleEn: s.titleEn, titleAr: s.titleAr, objectivesEn: s.objectivesEn, objectivesAr: s.objectivesAr, items: s.items, done: s.done })),
     total: g.total,
   }))
 }

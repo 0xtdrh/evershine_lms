@@ -130,7 +130,7 @@ export function Queues({ selected, onSelect, campuses, campusId, onCampus, canOp
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold">{c.turn}</span>
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <button type="button" className="block min-h-8 max-w-full truncate text-start font-medium hover:underline" onClick={() => onChild(c, q)}>{c.name}</button>
-                      <p className="text-xs text-slate-500">{L('waiting', 'مستني من')} {daysText(c.daysWaiting)}{ageText(c.age)}{c.phone && <> · <a href={`tel:${c.phone}`} className="underline" dir="ltr">{c.phone}</a></>}</p>
+                      <p className="text-xs text-slate-500">{L('waiting', 'في القايمة من')} {daysText(c.daysWaiting)}{ageText(c.age)}{c.phone && <> · <a href={`tel:${c.phone}`} className="underline" dir="ltr">{c.phone}</a></>}</p>
                       <div className="flex flex-wrap gap-1.5">
                         {c.offerUntil && <StatusPill tone="good">{c.group ? L(`A seat is kept in ${c.group.label}`, `مكان محجوز في ${c.group.label}`) : L('A seat is kept for him', 'فيه مكان محجوز له')}</StatusPill>}
                         {c.busy && <StatusPill tone="new">{L('Has an offer in another group, or is in one', 'معاه عرض في جروب تاني، أو جوّه جروب')}</StatusPill>}

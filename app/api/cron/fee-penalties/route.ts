@@ -49,9 +49,10 @@ export async function GET(request: NextRequest) {
       select: { id: true },
     })
 
-    await prisma.$transaction(async (tx) => {
-      await tx.feeInvoice.update({
-        where: { id: invoice.id },
+    const done = await prisma.$transaction(async (tx) => {
+      // paid / cancelled / already penalised since the list was read = skipped
+      const took = await tx.feeInvoice.updateMany({
+        where: { id: invoice.id, paidAmount: invoice.paidAmount, totalAmount: invoice.totalAmount, status: invoice.status, isPenaltyApplied: false },
         data: {
           penaltyAmount: penalty,
           isPenaltyApplied: true,
@@ -60,6 +61,7 @@ export async function GET(request: NextRequest) {
           status: 'OVERDUE',
         },
       })
+      if (took.count !== 1) return false
       await tx.student.update({
         where: { id: invoice.studentId },
         data: { dueAmount: { increment: penalty }, totalFeeAmount: { increment: penalty } },
@@ -86,8 +88,9 @@ export async function GET(request: NextRequest) {
           relatedId: invoice.id,
         },
       })
+      return true
     })
-    applied++
+    if (done) applied++
   }
 
   return NextResponse.json({ success: true, applied, processed: overdue.length })

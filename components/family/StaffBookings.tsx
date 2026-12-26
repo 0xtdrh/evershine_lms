@@ -49,7 +49,7 @@ export function StaffBookings({ canUpdate }: { canUpdate: boolean }) {
         ))}
       </div>
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table className="w-full text-sm">
+        <table className="tn-rows-as-cards w-full text-sm">
           <thead className="bg-slate-50 text-slate-600"><tr>
             <th className="p-2 text-start">{L('Student', 'الطالب')}</th><th className="p-2 text-start">{L('Course', 'الكورس')}</th><th className="p-2 text-start">{L('Way / group', 'الطريقة / الجروب')}</th>
             <th className="p-2 text-start">{L('Invoice', 'الفاتورة')}</th><th className="p-2 text-start">{L('Status', 'الحالة')}</th><th className="p-2" />

@@ -8,9 +8,14 @@ import { z } from 'zod'
 import { createdResponse, errors, successResponse } from '@/lib/api-response'
 import { MODES } from '@/lib/delivery/modes'
 import { book, listOneToOne, type BookInput } from '@/lib/one-to-one/engine'
+import { childClashAt, clashAnswer } from '@/lib/schedule/clash'
 import { oneToOneError, oneToOneUser } from '@/lib/one-to-one/http'
+import { allowsCampus } from '@/lib/places/rules'
+import { canSeeStudent, loadPlaces } from '@/lib/places/server'
+import { checkPermission } from '@/lib/rbac'
 import { PLANS } from '@/lib/one-to-one/rules'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,6 +32,7 @@ const schema = z.object({
   minutes: z.number().int().min(10).max(300).nullish(),
   force: z.boolean().optional(),
   fromGroupId: z.string().min(1).nullish(),
+  goAhead: z.boolean().optional(),
 })
 
 export async function GET(request: NextRequest) {
@@ -41,8 +47,20 @@ async function POST_(request: NextRequest) {
   if ('error' in u) return u.error
   const parsed = schema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
+  // S2671: the child himself is busy then (a child who is not theirs to see is refused by book() below, without a word about his groups)
+  const { studentIds, slots, minutes, fromGroupId, goAhead } = parsed.data
+  const seen = await Promise.all(studentIds.map((id) => canSeeStudent(u.user as never, id)))
+  if (seen.every(Boolean)) {
+    const clashes = (await Promise.all(studentIds.map((id) => childClashAt(id, slots, minutes, fromGroupId ? [fromGroupId] : [])))).flat()
+    const clash = await clashAnswer(u.user, clashes, goAhead, { entityType: 'Student', entityId: studentIds[0] })
+    if (clash) return clash
+  }
   try { return createdResponse(await book(u.user, parsed.data as BookInput)) } catch (e) { return oneToOneError(e) }
 }
 
 // a03: it makes invoices
-export const POST = withMonthLock(POST_)
+export const POST = withOnce(withMonthLock(POST_), async ({ user, body }) => {
+  if (!checkPermission(user.role, 'one_to_one', 'create') || !allowsCampus(await loadPlaces(user), body?.campusId)) return false
+  for (const id of (body?.studentIds ?? []) as string[]) if (!(await canSeeStudent(user, id))) return false
+  return true
+})

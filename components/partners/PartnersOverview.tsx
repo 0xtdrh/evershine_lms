@@ -18,6 +18,7 @@ interface Overview {
   ending: { partnerId: string; partner: string; contract: string; daysLeft: number | null; state: string }[]
   notStarted: { partnerId: string; partner: string }[]
   incomplete: { partnerId: string; partner: string; missing: string[] }[]
+  happy?: { partnerId: string; partner: string; happyPct: number; faces: number }[]
   followUps: { id: string; partnerId: string; partner: string; kind: string; summary: string; followUpAt: string }[]
   drafts: { id: string; number: string; partnerId: string; partner: string }[]
 }
@@ -31,6 +32,8 @@ export function PartnersOverview({ canExportMoney }: { canExportMoney: boolean }
   const tile = (label: string, value: string | number, tone = 'text-slate-900') => (
     <Card><CardContent className="p-3"><p className="text-xs text-slate-500">{label}</p><p className={`text-xl font-bold ${tone}`}>{value}</p></CardContent></Card>
   )
+  // S2651: on a phone these six are one small card, not six tiles before the work starts
+  const small = (label: string, value: string | number, tone = 'text-slate-900') => <span className="whitespace-nowrap">{label} <b className={tone}>{value}</b></span>
   const attention = [
     ...o.ending.map((e) => ({ key: `e${e.partnerId}${e.contract}`, href: `/dashboard/partners/${e.partnerId}`, text: `${e.partner}: ${e.contract} — ${e.state === 'ENDED' ? L('ended', 'انتهى') : `${L('ends in', 'بينتهي بعد')} ${L(`${e.daysLeft} days`, arCount(e.daysLeft, AR_NOUN.day))}`}` })),
     ...o.followUps.map((f) => ({ key: `f${f.id}`, href: `/dashboard/partners/${f.partnerId}`, text: `${L('Follow up', 'متابعة')} — ${f.partner}: ${f.summary.slice(0, 80)}` })),
@@ -40,7 +43,15 @@ export function PartnersOverview({ canExportMoney }: { canExportMoney: boolean }
   ]
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+      <Card className="md:hidden"><CardContent className="flex flex-wrap gap-x-4 gap-y-1 p-3 text-sm text-slate-600">
+        {small(L('Places', 'الأماكن'), o.counts.places)}
+        {small(L('Running groups', 'جروبات شغالة'), o.counts.activeGroups)}
+        {o.counts.endingContracts > 0 && small(L('Contracts ending', 'عقود قربت تنتهي'), o.counts.endingContracts, 'text-amber-600')}
+        {o.counts.followUpsDue > 0 && small(L('Follow-ups today', 'متابعات النهارده'), o.counts.followUpsDue, 'text-amber-600')}
+        {o.money && small(L('Partners owe us', 'الشركاء عليهم لينا'), money(o.money.toReceive), 'text-emerald-700')}
+        {o.money && small(L('We owe partners', 'علينا للشركاء'), money(o.money.toPay), 'text-rose-700')}
+      </CardContent></Card>
+      <div className="hidden gap-2 md:grid md:grid-cols-3 xl:grid-cols-6">
         {/* S1335 (owner 18/12): «active partners» is already the first number at the top of the screen — not repeated here */}
         {tile(L('Places', 'الأماكن'), o.counts.places)}
         {tile(L('Running groups', 'جروبات شغالة'), o.counts.activeGroups)}
@@ -53,6 +64,12 @@ export function PartnersOverview({ canExportMoney }: { canExportMoney: boolean }
         <Card><CardContent className="space-y-1 p-3 text-sm">
           <p className="flex items-center gap-2 font-semibold text-amber-700"><AlertTriangle className="h-4 w-4" />{L('Needs attention', 'محتاج متابعة')}</p>
           <ul className="space-y-1">{attention.slice(0, 12).map((x) => <li key={x.key}><Link href={x.href} className="text-slate-700 hover:underline">• {x.text}</Link></li>)}</ul>
+        </CardContent></Card>
+      )}
+      {!!o.happy?.length && (
+        <Card><CardContent className="space-y-1 p-3 text-sm">
+          <p className="font-semibold text-slate-800">😀 {L('Children who liked the sessions (last 30 days)', 'الأطفال اللي الحصص عجبتهم (آخر 30 يوم)')}</p>
+          <ul className="space-y-1">{o.happy.map((h) => <li key={h.partnerId}><Link href={`/dashboard/partners/${h.partnerId}`} className="flex items-center justify-between gap-2 hover:underline"><span className="text-slate-700">{h.partner}</span><span className={`tabular-nums font-semibold ${h.happyPct < 50 ? 'text-rose-600' : h.happyPct < 75 ? 'text-amber-600' : 'text-emerald-700'}`}>{h.happyPct}% <span className="text-xs font-normal text-slate-500">({h.faces})</span></span></Link></li>)}</ul>
         </CardContent></Card>
       )}
       <div className="flex flex-wrap gap-2">

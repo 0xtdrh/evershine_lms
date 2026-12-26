@@ -11,6 +11,7 @@ import { I18nProvider, L, useI18n } from '@/lib/i18n/client'
 import { cycleLabel } from '@/lib/i18n/labels'
 import { statusName } from '@/lib/i18n/status'
 import { methodLabel } from '@/lib/fees/method-label'
+import { PaperFoot } from '@/components/prints/PaperFoot'
 
 interface RefundView {
   refundNumber: string | null
@@ -79,6 +80,7 @@ function RefundReceipt({ id }: { id: string }) {
         {row('الطريقة · As', r.method === 'WALLET' ? L('Credit in the student wallet', 'رصيد في محفظة الطالب') : `${L('Money back', 'فلوس رجعت')}${r.payoutMethod ? ` (${methodLabel(r.payoutMethod, locale)})` : ''}`)}
         {r.reason && row('السبب · Reason', r.reason)}
         {r.approvedBy && row('وافق عليه · Approved by', r.approvedBy)}
+        {r.approvedAt && <PaperFoot paper="refund" small={thermal} />}
         <div className="mt-6 flex justify-between gap-4"><span>التوقيع · Signature: ________</span></div>
       </div>
     </div>

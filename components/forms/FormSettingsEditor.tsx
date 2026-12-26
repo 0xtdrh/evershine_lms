@@ -91,9 +91,9 @@ export function FormActionsEditor({ actions, set }: { actions: FormAction[]; set
         {has('MESSAGE') && (
           <div className="grid gap-2 sm:grid-cols-2">
             <input dir="rtl" className={inp} placeholder={L('Title (Arabic)', 'العنوان (عربي)')} value={has('MESSAGE')!.titleAr ?? ''} onChange={(e) => patch('MESSAGE', { titleAr: e.target.value })} />
-            <input dir="ltr" className={inp} placeholder="Title (English)" value={has('MESSAGE')!.titleEn ?? ''} onChange={(e) => patch('MESSAGE', { titleEn: e.target.value })} />
+            <input dir="ltr" className={inp} placeholder={L('Title (English)', 'العنوان (إنجليزي)')} value={has('MESSAGE')!.titleEn ?? ''} onChange={(e) => patch('MESSAGE', { titleEn: e.target.value })} />
             <textarea dir="rtl" className={`${inp} h-20 py-1`} placeholder={L('Text (Arabic)', 'النص (عربي)')} value={has('MESSAGE')!.textAr ?? ''} onChange={(e) => patch('MESSAGE', { textAr: e.target.value })} />
-            <textarea dir="ltr" className={`${inp} h-20 py-1`} placeholder="Text (English)" value={has('MESSAGE')!.textEn ?? ''} onChange={(e) => patch('MESSAGE', { textEn: e.target.value })} />
+            <textarea dir="ltr" className={`${inp} h-20 py-1`} placeholder={L('Text (English)', 'الكلام (إنجليزي)')} value={has('MESSAGE')!.textEn ?? ''} onChange={(e) => patch('MESSAGE', { textEn: e.target.value })} />
           </div>
         )}
       </ActionCard>

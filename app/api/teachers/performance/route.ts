@@ -36,7 +36,13 @@ export async function GET(req: Request) {
     // M0: instructors of the person's places
     if (!(await canSeeTeacher(session.user, teacherId))) return errors.forbidden()
     const p = await teacherPerformance(teacherId, from, to)
-    return p ? successResponse({ own: false, rows: [p] }) : errors.notFound('Instructor')
+    return p ? successResponse({ own: false, rows: await withMarks([p], from, to) }) : errors.notFound('Instructor')
   }
-  return successResponse({ own: false, rows: await performanceTable(null, from, to, teacherWhere(await requestPlaces(session.user))) })
+  return successResponse({ own: false, rows: await withMarks(await performanceTable(null, from, to, teacherWhere(await requestPlaces(session.user))), from, to) })
+}
+
+/** S2490 (owner 24/12): the share of session marks his children did alone — management only (never on the instructor's own page). */
+async function withMarks<T extends { teacher: { id: string } }>(rows: T[], from: Date, to: Date) {
+  const m = await (await import('@/lib/session-marks/engine')).teacherMarks(rows.map((r) => r.teacher.id), from, to)
+  return rows.map((r) => ({ ...r, marks: m.get(r.teacher.id) ?? null }))
 }

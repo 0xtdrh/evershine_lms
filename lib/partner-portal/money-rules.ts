@@ -3,6 +3,7 @@
  * Amounts are from TechNova's side everywhere in the system (+ = the partner owes us); the portal turns them into
  * «you pay / you receive» so the body never reads a minus sign.
  */
+import { isRealDay } from '@/lib/validation/day'
 
 export interface MoneySettings {
   /** the monthly statement is made by the system in the first days of the month */
@@ -30,7 +31,7 @@ export function cleanMoney(raw: unknown): MoneySettings {
 }
 
 const DAY = 86_400_000
-const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))
+const isDay = (v: unknown): v is string => typeof v === 'string' && isRealDay(v)
 export const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
 export const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY)
 

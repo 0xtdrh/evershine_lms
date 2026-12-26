@@ -9,7 +9,7 @@ import { isLegacyApi } from '@/lib/security/legacy'
  */
 const ALLOWED = new Set([
   // used through a built address, a file link, or from outside the app
-  '/api/h5p/[blockId]/f/[token]/[...path]', '/api/curriculum/images/[id]', '/api/certificate-assets/[id]', '/api/logo', '/api/staff-applications/[id]/cv',
+  '/api/h5p/[blockId]/f/[token]/[...path]', '/api/public/calendar/[token]', '/api/curriculum/images/[id]', '/api/certificate-assets/[id]', '/api/logo', '/api/staff-applications/[id]/cv',
   '/api/data/[key]/import/commit', '/api/courses-hub/[kind]/[id]/media/[mediaId]', '/api/certificate-templates', '/api/certificate-templates/[id]',
   '/api/quizzes/analysis', '/api/notifications/counts', '/api/today', '/api/expenses', '/api/admissions/public-options', '/api/public/codes',
   '/api/verify', '/api/verify/[certificateNumber]', '/api/admin/demo-data', '/api/admin/cloudinary-diagnostics',

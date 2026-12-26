@@ -10,6 +10,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { CHANNEL_LABEL, REASON_LABEL } from '@/components/students/StudentContactLogCard'
 import { Check, Loader2, PhoneCall } from 'lucide-react'
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { FamilyBoard } from '@/components/family/FamilyBoard'
+import { useUrlTab } from '@/hooks/use-url-tab'
 import { L, useI18n } from '@/lib/i18n/client'
 
 interface Row {
@@ -31,7 +35,8 @@ const wa = waHref
 export default function FollowUpsPage() {
   useI18n() // re-render on a language switch
   const qc = useQueryClient()
-  const { data, isLoading, error } = useQuery({ queryKey: ['follow-ups'], queryFn: () => fetchApi<Data>('/api/contact-logs/follow-ups') })
+  const [tab, setTab] = useUrlTab()
+  const { data, isLoading, error } = useQuery({ queryKey: ['follow-ups'], queryFn: () => fetchApi<Data>('/api/contact-logs/follow-ups'), enabled: tab === 'dates' })
   const done = useMutation({
     mutationFn: (id: string) => fetchApi(`/api/contact-logs/${id}`, { method: 'PATCH', body: JSON.stringify({ followUpDone: true }) }),
     onSuccess: () => { notify.success(L('Done', 'تم')); qc.invalidateQueries({ queryKey: ['follow-ups'] }) },
@@ -70,12 +75,14 @@ export default function FollowUpsPage() {
       </CardContent>
     </Card>
   )
+  const board = tab !== 'dates'
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900"><PhoneCall className="h-5 w-5 text-indigo-600" /> {L('Follow-ups', 'المتابعات')}</h1>
-        <p className="text-sm text-slate-500">{L('Parents you said you would contact again. Log a new contact from the student page.', 'أولياء الأمور اللي قلت هتكلمهم تاني. سجّل تواصل جديد من صفحة الطالب.')}</p>
+    <PageFrame>
+      <PageHeader icon={PhoneCall} title={L('Families to follow', 'متابعة العائلات')} help={L('Every family that needs you now is one row: a call you promised, a task, a child who went quiet, a family at risk. Press «Talked» after the call.', 'كل عيلة محتاجاك دلوقتي سطر واحد: مكالمة وعدت بيها، مهمة، طفل بطّل يفتح المنصة، عيلة في خطر. بعد المكالمة دوس «كلمتهم».')} />
+      <div className="flex gap-2" role="tablist">
+        {([['board', L('Families', 'العائلات')], ['dates', L('Calls by date', 'المكالمات بالتاريخ')]] as const).map(([k, t]) => <button key={k} type="button" role="tab" aria-selected={board === (k === 'board')} onClick={() => setTab(k)} className={`min-h-10 rounded-lg border px-4 text-sm font-semibold ${board === (k === 'board') ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>{t}</button>)}
       </div>
+      {board ? <FamilyBoard /> : <>
       {isLoading && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> {L('Loading…', 'بيحمّل…')}</p>}
       {error && <p className="text-sm text-rose-600">{(error as Error).message}</p>}
       {data && (
@@ -85,6 +92,7 @@ export default function FollowUpsPage() {
           {section(L('Next two weeks', 'الأسبوعين الجايين'), data.upcoming, 'text-slate-700', data.counts?.upcoming)}
         </>
       )}
-    </div>
+      </>}
+    </PageFrame>
   )
 }

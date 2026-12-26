@@ -7,17 +7,20 @@ import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { DEFAULT_PERMISSION_MATRIX, rolePermission } from '@/lib/rbac'
 import { forgetPermissionContext } from '@/lib/permission-context'
 import { RESOURCE_META } from '@/lib/admin/permission-labels'
-import { ACTIONS, aboveAdmin, effective, isRisky, READY_TITLES, riskyExtras, type Act } from './rules'
+import { ACTIONS, aboveAdmin, effective, isRisky, LATER_TITLES, READY_TITLES, riskyExtras, type Act } from './rules'
 
 export class TitleError extends Error {
   constructor(public code: string, message: string, public status = 400) { super(message) }
 }
 const SEEDED = 'jobTitles.seeded'
 
-/** The four ready titles (owner 4/12), made once. */
+/** The ready titles (owner 4/12 + «مسؤول مخزون» 24/12), each made once. */
 export async function ensureReadyTitles(userId?: string) {
-  if (await getSetting<boolean>(SEEDED, false)) return
-  for (const t of READY_TITLES) {
+  const seeded = await getSetting<boolean>(SEEDED, false)
+  // KITS 24/12: a title added later is made once on a database that was already seeded (a deleted one never comes back)
+  const later = seeded ? (await Promise.all(Object.entries(LATER_TITLES).map(async ([k, flag]) => ((await getSetting<boolean>(flag, false)) ? null : k)))).filter((k): k is string => !!k) : []
+  if (seeded && !later.length) return
+  for (const t of READY_TITLES.filter((x) => !seeded || later.includes(x.key))) {
     const had = await prisma.jobTitle.findUnique({ where: { key: t.key } })
     if (had) continue
     await prisma.jobTitle.create({
@@ -27,6 +30,7 @@ export async function ensureReadyTitles(userId?: string) {
       },
     })
   }
+  for (const [, flag] of Object.entries(LATER_TITLES)) await setSetting(flag, true, userId)
   await setSetting(SEEDED, true, userId)
 }
 

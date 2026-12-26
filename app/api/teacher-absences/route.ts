@@ -16,17 +16,21 @@ import { prisma } from '@/lib/prisma'
 import { errors, createdResponse, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { getTeacherByUserId } from '@/lib/academic/teacher-scope'
-import { canSeeTeacher } from '@/lib/places/server'
+import { canSeeTeacher, loadPlaces } from '@/lib/places/server'
+import { teacherWhere } from '@/lib/places/rules'
+import { usersWithPermission } from '@/lib/notifications/events'
 import { getTeacherSessionsOnDate } from '@/lib/teachers/schedule'
 import { cairoDateTimeToUtc } from '@/lib/dates/cairo'
 import type { Role } from '@prisma/client'
 import { qFieldEnum } from '@/lib/http/query'
+import { noteText } from '@/lib/validation/note'
+import { cutText } from '@/lib/db/note'
 
 const bodySchema = z.object({
   date: z.string().min(1),
   scope: z.enum(['FULL_DAY', 'SINGLE_SESSION']),
   classSectionId: z.string().min(1).optional(),
-  reason: z.string().min(3, 'Give a reason'),
+  reason: noteText().min(3, 'Give a reason · اكتب السبب'),
   isForceMajeure: z.boolean().optional(),
 }).refine(
   (d) => d.scope !== 'SINGLE_SESSION' || !!d.classSectionId,
@@ -109,19 +113,18 @@ export async function POST(request: NextRequest) {
 
   // Notify everyone whose role can approve absences.
   try {
-    const approverUsers = await prisma.user.findMany({
-      where: { role: { in: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY'] } },
-      select: { id: true },
-    })
-    const teacher = await prisma.teacher.findUnique({ where: { id: teacherId }, select: { firstName: true, lastName: true } })
+    const teacher = await prisma.teacher.findUnique({ where: { id: teacherId }, select: { firstName: true, lastName: true, campusId: true } })
+    // S2690: the people of HIS place who may decide (it went to every branch, stopped accounts too)
+    const approverUsers = (await usersWithPermission('teacher_absences', 'approve', teacher?.campusId ?? null)).map((uid) => ({ id: uid }))
     const urgentPrefix = isLate ? '🚨 URGENT — ' : ''
     await prisma.notification.createMany({
       data: approverUsers.map((u) => ({
         userId: u.id,
         title: `${urgentPrefix}Absence request from ${teacher?.firstName} ${teacher?.lastName}`,
-        message: parsed.data.scope === 'FULL_DAY'
+        // this column takes 191 letters: a long reason stopped the whole notice, and nobody knew about the request
+        message: cutText(parsed.data.scope === 'FULL_DAY'
           ? `Requesting the full day off on ${parsed.data.date}. Reason: ${parsed.data.reason}`
-          : `Requesting to skip one session on ${parsed.data.date}. Reason: ${parsed.data.reason}`,
+          : `Requesting to skip one session on ${parsed.data.date}. Reason: ${parsed.data.reason}`, 190),
         titleAr: `${isLate ? '🚨 عاجل — ' : ''}طلب غياب من ${teacher?.firstName} ${teacher?.lastName}`,
         messageAr: parsed.data.scope === 'FULL_DAY'
           ? `طالب اليوم كله يوم ${parsed.data.date}. السبب: ${parsed.data.reason}`
@@ -155,10 +158,13 @@ export async function GET(request: NextRequest) {
     if (denied) return denied
     teacherFilter = teacherIdParam ?? undefined
   }
+  // S2690: a branch sees the absences of its own instructors only (the reasons are private)
+  const places = role === 'TEACHER' ? null : await loadPlaces(session.user)
 
   const rows = await prisma.teacherAbsence.findMany({
     where: {
       ...(teacherFilter && { teacherId: teacherFilter }),
+      ...(places && !places.all && { teacher: teacherWhere(places) }),
       ...(status && { status: status as 'PENDING' | 'APPROVED' | 'REJECTED' }),
     },
     include: {

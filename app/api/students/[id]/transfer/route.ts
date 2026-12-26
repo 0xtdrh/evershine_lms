@@ -6,6 +6,7 @@
  * POST /api/students/[id]/transfer  { fromClassSectionId, toClassSectionId, creditTo, discountDecisions, reason? }
  */
 
+import { childClash, clashAnswer } from '@/lib/schedule/clash'
 import { canSeeGroup } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
@@ -50,6 +51,7 @@ const bodySchema = z.object({
   discountDecisions: z.array(z.object({ assignmentId: z.string().min(1), action: z.enum(['MOVE', 'KEEP', 'END']) })).default([]),
   reason: z.string().trim().max(500).optional().nullable(),
   overrideCapacity: z.boolean().optional(),
+  goAhead: z.boolean().optional(),
 })
 
 async function POST_(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -76,6 +78,8 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
   if (d.overrideCapacity && !checkPermission(role, 'group_capacity', 'approve')) {
     return errors.forbidden('Only someone with the “Group capacity” permission can move a student into a full group')
   }
+  const clash = await clashAnswer({ id: session.user.id, role }, await childClash(id, d.toClassSectionId, d.fromClassSectionId), d.goAhead, { entityType: 'ClassSection', entityId: d.toClassSectionId, more: { studentId: id } })
+  if (clash) return clash
   const r = await executeTransfer({ ...(d as Omit<ExecuteTransferInput, 'studentId' | 'userId'>), studentId: id, userId: session.user.id })
   if ('message' in r) return errorFor(r.status, r.message)
   return createdResponse(r, 'Student moved to the new group')

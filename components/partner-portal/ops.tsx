@@ -15,6 +15,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
 import { STATE_LABELS, TOPIC_LABELS, type IssueTopic, type RequestState } from '@/lib/partner-portal/ops-rules'
 import { dayText, Empty, Failed, get, Loading, send } from './bits'
+import { PartnerIncidents } from './incidents'
 
 interface Req { id: string; kind: 'CANCEL' | 'DAYS_OFF' | 'ISSUE' | 'TEACH_OFF'; mine: boolean; group: string | null; place: string | null; day: string | null; dayTo: string | null; urgent: boolean; topic: string | null; text: string; state: RequestState; answer: string | null }
 interface Ops {
@@ -50,6 +51,7 @@ export function OpsScreen({ as }: { as: string | null }) {
   return (
     <div className="space-y-3">
       <h2 className="text-lg font-bold text-slate-900">{L('Requests', 'الطلبات')}</h2>
+      <PartnerIncidents as={as} />
 
       {placeIssues.length > 0 && (
         <section className="space-y-2">

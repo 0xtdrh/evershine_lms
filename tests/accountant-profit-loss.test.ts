@@ -27,6 +27,7 @@ const { mockAuth, mockPrisma, mockTx } = vi.hoisted(() => {
     // Refunds approved in the period are taken off the income (none here).
     partnerStatement: { findMany: vi.fn().mockResolvedValue([]) },
     partnerDeal: { findMany: vi.fn().mockResolvedValue([]) },
+    eventHostPayment: { groupBy: vi.fn().mockResolvedValue([]) },
     refund: {
       aggregate: vi.fn().mockResolvedValue({ _sum: { amount: null } }),
     },

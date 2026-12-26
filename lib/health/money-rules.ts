@@ -59,7 +59,12 @@ export const MONEY_RULES: MoneyRule[] = [
   { key: "code_uses_the_uses_recorded", en: "code \"uses\" = the uses recorded", ar: "عدّاد استخدام الكود = الاستخدامات المسجلة",
     sql: "SELECT c.code, c.uses, COUNT(u.id) AS recorded FROM EnrolmentCode c LEFT JOIN EnrolmentCodeUse u ON u.codeId=c.id GROUP BY c.id HAVING c.uses <> recorded" },
   { key: "expense_movement", en: "an expense is in the cash box at most once, with its amount (OUT)", ar: "المصروف في الخزنة مرة واحدة بنفس المبلغ (خارج)",
-    sql: "SELECT e.id, e.title, e.amount, COUNT(m.id) n, MAX(m.amount) moved, MAX(m.direction) dir FROM Expense e JOIN MoneyMovement m ON m.expenseId=e.id GROUP BY e.id HAVING n > 1 OR ABS(moved - e.amount) >= 0.01 OR dir <> 'OUT'" },
+    // S2616: changed after a box count / a closed month / a bank match = waits for a person (Data Health «paidFromDiffers» lists it), not a mistake
+    sql: `SELECT e.id, e.title, e.amount, COUNT(m.id) n, MAX(m.amount) moved, MAX(m.direction) dir,
+      MAX(m.reconciledAt IS NOT NULL
+        OR EXISTS (SELECT 1 FROM CashCount c WHERE c.accountId=m.accountId AND c.status<>'REJECTED' AND (DATE(LEAST(m.date, e.date)) <= DATE(c.date) OR m.createdAt <= c.createdAt))
+        OR EXISTS (SELECT 1 FROM MonthLock l WHERE l.status='LOCKED' AND l.ym IN (${cairoSqlMonth('m.date')}, ${cairoSqlMonth('e.date')}) AND (l.scopeKey='ALL' OR l.scopeKey=m.campusId OR l.scopeKey=e.campusId))) waits
+      FROM Expense e JOIN MoneyMovement m ON m.expenseId=e.id WHERE e.isApproved=1 AND m.settled IS NULL GROUP BY e.id HAVING n > 1 OR (ABS(moved - e.amount) >= 0.01 AND waits = 0) OR dir <> 'OUT'` },
   { key: "salary_movement", en: "a paid salary is in the cash box at most once, with its net amount (OUT)", ar: "المرتب المدفوع في الخزنة مرة واحدة بصافي المبلغ (خارج)",
     sql: "SELECT s.employeeName, s.month, s.netSalary, COUNT(m.id) n, MAX(m.amount) moved FROM SalarySlip s JOIN MoneyMovement m ON m.salarySlipId=s.id GROUP BY s.id HAVING n > 1 OR ABS(moved - s.netSalary) >= 0.01 OR MAX(m.direction) <> 'OUT'" },
   { key: "refund_movement", en: "a cash refund is in the cash box at most once, with its amount (OUT); wallet refunds never", ar: "الاسترداد الكاش في الخزنة مرة واحدة بنفس المبلغ، واسترداد المحفظة مايدخلش الخزنة",

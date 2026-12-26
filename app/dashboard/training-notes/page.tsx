@@ -4,6 +4,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
 import { L, useI18n } from '@/lib/i18n/client'
+import { PracticeData } from '@/components/training/PracticeData'
 
 interface Note { id: string; userName: string; role: string; page: string; screen: string; text: string; status: string; createdAt: string }
 
@@ -26,6 +27,7 @@ export default function TrainingNotesPage() {
         </div>
         <a href="/api/training-notes?format=csv" className="min-h-10 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700">{L('Download (Excel)', 'نزّلها (Excel)')}</a>
       </div>
+      <PracticeData />
       {isLoading && <p className="text-sm text-slate-500">{L('Loading…', 'بيحمّل…')}</p>}
       {error && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{L('Notes exist only in the training copy.', 'الملاحظات موجودة في نسخة التدريب بس.')}</p>}
       {!isLoading && !error && !rows.length && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">{L('No notes yet.', 'لسه مفيش ملاحظات.')}</p>}

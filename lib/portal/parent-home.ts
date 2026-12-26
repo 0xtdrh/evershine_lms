@@ -12,6 +12,7 @@ import { prisma } from '@/lib/prisma'
 import { getChildrenForGuardianUser } from '@/lib/academic/guardian'
 import { studentUpcomingSessions } from '@/lib/schedule/student-upcoming'
 import { cycleProgress } from '@/lib/groups/renewal'
+import { askedFamily, dueRatings } from '@/lib/course-rating/engine'
 import { isYoungChild, pendingSessionRatings, pendingSurveys } from '@/lib/ratings/engine'
 import { studentAssignments } from '@/lib/assignments/engine'
 import { cairoMonthStart, cairoToday } from '@/lib/dates/cairo'
@@ -48,6 +49,8 @@ export async function parentHome(userId: string) {
     prisma.sessionReportStudent.findMany({ where: { studentId: { in: only(noLearn) }, report: { status: 'SENT', sentAt: { gte: new Date(Date.now() - 7 * DAY) } } }, orderBy: { updatedAt: 'desc' }, take: 8, select: { id: true, studentId: true, readAt: true, report: { select: { id: true, sentAt: true } } } }),
     prisma.studentStamp.groupBy({ by: ['studentId'], where: { studentId: { in: ids } }, _count: { _all: true } }),
   ])
+  // S2663: a parent who must not collect a child sees no «waiting for you» (nor who collected him)
+  const noPickup = await (await import('@/lib/pickup/blocked')).blockedForUser(userId, ids)
   // S75 reports: interactive activities finished in the last 7 days (videos, HTML lesson files, H5P)
   const acts = await prisma.h5PResult.findMany({ where: { studentId: { in: only(noLearn) }, completed: true, updatedAt: { gte: new Date(Date.now() - 7 * DAY) } }, orderBy: { updatedAt: 'desc' }, take: 6, select: { id: true, studentId: true, blockId: true, score: true, maxScore: true, flag: true, updatedAt: true } })
   const actBlocks = acts.length ? await prisma.curriculumBlock.findMany({ where: { id: { in: acts.map((a) => a.blockId) } }, select: { id: true, type: true, titleEn: true, titleAr: true } }) : []
@@ -66,19 +69,21 @@ export async function parentHome(userId: string) {
   const answered = new Map(renewals.filter((x) => liveGroups.has(x.classSectionId) && x.status !== 'PENDING' && !stillAsked.has(x.studentId)).map((r) => [r.studentId, r.status as 'YES' | 'NO']))
   for (const r of renewals.filter((x) => liveGroups.has(x.classSectionId) && x.status === 'PENDING')) needs.push({ kind: 'RENEWAL', id: r.id, studentId: r.studentId, child: name.get(r.studentId) ?? '', early: !!r.discountAssignmentId })
   const perChild = await Promise.all(ids.map(async (id) => {
-    const [ratings, surveys, upcoming, homework, enrol] = await Promise.all([
+    const [ratings, surveys, upcoming, homework, held, enrol] = await Promise.all([
       // the parent rates sessions only for young children (older ones rate their own) — same rule as /api/ratings/parent
       isYoungChild(id).then((young) => (young ? pendingSessionRatings(id) : [])).catch(() => []),
-      pendingSurveys(id).catch(() => []),
+      Promise.all([pendingSurveys(id), dueRatings(id), askedFamily(id)]).then((x) => x.flat() as unknown[]).catch(() => [] as unknown[]),
       studentUpcomingSessions(id, { days: 14, limit: 6 }).catch(() => null),
       studentAssignments(id).catch(() => []),
+      // S2552: «no group yet» stood under the welcome card of the very group whose seat is held
+      prisma.studentEnrollment.count({ where: { studentId: id, status: 'AWAITING_PAYMENT', classSection: { status: 'ACTIVE' } } }).then((n) => n > 0),
       // C03 (11/12): a live group first; a recorded course (no sessions) only when it is the child's only one
       prisma.studentEnrollment.findMany({
         where: { studentId: id, status: 'ACTIVE', classSection: { status: 'ACTIVE' } }, orderBy: { createdAt: 'desc' }, take: 10,
         select: { classSectionId: true, classSection: { select: { kind: true, currentCycleNumber: true, level: { select: { name: true, numberOfMonths: true, subject: { select: { name: true } } } } } } },
       }).then((rows) => rows.find((r) => r.classSection.kind !== 'RECORDED') ?? rows[0] ?? null),
     ])
-    return { id, ratings, surveys, upcoming, homework, enrol }
+    return { id, ratings, surveys, upcoming, homework, held, enrol }
   }))
   for (const c of perChild) {
     if (c.ratings.length) needs.push({ kind: 'RATING', id: `rate-${c.id}`, studentId: c.id, child: name.get(c.id) ?? '', count: c.ratings.length })
@@ -136,7 +141,7 @@ export async function parentHome(userId: string) {
     const next = c.upcoming?.sessions.find((x) => x.status === 'SCHEDULED') ?? null
     const nextAfterToday = c.upcoming?.sessions.find((x) => x.status === 'SCHEDULED' && x.date > today) ?? null
     const rec = todayRecs.find((r) => r.studentEnrollment.studentId === s.id)
-    const pk = pickups.find((p) => p.studentId === s.id)
+    const pk = noPickup.has(s.id) ? undefined : pickups.find((p) => p.studentId === s.id)
     const excuseFor = (d: string, gid: string) => sentExcuses.some((e) => e.studentId === s.id && e.classSectionId === gid && e.sessionDate.toISOString().slice(0, 10) === d)
     const hwItems = noLearn.includes(s.id) ? [] : c.homework.flatMap((g2) => g2.items).filter((i) => (i.status === 'TODO' || i.status === 'DRAFT' || i.status === 'RETURNED') && i.dueAt)
     const dueDay = (i: { dueAt: Date | string | null }) => new Date(i.dueAt as Date).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })
@@ -166,6 +171,7 @@ export async function parentHome(userId: string) {
       recordedOnly,
       cycle: prog ? { held: prog.held, per: prog.per, remaining: prog.remaining } : null,
       next: next ? { date: next.date, time: next.time, mode: next.mode, course: next.course } : null,
+      held: c.held,
       waiting: c.upcoming?.waiting?.[0] ? { state: c.upcoming.waiting[0].state, expectedStartDate: c.upcoming.waiting[0].expectedStartDate } : null,
       // X13: attendance belongs to «learning» — hidden from a parent the branch switched it off for
       attendancePct: noLearn.includes(s.id) ? null : attOf.get(s.id) ?? null,

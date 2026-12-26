@@ -9,7 +9,7 @@
 
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { partnerTotals } from '@/lib/finance/pnl-totals'
+import { eventTotals, partnerTotals } from '@/lib/finance/pnl-totals'
 import { monthRange } from '@/lib/month-close/rules'
 import { waitingRows } from '@/lib/waiting/count'
 import { checkPermission } from '@/lib/rbac'
@@ -128,7 +128,7 @@ export async function businessGrowth(user: { id: string; role: string }, places:
     WHERE x.isDeleted = 0 AND x.isApproved = 1 AND x.date >= ${fromDt} ${inPlaces(places, Prisma.sql`x.campusId`)}
     GROUP BY x.campusId, ym, cat`
   const sal = companyMoney ? await prisma.$queryRaw<{ ym: string; amt: number }[]>`
-    SELECT DATE_FORMAT(salaryPeriodStart, '%Y-%m') AS ym, SUM(netSalary) AS amt FROM SalarySlip
+    SELECT DATE_FORMAT(salaryPeriodStart, '%Y-%m') AS ym, SUM(netSalary + advancePart) AS amt FROM SalarySlip
     WHERE isDeleted = 0 AND status <> 'CANCELLED' AND approvalStatus <> 'REJECTED' AND salaryPeriodStart >= ${fromDt}
     GROUP BY ym` : []
 
@@ -203,12 +203,13 @@ export async function businessGrowth(user: { id: string; role: string }, places:
   const ns = newAndStopped(spans, all24, current)
   const cont = continuation(activeBy, all24, current)
 
-  // 16/12: partner statements change the company profit like the month report does (pnl-totals partnerTotals)
+  // 16/12: partner statements (and what bodies paid for private events) change the company profit like the month report does (pnl-totals partnerTotals)
   const partnerNet = new Map<Ym, number>()
   if (companyMoney) await Promise.all([...rows.keys()].map(async (ym) => {
     const { from, to } = monthRange(ym)
-    const t = await partnerTotals(from, new Date(to.getTime() - 1), null)
-    partnerNet.set(ym, t.partnerIncome - t.partnerCost)
+    const end = new Date(to.getTime() - 1)
+    const [t, events] = await Promise.all([partnerTotals(from, end, null), eventTotals(from, end, null)])
+    partnerNet.set(ym, t.partnerIncome - t.partnerCost + events)
   }))
   for (const r of rows.values()) {
     r.active = activeBy.get(r.ym)?.size ?? 0

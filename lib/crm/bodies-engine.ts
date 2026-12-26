@@ -3,6 +3,8 @@
  * link (opened? accepted?), a won deal becomes a partner (partners system); family care — health («at risk»), win-back
  * (stopped 30–365 days ago), ambassadors (from referrals).
  */
+import { stopKinds } from '@/lib/students/stop'
+import { noWinBack } from '@/lib/students/stop-rules'
 import { createHash, randomBytes } from 'node:crypto'
 import { prisma } from '@/lib/prisma'
 import { takeNumber } from '@/lib/ids/counter'
@@ -185,6 +187,8 @@ export async function decideQuote(token: string, v: { answer: 'ACCEPT' | 'DECLIN
   await prisma.crmEvent.create({ data: { contactId: q.contactId, kind: v.answer === 'ACCEPT' ? 'REPLY' : 'NOTE', note: `${v.answer === 'ACCEPT' ? '✅' : '✖️'} ${q.number} — ${v.name}${v.note ? `: ${v.note}` : ''}`.slice(0, 1000), refType: 'QUOTE', refId: q.id } })
   const c = await prisma.crmContact.findUnique({ where: { id: q.contactId }, select: { name: true, orgName: true, ownerId: true } })
   if (c?.ownerId) await notifyUsers([c.ownerId], 'CRM_LEAD', { title: `Offer ${status === 'ACCEPTED' ? 'accepted' : 'declined'}: ${c.orgName || c.name}`, message: q.number, titleAr: `العرض ${status === 'ACCEPTED' ? 'اتقبل' : 'اترفض'}: ${c.orgName || c.name}`, messageAr: q.number, relatedId: q.contactId })
+  // events batch 4 (S1234): the offer of a private event agrees it by itself
+  await (await import('@/lib/events/partner-desk')).quoteAnswered(q.id, status === 'ACCEPTED').catch((err) => console.error('[EVENT_QUOTE]', err))
   await refresh(q.contactId)
   return { status }
 }
@@ -207,7 +211,7 @@ export async function familiesHealth(user: User, onlyRisk = false, places?: Plac
     take: 3000,
   })
   const studentIds = [...new Set(enr.map((e) => e.studentId))]
-  const [att, last, overdue, complaints, ratings, renewNo, events] = await Promise.all([
+  const [att, last, overdue, complaints, ratings, renewNo, events, unhappy, noGuarantee, quiet] = await Promise.all([
     prisma.enrollmentAttendanceRecord.groupBy({ by: ['studentEnrollmentId', 'status'], where: { studentEnrollmentId: { in: enr.map((e) => e.id) }, attendanceDate: { gte: since28 } }, _count: { _all: true } }),
     prisma.enrollmentAttendanceRecord.groupBy({ by: ['studentEnrollmentId'], where: { studentEnrollmentId: { in: enr.map((e) => e.id) }, status: { in: ['PRESENT', 'LATE'] } }, _max: { attendanceDate: true } }),
     prisma.feeInvoice.groupBy({ by: ['studentId'], where: { studentId: { in: studentIds }, status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, dueDate: { lt: today } }, _min: { dueDate: true } }),
@@ -215,6 +219,9 @@ export async function familiesHealth(user: User, onlyRisk = false, places?: Plac
     prisma.sessionFeedback.groupBy({ by: ['studentId'], where: { studentId: { in: studentIds }, rating: { lte: 2 }, createdAt: { gte: since60 } }, _count: { _all: true } }),
     prisma.renewalRequest.findMany({ where: { studentId: { in: studentIds }, status: 'NO' }, select: { studentId: true } }),
     prisma.eventAttendee.findMany({ where: { studentId: { in: studentIds }, checkins: { some: { at: { gte: since60 } } } }, select: { studentId: true } }),
+    prisma.complaint.findMany({ where: { studentId: { in: studentIds }, OR: [{ handlingRating: { lte: 2 } }, { satisfied: false }], updatedAt: { gte: since60 } }, select: { studentId: true } }),
+    prisma.guaranteeAnswer.findMany({ where: { studentId: { in: studentIds }, answer: 'UNHAPPY', createdAt: { gte: since60 } }, select: { studentId: true } }),
+    prisma.learningFollowUp.findMany({ where: { studentId: { in: studentIds }, stage: { gte: 3 } }, select: { studentId: true } }),
   ])
   // one row per family (the first guardian), all its learning children together
   const fam = new Map<string, { guardianId: string; name: string; phone: string; children: Set<string>; enrolments: string[]; students: Set<string> }>()
@@ -236,6 +243,7 @@ export async function familiesHealth(user: User, onlyRisk = false, places?: Plac
       overdueDays: Number.isFinite(due) ? Math.floor((today.getTime() - due) / 86_400_000) : 0,
       openComplaints: complaints.filter((x) => x.studentId && f.students.has(x.studentId)).reduce((s, x) => s + x._count._all, 0),
       lowRatings: ratings.filter((x) => f.students.has(x.studentId)).reduce((s, x) => s + x._count._all, 0),
+      badlyClosed: unhappy.some((x) => !!x.studentId && f.students.has(x.studentId)), guaranteeNo: noGuarantee.some((x) => f.students.has(x.studentId)), quiet: quiet.some((x) => f.students.has(x.studentId)),
       renewalNo: renewNo.some((x) => f.students.has(x.studentId)),
       cameToEvent: events.some((x) => x.studentId && f.students.has(x.studentId)),
       daysSinceAttended: lastAt ? Math.floor((today.getTime() - lastAt) / 86_400_000) : null,
@@ -259,7 +267,8 @@ export async function winBackList(user: User, places?: Places) {
   }
   const ended = [...lastBy.entries()].map(([studentId, at]) => ({ studentId, _max: { updatedAt: at as Date | null } }))
   const active = new Set((await prisma.studentEnrollment.findMany({ where: { studentId: { in: ended.map((e) => e.studentId) }, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] as never[] } }, select: { studentId: true } })).map((x) => x.studentId))
-  const due = ended.filter((e) => winBackDue(e._max.updatedAt, active.has(e.studentId), now))
+  const stops = await stopKinds(ended.map((e) => e.studentId))
+  const due = ended.filter((e) => !noWinBack(stops.get(e.studentId)) && winBackDue(e._max.updatedAt, active.has(e.studentId), now))
   const students = await prisma.student.findMany({ where: { id: { in: due.map((d) => d.studentId) } }, select: { id: true, firstName: true, guardians: { select: { id: true, firstName: true, lastName: true, phoneNumber: true } } } })
   const fam = new Map<string, { guardianId: string; name: string; phone: string; children: string[]; stoppedAt: string }>()
   for (const s of students) {
@@ -290,8 +299,9 @@ export async function startWinBack(user: User, guardianId: string) {
   return { contactId: id }
 }
 
-/** Ambassadors: the families who brought the most friends (referrals). */
-export async function ambassadors() {
+/** Ambassadors: the families who brought the most friends (referrals). S2645: his places; the company team (all places) = everybody. */
+export async function ambassadors(user: User) {
   const { referralReport } = await import('@/lib/referrals/engine')
-  return referralReport(null)
+  const p = await loadPlaces(user)
+  return referralReport(p.all ? null : p.campusIds)
 }

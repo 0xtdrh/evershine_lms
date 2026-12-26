@@ -79,15 +79,20 @@ export interface IssueInput {
   groupId?: string | null
 }
 
-export type IssueResult = { id: string; certificateNumber: string; created: boolean; skipped?: 'MANUAL' | 'UNPAID'; hold?: string | null }
+export type IssueResult = { id: string; certificateNumber: string; created: boolean; skipped?: 'MANUAL' | 'UNPAID'; hold?: string | null; revealed?: boolean }
 
 /** Issues a certificate once per scope. Returns the existing one when the scope already has a valid certificate. */
 export async function issueCertificate(input: IssueInput): Promise<IssueResult> {
   const run = () => issueOnce(input)
-  if (!input.scopeKey) return run()
-  return withNamedLock(`tn-cert:${input.studentId}:${input.scopeKey}`.slice(0, 64), run, () => {
+  const r = !input.scopeKey ? await run() : await withNamedLock(`tn-cert:${input.studentId}:${input.scopeKey}`.slice(0, 64), run, () => {
     throw new CertificateError('BUSY', 'Being issued right now', 'بتطلع دلوقتي', 409)
   }, 30)
+  // S2054: a new certificate the family can see moves the «N certificates» / «recorded courses» stamps at once (outside the
+  // lock). The track graduation certificate comes FROM the passport check, so it is left out; the daily sweep catches the rest.
+  if (r.created && r.revealed && !input.remarks?.startsWith('TRACK_GRADUATION:')) {
+    await import('@/lib/passport/engine').then((m) => m.evaluateStamps(input.studentId)).catch((e) => console.error('[CERT_STAMPS]', e))
+  }
+  return r
 }
 
 async function existingFor(input: IssueInput) {
@@ -148,7 +153,7 @@ async function issueOnce(input: IssueInput): Promise<IssueResult> {
           titleAr: 'الشهادة جاهزة', messageAr: `شهادة ${st.firstName} جاهزة على البوابة.`, relatedId: created.id,
         }), { includeStudent: true }).catch(() => undefined)
       }
-      return { ...created, created: true, hold }
+      return { ...created, created: true, hold, revealed: revealNow }
     } catch (e) {
       if ((e as { code?: string }).code !== 'P2002') throw e
       const again = await existingFor(input)

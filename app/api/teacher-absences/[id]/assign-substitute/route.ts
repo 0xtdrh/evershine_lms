@@ -6,10 +6,13 @@
  * substitute accepts via /api/substitute-assignments/[id]/respond.
  */
 
+import { clashAnswer } from '@/lib/schedule/clash'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { errors, createdResponse } from '@/lib/api-response'
+import { errorResponse, errors, createdResponse } from '@/lib/api-response'
+import { AWAY, busyOnDate, busyText, sessionTime } from '@/lib/teachers/busy-on-date'
+import { INSTRUCTOR_BUSY, withCover, withInstructor } from '@/lib/teachers/instructor-lock'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { canSeeTeacher } from '@/lib/places/server'
 import { getSessionNumberForDate } from '@/lib/teachers/schedule'
@@ -18,6 +21,7 @@ import type { Role } from '@prisma/client'
 const bodySchema = z.object({
   classSectionId: z.string().min(1),
   substituteTeacherId: z.string().min(1),
+  goAhead: z.boolean().optional(),
 })
 
 export async function POST(
@@ -72,16 +76,32 @@ export async function POST(
     if (refusal) return errors.conflict(refusal)
   }
 
-  const assignment = await prisma.substituteAssignment.create({
-    data: {
-      teacherAbsenceId: id,
-      classSectionId: parsed.data.classSectionId,
-      date: absence.date,
-      originalTeacherId: absence.teacherId,
-      substituteTeacherId: parsed.data.substituteTeacherId,
-      assignedBy: session.user.id,
-    },
-  })
+  // S2626: not somebody who teaches (or covers) at that hour that day; one request at a time for a session
+  const day = absence.date.toISOString().slice(0, 10)
+  const busy = () => errorResponse('BUSY', INSTRUCTOR_BUSY, 409)
+  const made = await withCover(parsed.data.classSectionId, day, () => withInstructor(substitute.id, async () => {
+    if (await prisma.substituteAssignment.count({ where: { classSectionId: parsed.data.classSectionId, date: absence.date, status: { not: 'DECLINED' } } })) return errors.conflict('This session already has a substitute assigned or pending')
+    const at = await sessionTime(parsed.data.classSectionId, day)
+    const clash = at && await busyOnDate(substitute.id, day, { ...at, groupId: parsed.data.classSectionId })
+    // S2671: a manager may go on (never with somebody who is off that day)
+    if (clash === AWAY) return errorResponse('TEACHER_PROBLEM', busyText(clash), 409)
+    const id2 = crypto.randomUUID()
+    const stop = clash ? await clashAnswer({ id: session.user.id, role: session.user.role }, [{ hard: true, text: busyText(clash) }], parsed.data.goAhead, { entityType: 'SubstituteAssignment', entityId: id2, more: { groupId: parsed.data.classSectionId, day } }) : null
+    if (stop) return stop
+    return prisma.substituteAssignment.create({
+      data: {
+        id: id2,
+        teacherAbsenceId: id,
+        classSectionId: parsed.data.classSectionId,
+        date: absence.date,
+        originalTeacherId: absence.teacherId,
+        substituteTeacherId: parsed.data.substituteTeacherId,
+        assignedBy: session.user.id,
+      },
+    })
+  }, busy), busy)
+  if (made instanceof Response) return made
+  const assignment = made
 
   try {
     const dateStr = absence.date.toISOString().slice(0, 10)

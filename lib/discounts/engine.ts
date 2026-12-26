@@ -18,6 +18,8 @@ import { cairoNextMidnight } from '@/lib/dates/cairo'
 import { groupIsOnline } from '@/lib/teachers/online-pay'
 import { checkPermission } from '@/lib/rbac'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
+import { lockInvoice } from '@/lib/fees/guarded-payment'
+import { retryTx } from '@/lib/db/retry'
 import { computeDiscounts, type DiscountCandidate, type DiscountResult, type DiscountValueType } from './calculate'
 
 type Db = Prisma.TransactionClient | typeof prisma
@@ -34,15 +36,18 @@ export interface DiscountRulesSettings {
   earlyRenewalTypeId: string | null
   /** Phase C: discount type given on the student's birthday (null = off) */
   birthdayTypeId: string | null
+  /** S2670: a discount typed by hand on an invoice above this % waits for a manager */
+  handMaxPercent: number
 }
 export const DISCOUNT_RULE_DEFAULTS: DiscountRulesSettings = {
   allowStacking: true,
   maxTotalPercent: 50,
+  handMaxPercent: 10,
   siblingAppliesTo: 'SECOND_AND_LATER',
   earlyRenewalTypeId: null,
   birthdayTypeId: null,
 }
-export const getDiscountRules = () => getSetting<DiscountRulesSettings>('discounts.rules', DISCOUNT_RULE_DEFAULTS)
+export const getDiscountRules = (db: Db = prisma) => getSetting<DiscountRulesSettings>('discounts.rules', DISCOUNT_RULE_DEFAULTS, db)
 export const saveDiscountRules = (v: DiscountRulesSettings, userId: string) => setSetting('discounts.rules', v, userId)
 
 // ── context ─────────────────────────────────────────────────────────────────
@@ -84,10 +89,11 @@ export function typeMatchesScope(t: Pick<TypeLike, 'scopeType' | 'scopeId'>, ctx
 export function typeIsValidNow(t: Pick<TypeLike, 'isActive' | 'validFrom' | 'validTo'>, now = new Date()): boolean {
   if (!t.isActive) return false
   if (t.validFrom && now < t.validFrom) return false
-  if (t.validTo && now > endOfDay(t.validTo)) return false
+  if (t.validTo && now >= endOfDay(t.validTo)) return false
   return true
 }
-const endOfDay = (d: Date) => new Date(new Date(d).setHours(23, 59, 59, 999))
+/** the last day is a whole Cairo day, whatever clock the server runs on (the day is stored as UTC midnight) */
+const endOfDay = (d: Date) => cairoNextMidnight(new Date(d).toISOString().slice(0, 10))
 
 // ── duration helpers ────────────────────────────────────────────────────────
 /** True if the student has no other (non-cancelled) invoice in this course. */
@@ -140,7 +146,10 @@ export async function siblingDiscountApplies(db: Db, studentId: string, appliesT
   })
   if (!me) return false
   const others = new Map<string, Date>()
-  for (const g of me.guardians) for (const s of g.students) if (s.id !== me.id && s.isActive) others.set(s.id, s.createdAt)
+  const kin = me.guardians.flatMap((g) => g.students).filter((s) => s.id !== me.id)
+  // S2665: the brothers and sisters of a child who passed away keep their discount (their price does not change)
+  if (kin.length && (await db.studentStop.count({ where: { kind: 'DECEASED', studentId: { in: kin.map((s) => s.id) } } }))) return true
+  for (const s of kin) if (s.isActive) others.set(s.id, s.createdAt)
   if (others.size === 0) return false
   const activeIds = (
     await db.studentEnrollment.findMany({
@@ -174,7 +183,7 @@ export async function gatherCandidates(
   opts: { excludeInvoiceId?: string; now?: Date; rules?: DiscountRulesSettings } = {}
 ): Promise<DiscountCandidate[]> {
   const now = opts.now ?? new Date()
-  const rules = opts.rules ?? (await getDiscountRules())
+  const rules = opts.rules ?? (await getDiscountRules(db))
   const out: DiscountCandidate[] = []
 
   // 1. assignments
@@ -221,7 +230,7 @@ export async function computeForInvoice(
   base: number,
   opts: { excludeInvoiceId?: string; now?: Date } = {}
 ): Promise<DiscountResult> {
-  const [ctx, rules] = await Promise.all([groupContext(db, classSectionId), getDiscountRules()])
+  const [ctx, rules] = await Promise.all([groupContext(db, classSectionId), getDiscountRules(db)])
   const candidates = await gatherCandidates(db, studentId, ctx, { ...opts, rules })
   return computeDiscounts(base, candidates, rules)
 }
@@ -257,7 +266,8 @@ export type ReapplyOutcome =
  * (that needs a refund, not a discount).
  */
 export async function reapplyDiscountsToInvoice(invoiceId: string, actingUserId: string): Promise<ReapplyOutcome> {
-  return prisma.$transaction(async (tx) => {
+  return retryTx(async (tx) => {
+    await lockInvoice(tx, invoiceId) // a payment at the same moment is seen
     const inv = await tx.feeInvoice.findUnique({ where: { id: invoiceId } })
     if (!inv || !inv.classSectionId) return { ok: false as const, reason: 'Not a group invoice' }
     if (inv.status === 'CANCELLED' || inv.status === 'PAID') return { ok: false as const, reason: 'The invoice is already paid or cancelled' }

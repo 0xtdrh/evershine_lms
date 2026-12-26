@@ -16,6 +16,7 @@ import { TaskDetails, type DetailTask } from '@/components/work/TaskDetails'
 import { TeamReport } from '@/components/work/TeamReport'
 import { TemplatesManager } from '@/components/work/TemplatesManager'
 import { Meetings } from '@/components/work/Meetings'
+import { WeekTab } from '@/components/weekly/WeekTab'
 import { PointsBoard, ProjectMoney, ProjectSuggestions } from '@/components/work/ProjectExtras'
 import { timeline } from '@/lib/work/report-rules'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -24,6 +25,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { notify } from '@/lib/notify'
 import { useUrlTab } from '@/hooks/use-url-tab'
+import { showTab } from '@/lib/ui/show-tab'
 import { cairoToday } from '@/lib/dates/cairo'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { Button } from '@/components/ui/button'
@@ -37,6 +39,7 @@ import { AttentionLine } from '@/components/ui/attention-line'
 import { AccessDenied } from '@/components/AccessDenied'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import type { ProjectTemplate } from '@/lib/work/rules'
+import { taskTitleIn } from '@/lib/work/auto-title'
 
 interface Task extends DetailTask { canManage?: boolean; stepsCount?: { done: number; total: number }; autoKind?: string | null; href?: string | null; escalation?: number; autoClosed?: boolean; id: string; title: string; notes: string | null; status: string; priority: string; dueDate: string | null; repeat: string; projectId: string | null; project: string | null; assigneeId: string; assignee: string; createdBy: string; mine: boolean; late: boolean }
 interface TasksData { tasks: Task[]; counts?: { late: number; status: Record<string, number>; shown: number; total: number }; people: { id: string; name: string; role: string; open?: number }[]; canGive: boolean; canSeeTeam: boolean; me?: string }
@@ -77,7 +80,7 @@ function TaskRow({ t, onMove, onDelete, onDate, showWho, others }: { t: Task; on
     <div className={`flex items-start gap-2 rounded-xl border bg-white p-2.5 text-sm ${t.late ? 'border-rose-300' : 'border-slate-200'} ${t.status === 'DONE' ? 'opacity-60' : ''}`}>
       <button type="button" onClick={() => onMove(t.status === 'DONE' ? 'TODO' : 'DONE')} aria-label={L('Done', 'خلصت')} className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 ${t.status === 'DONE' ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300'}`}>{t.status === 'DONE' && <Check className="h-4 w-4" />}</button>
       <div className="min-w-0 flex-1">
-        <button type="button" onClick={() => setOpen(!open)} className="block w-full text-start"><p className={`font-medium text-slate-900 ${t.status === 'DONE' ? 'line-through' : ''}`}>{t.title}{t.blocked ? ' ⏳' : ''}{t.waitingCheck ? ' 🔎' : ''}</p></button>
+        <button type="button" onClick={() => setOpen(!open)} className="block w-full text-start"><p className={`font-medium text-slate-900 ${t.status === 'DONE' ? 'line-through' : ''}`}>{taskTitleIn(t.title, t.autoKind, L('en', 'ar') as 'en' | 'ar')}{t.blocked ? ' ⏳' : ''}{t.waitingCheck ? ' 🔎' : ''}</p></button>
         {/* S903: say what a blocked task waits for */}
         {t.blocked && t.dependsOn && <p className="text-[11px] text-amber-700">⏳ {L('Waits for', 'مستنية')}: «{t.dependsOn.title}»</p>}
         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
@@ -242,7 +245,7 @@ export default function WorkPage() {
   const meta = useQuery({ queryKey: ['work', 'MINE', ''], queryFn: () => fetchApi<TasksData>('/api/work/tasks?scope=MINE') })
   const t = tab ?? 'mine'
   const [addTick, setAddTick] = useState(0)
-  const tabs: [string, string][] = [['mine', L('My tasks', 'مهامي')], ...(meta.data?.canGive ? [['given', L('I gave', 'اللي إديتها')] as [string, string]] : []), ...(meta.data?.canSeeTeam ? [['team', L('Team', 'الفريق')] as [string, string]] : []), ['projects', L('Projects', 'المشاريع')], ['meetings', L('Meetings', 'الاجتماعات')], ['templates', L('Templates', 'القوالب')], ...(meta.data?.canSeeTeam ? [['auto', L('Automatic', 'تلقائية')] as [string, string], ['report', L('Report', 'التقرير')] as [string, string]] : [])]
+  const tabs: [string, string][] = [['mine', L('My tasks', 'مهامي')], ...(meta.data?.canGive ? [['given', L('I gave', 'اللي إديتها')] as [string, string]] : []), ...(meta.data?.canSeeTeam ? [['team', L('Team', 'الفريق')] as [string, string]] : []), ['week', L('My week', 'أسبوعي')], ['projects', L('Projects', 'المشاريع')], ['meetings', L('Meetings', 'الاجتماعات')], ['templates', L('Templates', 'القوالب')], ...(meta.data?.canSeeTeam ? [['auto', L('Automatic', 'تلقائية')] as [string, string], ['report', L('Report', 'التقرير')] as [string, string]] : [])]
   if (['STUDENT', 'PARENT', 'GUARDIAN'].includes(role ?? '')) return <AccessDenied title={L('Tasks & projects', 'المهام والمشاريع')} message={L('This page is for the team.', 'الصفحة دي للفريق بس.')} />
   return (
     <PageFrame phoneBar width="max-w-3xl">
@@ -262,7 +265,7 @@ export default function WorkPage() {
       />
       <AttentionLine screen="tasks" />
       <div className="-mx-1 flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 text-sm font-semibold">
-        {tabs.map(([k, label]) => <button key={k} type="button" onClick={() => setTab(k)} className={`min-h-10 flex-1 whitespace-nowrap rounded-lg px-3 ${t === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{label}</button>)}
+        {tabs.map(([k, label]) => <button key={k} ref={t === k ? showTab : undefined} type="button" onClick={() => setTab(k)} className={`min-h-10 flex-1 whitespace-nowrap rounded-lg px-3 ${t === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{label}</button>)}
       </div>
       {t === 'mine' && <Tasks scope="MINE" addTick={addTick} />}
       {t === 'given' && <Tasks scope="GIVEN" />}
@@ -271,6 +274,7 @@ export default function WorkPage() {
       {t === 'auto' && <AutoTasksPanel />}
       {t === 'report' && <><PointsBoard /><TeamReport /></>}
       {t === 'templates' && <TemplatesManager />}
+      {t === 'week' && <WeekTab />}
       {t === 'meetings' && <Meetings canCreate={!!meta.data?.canGive} people={meta.data?.people ?? []} />}
     </PageFrame>
   )

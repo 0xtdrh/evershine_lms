@@ -104,6 +104,6 @@ describe('L4 — what the browser gets, random order, tries, timer', () => {
     const q = Q({ type: 'SINGLE', textEn: 'Pin?', options: [{ id: 'a', textEn: '13' }, { id: 'b', textEn: '7' }], correct: ['a'] })
     const row = (ans: string) => ({ questions: [q], answers: { q: ans }, detail: [gradeQuizQuestion(q, ans)] })
     const r = itemAnalysis([row('a'), row('b'), row('b')])
-    expect(r[0]).toMatchObject({ answered: 3, percentCorrect: 33, commonWrong: '7' })
+    expect(r[0]).toMatchObject({ answered: 3, percentCorrect: 33, commonWrong: '7', commonWrongAr: '7' })
   })
 })

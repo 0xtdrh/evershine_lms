@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { slipLinesFromStatement } from '@/lib/teachers/pay-statement-calc'
 import type { PayStatement } from '@/lib/teachers/pay-statement'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -58,8 +58,10 @@ interface StaffMember {
   id: string
   name: string
   role: string
-  designation: string
+  designation: string | null
   salary: number
+  teacherId: string | null
+  left: boolean
 }
 
 export default function SalariesPage() {
@@ -110,6 +112,8 @@ export default function SalariesPage() {
   })
 
   const slips = slipsData?.data ?? []
+  // S853 (owner): «Print / PDF» on the salary-slips list opens the slip here (?slip=<id>)
+  useEffect(() => { const id = new URLSearchParams(window.location.search).get('slip'); if (id && !selectedSlip) { const s = slips.find((x) => x.id === id); if (s) setSelectedSlip(s) } }, [slips]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Query Active Staff (Admins only)
   const { data: staffData } = useQuery({
@@ -126,7 +130,7 @@ export default function SalariesPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['salaries'] })
       notify.success(L('Salary Slip Generated', 'القسيمة اتعملت'), {
-        description: L('The slip is saved.', 'القسيمة اتحفظت.'),
+        description: L('Waiting for a second person to approve and pay it (Salary slips).', 'مستنية حد تاني يعتمدها ويصرفها من «قسايم المرتبات».'),
       })
       setEmployeeId('')
       setBasicSalary('')
@@ -144,7 +148,7 @@ export default function SalariesPage() {
     setEmployeeId(empId)
     const selectedEmp = staff.find(s => s.id === empId)
     if (selectedEmp) {
-      setBasicSalary(selectedEmp.salary.toString())
+      setBasicSalary(selectedEmp.salary > 0 || selectedEmp.teacherId ? selectedEmp.salary.toString() : '')
     }
   }
 
@@ -289,7 +293,7 @@ export default function SalariesPage() {
                   <Button 
                     size="sm" 
                     variant="outline" 
-                    className="border-slate-350 hover:bg-slate-100 text-slate-700 font-bold h-8 text-xs"
+                    className="border-slate-300 hover:bg-slate-100 text-slate-700 font-bold h-8 text-xs"
                     onClick={() => setSelectedSlip(null)}
                   >
                     {L('Close Preview', 'اقفل المعاينة')}
@@ -429,7 +433,7 @@ export default function SalariesPage() {
                     </div>
 
                     {/* Verification Footer Disclaimer */}
-                    <div className="pt-4 border-t border-slate-200 text-center font-sans text-[8px] text-slate-450 leading-relaxed">
+                    <div className="pt-4 border-t border-slate-200 text-center font-sans text-[8px] text-slate-500 leading-relaxed">
                       This is a digitally generated, audited payroll disbursement ledger statement representing monthly salary credits. Securely issued under the TechNova finance records rules.
                     </div>
                   </div>
@@ -441,7 +445,7 @@ export default function SalariesPage() {
             /* Admin Panel: Generate Slip */
             <Card className="border border-slate-200/80 shadow-md">
               <CardHeader>
-                <CardTitle className="text-xl font-bold text-slate-850 flex items-center gap-2">
+                <CardTitle className="text-xl font-bold text-slate-800 flex items-center gap-2">
                   <Plus className="w-5 h-5 text-indigo-600" />
                   {L('Generate Salary Slip', 'اعمل قسيمة مرتب')}
                 </CardTitle>
@@ -460,12 +464,12 @@ export default function SalariesPage() {
                       onValueChange={handleEmployeeChange}
                     >
                       <SelectTrigger className="border-slate-300/80 bg-white">
-                        <SelectValue placeholder={L('Select teacher or accountant...', 'اختار مدرب أو محاسب...')} />
+                        <SelectValue placeholder={L('Select a staff member…', 'اختار الموظف…')} />
                       </SelectTrigger>
                       <SelectContent>
                         {staff.map((s) => (
                           <SelectItem key={s.id} value={s.id}>
-                            {s.name} ({s.designation || s.role})
+                            {s.name} ({s.designation || roleName(s.role, locale === 'ar' ? 'ar' : 'en')}{s.left ? L(' — left', ' — ساب الشغل') : ''})
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -647,7 +651,7 @@ export default function SalariesPage() {
                           <Button aria-label={L('Print', 'اطبع')} 
                             size="sm" 
                             variant="ghost" 
-                            className="h-8 w-8 p-0 text-slate-450 hover:text-indigo-600 hover:bg-indigo-50"
+                            className="h-8 w-8 p-0 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50"
                             onClick={(e) => {
                               e.stopPropagation()
                               setSelectedSlip(s)

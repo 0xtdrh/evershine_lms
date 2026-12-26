@@ -15,6 +15,7 @@ import { onCycleClosed } from '@/lib/groups/cycle-closed'
 import { errors, errorResponse, successResponse } from '@/lib/api-response'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
 import { createCycleInvoice, syncGroupProgress } from '@/lib/groups/sync-progress'
+import { packageLabel } from '@/lib/groups/generate-invoices'
 import { KIND_ONE_TO_ONE } from '@/lib/one-to-one/rules'
 import { oneToOneCarry, oneToOneLevelDone, oneToOneNextName, sessionsToCarry } from '@/lib/one-to-one/engine'
 import { canCarryNow } from '@/lib/one-to-one/request-rules'
@@ -179,6 +180,7 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
       // its programme and who pays — before, the next level fell back to the level price and lost the programme
       ...(group.priceOverride !== null && (nextLevel.id === group.levelId || group.programmeId) && { priceOverride: group.priceOverride }),
       programmeId: group.programmeId,
+      familyPackageId: group.familyPackageId,
       intensive: group.intensive,
       familyBilled: group.familyBilled,
       payTo: group.payTo,
@@ -250,6 +252,11 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
     data: { status: 'ENDED', endedAt: new Date(), endedById: actor.id },
   })
 
+  // S2735 / S2740: the children keep their package (or move to the one asked for) before the new month is billed
+  const packages = await import('@/lib/family-packages/engine')
+  await packages.carryPackages(id, newGroup.id, parsed.data.continuingStudentIds)
+  await (await import('@/lib/makeup/engine')).carryGuests(id, newGroup.id) // a05: guests booked with this group go on with it
+
   let rollSeed = 1000
   for (const studentId of parsed.data.continuingStudentIds) {
     // S1315: a resumed close skips what the first run already did for this student
@@ -265,18 +272,20 @@ async function advanceOnce(actor: AdvanceActor, id: string, body: unknown) {
     })
     if (plan === 'HOLD') continue // billed when the group is complete (closeGathering)
     if (resumed && (await prisma.feeInvoice.count({ where: { studentId, classSectionId: newGroup.id, status: { not: 'CANCELLED' } } }))) continue
-    await createCycleInvoice({
+    const pkg = await packages.packageBill(studentId, newGroup.id, actor.id)
+    const invoiceId = await createCycleInvoice({
       studentId,
       classSectionId: newGroup.id,
       levelId: nextLevel.id,
       cycleNumber: nextLevel.pricingType === 'MONTHLY' ? nextCycleNumber : null,
-      amount: await cyclePrice(nextLevel, newGroup.campusId, newGroup.priceOverride),
+      amount: pkg ? pkg.amount : await cyclePrice(nextLevel, newGroup.campusId, newGroup.priceOverride),
       academicYearName,
       issuedBy: actor.id,
-      label: nextLevel.pricingType === 'MONTHLY'
+      label: (nextLevel.pricingType === 'MONTHLY'
         ? `${nextLevel.subject.name} — ${nextLevel.name} — Month ${nextCycleNumber}`
-        : `${nextLevel.subject.name} — ${nextLevel.name}`,
+        : `${nextLevel.subject.name} — ${nextLevel.name}`) + packageLabel(pkg),
     })
+    await packages.levelInvoiced(pkg, invoiceId)
   }
 
   await prisma.classSection.update({ where: { id }, data: { status: 'COMPLETED', completedAt: new Date() } })

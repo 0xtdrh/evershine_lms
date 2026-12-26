@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
 const newSchema = z.object({
   kind: z.enum(KINDS), name: z.string().trim().min(2).max(160), orgName: z.string().trim().max(160).nullish(),
   phone: z.string().trim().min(8).max(20), email: z.string().trim().email().max(160).nullish().or(z.literal('')),
-  campusId: z.string().nullish(), source: z.string().max(40).nullish(), note: z.string().max(2000).nullish(),
+  campusId: z.string().nullish(), source: z.string().max(40).nullish(), note: z.string().max(2000).nullish(), adLinkId: z.string().max(40).nullish(),
 })
 
 export async function POST(req: NextRequest) {
@@ -28,7 +28,8 @@ export async function POST(req: NextRequest) {
     const v = newSchema.parse(await req.json())
     // S1322: a new file goes into one of the person's own branches
     if (v.campusId) await (await import('@/lib/crm/engine')).mayPlaceAt(user!, v.campusId)
-    const id = await touchContact({ kind: v.kind, name: v.name, orgName: v.orgName ?? null, phone: v.phone, email: v.email || null, campusId: v.campusId ?? null, source: v.source || 'STAFF', byUserId: user!.id, event: v.note ? { kind: 'NOTE', note: v.note } : undefined })
+    const adLinkId = v.adLinkId && (await (await import('@/lib/prisma')).prisma.adLink.count({ where: { id: v.adLinkId } })) ? v.adLinkId : null
+    const id = await touchContact({ adLinkId, kind: v.kind, name: v.name, orgName: v.orgName ?? null, phone: v.phone, email: v.email || null, campusId: v.campusId ?? null, source: v.source || 'STAFF', byUserId: user!.id, event: v.note ? { kind: 'NOTE', note: v.note } : undefined })
     if (!id) return fail(new (await import('@/lib/crm/engine')).CrmError('INVALID', 'Write a valid mobile · اكتب موبايل صحيح'))
     return createdResponse({ id })
   } catch (e) { return fail(e) }

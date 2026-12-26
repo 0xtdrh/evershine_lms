@@ -14,7 +14,7 @@ export const TOUR: Record<string, TourCard[]> = {
     HOME,
     { icon: 'users', en: 'Register a family', ar: 'سجّل عيلة', bodyEn: 'Quick registration: type the family mobile, pick the course and the group — done in 3 steps.', bodyAr: 'تسجيل سريع: اكتب موبايل العيلة، واختار الكورس والجروب — 3 خطوات وخلاص.', href: '/dashboard/register' },
     { icon: 'check', en: 'Attendance', ar: 'الحضور', bodyEn: 'Mark attendance for the groups of today from the attendance screen.', bodyAr: 'سجّل حضور جروبات النهارده من شاشة الحضور.', href: '/dashboard/attendance/sections' },
-    { icon: 'cash', en: 'Collect payments', ar: 'التحصيل', bodyEn: 'Find the student, take the payment and print or send the receipt on WhatsApp.', bodyAr: 'دوّر على الطالب، سجّل الدفعة، واطبع الإيصال أو ابعته واتساب.', href: '/dashboard/accountant/fees' },
+    { icon: 'cash', en: 'Collect payments', ar: 'التحصيل', bodyEn: 'Find the student, take the payment and print or send the receipt on WhatsApp.', bodyAr: 'دوّر على الطالب، سجّل الدفعة، واطبع الإيصال أو ابعته واتساب.', href: '/dashboard/fees' },
     APP,
   ],
   TEACHER: [

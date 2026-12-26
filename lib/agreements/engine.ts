@@ -8,6 +8,7 @@
  *  - Media consent is ONE mandatory text (no per-child choice). Step 8 (owner 8/12): it is a paragraph INSIDE the privacy
  *    policy (inside TechNova + website + social media); the old separate «media-consent» draft stays off. A parent who
  *    refuses tells the branch → the staff-only Student.noMarketing flag (gallery, community, website respect it).
+ *  - S2666 (owner 25/12): accepting a text marked photosFrom / publishFrom IS the photo consent (lib/albums/engine.ts reads it).
  * Draft texts are created switched OFF: the owner reviews them (ideally with a lawyer) and switches them on.
  * Server-only.
  */
@@ -16,20 +17,22 @@ import { accountName } from '@/lib/staff/account-name'
 import { prisma } from '@/lib/prisma'
 import { isModuleOn } from '@/lib/platform/settings'
 
-export type AgreementAudience = 'PARENT' | 'STUDENT' | 'STAFF'
+export type AgreementAudience = 'PARENT' | 'STUDENT' | 'STAFF' | 'PARTNER'
 const STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING', 'TEACHER']
 
-export function audienceOf(role: string): AgreementAudience | null {
+export function audienceOf(role: string, partnerRole?: string | null): AgreementAudience | null {
   if (role === 'PARENT' || role === 'GUARDIAN') return 'PARENT'
+  // S532 (owner 24/12): the partner's manager accepts the usage + privacy policy once, like the parents (his people do not)
+  if (role === 'PARTNER') return partnerRole === 'MANAGER' ? 'PARTNER' : null
   if (role === 'STUDENT') return 'STUDENT'
   if (STAFF_ROLES.includes(role)) return 'STAFF'
   return null
 }
 
 /** Agreements this user still has to accept (current version). `blocking` = must accept now. */
-export async function pendingAgreements(user: { id: string; role: string }) {
+export async function pendingAgreements(user: { id: string; role: string; partnerRole?: string | null }) {
   if (!(await isModuleOn('agreements'))) return []
-  const audience = audienceOf(user.role)
+  const audience = audienceOf(user.role, user.partnerRole)
   if (!audience) return []
   const list = await prisma.agreement.findMany({ where: { audience, isActive: true, mandatory: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] })
   if (!list.length) return []
@@ -46,10 +49,10 @@ export async function pendingAgreements(user: { id: string; role: string }) {
   return out
 }
 
-export async function acceptAgreement(input: { agreementId: string; version: number; userId: string; role: string; ip?: string | null; userAgent?: string | null }) {
+export async function acceptAgreement(input: { agreementId: string; version: number; userId: string; role: string; partnerRole?: string | null; ip?: string | null; userAgent?: string | null }) {
   const a = await prisma.agreement.findUnique({ where: { id: input.agreementId } })
   if (!a || !a.isActive) return { ok: false, message: 'Agreement not found' }
-  if (a.audience !== audienceOf(input.role)) return { ok: false, message: 'This agreement is not for your account' }
+  if (a.audience !== audienceOf(input.role, input.partnerRole)) return { ok: false, message: 'This agreement is not for your account' }
   if (a.version !== input.version) return { ok: false, message: 'This agreement was updated — please read the new version' }
   await prisma.agreementAcceptance.upsert({
     where: { agreementId_version_userId: { agreementId: a.id, version: a.version, userId: input.userId } },
@@ -59,13 +62,26 @@ export async function acceptAgreement(input: { agreementId: string; version: num
   return { ok: true }
 }
 
+/** owner 23/12: the sign-up tick IS the acceptance — record the current version of every active, mandatory agreement of the
+ *  new account's audience, so the gate does not ask the family again. Never throws (the account is already made). */
+export async function acceptOnSignup(userId: string, role: string, ip?: string | null, userAgent?: string | null) {
+  try {
+    const audience = audienceOf(role)
+    if (!audience) return 0
+    const list = await prisma.agreement.findMany({ where: { audience, isActive: true, mandatory: true }, select: { id: true, version: true } })
+    if (!list.length) return 0
+    const r = await prisma.agreementAcceptance.createMany({ data: list.map((a) => ({ agreementId: a.id, version: a.version, userId, ip: ip?.slice(0, 64) ?? null, userAgent: userAgent?.slice(0, 300) ?? null })), skipDuplicates: true })
+    return r.count
+  } catch (e) { console.warn('[AGREE_SIGNUP]', e); return 0 }
+}
+
 /** Who accepted the current version and who has not (staff report). */
 export async function agreementStatus(agreementId: string) {
   const a = await prisma.agreement.findUnique({ where: { id: agreementId } })
   if (!a) return null
-  const roles = a.audience === 'PARENT' ? ['PARENT', 'GUARDIAN'] : a.audience === 'STUDENT' ? ['STUDENT'] : STAFF_ROLES
+  const roles = a.audience === 'PARENT' ? ['PARENT', 'GUARDIAN'] : a.audience === 'STUDENT' ? ['STUDENT'] : a.audience === 'PARTNER' ? ['PARTNER'] : STAFF_ROLES
   const users = await prisma.user.findMany({
-    where: { isActive: true, role: { in: roles as never } },
+    where: { isActive: true, role: { in: roles as never }, ...(a.audience === 'PARTNER' && { partnerRole: 'MANAGER' as never }) },
     select: { id: true, email: true, displayName: true, role: true, guardian: { select: { firstName: true, lastName: true, phoneNumber: true } }, student: { select: { firstName: true, lastName: true, registrationNumber: true } } },
   })
   const acc = await prisma.agreementAcceptance.findMany({ where: { agreementId: a.id, version: a.version }, select: { userId: true, acceptedAt: true, ip: true, userAgent: true } })
@@ -82,6 +98,20 @@ export async function agreementStatus(agreementId: string) {
 }
 
 const DRAFTS: { key: string; audience: AgreementAudience; titleEn: string; titleAr: string; bodyEn: string; bodyAr: string; sortOrder: number; isPublic?: boolean }[] = [
+  // S532 (owner 24/12): the partner's manager accepts once in the portal (version + device + IP kept), like the parents
+  {
+    key: 'partner-policy', audience: 'PARTNER', sortOrder: 0,
+    titleEn: 'Partner portal: terms of use and privacy', titleAr: 'بوابة الشركاء: شروط الاستخدام والخصوصية',
+    bodyEn: 'DRAFT — to be reviewed by a lawyer before switching on.\n\n1. The portal is for the partner\'s own work with TechNova: groups, sessions, requests, statements and reports.\n2. The manager is responsible for the accounts he asks us to open for his people, and tells us when one of them leaves.\n3. Children\'s data: the portal shows numbers and class lists only as needed for the work. Names, photos or reports may not be copied, shared or published outside the partner without the family\'s and TechNova\'s agreement (Egyptian Personal Data Protection Law 151 of 2020).\n4. Money: every amount paid to TechNova gets a receipt; every amount TechNova pays is confirmed as received in the portal.\n5. The agreement (contract / deal) between us decides prices, cancellations and payment dates; this text does not change it.\n6. TechNova may change this text; a new version is asked for again.',
+    bodyAr: 'مسودة — يراجعها محامٍ قبل التشغيل.\n\n1. البوابة لشغل الجهة مع TechNova: الجروبات والحصص والطلبات والكشوف والتقارير.\n2. المدير مسؤول عن الحسابات اللي بيطلب نفتحها لفريقه، وبيبلّغنا لما حد منهم يمشي.\n3. بيانات الأطفال: البوابة بتعرض الأرقام وكشوف الفصول على قد الشغل بس. ممنوع نسخ أو مشاركة أو نشر الأسماء أو الصور أو التقارير برّه الجهة من غير موافقة الأسرة وTechNova (قانون حماية البيانات الشخصية المصري رقم 151 لسنة 2020).\n4. الفلوس: كل مبلغ يتدفع لـ TechNova له إيصال، وكل مبلغ TechNova بتدفعه بيتأكد استلامه في البوابة.\n5. الاتفاق بينّا (العقد / الاتفاق المالي) هو اللي بيحدد الأسعار والإلغاء ومواعيد الدفع؛ النص ده مابيغيّروش.\n6. TechNova ممكن تعدّل النص ده؛ أي نسخة جديدة بتتطلب الموافقة تاني.',
+  },
+  // owner 23/12: ONE usage policy (terms + privacy + photos) that every parent accepts once (sign-up tick or the gate).
+  {
+    key: 'usage-policy', audience: 'PARENT', sortOrder: 0, isPublic: true,
+    titleEn: 'Terms of use and privacy', titleAr: 'شروط الاستخدام والخصوصية',
+    bodyEn: 'DRAFT — to be reviewed by a lawyer before switching on. This file puts the terms, privacy and photos in ONE place: if you switch it on, you do not need «Terms and conditions» or «Privacy policy» on their own (delete this line before switching on).\n\n1. About: TechNova provides STEM, robotics and programming courses for children and young people at its branches, at partner places and online.\n2. Account and registration: the parent registers the child and is responsible for correct data, paying the fees and keeping the account password secret.\n3. Groups, fees and attendance: each group shows its times, fee and rules before joining. Fees are paid in advance as shown on each invoice, an absence counts as a used session, and refunds follow the published refund policy.\n4. Data and privacy: we collect only the data needed to teach your child and run the service (names, contact details, attendance, results, payments). It is stored securely, seen only by TechNova staff who need it, never sold, and shared only with the service providers we use (hosting, payments, messaging). You can ask to see or correct your data at any time (Egypt Personal Data Protection Law No. 151 of 2020).\n5. Photos, videos and publishing: TechNova photographs and films the sessions, activities and events your child takes part in, and uses them for:\n   a. internal follow-up of teaching quality;\n   b. sending them to the parent about their own child, in the session album, the reports and the passport (the families of the children in the same photo and the place of the session see the album too);\n   c. publishing on the TechNova pages (website, social media, printed material).\n   Accepting these terms is a yes to the photos and to publishing them. To stop them, or only the publishing, tell your branch at any time: the photos are hidden in the system at once and we review what was published on our pages. It does not affect the teaching or your account.\n6. Behaviour and safety: children must respect instructors, staff and classmates and take care of the equipment. Serious or repeated misbehaviour may lead to suspension.\n7. Changes: TechNova may change the instructor, time or place when needed and will tell you in the portal. If these terms change, the new version is shown for you to accept.',
+    bodyAr: 'مسودة — يراجعها محامٍ قبل التشغيل. الملف ده بيجمع الشروط والخصوصية والتصوير في مكان واحد: لو شغّلته، مش محتاج تشغّل «الشروط والأحكام» ولا «سياسة الخصوصية» لوحدهم (امسح السطر ده قبل التشغيل).\n\n١. عن الخدمة: تقدم TechNova كورسات STEM وروبوتيكس وبرمجة للأطفال والشباب في فروعها وأماكن شركائها وأونلاين.\n٢. الحساب والتسجيل: ولي الأمر هو اللي بيسجّل الطفل، وهو المسؤول عن صحة البيانات ودفع الرسوم وعن سرّية باسورد الحساب.\n٣. الجروبات والرسوم والحضور: لكل جروب مواعيده ورسومه وقواعده وبتظهر قبل الانضمام. الرسوم بتتدفع مقدمًا كما في كل فاتورة، والغياب بيتحسب من الحصص، والاسترداد حسب سياسة الاسترداد المنشورة.\n٤. البيانات والخصوصية: بنجمع البيانات اللازمة لتعليم طفلك وتشغيل الخدمة بس (الأسماء، والتواصل، والحضور، والنتائج، والمدفوعات). البيانات محفوظة بأمان، وما بيشوفهاش غير موظفين TechNova المحتاجين لها، وما بتتباعش أبدًا، وبتتشارك بس مع مقدمي الخدمات اللي بنستخدمهم (الاستضافة والدفع والرسائل). تقدر تطلب تشوف بياناتك أو تصححها في أي وقت (قانون حماية البيانات الشخصية رقم 151 لسنة 2020).\n٥. التصوير والنشر: TechNova بتصوّر الحصص والأنشطة والفعاليات اللي طفلك بيشارك فيها صورًا وفيديو، وبتستخدمها في:\n   أ. المتابعة الداخلية لجودة التعليم.\n   ب. إرسالها لولي الأمر عن طفله في ألبوم الحصة والتقارير والجواز (وأهالي الأطفال اللي في نفس الصورة ومكان الحصة بيشوفوا الألبوم كمان).\n   ج. النشر على صفحات TechNova (الموقع، ووسائل التواصل الاجتماعي، والمطبوعات).\n   موافقتك على الشروط دي موافقة على التصوير والنشر. عايز توقف التصوير، أو النشر بس؟ بلّغ الفرع في أي وقت: الصور بتختفي من السيستم على طول، وبنراجع اللي اتنشر على صفحاتنا، ومش بيأثر على تعليم طفلك ولا حسابك.\n٦. السلوك والأمان: لازم الأطفال يحترموا المدربين والموظفين وزمايلهم ويحافظوا على الأدوات. السلوك السيئ الخطير أو المتكرر ممكن يؤدي للإيقاف.\n٧. التغييرات: ممكن TechNova تغيّر المدرب أو المعاد أو المكان عند الحاجة وهتبلغك من البوابة. ولو الشروط دي اتغيّرت، هتظهرلك النسخة الجديدة توافق عليها.',
+  },
   {
     key: 'parent-rules', audience: 'PARENT', sortOrder: 1,
     titleEn: 'TechNova rules for parents', titleAr: 'قواعد TechNova لأولياء الأمور',
@@ -148,7 +178,25 @@ export async function ensureDraftAgreements(userId: string) {
   // text, still off) gets the new text once; an edited or switched-on one is never touched.
   const privacy = DRAFTS.find((d) => d.key === 'privacy-policy')!
   await prisma.agreement.updateMany({ where: { key: 'privacy-policy', isActive: false, bodyAr: OLD_PRIVACY_AR }, data: { bodyEn: privacy.bodyEn, bodyAr: privacy.bodyAr } })
+  // S2666 (owner 25/12): the photo paragraph says «publishing» clearly. Only in a draft that is still off and nobody accepted.
+  const usage = await prisma.agreement.findUnique({ where: { key: 'usage-policy' } })
+  if (usage && !usage.isActive && usage.bodyAr.includes(OLD_PHOTOS[0]) && !(await prisma.agreementAcceptance.count({ where: { agreementId: usage.id } })))
+    await prisma.agreement.update({ where: { id: usage.id }, data: { bodyAr: usage.bodyAr.replace(OLD_PHOTOS[0], NEW_PHOTOS[0]), bodyEn: usage.bodyEn.replace(OLD_PHOTOS[1], NEW_PHOTOS[1]) } })
+  // our own drafts that speak of photos count as a yes once they are switched on and accepted; an edited one is ticked by hand
+  for (const d of DRAFTS.filter((x) => PHOTO_DRAFTS.includes(x.key)))
+    await prisma.agreement.updateMany({ where: { key: d.key, isActive: false, photosFrom: null, version: 1, ...(d.key === 'usage-policy' ? { bodyAr: { contains: NEW_PHOTOS[0] } } : { bodyAr: d.bodyAr }) }, data: { photosFrom: 1, publishFrom: 1 } })
 }
 
 /** The privacy draft before step 8 (no photo paragraph) — only used to recognise an unedited draft. */
 const OLD_PRIVACY_AR = 'مسودة — يراجعها محامٍ (قانون حماية البيانات الشخصية المصري رقم 151 لسنة 2020).\n\nتجمع TechNova البيانات اللازمة لتعليم ابنك وتشغيل الخدمة (الأسماء، وبيانات التواصل، والحضور، والنتائج، والمدفوعات). البيانات محفوظة بأمان، ولا يستخدمها إلا موظفو TechNova المحتاجون لها، ولا تُباع أبدًا، ولا تُشارك إلا مع مقدمي الخدمات الذين نستخدمهم (مثل الاستضافة والدفع والرسائل) وفق قواعد حمايتهم. يمكنك طلب الاطلاع على بياناتك أو تصحيحها في أي وقت.'
+
+const PHOTO_DRAFTS = ['usage-policy', 'privacy-policy', 'media-consent']
+/** The photo paragraph [Arabic, English]: before S2666 (only to recognise an unedited draft) and now. */
+const OLD_PHOTOS = [
+  '\n٥. التصوير: TechNova بتصوّر الحصص والأنشطة والفعاليات اللي طفلك بيشارك فيها صورًا وفيديو، وبتستخدمها في:\n   أ. المتابعة الداخلية لجودة التعليم.\n   ب. إرسالها لولي الأمر عن طفله (التقارير، والجواز، وأعمال الطفل).\n   ج. تسويق TechNova (الموقع، ووسائل التواصل الاجتماعي، والمطبوعات).\n   لو مش عايز طفلك يظهر في التسويق (ج)، بلّغ الفرع: بيتسجّل على ملف طفلك وبيتحترم في كل مكان، ومش بيأثر على تعليمه ولا حسابك.',
+  '\n5. Photos and videos: TechNova photographs and films the sessions, activities and events your child takes part in, and uses them for:\n   a. internal follow-up of teaching quality;\n   b. sending them to the parent about their own child (reports, passport, the child\'s work);\n   c. TechNova marketing (website, social media, printed material).\n   If you do not want your child shown in marketing (c), tell the branch: it is marked on your child\'s file and respected everywhere, and it does not affect the teaching or your account.',
+]
+const NEW_PHOTOS = [
+  '\n٥. التصوير والنشر: TechNova بتصوّر الحصص والأنشطة والفعاليات اللي طفلك بيشارك فيها صورًا وفيديو، وبتستخدمها في:\n   أ. المتابعة الداخلية لجودة التعليم.\n   ب. إرسالها لولي الأمر عن طفله في ألبوم الحصة والتقارير والجواز (وأهالي الأطفال اللي في نفس الصورة ومكان الحصة بيشوفوا الألبوم كمان).\n   ج. النشر على صفحات TechNova (الموقع، ووسائل التواصل الاجتماعي، والمطبوعات).\n   موافقتك على الشروط دي موافقة على التصوير والنشر. عايز توقف التصوير، أو النشر بس؟ بلّغ الفرع في أي وقت: الصور بتختفي من السيستم على طول، وبنراجع اللي اتنشر على صفحاتنا، ومش بيأثر على تعليم طفلك ولا حسابك.',
+  '\n5. Photos, videos and publishing: TechNova photographs and films the sessions, activities and events your child takes part in, and uses them for:\n   a. internal follow-up of teaching quality;\n   b. sending them to the parent about their own child, in the session album, the reports and the passport (the families of the children in the same photo and the place of the session see the album too);\n   c. publishing on the TechNova pages (website, social media, printed material).\n   Accepting these terms is a yes to the photos and to publishing them. To stop them, or only the publishing, tell your branch at any time: the photos are hidden in the system at once and we review what was published on our pages. It does not affect the teaching or your account.',
+]

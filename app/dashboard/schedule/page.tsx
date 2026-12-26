@@ -1,5 +1,6 @@
 'use client'
 
+import { tellMovedExtras, type DayOffAnswer } from '@/components/schedule/day-off-told'
 import { cairoToday } from '@/lib/dates/cairo'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { useEffect, useMemo, useState } from 'react'
@@ -392,7 +393,8 @@ function AddHolidayDialog({ campuses, onClose }: { campuses: { id: string; name:
     if (name.trim().length < 2) return notify.error(L('Write the holiday name', 'اكتب اسم الإجازة'))
     setSaving(true)
     try {
-      const r = await fetchApi<{ added: number; skipped: number }>('/api/holidays', { method: 'POST', body: JSON.stringify({ date, toDate: toDate || undefined, name: name.trim(), campusId }) })
+      const r = await fetchApi<DayOffAnswer>('/api/holidays', { method: 'POST', body: JSON.stringify({ date, toDate: toDate || undefined, name: name.trim(), campusId }) })
+      if (r) tellMovedExtras(r)
       if (r && r.added === 0) notify.info(L('These days are already holidays — nothing new was added.', 'الأيام دي إجازة أصلاً — مفيش حاجة جديدة اتضافت.'))
       else notify.success(L('Holiday added. Sessions on it move to the next day.', 'الإجازة اتضافت، والحصص اللي فيها اتأجلت لليوم اللي بعده.'))
       await qc.invalidateQueries({ queryKey: ['groups-schedule'] })
@@ -404,8 +406,8 @@ function AddHolidayDialog({ campuses, onClose }: { campuses: { id: string; name:
     }
   }
   return (
-    <div className="no-print fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div className="w-full max-w-md space-y-3 rounded-xl bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
+    <div className="no-print fixed inset-0 z-[100] flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClick={onClose}>
+      <div className="max-h-[90vh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-xl sm:pb-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900"><CalendarOff className="h-4 w-4 text-sky-600" />{L('Add holiday', 'إضافة إجازة')}</h2>
           <button type="button" onClick={onClose} aria-label="close" className="text-slate-400 hover:text-slate-700"><X className="h-4 w-4" /></button>

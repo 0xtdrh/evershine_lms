@@ -75,6 +75,8 @@ function filteredDeletes(mainId: string): Record<string, string> {
     // FIN-1 / FIN-2: the company's and the main branch's money accounts, routes and budgets are settings
     MoneyAccount: `campusId IS NOT NULL AND campusId <> '${mainId}'`,
     AccountRoute: `(campusId IS NOT NULL AND campusId <> '${mainId}') OR accountId IN (SELECT id FROM \`MoneyAccount\` WHERE campusId IS NOT NULL AND campusId <> '${mainId}')`,
+    // the packages of the company and the main branch are settings; children on them go with the children
+    FamilyPackage: `scopeType = 'PARTNER' OR (scopeType = 'CAMPUS' AND scopeId <> '${mainId}')`,
     Budget: `campusId IS NOT NULL AND campusId <> '${mainId}'`,
     // fee exceptions for students / groups / other places go with them
     FeeRule: `scopeType IN ('STUDENT','GROUP') OR (scopeType = 'CAMPUS' AND scopeId <> '${mainId}') OR scopeType = 'PARTNER'`,

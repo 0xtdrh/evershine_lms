@@ -212,7 +212,7 @@ export default function QueriesPage() {
                     <p className="text-slate-500">
                       <strong>Subject:</strong> {queries.find(q => q.id === activeQueryId)?.subject}
                     </p>
-                    <p className="text-slate-650 italic">
+                    <p className="text-slate-600 italic">
                       "{queries.find(q => q.id === activeQueryId)?.queryText}"
                     </p>
                   </div>
@@ -256,7 +256,7 @@ export default function QueriesPage() {
           {userRole === 'STUDENT' && (
             <Card className="border border-slate-200/80 shadow-md">
               <CardHeader>
-                <CardTitle className="text-xl font-bold text-slate-850 flex items-center gap-2">
+                <CardTitle className="text-xl font-bold text-slate-800 flex items-center gap-2">
                   <HelpCircle className="w-5 h-5 text-emerald-600" />
                   Ask a Teacher
                 </CardTitle>

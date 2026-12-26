@@ -12,16 +12,17 @@ import { callRoute } from '@/lib/api/call-route'
 import { NextRequest } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { cairoToday } from '@/lib/dates/cairo'
 import { loadPlaces } from '@/lib/places/server'
 import { campusWhere, groupWhere, invoiceWhere, studentWhere, teacherWhere, type Places } from '@/lib/places/rules'
 import { waitingWhere } from '@/lib/waiting/count'
 import { staffNames } from '@/lib/contacts/contact-log'
 import { parseSchedule, type RefLists } from './parse'
 import type { DatasetKey } from './registry'
-import { mayReadMedical } from '@/lib/sensitive/rules'
+import { accountOnly, childListExport, mayExportMedical } from '@/lib/sensitive/rules'
 
 type Who = { id: string; role: string }
-export interface ExportFilters { campusId?: string | null; from?: string | null; to?: string | null; groupId?: string | null; status?: string | null }
+export interface ExportFilters { campusId?: string | null; from?: string | null; to?: string | null; groupId?: string | null; status?: string | null; lang?: string | null }
 export type ImportOutcome = { ok: true; id?: string; note?: string } | { ok: false; reason: string }
 
 const day = (d: string) => new Date(`${d}T00:00:00.000Z`)
@@ -69,9 +70,9 @@ export async function exportRows(key: DatasetKey, user: Who, f: ExportFilters): 
         gender: s.gender, dateOfBirth: ymd(s.dateOfBirth), phoneNumber: s.phoneNumber, emergencyContact: s.emergencyContact, address: s.address, city: s.city,
         campus: s.campus?.name ?? '', group: s.enrollments.map((e) => groupLabel(e.classSection)).join('، '),
         guardianFirstName: s.guardians[0]?.firstName ?? '', guardianLastName: s.guardians[0]?.lastName ?? '', guardianPhone: s.guardians[0]?.phoneNumber ?? '',
-        email: s.email ?? '', schoolName: s.schoolName ?? '', regularSchoolGrade: s.regularSchoolGrade ?? '', medicalNotes: mayReadMedical(user.role) && user.role !== 'TEACHER' ? s.medicalNotes ?? '' : '', // step 8: management only
+        email: s.email ?? '', schoolName: s.schoolName ?? '', regularSchoolGrade: s.regularSchoolGrade ?? '', medicalNotes: mayExportMedical(user.role) ? s.medicalNotes ?? '' : '', // step 8: management only
         status: s.enrollmentStatus, joinedAt: ymd(s.createdAt),
-      }))
+      })).map((r) => (childListExport(user.role) === 'FULL' ? r : accountOnly(r))) // S2667
     }
     case 'guardians': {
       const rows = await prisma.guardian.findMany({
@@ -172,16 +173,74 @@ export async function exportRows(key: DatasetKey, user: Who, f: ExportFilters): 
         group: rows.filter((x) => same(x, w)).map((x) => x.classSectionId && groups.get(x.classSectionId)).filter(Boolean).join(' / '), campus: w.campus?.name ?? '', since: ymd(w.createdAt),
       }))
     }
+    case 'inventoryItems': {
+      const { listItems } = await import('@/lib/inventory/engine')
+      return (await listItems({ all: true, places })).map((i) => ({ code: i.code, nameAr: i.nameAr, nameEn: i.nameEn, form: i.form, category: i.category, unitCost: i.unitCost ?? '', salePrice: i.salePrice ?? '', rentMonthly: i.rentMonthly ?? '', minStock: i.minStock, maintenanceEveryDays: i.maintenanceEveryDays ?? '', units: i.units, pieces: i.pieces }))
+    }
+    case 'inventoryUnits': {
+      const { listUnits } = await import('@/lib/inventory/engine')
+      const { LOC_LABEL, CONDITION_LABEL } = await import('@/lib/inventory/rules')
+      return (await listUnits(places, { campusId: f.campusId || undefined })).map((u) => ({ code: u.code, item: u.itemAr, campus: u.campusName, serial: u.serial ?? '', label: u.label ?? '', shelf: u.shelf ?? '', where: LOC_LABEL[u.locType as keyof typeof LOC_LABEL]?.[1] ?? u.locType, holder: u.holderName, condition: CONDITION_LABEL[u.condition as keyof typeof CONDITION_LABEL]?.[1] ?? u.condition, missing: u.missingCount, cost: u.cost ?? '' }))
+    }
+    case 'inventoryMoves': {
+      const { listMoves } = await import('@/lib/inventory/engine')
+      const { MOVE_LABEL } = await import('@/lib/inventory/rules')
+      return (await listMoves(places, { campusId: f.campusId || undefined, from: f.from || undefined, to: f.to || undefined, take: LIMIT })).map((m) => ({ at: m.at.toISOString().slice(0, 16).replace('T', ' '), kind: MOVE_LABEL[m.kind as keyof typeof MOVE_LABEL]?.[1] ?? m.kind, item: m.itemAr, unit: m.unitCode ?? '', qty: m.qty, campus: m.campusName, from: m.from, to: m.to, missing: m.missing, by: m.by, note: m.note ?? '' }))
+    }
     case 'movements': {
       const accounts = await prisma.moneyAccount.findMany({ where: places.all ? (f.campusId ? { campusId: f.campusId } : {}) : { campusId: { in: f.campusId ? [f.campusId].filter((c) => places.campusIds.includes(c)) : places.campusIds } }, select: { id: true, name: true } })
       const names = new Map(accounts.map((a) => [a.id, a.name]))
       const rows = await prisma.moneyMovement.findMany({ where: { accountId: { in: accounts.map((a) => a.id) }, ...(dateRange(f) ? { date: dateRange(f) } : {}) }, orderBy: { date: 'desc' }, take: LIMIT })
       return rows.map((m) => ({ date: ymd(m.date), account: (m.accountId && names.get(m.accountId)) ?? '', direction: m.direction, amount: money(m.amount), kind: m.kind, method: m.method ?? '', note: movementNote(user.role, m.kind, m.note) ?? '' }))
     }
+    case 'incidents': {
+      const { KIND_TEXT, SEVERITY_TEXT, STATE_TEXT: ST, withoutNames } = await import('@/lib/incidents/rules')
+      const { rows } = await (await import('@/lib/incidents/engine')).listIncidents(user, { campusId: f.campusId ?? undefined, from: f.from ?? undefined, to: f.to ?? undefined })
+      const t = f.lang === 'en' ? 'en' as const : 'ar' as const
+      // the file leaves the system: a child's name written inside the text is taken out
+      const names = await (await import('@/lib/incidents/engine')).namesAround(rows.map((r) => r.id))
+      const clean = (r: (typeof rows)[number], s: string | null) => withoutNames(s ?? '', (names.get(r.id) ?? []).flatMap((k) => k.names))
+      return rows.map((r) => ({ number: r.number, date: cairoToday(r.at), kind: KIND_TEXT[r.kind][t], severity: SEVERITY_TEXT[r.severity as 'LIGHT'][t], place: r.place, group: r.group ?? '', children: r.students.length, text: clean(r, r.text), action: clean(r, r.action), told: r.students.filter((s) => s.toldHow).length, status: ST[r.status as 'OPEN'][t], closed: clean(r, r.closeNote), by: r.by }))
+    }
+    case 'schoolsBoard': {
+      const { STAGE_TEXT, STATE_TEXT } = await import('@/lib/schools/board-rules')
+      const { rows } = await (await import('@/lib/schools/board')).schoolsBoard(user)
+      const t = f.lang === 'en' ? 'en' as const : 'ar' as const
+      return rows.map((r) => ({ name: r.name, stage: (r.state === 'OPEN' ? STAGE_TEXT[r.stage] : STATE_TEXT[r.state])[t], campus: r.campus ?? '', owner: r.owner ?? '', workshops: r.workshops, last: r.lastWorkshop ?? '', came: r.came, usedCode: r.usedCode, booked: r.booked, paid: r.paid, stayed: r.stayedOf ? r.stayed : '', next: r.step[t], income: r.money?.income ?? '', cost: r.money?.cost ?? '', net: r.money?.net ?? '' }))
+    }
     case 'partners': {
       // S1121: a person who does not see every place gets only partners with a place of theirs
       const rows = (await (await import('@/lib/partners/engine')).listPartners()).filter((p) => places.all || p.placeIds.some((id) => places.campusIds.includes(id)))
       return rows.map((p) => ({ name: p.name, kind: p.kind, contact: p.contactName ?? '', phone: p.contactPhone ?? '', places: p.places, groups: p.activeGroups, contract: p.contract?.title ?? '', ends: ymd(p.contract?.endDate ?? null), status: p.isActive ? 'ACTIVE' : 'STOPPED' }))
+    }
+    case 'events':
+    case 'eventBookings': {
+      // an event with no place (online / outside) belongs to everybody who works with events, as on its page
+      const days = f.from || f.to ? { days: { some: { date: { ...(f.from ? { gte: String(f.from).slice(0, 10) } : {}), ...(f.to ? { lte: String(f.to).slice(0, 10) } : {}) } } } } : {}
+      const where = { AND: [places.all ? {} : { OR: [{ campusId: null }, { campusId: { in: places.campusIds } }] }, onlyCampus, days] }
+      if (key === 'events') {
+        const rows = await prisma.event.findMany({ where, include: { days: { orderBy: { date: 'asc' } }, prices: true, partners: { select: { partnerId: true } }, _count: { select: { attendees: { where: { kind: 'CHILD', booking: { status: 'CONFIRMED' } } } } } }, orderBy: { createdAt: 'desc' }, take: LIMIT })
+        const [campuses, partners, came] = await Promise.all([
+          prisma.campus.findMany({ where: { id: { in: rows.map((r) => r.campusId).filter((x): x is string => !!x) } }, select: { id: true, name: true } }),
+          prisma.partner.findMany({ where: { id: { in: rows.flatMap((r) => r.partners.map((p) => p.partnerId)) } }, select: { id: true, name: true } }),
+          prisma.eventAttendee.groupBy({ by: ['eventId'], where: { kind: 'CHILD', checkins: { some: {} } }, _count: { _all: true } }),
+        ])
+        return rows.map((r) => ({
+          titleAr: r.titleAr, titleEn: r.titleEn, kind: r.kind, date: r.days[0]?.date ?? '', start: r.days[0]?.start ?? '', end: r.days[0]?.end ?? '', campus: campuses.find((c) => c.id === r.campusId)?.name ?? '', address: r.address ?? '',
+          ageFrom: r.ageFrom ?? '', ageTo: r.ageTo ?? '', seats: r.maxSeats ?? '', price: money(r.prices.find((p) => p.who === 'CHILD')?.amount ?? 0), status: r.status, booked: r._count.attendees,
+          came: came.find((c) => c.eventId === r.id)?._count._all ?? 0, partners: r.partners.map((p) => partners.find((x) => x.id === p.partnerId)?.name).filter(Boolean).join('، '),
+        }))
+      }
+      const rows = await prisma.eventAttendee.findMany({
+        where: { kind: 'CHILD', event: where }, include: { event: { select: { titleAr: true, days: { select: { date: true }, orderBy: { date: 'asc' }, take: 1 } } }, booking: { select: { contactName: true, contactPhone: true, ticket: true, status: true, channel: true } }, checkins: { select: { id: true }, take: 1 } },
+        orderBy: { id: 'desc' }, take: LIMIT,
+      })
+      const { maskPhone, phonesHidden } = await import('@/lib/sensitive/rules')
+      const hide = phonesHidden(user.role)
+      return rows.map((a) => ({
+        event: a.event.titleAr, date: a.event.days[0]?.date ?? '', child: a.name, contact: a.booking.contactName, phone: hide ? maskPhone(a.booking.contactPhone) : a.booking.contactPhone, ticket: `EV-${a.booking.ticket}`,
+        status: a.booking.status, price: money(a.amount), came: a.checkins.length > 0, source: a.booking.channel ?? '',
+      }))
     }
     case 'partnerStatements': {
       const { remaining } = await import('@/lib/partners/statement')
@@ -298,6 +357,36 @@ export async function importRow(key: DatasetKey, ctx: ImportCtx, v: Record<strin
         pricingType: v.pricing, monthlyPrice: monthly ? Number(v.price) : null, fullLevelPrice: monthly ? null : Number(v.price),
       })
       return r.ok ? { ok: true, id: String(r.data?.id ?? '') } : { ok: false, reason: `Level: ${r.message}` }
+    }
+    case 'events': {
+      const t = (x: unknown) => { const m = /^(\d{1,2})[:.](\d{2})/.exec(String(x ?? '').trim()); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : '' }
+      const place = v.campus ? await prisma.campus.findUnique({ where: { id: String(v.campus) }, select: { kind: true } }) : null
+      if (!place && !str(v.address) && v.kind !== 'ONLINE') return { ok: false, reason: 'Choose the branch or write the address / اختار الفرع أو اكتب العنوان' }
+      const { POST } = await import('@/app/api/events/route')
+      const r = await call(POST as never, '/api/events', 'POST', {
+        kind: v.kind, titleAr: v.titleAr, titleEn: v.titleEn, placeKind: place ? (place.kind === 'PARTNER' ? 'PARTNER' : 'BRANCH') : v.kind === 'ONLINE' && !str(v.address) ? 'ONLINE' : 'OUTSIDE', campusId: v.campus || null, address: str(v.address) || null,
+        ageFrom: v.ageFrom ? Number(v.ageFrom) : null, ageTo: v.ageTo ? Number(v.ageTo) : null, maxSeats: v.seats ? Number(v.seats) : null, days: [{ date: String(v.date ?? '').slice(0, 10), start: t(v.start), end: t(v.end) }],
+        prices: Number(v.price) > 0 ? [{ who: 'CHILD', group: 'ANY', amount: Number(v.price) }] : [],
+      })
+      return r.ok ? { ok: true, id: String(r.data?.id ?? '') } : { ok: false, reason: r.message }
+    }
+    case 'inventoryItems': {
+      const n = (x: unknown) => (x === null || x === undefined || x === '' ? null : Number(x))
+      const { POST } = await import('@/app/api/inventory/items/route')
+      const r = await call(POST as never, '/api/inventory/items', 'POST', {
+        code: str(v.code), nameAr: v.nameAr, nameEn: str(v.nameEn) ?? '', form: v.form, category: str(v.category) || 'OTHER',
+        unitCost: n(v.unitCost), salePrice: n(v.salePrice), rentMonthly: n(v.rentMonthly), minStock: n(v.minStock) ?? 0, maintenanceEveryDays: n(v.maintenanceEveryDays),
+      })
+      return r.ok ? { ok: true, id: String(r.data?.id ?? ''), note: String(r.data?.code ?? '') } : { ok: false, reason: r.message }
+    }
+    case 'inventoryUnits': {
+      const name = String(v.item ?? '').trim()
+      const item = await prisma.invItem.findFirst({ where: { OR: [{ code: name.toUpperCase() }, { nameAr: name }, { nameEn: name }] }, select: { id: true } })
+      if (!item) return { ok: false, reason: 'Item not found: add it to the items first / الصنف مش موجود: ضيفه في الأصناف الأول' }
+      const { POST } = await import('@/app/api/inventory/units/route')
+      const r = await call(POST as never, '/api/inventory/units', 'POST', { itemId: item.id, campusId: v.campus, count: 1, serials: str(v.serial) ? [str(v.serial)] : [], label: str(v.label), shelf: str(v.shelf) })
+      const made = Array.isArray(r.data) ? (r.data as { id: string; code: string }[])[0] : null
+      return r.ok && made ? { ok: true, id: made.id, note: made.code } : { ok: false, reason: r.message }
     }
     default:
       return { ok: false, reason: 'This table cannot be imported' }

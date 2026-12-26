@@ -2,7 +2,7 @@
 
 /**
  * 6-1-ب: the branch desk — the same 3 screens; the mobile first (a known family shows its children). RBAC family_accounts:create.
- * Tab «Settings» (family_accounts:update): the seat-hold hours + every sentence of the registration page (owner 1/12)
+ * Tab «Settings» (platform_settings:update: the management only, S2646): the seat-hold hours + every sentence of the registration page (owner 1/12)
  * + which instructors show their photo on the group card (d4 S426, owner 6/12).
  */
 import { useEffect, useState } from 'react'
@@ -23,7 +23,7 @@ export default function DeskRegisterPage() {
   const { can, ready } = useMyPermissions()
   const [tab, setTab] = useUrlTab()
   if (ready && !can('family_accounts', 'create')) return <AccessDenied title={L('Quick registration', 'تسجيل سريع')} message={L('You do not have access.', 'مالكش صلاحية.')} />
-  const settings = can('family_accounts', 'update')
+  const settings = can('platform_settings', 'update')
   return (
     <div className="space-y-4 p-4 sm:p-6">
       <div className="mx-auto max-w-xl space-y-3">
@@ -67,6 +67,10 @@ function SettingsPanel() {
           <input type="number" min={1} max={72} className={`${inp} h-11`} value={s.offerHours} onChange={(e) => setS({ ...s, offerHours: Number(e.target.value) })} />
         </label>
         <p className="text-xs text-slate-500">{L('After that, the seat is offered to the next family by itself.', 'بعدها المكان بيتعرض على العيلة اللي بعدها لوحده.')}</p>
+        <label className="block space-y-1 pt-2 text-sm font-semibold text-slate-700">{L('The price the family saw when it booked is kept for (days)', 'السعر اللي الأسرة شافته وقت الحجز بيفضل محفوظ (أيام)')}
+          <input type="number" min={0} max={90} className={`${inp} h-11`} value={s.priceHoldDays} onChange={(e) => setS({ ...s, priceHoldDays: Number(e.target.value) })} />
+        </label>
+        <p className="text-xs text-slate-500">{L('If the price goes up in these days the family still pays the old one. A lower price is always given. 0 = off.', 'لو السعر زاد في الأيام دي الأسرة بتدفع القديم. ولو قلّ بتاخد الأقل. صفر = مقفول.')}</p>
       </section>
       {TEXT_KEYS.map((k) => (
         <section key={k} className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">

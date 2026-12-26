@@ -36,6 +36,7 @@ interface RefundRow {
   reason: string | null
   rejectedReason: string | null
   createdAt: string
+  otherApproves?: boolean
   student: { id: string; firstName: string; lastName: string; registrationNumber: string } | null
   invoice: { id: string; challanNumber: string; month: string } | null
   requestedBy: string | null
@@ -146,7 +147,7 @@ function RefundList({ status, canApprove }: { status: string; canApprove: boolea
               {r.status === 'APPROVED' && <Link href={`/refunds/${r.id}`} className="text-sm text-blue-600 hover:underline">{L('Receipt', 'الإيصال')}</Link>}
               {canApprove && r.status === 'PENDING' && (
                 <>
-                  <Button size="sm" onClick={() => act.mutate({ id: r.id, action: 'approve', row: r })} disabled={act.isPending}><Check className="mr-1 h-4 w-4" /> {L('Approve', 'موافقة')}</Button>
+                  {r.otherApproves ? <span className="self-center text-xs font-medium text-amber-700">{L('You asked for it: another person approves', 'إنت اللي طلبته: حد تاني يوافق')}</span> : <Button size="sm" onClick={() => act.mutate({ id: r.id, action: 'approve', row: r })} disabled={act.isPending}><Check className="mr-1 h-4 w-4" /> {L('Approve', 'موافقة')}</Button>}
                   <Button size="sm" variant="outline" onClick={async () => { const reason = await askText(L('Reject this refund? The reason (optional):', 'ترفض الاسترداد ده؟ السبب (اختياري):'), { yes: L('Reject', 'ارفض'), danger: true }); if (reason !== null) act.mutate({ id: r.id, action: 'reject', reason: reason || undefined }) }} disabled={act.isPending}><X className="mr-1 h-4 w-4" /> {L('Reject', 'رفض')}</Button>
                 </>
               )}

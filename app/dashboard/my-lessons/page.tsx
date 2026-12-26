@@ -14,12 +14,13 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Markdown } from '@/components/curriculum/BlockView'
+import { AskEngineer } from '@/components/ask/AskEngineer'
 import { FeeLockCard } from '@/components/lessons/FeeLockCard'
 import { BookOpen, CheckCircle2, Loader2, Lock } from 'lucide-react'
 
-interface StudentSession { id: string; number: number; titleEn: string; titleAr: string; open: boolean; current: boolean; inThisGroup: boolean; items: number; done: number; lockedReason?: { en: string; ar: string } | null }
+interface StudentSession { id: string; number: number; titleEn: string; titleAr: string; open: boolean; current: boolean; inThisGroup: boolean; items: number; done: number; workKind?: 'EXPLAIN' | 'HOMEWORK' | 'EXAM'; lockedReason?: { en: string; ar: string } | null }
 interface StudentGroup { group: { id: string; label: string; courseName: string; levelName: string; status: string; kind?: string }; feeLocked?: boolean; total: number; edition: { number: number } | null; news?: { at: string; added: { number: number; titleEn: string; titleAr: string }[] } | null; access?: { state: string; endsAt: string | null } | null; sessions: StudentSession[] }
-interface ParentGroup { group: { id: string; label: string; courseName: string; levelName: string }; feeLocked?: boolean; total: number; sessions: { number: number; titleEn: string; titleAr: string; objectivesEn: string | null; objectivesAr: string | null; items: number; done: number }[] }
+interface ParentGroup { group: { id: string; label: string; courseName: string; levelName: string }; feeLocked?: boolean; total: number; sessions: { id: string; asked: number; number: number; titleEn: string; titleAr: string; objectivesEn: string | null; objectivesAr: string | null; items: number; done: number }[] }
 interface MyData { mode: 'STUDENT' | 'PARENT'; kidMode?: boolean; groups: (StudentGroup | ParentGroup)[] }
 interface Child { id: string; firstName: string; lastName: string }
 
@@ -71,6 +72,7 @@ function StudentView({ groups, kid }: { groups: StudentGroup[]; kid: boolean }) 
                       <span className="block text-xs text-slate-500">
                         {!s.open ? (s.lockedReason ? pick(s.lockedReason.en, s.lockedReason.ar) : t('les.locked')) : s.items ? t('les.progress', { done: s.done, total: s.items }) : L('Content coming soon', 'المحتوى جاي قريب')}
                         {s.current ? ` · ${t('les.current')}` : ''}
+                        {s.workKind === 'EXAM' && <b className="text-rose-700"> · {L('Exam', 'امتحان')}</b>}{s.workKind === 'HOMEWORK' && <b className="text-violet-700"> · {L('Homework', 'واجب')}</b>}
                       </span>
                     </span>
                   </div>
@@ -85,7 +87,7 @@ function StudentView({ groups, kid }: { groups: StudentGroup[]; kid: boolean }) 
   )
 }
 
-function ParentView({ groups }: { groups: ParentGroup[] }) {
+function ParentView({ groups, childId }: { groups: ParentGroup[]; childId: string }) {
   const { t, pick } = useI18n()
   return (
     <>
@@ -100,6 +102,7 @@ function ParentView({ groups }: { groups: ParentGroup[] }) {
               <div key={s.number} className="rounded-lg border border-slate-100 p-3">
                 <p className="text-sm font-semibold text-slate-800">{s.number}. {pick(s.titleEn, s.titleAr)} {s.items > 0 && <span className="text-xs font-normal text-slate-500">· {t('les.progress', { done: s.done, total: s.items })}</span>}</p>
                 {pick(s.objectivesEn, s.objectivesAr) && <Markdown text={pick(s.objectivesEn, s.objectivesAr)} />}
+                {s.asked > 0 && <div className="mt-2"><AskEngineer sessionId={s.id} groupId={g.group.id} studentId={childId} /></div>}
               </div>
             ))}
             {g.feeLocked ? <HiddenLessons n={g.total} /> : !g.sessions.length && <p className="text-sm text-slate-500">{t('les.none')}</p>}
@@ -140,7 +143,7 @@ export default function MyLessonsPage() {
       {isLoading ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
         : error ? <p className="text-sm text-slate-500">{(error as Error).message.includes('switched on') ? t('les.off') : (error as Error).message}</p>
         : !data?.groups.length ? <p className="text-sm text-slate-500">{t('les.none')}</p>
-        : data.mode === 'PARENT' ? <ParentView groups={data.groups as ParentGroup[]} />
+        : data.mode === 'PARENT' ? <ParentView groups={data.groups as ParentGroup[]} childId={child ?? ''} />
         : <StudentView groups={data.groups as StudentGroup[]} kid={!!data.kidMode} />}
     </div>
   )

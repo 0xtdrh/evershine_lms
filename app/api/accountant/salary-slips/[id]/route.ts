@@ -10,6 +10,7 @@
  */
 
 import { canSeeUser } from '@/lib/places/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
@@ -37,8 +38,8 @@ const updateSalarySlipSchema = z.object({
   customFields: z.array(customFieldSchema).optional().nullable(),
   // hunt 8/12: PAID only through approval (/api/salaries/authorize: a second person, places, not your own)
   status: z.enum(['ISSUED', 'CANCELLED']).optional(),
-  notes: z.string().trim().optional(),
-  reason: z.string().min(3, 'Edit reason must be at least 3 characters'),
+  notes: z.string().max(SHORT_MAX, SHORT_TOO_LONG).trim().optional(),
+  reason: z.string().max(SHORT_MAX, SHORT_TOO_LONG).min(3, 'Edit reason must be at least 3 characters'),
 })
 
 export async function GET(
@@ -234,6 +235,8 @@ async function DELETE_(
     if (!existing) return errors.notFound('Salary slip')
     // M0: slips of the people in the person's places
     if (!(await canSeeUser(session.user, existing.employeeId))) return errors.forbidden()
+    // S2694: the other door already refused it — a paid slip left the cash box; deleting it here hid the cost and kept the money out
+    if (existing.approvalStatus === 'APPROVED' || (existing.status === 'PAID' && existing.approvalStatus !== 'PENDING')) return errors.conflict('A paid salary slip stays on record · القسيمة اللي اتدفعت مابتتمسحش')
 
     await prisma.salarySlip.update({
       where: { id },

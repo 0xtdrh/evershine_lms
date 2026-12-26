@@ -1,4 +1,5 @@
 import { oneAtATime } from '@/lib/db/one-at-a-time'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 /**
  * GET  /api/accountant/salary-slips
  *   ?employeeId&month&status&page&limit
@@ -15,9 +16,13 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { checkPermission } from '@/lib/rbac'
+import { payeeProblem } from '@/lib/salaries/people'
+import { isStaffRole } from '@/lib/staff/rules'
 import { teacherSeesOwnSlips } from '@/lib/salaries/settings'
 import { errors, successResponse, paginatedResponse, createdResponse } from '@/lib/api-response'
 import { dispatchNotification } from '@/lib/notifications/dispatch'
+import { slipForMonth } from '@/lib/salaries/from-statement'
+import { cairoToday } from '@/lib/dates/cairo'
 import { withMonthLock } from '@/lib/month-close/with-lock'
 import { qInt } from '@/lib/http/query'
 
@@ -42,7 +47,7 @@ const createSalarySlipSchema = z.object({
   accountNumber: z.string().trim().nullable().optional(),
   paymentSource: z.enum(['Cash', 'Bank Transfer', 'Cheque']).default('Cash'),
   customFields: z.array(customFieldSchema).optional().nullable(),
-  notes: z.string().trim().optional(),
+  notes: z.string().max(SHORT_MAX, SHORT_TOO_LONG).trim().optional(),
 })
 
 export async function GET(req: NextRequest) {
@@ -51,9 +56,12 @@ export async function GET(req: NextRequest) {
     if (!session?.user) return errors.unauthorized()
 
     // Anyone with salaries:read sees all slips; a teacher without it sees only their own.
+    // S2677: every other staff member sees only their own; ?mine=1 = my own, for the people who see all
+    if (!isStaffRole(session.user.role)) return errors.forbidden('Access denied.')
     const isFinance = checkPermission(session.user.role, 'salaries', 'read')
-    const isTeacher = !isFinance && session.user.role === 'TEACHER'
-    if (!isFinance && !isTeacher) {
+    const own = !isFinance || new URL(req.url).searchParams.get('mine') === '1'
+    const isTeacher = own && session.user.role === 'TEACHER'
+    if (!isFinance && !own) {
       return errors.forbidden('Access denied.')
     }
     if (isTeacher && !(await teacherSeesOwnSlips())) return errors.forbidden('Salary slips are not shown to instructors (Salary slips → settings)')
@@ -65,14 +73,14 @@ export async function GET(req: NextRequest) {
     const limit = qInt(searchParams.get('limit'), 20, 1, 100)
 
     // SECURITY: teachers can only see their own slips — ignore any employeeId param
-    const employeeId = isTeacher
+    const employeeId = own
       ? session.user.id
       : (searchParams.get('employeeId') ?? undefined)
 
     const skip = (page - 1) * limit
 
     // M0: slips of the people in the person's places
-    const visible = isTeacher ? null : await visibleUserIds(session.user)
+    const visible = own ? null : await visibleUserIds(session.user)
     const where = {
       isDeleted: false,
       ...(employeeId ? { employeeId } : {}),
@@ -131,6 +139,9 @@ async function POST_(req: NextRequest) {
       return errors.notFound('Employee User')
     }
 
+    const problem = payeeProblem(employee)
+    if (problem) return errors.badRequest(problem)
+
     let employeeName = ''
     let employeeRole = employee.role
     let employeeNumber: string | null = null
@@ -170,6 +181,9 @@ async function POST_(req: NextRequest) {
     if (existing) {
       return errors.conflict(`A salary slip already exists for this employee for ${data.month}`)
     }
+    // S2554: «ديسمبر 2026» and «December 2026» were two different months — the same salary could go out twice
+    if (await slipForMonth(data.employeeId, cairoToday(new Date(data.salaryPeriodStart)).slice(0, 7)))
+      return errors.conflict('This person already has a salary slip that starts in this month (maybe written another way) · الموظف ده ليه قسيمة بتبدأ في نفس الشهر (ممكن اسم الشهر مكتوب بشكل تاني)')
 
     // 3. Compute additions, deductions and net salary
     let extraAdditions = 0

@@ -4,6 +4,7 @@ import { errors, successResponse, createdResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { promotionBatchSchema } from '@/lib/validation/academic'
 import { autoEnrollMandatorySubjects } from '@/lib/academic/enrollment'
+import { canSeeGroup, requestPlaces, studentWhere } from '@/lib/places/server'
 import type { Role } from '@prisma/client'
 
 export async function GET(request: NextRequest) {
@@ -17,6 +18,7 @@ export async function GET(request: NextRequest) {
   const academicYearId = searchParams.get('academicYearId')
 
   if (classSectionId && academicYearId) {
+    if (!(await canSeeGroup(session.user, classSectionId))) return errors.forbidden() // security night 25/12: another branch's list
     const enrollments = await prisma.studentEnrollment.findMany({
       where: {
         classSectionId,
@@ -40,6 +42,7 @@ export async function GET(request: NextRequest) {
   }
 
   const records = await prisma.promotionRecord.findMany({
+    where: { student: studentWhere(await requestPlaces(session.user)) },
     orderBy: { createdAt: 'desc' },
     take: 200,
     include: {
@@ -59,6 +62,8 @@ export async function POST(request: NextRequest) {
 
   const parsed = promotionBatchSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
+
+  for (const g of [parsed.data.fromClassSectionId, parsed.data.toClassSectionId]) if (g && !(await canSeeGroup(session.user, g))) return errors.forbidden()
 
   const fromYear = await prisma.academicYear.findUnique({
     where: { id: parsed.data.fromAcademicYearId },
@@ -157,7 +162,8 @@ export async function POST(request: NextRequest) {
           await autoEnrollMandatorySubjects(
             toEnrollment.id,
             toSectionId,
-            targetYearId
+            targetYearId,
+            tx
           )
           toEnrollmentId = toEnrollment.id
 

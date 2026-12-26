@@ -4,6 +4,7 @@
  * temporary grant / personal exception > place > job title > Permissions page (role) > code. Super Admin = everything.
  */
 import { z } from 'zod'
+import { isRealDay } from '@/lib/validation/day'
 
 export const STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT', 'MARKETING', 'TEACHER'] as const
 export type StaffRole = (typeof STAFF_ROLES)[number]
@@ -74,6 +75,12 @@ export const endServiceSchema = z.object({
   moveTasks: z.boolean().default(true),
   moveCrm: z.boolean().default(true),
   moveGroups: z.boolean().default(false),
+  /** S849: a substitute per group (null = nobody yet); wins over moveGroups */
+  groups: z.array(z.object({ groupId: z.string().min(1).max(40), teacherId: z.string().min(1).max(40).nullable() })).max(100).nullish(),
+  /** S2523: the clashes were shown and accepted */
+  goAhead: z.boolean().optional(),
+  /** S2678: the last working day (YYYY-MM-DD); today or later = the account stops by itself the morning after. null = now */
+  lastDay: z.string().refine((d) => d.length === 10 && isRealDay(d), 'Not a real date · التاريخ ده مش موجود').nullish(),
 })
 export type EndService = z.infer<typeof endServiceSchema>
 
@@ -90,4 +97,13 @@ export function matches(q: string | undefined, parts: (string | null | undefined
   const s = (q ?? '').trim().toLowerCase()
   if (!s) return true
   return parts.some((p) => (p ?? '').toLowerCase().includes(s))
+}
+
+/**
+ * S2583: what would stay with someone whose account stops — the question on «stop» and «end of service» named none of it, and a
+ * running group could be left with an instructor who cannot sign in. `takes` = what the chosen person takes over. Pure.
+ */
+export function leftBehind(h: { openTasks: number; crmOwned: number; groups: number }, takes: { tasks?: boolean; crm?: boolean; groups?: boolean } = {}): { groups: number; tasks: number; crm: number } | null {
+  const left = { groups: takes.groups ? 0 : h.groups, tasks: takes.tasks ? 0 : h.openTasks, crm: takes.crm ? 0 : h.crmOwned }
+  return left.groups + left.tasks + left.crm > 0 ? left : null
 }

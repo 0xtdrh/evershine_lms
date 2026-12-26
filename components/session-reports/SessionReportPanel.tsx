@@ -20,9 +20,9 @@ import { ExternalLink, FileText, Loader2, Send, Star } from 'lucide-react'
 
 interface Phrase { id: string; en: string; ar: string }
 interface Criterion { id: string; en: string; ar: string }
-interface Row { id: string; name: string; attendance: string | null; star: boolean; phrases: string[]; comment: string; scores: Record<string, number>; lowReleased: boolean; read: boolean; reply: string | null }
+interface Row { id: string; name: string; attendance: string | null; star: boolean; phrases: string[]; comment: string; scores: Record<string, number>; skills: Record<string, boolean>; lowReleased: boolean; read: boolean; reply: string | null }
 interface Data {
-  enabled: boolean; mode: 'AUTO' | 'MANUAL'; hours: number; phrases: Phrase[]; criteria: Criterion[]; canRelease: boolean; canEdit: boolean
+  enabled: boolean; mode: 'AUTO' | 'MANUAL'; hours: number; phrases: Phrase[]; criteria: Criterion[]; skills?: { id: string; nameEn: string; nameAr: string }[]; canRelease: boolean; canEdit: boolean
   report: { id: string; status: string; sendAt: string | null; sentAt: string | null; sessionNumber: number | null; groupNote: string | null; homeTip: string | null } | null
   missing: { key: 'HOMEWORK_UNGRADED' | 'QUIZ_REVIEW'; count: number }[]
   students: Row[]
@@ -48,7 +48,7 @@ export function SessionReportPanel({ groupId, date }: { groupId: string; date: s
   useEffect(() => { if (data) { setRows(data.students); setNote(data.report?.groupNote ?? ''); setTip(data.report?.homeTip ?? ''); setDirty(false) } }, [data])
 
   const save = useMutation({
-    mutationFn: () => fetchApi(`/api/session-reports/${data!.report!.id}`, { method: 'PATCH', body: JSON.stringify({ groupNote: note, homeTip: tip, students: rows.map((r) => ({ studentId: r.id, star: r.star, phrases: r.phrases, comment: r.comment, scores: r.scores })) }) }),
+    mutationFn: () => fetchApi(`/api/session-reports/${data!.report!.id}`, { method: 'PATCH', body: JSON.stringify({ groupNote: note, homeTip: tip, students: rows.map((r) => ({ studentId: r.id, star: r.star, phrases: r.phrases, comment: r.comment, skills: r.skills, scores: r.scores })) }) }),
     onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); qc.invalidateQueries({ queryKey: key }) },
     onError: (e: Error) => notify.error(e.message),
   })
@@ -127,6 +127,9 @@ export function SessionReportPanel({ groupId, date }: { groupId: string; date: s
               </div>
             </div>
           )}
+          {edit && !!data.skills?.length && rows.some(attended) && (
+            <Button type="button" size="sm" variant="outline" onClick={() => { setRows((xs) => xs.map((x) => (attended(x) ? { ...x, skills: { ...Object.fromEntries(data.skills!.map((k) => [k.id, true])), ...x.skills } } : x))); setDirty(true) }}>{L('Everyone got the skills (then change who did not)', 'كلهم أتقنوا المهارات (وبعدين غيّر اللي لسه)')}</Button>
+          )}
           <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
             {rows.map((s) => (
               <div key={s.id} className="space-y-2 p-2 text-sm">
@@ -143,6 +146,17 @@ export function SessionReportPanel({ groupId, date }: { groupId: string; date: s
                 {attended(s) && <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600">
                   {data.criteria.map((c) => <span key={c.id} className="inline-flex items-center gap-1">{locale === 'ar' && c.ar ? c.ar : c.en} {stars(s.scores[c.id], (n) => set(s.id, { scores: { ...s.scores, [c.id]: n } }))}</span>)}
                 </div>}
+                {attended(s) && !!data.skills?.length && (edit || Object.keys(s.skills).length > 0) && (
+                  <div className="space-y-1 text-xs" data-testid="skill-marks">
+                    <p className="text-slate-500">{L('Can do: tap once = got it, twice = not yet', 'بيعرف يعمل: دوسة = أتقنها، دوستين = لسه')}</p>
+                    <div className="flex flex-wrap gap-1.5">{data.skills.map((k) => {
+                      const v = s.skills[k.id]
+                      return <button key={k.id} type="button" disabled={!edit} aria-label={`${L(k.nameEn, k.nameAr || k.nameEn)}: ${v === true ? L('got it', 'أتقنها') : v === false ? L('not yet', 'لسه') : L('not marked', 'من غير علامة')}`}
+                        onClick={() => { const n = { ...s.skills }; if (v === undefined) n[k.id] = true; else if (v) n[k.id] = false; else delete n[k.id]; set(s.id, { skills: n }) }}
+                        className={`min-h-9 rounded-full border px-3 ${v === true ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : v === false ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-slate-200 text-slate-600'}`}>{v === true ? '✓ ' : v === false ? '… ' : ''}{L(k.nameEn, k.nameAr || k.nameEn)}</button>
+                    })}</div>
+                  </div>
+                )}
                 {r.status === 'SENT' && data.canRelease && !s.lowReleased && Object.values(s.scores).some((v) => v <= 2) && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" disabled={release.isPending} onClick={() => release.mutate(s.id)}>{L('Low rating: let the family see it', 'تقييم قليل: خلّي ولي الأمر يشوفه')}</Button>}
                 {r.status === 'SENT' && <p className="text-xs text-slate-500">{s.read ? L('Read by the family', 'ولي الأمر قرأه') : L('Not read yet', 'لسه ما اتقراش')}{s.reply && <> · <b>{L('Reply', 'الرد')}:</b> {s.reply}</>}</p>}
                 <div className="flex flex-wrap gap-1">

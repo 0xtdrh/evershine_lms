@@ -15,6 +15,7 @@ import { useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import QRCode from 'qrcode'
+import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -55,6 +56,24 @@ interface Passport {
 }
 
 const day = (d: string, ar: boolean) => new Date(d).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+
+const STAFF_FREE = ['STUDENT', 'PARENT', 'GUARDIAN']
+const printName = (k: string) => (k === 'BOOKLET' ? L('Paper passport (A6)', 'الجواز الورقي (A6)') : k === 'PASSPORT_PDF' ? L('Passport PDF', 'الجواز PDF') : L('Transcript', 'كشف الدرجات'))
+
+/** S891: staff without a student in the address look one up by name or number. */
+function FindPassport() {
+  const [q, setQ] = useState('')
+  const term = useDebouncedValue(q.trim(), 300)
+  const { data, isFetching } = useQuery({ queryKey: ['passport-find', term], enabled: term.length >= 2, queryFn: () => fetchApi<{ id: string; firstName: string; lastName: string; registrationNumber: string }[]>(`/api/students?search=${encodeURIComponent(term)}&limit=8`) })
+  return (
+    <Card className="mx-auto max-w-lg"><CardContent className="space-y-3 pt-5">
+      <label className="block space-y-2 text-base font-semibold text-slate-900">{L('Whose passport?', 'جواز مين؟')}
+        <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Student name or number', 'اسم الطالب أو رقم القيد')} className="h-11 font-normal" /></label>
+      {term.length >= 2 && !isFetching && !data?.length && <p>{L('No student with this name.', 'مفيش طالب بالاسم ده.')}</p>}
+      {(data ?? []).map((s) => <Link key={s.id} href={`/dashboard/passport?s=${s.id}`} className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 text-slate-900 hover:bg-slate-50"><span>{s.firstName} {s.lastName}</span><span dir="ltr" className="text-xs text-slate-500">{s.registrationNumber}</span></Link>)}
+    </CardContent></Card>
+  )
+}
 
 export default function PassportPage() {
   const { locale, dir } = useI18n()
@@ -116,7 +135,7 @@ export default function PassportPage() {
   // S50: «جواز يوسف» in the tab and the path when it is not the student's own passport
   usePageTitle(p && p.viewer !== 'STUDENT' ? (ar ? `جواز ${p.student.name.split(' ')[0]}` : `${p.student.name.split(' ')[0]}'s passport`) : null)
 
-  if (!studentId) return <p className="text-sm text-slate-500">{mine && !mine.length ? L('No passport here.', 'مفيش جواز هنا.') : <Loader2 className="h-5 w-5 animate-spin text-slate-400" />}</p>
+  if (!studentId) return <div className="text-sm text-slate-500">{mine && !mine.length ? STAFF_FREE.includes(session?.user?.role ?? '') ? L('No child is registered yet. The passport opens with the first booking.', 'لسه مفيش طفل متسجّل. الجواز بيتفتح مع أول حجز.') : <FindPassport /> : <Loader2 className="h-5 w-5 animate-spin text-slate-400" />}</div>
   if (error) return <p className="text-sm text-rose-600">{(error as Error).message}</p>
   if (isLoading || !p) return <PageSkeleton variant="detail" />
   const family = p.viewer === 'STUDENT' || p.viewer === 'PARENT'
@@ -132,7 +151,7 @@ export default function PassportPage() {
         <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><BookMarked className="h-7 w-7 text-indigo-600" /> {p.viewer === 'STUDENT' ? L('My TechNova passport', 'جوازي في TechNova') : L(`${firstName}'s passport`, `جواز ${firstName}`)}</h1>
         <Link href={`/dashboard/profile${staffStudent ? `?s=${studentId}` : ''}`} className="text-sm text-indigo-700 hover:underline">👤 {L('Profile', 'البروفايل')} →</Link>
         {!staffStudent && (mine?.length ?? 0) > 1 && (
-          <Select value={studentId} onValueChange={setPick}><SelectTrigger className="h-9 w-56"><SelectValue /></SelectTrigger><SelectContent>{mine!.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}</SelectContent></Select>
+          <Select value={studentId} onValueChange={setPick}><SelectTrigger className="h-11 w-full sm:w-56"><SelectValue /></SelectTrigger><SelectContent>{mine!.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}</SelectContent></Select>
         )}
       </div>
 
@@ -148,7 +167,7 @@ export default function PassportPage() {
           <DataPage look={p.look} ar={ar} name={p.student.name} nameAr={p.student.nameAr} number={p.passport.number} edition={p.edition.edition} reg={p.student.reg}
             joinedAt={p.student.joinedAt} photo={p.student.photo} qr={qr || undefined} book={p.book} />
           <BookStats book={p.book} stamps={p.stamps.length} />
-          <button type="button" className="mx-auto block text-xs text-slate-500 hover:underline" onClick={() => { setOpened(false); try { sessionStorage.removeItem(`tn_pass_open_${studentId}`) } catch { /* private mode */ } }}>📕 {L('Close the passport', 'اقفل الجواز')}</button>
+          <button type="button" className="mx-auto block min-h-11 px-4 text-sm text-slate-600 hover:underline" onClick={() => { setOpened(false); try { sessionStorage.removeItem(`tn_pass_open_${studentId}`) } catch { /* private mode */ } }}>📕 {L('Close the passport', 'اقفل الجواز')}</button>
         </div>
       )}
 
@@ -179,7 +198,7 @@ export default function PassportPage() {
         </CardHeader>
         <CardContent>
           {!p.stamps.length && !p.locked.length ? <p className="text-sm text-slate-500">{L('No stamps yet — the first one comes soon!', 'لسه مفيش أختام — أول ختم جاي قريب!')}</p> : (
-            <div className={`relative grid gap-3 ${p.book?.young ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-6'}`} style={PAPER}>
+            <div className={`keep-light relative grid gap-3 ${p.book?.young ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-6'}`} style={PAPER}>
               {bookStamps.map((s) => (
                 <button key={s.id} type="button" onClick={() => setOpen(s)} className="flex flex-col items-center gap-1 rounded-xl p-1 text-center transition active:scale-95" aria-label={ar ? s.nameAr : s.nameEn}>
                   <StampBadge stamp={{ ...s, date: s.awardedAt }} ar={ar} fluid isNew={s.isNew} />
@@ -194,7 +213,7 @@ export default function PassportPage() {
                 </div>
               ))}
               {p.locked.length > 6 && (
-                <div className="col-span-full text-center text-xs font-semibold text-indigo-700">{L(`+ ${p.locked.length - 6} more stamps waiting for you`, `+ ${p.locked.length - 6} ختم كمان مستنيك`)}</div>
+                <div className="col-span-full text-center text-xs font-semibold text-indigo-700">{L(`+ ${p.locked.length - 6} more stamps waiting for you`, `+ ${arCount(p.locked.length - 6, AR_NOUN.stamp)} كمان`)}</div>
               )}
               {Array.from({ length: Math.min(p.secretLeft, 3) }).map((_, i) => (
                 <div key={`secret-${i}`} className="flex aspect-square items-center justify-center rounded-full border-2 border-dashed border-slate-300 text-2xl font-bold text-slate-400" title={L('Secret stamp', 'ختم سرّي')}>?</div>
@@ -205,7 +224,7 @@ export default function PassportPage() {
           {/* renewal: the stamps of the full (old) passports stay here */}
           {oldStamps.length > 0 && (
             <details className="mt-4 rounded-xl border border-slate-200 p-3">
-              <summary className="cursor-pointer text-sm font-semibold text-slate-700">📚 {L(`Old passports (${oldStamps.length} stamps)`, `الجوازات القديمة (${oldStamps.length} ختم)`)}</summary>
+              <summary className="cursor-pointer text-sm font-semibold text-slate-700">📚 {L(`Old passports (${oldStamps.length} stamps)`, `الجوازات القديمة (${arCount(oldStamps.length, AR_NOUN.stamp)})`)}</summary>
               <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">{oldStamps.map((s) => <button key={s.id} type="button" onClick={() => setOpen(s)}><StampBadge stamp={{ ...s, date: s.awardedAt }} ar={ar} fluid /></button>)}</div>
             </details>
           )}
@@ -257,20 +276,21 @@ export default function PassportPage() {
             <CardDescription>{L(`A link for a school or family, open for ${p.shareDays} days; you can stop it any time. It never shows phone numbers, money, grades or attendance.`, `لينك لمدرسة أو للعيلة، مفتوح ${arCount(p.shareDays, AR_NOUN.day)} وتقدر توقفه في أي وقت. عمره ما بيظهر فيه أرقام تليفونات ولا فلوس ولا درجات ولا حضور.`)}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
-            <div className="flex flex-wrap items-center gap-4">
-              <label className="flex items-center gap-1"><input type="checkbox" checked={showProjects} onChange={(e) => setShowProjects(e.target.checked)} /> {L('Show the projects', 'اظهر المشاريع')}</label>
-              <label className="flex items-center gap-1"><input type="checkbox" checked={showPhoto} onChange={(e) => setShowPhoto(e.target.checked)} /> {L('Show the photo', 'اظهر الصورة')}</label>
-              <label className="flex items-center gap-1"><input type="checkbox" checked={showSkills} onChange={(e) => setShowSkills(e.target.checked)} /> {L('Show the skills', 'اظهر المهارات')}</label>
-              <Button size="sm" disabled={share.isPending} onClick={() => share.mutate()}>{L('Make a link', 'اعمل لينك')}</Button>
+            <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+              <label className="flex min-h-11 items-center gap-2"><input className="h-5 w-5" type="checkbox" checked={showProjects} onChange={(e) => setShowProjects(e.target.checked)} /> {L('Show the projects', 'اظهر المشاريع')}</label>
+              <label className="flex min-h-11 items-center gap-2"><input className="h-5 w-5" type="checkbox" checked={showPhoto} onChange={(e) => setShowPhoto(e.target.checked)} /> {L('Show the photo', 'اظهر الصورة')}</label>
+              <label className="flex min-h-11 items-center gap-2"><input className="h-5 w-5" type="checkbox" checked={showSkills} onChange={(e) => setShowSkills(e.target.checked)} /> {L('Show the skills', 'اظهر المهارات')}</label>
+              <Button className="min-h-11 w-full sm:w-auto" disabled={share.isPending} onClick={() => share.mutate()}>{L('Make a link', 'اعمل لينك')}</Button>
             </div>
             {p.shares.map((s) => {
               const url = `${base}/passport/share/${s.token}`
               return (
                 <div key={s.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-100 p-2 text-xs">
-                  <Input readOnly value={url} className="h-8 flex-1 font-mono text-xs" />
-                  <span className="text-slate-500">{L('until', 'لحد')} {day(s.expiresAt, ar)} · {s.views} {L('views', 'مشاهدة')}</span>
-                  <Button aria-label={L('Copy', 'انسخ')} size="sm" variant="outline" onClick={() => { navigator.clipboard.writeText(url).then(() => notify.success(L('Copied', 'اتنسخ'))) }}><Copy className="h-3 w-3" /></Button>
-                  <Button aria-label={L('Delete', 'امسح')} disabled={stop.isPending} size="sm" variant="ghost" onClick={async () => { if (await ask(L('Stop this link? Whoever has it cannot open the passport any more.', 'توقّف اللينك ده؟ اللي معاه مش هيقدر يفتح الجواز تاني.'))) stop.mutate(s.id) }}><Trash2 className="h-3 w-3 text-rose-500" /></Button>
+                  <Input readOnly value={url} dir="ltr" aria-label={L('Link', 'اللينك')} className="h-11 min-w-0 basis-full font-mono text-xs sm:basis-auto sm:flex-1" />
+                  <span className="text-slate-500">{L('until', 'لحد')} {day(s.expiresAt, ar)} · {L(`${s.views} views`, s.views ? `اتفتح ${s.views === 1 ? 'مرة' : s.views === 2 ? 'مرتين' : `${s.views} ${s.views <= 10 ? 'مرات' : 'مرة'}`}` : 'لسه ما اتفتحش')}</span>
+                  <Button asChild variant="outline" className="min-h-11 gap-1"><a href={`https://wa.me/?text=${encodeURIComponent(`${L(`${firstName}'s TechNova passport`, `جواز ${firstName} في TechNova`)} 🛂\n${url}`)}`} target="_blank" rel="noreferrer"><Share2 className="h-4 w-4" /> {L('WhatsApp', 'واتساب')}</a></Button>
+                  <Button aria-label={L('Copy', 'انسخ')} className="min-h-11 min-w-11" variant="outline" onClick={() => { navigator.clipboard.writeText(url).then(() => notify.success(L('Copied', 'اتنسخ'))) }}><Copy className="h-3 w-3" /></Button>
+                  <Button aria-label={L('Stop the link', 'وقّف اللينك')} disabled={stop.isPending} className="min-h-11 min-w-11" variant="ghost" onClick={async () => { if (await ask(L('Stop this link? Whoever has it cannot open the passport any more.', 'توقّف اللينك ده؟ اللي معاه مش هيقدر يفتح الجواز تاني.'))) stop.mutate(s.id) }}><Trash2 className="h-3 w-3 text-rose-500" /></Button>
                 </div>
               )
             })}
@@ -307,13 +327,13 @@ export default function PassportPage() {
               <div className="flex flex-wrap items-center gap-2">
                 {(['BOOKLET', 'PASSPORT_PDF', 'TRANSCRIPT'] as const).map((k) => (
                   <Button key={k} asChild size="sm" variant="outline" className="gap-1">
-                    <Link href={`/passport/print/${p.student.id}?kind=${k}`} target="_blank"><Printer className="h-4 w-4" /> {k === 'BOOKLET' ? L('Paper passport (A6)', 'الجواز الورقي (A6)') : k === 'PASSPORT_PDF' ? L('Passport PDF', 'الجواز PDF') : L('Transcript', 'كشف الدرجات')}</Link>
+                    <Link href={`/passport/print/${p.student.id}?kind=${k}`} target="_blank"><Printer className="h-4 w-4" /> {printName(k)}</Link>
                   </Button>
                 ))}
                 {p.bookletPrice != null && <span className="text-xs text-slate-500">{L('Booklet price', 'سعر الكتيّب')}: {p.bookletPrice}</span>}
               </div>
             )}
-            {p.prints.length > 0 && <p className="text-xs text-slate-500">{L('Printed', 'اتطبع')}: {p.prints.map((x) => `${x.kind} #${x.copyNo} (${day(x.at, ar)})`).join(' · ')}</p>}
+            {p.prints.length > 0 && <p className="text-xs text-slate-500">{L('Printed', 'اتطبع')}: {p.prints.map((x) => `${printName(x.kind)} ${L(`copy ${x.copyNo}`, `نسخة ${x.copyNo}`)} (${day(x.at, ar)})`).join(' · ')}</p>}
           </CardContent>
         </Card>
       )}

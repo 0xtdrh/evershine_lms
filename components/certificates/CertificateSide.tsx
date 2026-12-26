@@ -6,11 +6,13 @@ import { fieldLines, type Side, type TemplateDesign, type PrintData, type Layout
 
 const shift = (a: LayoutItem['align']) => (a === 'left' ? 'translate(0,-50%)' : a === 'right' ? 'translate(-100%,-50%)' : 'translate(-50%,-50%)')
 
-export function CertificateSide({ side, design, data, qr, plain, unit = 'mm', heightUnits, onItemPointerDown, selected }: {
+export function CertificateSide({ side, design, data, qr, plain, logos, unit = 'mm', heightUnits, onItemPointerDown, selected }: {
   side: Side
   design: TemplateDesign
   data: PrintData
   qr: string | null
+  /** the event partners' logos: a small row at the foot */
+  logos?: string[]
   /** no design → a clean built-in frame */
   plain?: boolean
   /** 'mm' = a real A4 page; 'cqh' = scales with its box (designer preview) */
@@ -29,6 +31,12 @@ export function CertificateSide({ side, design, data, qr, plain, unit = 'mm', he
       ) : plain ? (
         <div style={{ position: 'absolute', inset: len(3), border: `${len(0.6)} double #1e3a8a`, borderRadius: len(1.5) }} />
       ) : null}
+      {!!logos?.length && (
+        <div style={{ position: 'absolute', left: '50%', bottom: len(4.5), transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: len(2) }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {logos.map((l) => <img key={l} src={l} alt="" style={{ height: len(6), maxWidth: len(20), objectFit: 'contain' }} />)}
+        </div>
+      )}
       {side.layout.map((f, i) => {
         const base: React.CSSProperties = {
           position: 'absolute', left: `${f.x}%`, top: `${f.y}%`, transform: shift(f.align), color: f.color,

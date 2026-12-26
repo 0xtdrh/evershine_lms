@@ -9,6 +9,7 @@ import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission, campusScope } from '@/lib/academic/api-helpers'
 import { transferBetweenSiblings } from '@/lib/wallet/engine'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 
 async function POST_(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { session, error } = await requireSession()
@@ -31,4 +32,4 @@ async function POST_(request: NextRequest, { params }: { params: Promise<{ id: s
 }
 
 // a03: a write into a closed month answers 409 with the reason
-export const POST = withMonthLock(POST_)
+export const POST = withOnce(withMonthLock(POST_), ({ user, params }) => !requirePermission(user.role, 'wallet', 'create') && canSeeStudent(user, params.id))

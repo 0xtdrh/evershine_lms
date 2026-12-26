@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchDirect } from '@/lib/api-client'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -59,12 +60,12 @@ export function FeePaymentDialog({ open, onOpenChange, studentId, invoice }: Fee
       formData.append('file', file)
       formData.append('remarks', remarks)
 
-      const res = await fetch(`/api/guardian/wards/${studentId}/fees/${invoice.id}/proof`, {
+      const res = await fetchDirect(`/api/guardian/wards/${studentId}/fees/${invoice.id}/proof`, {
         method: 'POST',
         body: formData,
-      })
+      }, 'RECEIPT')
 
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         throw new Error(data.error?.message || data.message || L('Failed to upload proof', 'الإيصال ماترفعش'))
       }

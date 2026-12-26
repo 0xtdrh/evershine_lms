@@ -55,7 +55,7 @@ export function PageHeader({ icon: Icon, title, help, primary, more = [], childr
               )}
             </div>
           )}
-          {main && <span className="hidden md:inline-flex">{btn(main, mainCls)}</span>}
+          {main && <span data-testid="page-main-action" className="hidden md:inline-flex">{btn(main, mainCls)}</span>}
         </div>
       </header>
       {main && (

@@ -5,6 +5,7 @@
  * layout so it prints clean; paper size from Settings > Payments.
  */
 
+import { WaSend } from '@/components/whatsapp/WaSend'
 import { use } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -13,6 +14,7 @@ import { notify } from '@/lib/notify'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, Copy, MessageCircle, Printer } from 'lucide-react'
 import { I18nProvider, L, useI18n } from '@/lib/i18n/client'
+import { PaperFoot } from '@/components/prints/PaperFoot'
 
 interface TopUp {
   id: string; topUpNumber: string | null; status: string; amount: number; fee: number; method: string; source: string
@@ -53,7 +55,7 @@ function TopUpReceipt({ id }: { id: string }) {
         <Button onClick={() => window.print()}><Printer className="me-2 h-4 w-4" /> {L('Print', 'اطبع')} ({paper})</Button>
         {r.whatsappTo && (
           <Button asChild className="bg-emerald-600 hover:bg-emerald-700">
-            <a href={`https://wa.me/${r.whatsappTo}?text=${encodeURIComponent(r.text)}`} target="_blank" rel="noopener noreferrer" onClick={logWhatsApp}><MessageCircle className="me-2 h-4 w-4" /> {L('Send on WhatsApp', 'ابعت على واتساب')}</a>
+            <WaSend href={`https://wa.me/${r.whatsappTo}?text=${encodeURIComponent(r.text)}`} onSent={logWhatsApp}><MessageCircle className="me-2 h-4 w-4" /> {L('Send on WhatsApp', 'ابعت على واتساب')}</WaSend>
           </Button>
         )}
         <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(r.text); notify.success(L('Copied', 'اتنسخ')) } catch { notify.error(L('Copy failed', 'النسخ مانفعش')) } }}><Copy className="me-2 h-4 w-4" /> {L('Copy text', 'انسخ النص')}</Button>
@@ -77,6 +79,7 @@ function TopUpReceipt({ id }: { id: string }) {
         {r.source === 'PAYMENT' && <div className="mt-1 text-center">اتدفع على فاتورة على طول (شوف إيصال الدفع) · Paid straight to an invoice (see the payment receipt).</div>}
         <hr className="my-2 border-dashed border-black" />
         <div className="text-center">المحفظة بتدفع الفواتير لوحدها · The wallet pays the invoices automatically.</div>
+        {r.topUpNumber && <PaperFoot paper="topup" small={thermal} />}
         {r.company.receiptFooter && <div className="mt-1 text-center">{r.company.receiptFooter}</div>}
       </div>
     </div>

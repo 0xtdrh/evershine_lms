@@ -6,6 +6,7 @@
  * API POST /api/public/account. A phone that already has an account is sent to sign in / reset the password.
  */
 
+import { cairoToday } from '@/lib/dates/cairo'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { signIn } from 'next-auth/react'
@@ -50,7 +51,7 @@ export default function SignupPage() {
       if (code) fetch(`/api/public/partner-code?code=${encodeURIComponent(code)}`).then((r) => r.json()).then((j) => { if (j?.success) { setPartner({ code, name: j.data.name }); if (j.data.governorate) setF((x) => (x.governorate ? x : { ...x, governorate: j.data.governorate, city: j.data.city ?? '' })) } }).catch(() => null)
     } catch { /* ignore */ }
   }, [])
-  const today = new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10)
+  const today = cairoToday()
   const checkAll = (): Record<string, string> => {
     const p: Record<string, string> = {}
     if (f.firstName.trim().length < 2) p.firstName = L('Write the first name', 'اكتب الاسم الأول')
@@ -70,6 +71,15 @@ export default function SignupPage() {
     if (!agree) p.agree = L('Please accept the terms', 'لازم توافق على الشروط')
     return p
   }
+  // S2547: a corrected field loses its red line at once (it stayed red until the next «make the account»)
+  useEffect(() => {
+    if (!Object.keys(bad).length) return
+    const now = checkAll()
+    const left = Object.fromEntries(Object.keys(bad).filter((k) => now[k]).map((k) => [k, now[k]]))
+    if (Object.keys(left).length === Object.keys(bad).length) return
+    setBad(left)
+    if (!Object.keys(left).length) setErr(null)
+  }, [f, agree]) // eslint-disable-line react-hooks/exhaustive-deps
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErr(null); setExists(false)
@@ -102,6 +112,8 @@ export default function SignupPage() {
         if (cb && cb.startsWith('/dashboard/my-children')) next = `${cb}${cb.includes('?') ? '&' : '?'}welcome=1`
         // Registration د1 (owner 6/12): the account first, then straight back to the registration step the family was going to
         else if (cb && /^\/register(\?|$)/.test(cb)) next = cb
+        // NV20 (22/12): «ابدأ الأسبوع المجاني» on /gym → after the account, straight to the brain gym's family page (was: «my family»)
+        else if (cb && /^\/dashboard\/daily\/family(\?|$)/.test(cb)) next = cb
       } catch { /* ignore */ }
       router.push(res?.ok ? next : '/login')
     } catch {
@@ -169,7 +181,7 @@ export default function SignupPage() {
         <input type="text" name="website" value={f.website} onChange={set('website')} tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
         <label className="flex items-start gap-2 text-sm text-slate-700">
           <input id="agree" type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1 h-5 w-5" />
-          <span>{L('I agree to the terms and policies.', 'موافق على الشروط والسياسات.')} <Link href="/policies" target="_blank" className="text-blue-700 underline">{L('Read them', 'اقرأها')}</Link></span>
+          <span>{L('I agree to the terms of use and privacy, including photos of the sessions and publishing them on the TechNova pages.', 'موافق على شروط الاستخدام والخصوصية، ومنها تصوير الحصص ونشر الصور على صفحات TechNova.')} <Link href="/policies" target="_blank" className="text-blue-700 underline">{L('Read them', 'اقرأها')}</Link></span>
         </label>
         <Bad m={bad.agree} />
         {err ? (

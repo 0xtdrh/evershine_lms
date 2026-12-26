@@ -1,4 +1,5 @@
 'use client'
+import { collectionHref } from '@/lib/navigation/collection'
 import { PasskeyCard } from '@/components/security/Passkey'
 
 import { AR_NOUN, arCount } from '@/lib/i18n/plural'
@@ -7,9 +8,11 @@ import { FoldSection } from '@/components/ui/fold-section'
 import { useEffect, useState } from 'react'
 import { FollowUpsWidget } from '@/components/dashboard/FollowUpsWidget'
 import { StudentPortalWalletCard } from '@/components/portal/StudentPortalWalletCard'
+import { CourseRatingAsk } from '@/components/ratings/CourseRatingAsk'
 import { StudentRatingCard } from '@/components/portal/StudentRatingCard'
 import { RoleInsights } from '@/components/dashboard/RoleInsights'
 import { TodayTasks } from '@/components/dashboard/TodayTasks'
+import { PayReceivedCard } from '@/components/dashboard/PayReceivedCard'
 import { QuickActions } from '@/components/dashboard/QuickActions'
 import { AppCard } from '@/components/pwa/AppCard'
 import { AnnouncementFeed } from '@/components/announcements/AnnouncementFeed'
@@ -303,9 +306,11 @@ export default function DashboardPage() {
       {role === 'STUDENT' && <PasskeyCard offer />}
       {/* screens batch 1 (owner 4/12): for the staff the home page starts with «your work today», then their numbers */}
       {isStaffHome && show('quick') && <div style={ord('quick')}><QuickActions /></div>}
+      {/* S2421: my paid salary waits for «received» (shows only when there is one) */}
+      {isStaffHome && <div style={{ order: -1 }}><PayReceivedCard /></div>}
       {isStaffHome && show('tasks') && <div style={ord('tasks')}><TodayTasks /></div>}
       {isStaffHome && show('sessions') && <div style={ord('sessions')}><TodaySessions /></div>}
-      {isStaffHome && show('money') && <div style={ord('money')}><HomeNumbersCard screen="collection" title={['Money today', 'فلوس النهارده']} href="/dashboard/accountant/fees" icon={Banknote} need={['fees', 'read']} /></div>}
+      {isStaffHome && show('money') && <div style={ord('money')}><HomeNumbersCard screen="collection" title={['Money today', 'فلوس النهارده']} href={collectionHref(role)} icon={Banknote} need={['fees', 'read']} /></div>}
       {isStaffHome && show('complaints') && <div style={ord('complaints')}><HomeNumbersCard screen="complaints" title={['Open complaints', 'الشكاوى المفتوحة']} href="/dashboard/complaints" icon={AlertOctagon} need={['complaints', 'read']} /></div>}
       {isStaffHome && show('needs') && <div className="empty:hidden" style={ord('needs')}><WaitingNeedsCard /></div>}
       {isStaffHome && show('insights') && <div style={ord('insights')}><RoleInsights /></div>}
@@ -316,6 +321,7 @@ export default function DashboardPage() {
       {!isStaffHome && role !== 'STUDENT' && <RoleInsights />}
       {show('followups') && <div style={ord('followups')}><FollowUpsWidget /></div>}
       <StudentRatingCard />
+      {role === 'STUDENT' && <CourseRatingAsk self />}
       {role === 'STUDENT' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <Card className="md:col-span-2 bg-gradient-to-br from-blue-600 to-indigo-700 text-white overflow-hidden relative">

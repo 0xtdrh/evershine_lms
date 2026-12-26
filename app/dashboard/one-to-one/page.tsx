@@ -28,6 +28,7 @@ import { PLAN_LABEL, quote, type Plan, type PriceRow } from '@/lib/one-to-one/ru
 import type { OneToOneSettings } from '@/lib/one-to-one/request-rules'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { ask } from '@/components/ui/confirm-dialog'
+import { saveAskingClash } from '@/lib/clash-client'
 
 interface Row {
   id: string; status: string; plan: Plan | null; price: number | null; minutes: number | null
@@ -40,7 +41,7 @@ interface Row {
 }
 interface Campus { id: string; name: string; kind?: string }
 interface LevelRow { id: string; name: string; subject: { id: string; name: string } }
-interface StudentRow { id: string; firstName: string; lastName: string; registrationNumber?: string | null }
+interface StudentRow { id: string; firstName: string; lastName: string; registrationNumber?: string | null; campusId?: string | null }
 interface Slot { dayOfWeek: number; time: string; mode: 'BRANCH' | 'ONLINE'; roomId: string }
 
 const sel = 'h-9 rounded-md border border-slate-200 bg-white px-2 text-sm'
@@ -89,7 +90,7 @@ function ChangeForm({ r, onDone }: { r: Row; onDone: () => void }) {
     enabled: !!r.level?.id,
   })
   const go = useMutation({
-    mutationFn: (body: Record<string, unknown>) => fetchApi(`/api/one-to-one/${r.id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    mutationFn: (body: Record<string, unknown>) => saveAskingClash(`/api/one-to-one/${r.id}`, body, 'PATCH'),
     onSuccess: () => { notify.success(L('Changed', 'اتغيّر')); onDone() }, onError: (e: Error) => notify.error(e.message),
   })
   const len = useMutation({
@@ -216,17 +217,16 @@ function RequestRow({ r, canAct, onDone, ar }: { r: Req; canAct: boolean; onDone
   )
 }
 
-interface Ev { id: string; kind: string; state: string; date: string; note: string | null; groupId: string; name: string; campusId: string; levelId: string | null; slots: { dayOfWeek: number; time: string; mode?: string }[] }
+interface Ev { id: string; kind: string; state: string; date: string; note: string | null; groupId: string; name: string; campusId: string; levelId: string | null }
 
 function EventRow({ e, onDone }: { e: Ev; onDone: () => void }) {
   const [teacherId, setTeacherId] = useState('')
   const [newDate, setNewDate] = useState('')
   const [newTime, setNewTime] = useState('16:00')
-  const slotsParam = encodeURIComponent(JSON.stringify(e.slots))
   const { data: teachers } = useQuery({
-    queryKey: ['one-to-one-teachers', e.campusId, e.levelId, slotsParam],
-    queryFn: () => fetchApi<{ id: string; name: string }[]>(`/api/one-to-one/instructors?campusId=${e.campusId}&levelId=${e.levelId}&slots=${slotsParam}`),
-    enabled: e.kind === 'APOLOGY' && !!e.levelId && e.slots.length > 0,
+    queryKey: ['one-to-one-teachers', e.campusId, e.levelId, e.groupId, e.date],
+    queryFn: () => fetchApi<{ id: string; name: string }[]>(`/api/one-to-one/instructors?campusId=${e.campusId}&levelId=${e.levelId}&groupId=${e.groupId}&date=${e.date}`),
+    enabled: e.kind === 'APOLOGY' && !!e.levelId,
   })
   const act = useMutation({
     mutationFn: (body: Record<string, unknown>) => fetchApi(`/api/one-to-one/events/${e.id}`, { method: 'PATCH', body: JSON.stringify(body) }),
@@ -352,6 +352,8 @@ function Book({ onDone, ar, startStudent, startLevel }: { onDone: () => void; ar
   const { data: found } = useQuery({ queryKey: ['one-to-one-student-search', q], queryFn: () => fetchPaginatedApi<StudentRow>(`/api/students?search=${encodeURIComponent(q)}&limit=8`), enabled: q.trim().length >= 2 })
   const { data: first } = useQuery({ queryKey: ['one-to-one-start', startStudent], queryFn: () => fetchApi<StudentRow>(`/api/students/${startStudent}`), enabled: !!startStudent })
   useEffect(() => { if (first) setPicked((p) => (p.length ? p : [first])) }, [first])
+  // S1108 (owner 17/12): opened from the register (?student=) → the child's branch is chosen already (one step less for the desk)
+  useEffect(() => { if (first?.campusId) setCampusId((c) => c || first.campusId!) }, [first])
   const { data: levels } = useQuery({ queryKey: ['levels-of-place', campusId], queryFn: () => fetchApi<LevelRow[]>(`/api/levels?campusId=${campusId}`), enabled: !!campusId })
   const { data: prices } = useQuery({ queryKey: ['one-to-one-prices', levelId], queryFn: () => fetchApi<(PriceRow & { id: string })[]>(`/api/one-to-one/prices?levelId=${levelId}`), enabled: !!levelId })
   const onlyId = picked.length === 1 ? picked[0].id : ''
@@ -375,12 +377,9 @@ function Book({ onDone, ar, startStudent, startLevel }: { onDone: () => void; ar
   useEffect(() => { if (teacherId && teachers && !teachers.some((t) => t.id === teacherId)) setTeacherId('') }, [teachers, teacherId])
   const setSlot = (i: number, patch: Partial<Slot>) => setSlots(slots.map((s, j) => (j === i ? { ...s, ...patch } : s)))
   const save = useMutation({
-    mutationFn: () => fetchApi('/api/one-to-one', {
-      method: 'POST',
-      body: JSON.stringify({
+    mutationFn: () => saveAskingClash('/api/one-to-one', {
         studentIds: picked.map((s) => s.id), campusId, levelId, plan: price!.plan, sessions: price!.plan === 'SESSION' ? Number(count) || 1 : price!.sessions,
         slots: slots.map((s) => ({ dayOfWeek: s.dayOfWeek, time: s.time, mode: s.mode, ...(s.roomId && { roomId: s.roomId }) })), teacherId, payment, ...(rate !== '' && { teacherRate: Number(rate) }), ...(fromGroup && !sibling && { fromGroupId: fromGroup }),
-      }),
     }),
     onSuccess: () => { notify.success(L('Booked. The invoice is made.', 'اتحجز، والفاتورة اتعملت.')); onDone() },
     onError: (e: Error) => notify.error(e.message),

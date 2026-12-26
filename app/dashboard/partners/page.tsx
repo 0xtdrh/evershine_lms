@@ -2,7 +2,9 @@
 
 /** M1: Partners (schools, nurseries, centres, …) — the list + add a partner. Places, contracts and permissions live on each partner. */
 
-import { useState } from 'react'
+import { PageFrame } from '@/components/ui/page-frame'
+import { PageHeader } from '@/components/ui/page-header'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { useQuery } from '@tanstack/react-query'
@@ -21,6 +23,9 @@ import { PartnersHealthBoard } from '@/components/partners/PartnersHealthBoard'
 import { Handshake, Loader2, MapPin, Plus, Search } from 'lucide-react'
 import { PartnerWizard } from '@/components/partners/PartnerWizard'
 import { PortalDemoRow, TravelTimes } from '@/components/partners/PortalExtras'
+import { CompanyPartnerSettings } from '@/components/partners/PartnerSettingsCard'
+import { AddonCatalogCard } from '@/components/partners/PartnerAddons'
+import { Settings2 } from 'lucide-react'
 
 interface Row {
   id: string; name: string; kind: PartnerKind; contactName: string | null; contactPhone: string | null; isActive: boolean
@@ -41,17 +46,16 @@ export default function PartnersPage() {
   const { data: rows, isLoading, error } = useQuery({ queryKey: ['partners'], queryFn: () => fetchApi<Row[]>('/api/partners'), enabled: canRead })
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
+  // S2411 (owner 24/12): the partner settings of the company and of each kind (the settings centre opens it with ?settings=1)
+  const [prefsOpen, setPrefsOpen] = useState(false)
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('settings') === '1') setPrefsOpen(true) }, [])
   if (perms && !canRead) return <AccessDenied />
   const list = (rows ?? []).filter((r) => !q || `${r.name} ${r.contactName ?? ''}`.toLowerCase().includes(q.toLowerCase()))
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900"><Handshake className="h-5 w-5 text-indigo-600" />{L('Partners', 'الشركاء')}</h1>
-          <p className="text-sm text-slate-500">{L('Schools, nurseries, centres and other places we work with. Their places, contracts and permissions are on each partner.', 'المدارس والحضانات والسناتر وغيرها اللي بنشتغل معاها. أماكنهم وعقودهم وصلاحياتهم جوه كل شريك.')}</p>
-        </div>
-        {canCreate && <Button size="sm" onClick={() => setOpen(!open)}><Plus className="me-1 h-4 w-4" />{L('Add a partner (3 steps)', 'ضيف جهة (3 خطوات)')}</Button>}
-      </div>
+    // S2072 (owner 24/12): the partners list in the one screen frame
+    <PageFrame phoneBar={canCreate}>
+      <PageHeader icon={Handshake} title={L('Partners', 'الشركاء')} help={L('Schools, nurseries, centres and other places we work with. Their places, contracts and permissions are on each partner.', 'المدارس والحضانات والسناتر وغيرها اللي بنشتغل معاها. أماكنهم وعقودهم وصلاحياتهم جوه كل شريك.')}
+        primary={{ label: L('Add a partner (3 steps)', 'ضيف جهة (3 خطوات)'), icon: Plus, onClick: () => setOpen(!open), hidden: !canCreate }} />
 
       <ScreenNumbers screen="partners" />
 
@@ -62,6 +66,11 @@ export default function PartnersPage() {
       {open && canCreate && <PartnerWizard onClose={() => setOpen(false)} />}
 
       <Link href="/dashboard/packages" className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 text-sm hover:border-indigo-400"><span><b className="block text-slate-900">{L('Packages & catalog', 'الباقات والكتالوج')}</b><span className="text-xs text-slate-500">{L('Pieces, prices, ready packages, discounts, what sells', 'القطع والأسعار والباقات الجاهزة والخصومات وإيه اللي بيتباع')}</span></span><span aria-hidden className="text-slate-400 rtl:rotate-180">→</span></Link>
+
+      <section id="settings" className="rounded-xl border border-slate-200 bg-white">
+        <button type="button" onClick={() => setPrefsOpen(!prefsOpen)} aria-expanded={prefsOpen} className="flex w-full items-center justify-between gap-2 p-3 text-start text-sm"><span><b className="flex items-center gap-1 text-slate-900"><Settings2 className="h-4 w-4 text-indigo-600" />{L('Partner settings', 'إعدادات الشركاء')}</b><span className="text-xs text-slate-500">{L('For every partner and for each kind (schools, nurseries…): the month’s report, the term report, one message with the statement', 'لكل الشركاء ولكل نوع (مدارس، حضانات…): تقرير الشهر، تقرير الترم، رسالة واحدة مع الكشف')}</span></span><span aria-hidden className="text-slate-400">{prefsOpen ? '−' : '+'}</span></button>
+        {prefsOpen && <div className="border-t border-slate-200 p-3"><CompanyPartnerSettings canEdit={!!perms?.permissions?.partners?.includes('delete')} /><div className="mt-3"><AddonCatalogCard canEdit={!!perms?.permissions?.partners?.includes('update')} /></div></div>}
+      </section>
 
       <PortalDemoRow />
       <TravelTimes canEdit={!!perms?.permissions?.platform_settings?.includes('update')} />
@@ -106,6 +115,6 @@ export default function PartnersPage() {
           ))}
         </div>
       )}
-    </div>
+    </PageFrame>
   )
 }

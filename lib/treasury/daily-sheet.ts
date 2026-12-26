@@ -5,6 +5,7 @@
  * sheet adds hand-signature lines.
  */
 
+import { isRealDay } from '@/lib/validation/day'
 import { prisma } from '@/lib/prisma'
 import { staffNames } from '@/lib/contacts/contact-log'
 import { cairoDateTimeToUtc } from '@/lib/dates/cairo'
@@ -16,7 +17,7 @@ import { buildSheet, sheetTotals, type DailySheet, type SheetCount } from './dai
 
 type Who = { id: string; role: string }
 const num = (v: unknown) => Number(v ?? 0)
-const DAY = /^\d{4}-\d{2}-\d{2}$/
+const DAY = { test: isRealDay }
 const shift = (day: string, n: number) => new Date(new Date(`${day}T00:00:00.000Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10)
 
 /** [start, end) of a Cairo day as real moments. */

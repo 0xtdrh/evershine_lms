@@ -11,6 +11,8 @@ import { listDesigns } from './templates'
 import { fullNameOf, type CertSnapshot } from './rules'
 
 export interface PrintItem {
+  /** event partners shown on the certificate */
+  logos: string[]
   id: string
   number: string
   qr: string | null
@@ -65,8 +67,23 @@ export async function printItems(user: Who, ids: string[], familyStudentIds?: st
   })
   const where = await placesOf(certs as never)
   // S1129: the partner of each place (one query)
-  const partnerOf = new Map((await prisma.campus.findMany({ where: { id: { in: [...new Set([...where.values()].map((w) => w.campusId))] }, partnerId: { not: null } }, select: { id: true, partner: { select: { name: true } } } })).map((c) => [c.id, c.partner?.name ?? null]))
+  const partnerRows = await prisma.campus.findMany({ where: { id: { in: [...new Set([...where.values()].map((w) => w.campusId))] }, partnerId: { not: null } }, select: { id: true, partner: { select: { id: true, name: true } } } })
+  const partnerOf = new Map(partnerRows.map((c) => [c.id, c.partner?.name ?? null]))
+  // S2410 + S133 (owner 24/12): the partner's logo beside ours on its children's certificates — partner setting «branding.certificates»
+  const { companyPrefs, partnerPrefs } = await import('@/lib/partners/settings')
+  const company = await companyPrefs()
+  const logoRows = partnerRows.length ? await prisma.partnerLogo.findMany({ where: { partnerId: { in: [...new Set(partnerRows.map((c) => c.partner!.id))] } }, select: { partnerId: true, updatedAt: true } }) : []
+  const logoAt = new Map(logoRows.map((l) => [l.partnerId, l.updatedAt.getTime()]))
+  const partnerLogo = new Map<string, string>()
+  for (const c of partnerRows) {
+    if (!c.partner || !logoAt.has(c.partner.id) || !(await partnerPrefs(c.partner.id, company)).branding.certificates) continue
+    partnerLogo.set(c.id, `/api/public/partner-logo/${c.partner.id}?v=${logoAt.get(c.partner.id)}`)
+  }
   const designs = await listDesigns()
+  // events batch 4 (S1232): the logos of the event's partners on its participation certificates
+  const eventOf = (k: string | null) => (k?.startsWith('EVENT:') ? k.slice(6) : null)
+  const { shownPartners } = await import('@/lib/events/partners')
+  const logos = new Map(await Promise.all([...new Set(certs.map((c) => eventOf(c.scopeKey)).filter((x): x is string => !!x))].map(async (id) => [id, (await shownPartners(id)).map((p) => p.logo).filter((l): l is string => !!l).slice(0, 4)] as const)))
   const order = new Map(ids.map((id, i) => [id, i]))
   return certs
     .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
@@ -74,7 +91,7 @@ export async function printItems(user: Who, ids: string[], familyStudentIds?: st
       const snap = (c.snapshot ?? null) as Partial<CertSnapshot> | null
       const pick = pickTemplate(designs, where.get(c.id)!)
       return {
-        id: c.id, number: c.certificateNumber, qr: c.qrCodeUrl, copies: c.copies,
+        logos: eventOf(c.scopeKey) ? logos.get(eventOf(c.scopeKey)!) ?? [] : partnerLogo.has(where.get(c.id)!.campusId) ? [partnerLogo.get(where.get(c.id)!.campusId)!] : [], id: c.id, number: c.certificateNumber, qr: c.qrCodeUrl, copies: c.copies,
         data: {
           number: c.certificateNumber, title: c.title,
           nameAr: snap?.fullNameAr ?? c.student.fullNameAr ?? null, nameEn: snap?.fullNameEn || fullNameOf(c.student),

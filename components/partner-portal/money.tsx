@@ -4,6 +4,7 @@
  * Partners B2: the money screen of the portal (the body's manager). One number at the top (what is open between us),
  * the statements, and inside a statement: how it was computed, «I have an objection», and the transfer picture.
  */
+import { accountRows, type PublicPaymentAccount } from '@/lib/fees/payment-details'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -19,11 +20,12 @@ import { dayText, Empty, Failed, get, Loading, send } from './bits'
 
 type Side = { who: 'YOU_PAY' | 'YOU_GET' | 'EVEN'; amount: number }
 interface Card { id: string; number: string; from: string | null; to: string | null; place: string | null; state: PortalState | null; total: Side; rest: Side; autoApproveOn: string | null; late: boolean }
-interface List { balance: Side; toReview: number; statements: Card[]; newGroupsStopped: boolean; autoApproveDays: number }
+interface List { branches?: { place: string | null; rest: Side }[]; balance: Side; toReview: number; statements: Card[]; newGroupsStopped: boolean; autoApproveDays: number }
 interface One extends Card {
   lines: { en: string; ar: string; quantity: number | null; rate: number | null; amount: number; youPay: boolean; reason?: string | null }[]
   period: Side; previous: Side
-  payments: { id: string; youPaid: boolean; amount: number; method: string; paidOn: string | null }[]
+  payments: { id: string; youPaid: boolean; amount: number; method: string; paidOn: string | null; receipt?: string | null; receivedAt?: string | null; canConfirm?: boolean }[]
+  accounts?: PublicPaymentAccount[]
   objections: { id: string; text: string; open: boolean; answer: string | null; at: string }[]
   proofs: { id: string; amount: number; method: string; paidOn: string; status: string; note: string | null }[]
   canObject: boolean; canProof: boolean
@@ -56,6 +58,18 @@ export function MoneyScreen({ as }: { as: string | null }) {
     <div className="space-y-3">
       <h2 className="text-lg font-bold text-slate-900">{L('Money between us', 'الفلوس بيننا')}</h2>
       <BigSide s={d.balance} label={L('Open now (approved statements)', 'المفتوح دلوقتي (الكشوف المعتمدة)')} />
+      {/* S2422 (owner 24/12): one view for the management — open per branch; print it as one sheet */}
+      {!!d.branches?.length && (
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white" data-testid="pp-branches">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2">
+            <h3 className="text-sm font-bold text-slate-900">{L('By branch', 'حسب الفرع')}</h3>
+            <button type="button" onClick={() => window.print()} className="text-xs font-semibold text-blue-700 print:hidden">{L('Print / PDF', 'اطبع / PDF')}</button>
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {d.branches.map((b, i) => <li key={i} className="flex items-center justify-between gap-3 px-3 py-2 text-sm"><span className="text-slate-700">{b.place ?? L('All branches together', 'كل الفروع مع بعض')}</span><span className="font-semibold tabular-nums text-slate-900">{b.rest.who === 'EVEN' ? L('Even', 'متساوي') : `${b.rest.who === 'YOU_PAY' ? L('You pay', 'عليك') : L('You receive', 'ليك')} ${egp(b.rest.amount)}`}</span></li>)}
+          </ul>
+        </section>
+      )}
       {d.newGroupsStopped && <p className="rounded-2xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{L('New groups are stopped until the late statement is paid.', 'الجروبات الجديدة موقوفة لحد ما الكشف المتأخر يتدفع.')}</p>}
       {d.toReview > 0 && <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{L(`${d.toReview} statement(s) to review. With no objection in ${d.autoApproveDays} days it is approved.`, `${d.toReview} كشف مستني مراجعتك. لو مفيش اعتراض خلال ${arCount(d.autoApproveDays, AR_NOUN.day)} بيتعتمد.`)}</p>}
       {!d.statements.length ? <Empty>{L('No statements yet', 'لسه مفيش كشوف حساب')}</Empty> : (
@@ -95,6 +109,7 @@ function StatementView({ as, id, back }: { as: string | null; id: string; back: 
   const done = (m: string) => { notify.success(m); setObjecting(false); setPaying(false); setText(''); setFile(null); qc.invalidateQueries({ queryKey: ['pp-statement', as, id] }); qc.invalidateQueries({ queryKey: ['pp-money', as] }) }
   const fail = (e: unknown) => { const m = e instanceof Error ? e.message : ''; notify.error(m.includes(' · ') ? L(m.split(' · ')[0], m.split(' · ')[1]) : m || L('Something went wrong', 'حصلت مشكلة')) }
   const object = useMutation({ mutationFn: () => send(`/api/partner-portal/money/${id}`, as, 'POST', { action: 'object', text }), onSuccess: () => done(L('Your objection reached us', 'اعتراضك وصلنا')), onError: fail })
+  const received = useMutation({ mutationFn: (paymentId: string) => send(`/api/partner-portal/money/${id}`, as, 'POST', { action: 'received', paymentId }), onSuccess: () => done(L('Thank you — we were told', 'شكراً — اتبلّغنا')), onError: fail })
   const proof = useMutation({
     mutationFn: async () => {
       if (!file) throw new Error('Choose the picture of the transfer · اختار صورة التحويل')
@@ -117,7 +132,11 @@ function StatementView({ as, id, back }: { as: string | null; id: string; back: 
         <h2 className="text-lg font-bold text-slate-900">{s.from && s.to ? `${dayText(s.from, locale)} ← ${dayText(s.to, locale)}` : s.number}</h2>
         {s.state && <StatusPill tone={TONE[s.state]}>{L(PORTAL_STATE_LABELS[s.state].en, PORTAL_STATE_LABELS[s.state].ar)}</StatusPill>}
       </div>
-      <p className="text-xs text-slate-500">{[s.number, s.place].filter(Boolean).join(' · ')}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-slate-500">{[s.number, s.place].filter(Boolean).join(' · ')}</p>
+        {/* S817: the statement as a PDF from the portal itself */}
+        <a href={`/partner/statement/${s.id}${as ? `?as=${encodeURIComponent(as)}` : ''}`} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800" data-testid="pp-statement-pdf">{L('Print / PDF', 'اطبع / PDF')}</a>
+      </div>
       <div className="grid grid-cols-2 gap-2">
         <BigSide s={s.total} label={L('Total of this statement', 'إجمالي الكشف')} />
         <BigSide s={s.rest} label={L('Still open', 'الباقي')} />
@@ -153,9 +172,19 @@ function StatementView({ as, id, back }: { as: string | null; id: string; back: 
           <h3 className="border-b border-slate-100 px-3 py-2 text-sm font-bold text-slate-900">{L('Payments', 'الدفعات')}</h3>
           <ul className="divide-y divide-slate-100">
             {s.payments.map((p) => (
-              <li key={p.id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
-                <span className="text-slate-700">{p.youPaid ? L('You paid', 'دفعت') : L('You received', 'استلمت')} · {L(p.method, methodLabel(p.method, 'ar'))}{p.paidOn ? ` · ${dayText(p.paidOn, locale)}` : ''}</span>
-                <span className="font-semibold tabular-nums text-slate-900">{egp(p.amount)}</span>
+              <li key={p.id} className="space-y-1.5 px-3 py-2.5 text-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-slate-700">{p.youPaid ? L('You paid', 'دفعت') : L('We paid you', 'دفعنالكم')} · {L(p.method, methodLabel(p.method, 'ar'))}{p.paidOn ? ` · ${dayText(p.paidOn, locale)}` : ''}</span>
+                  <span className="font-semibold tabular-nums text-slate-900">{egp(p.amount)}</span>
+                </div>
+                {/* S2421: money you paid → a numbered receipt; money we paid → you confirm «received» */}
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  {p.youPaid && p.receipt && <a href={`/partner/receipt/${p.id}${as ? `?as=${encodeURIComponent(as)}` : ''}`} target="_blank" rel="noopener" className="font-semibold text-blue-700 hover:underline" data-testid="pp-receipt">{L(`Receipt ${p.receipt}`, `الإيصال ${p.receipt}`)}</a>}
+                  {!p.youPaid && p.receivedAt && <StatusPill tone="good">{L(`Received · ${dayText(p.receivedAt.slice(0, 10), locale)}`, `استلمتوا · ${dayText(p.receivedAt.slice(0, 10), locale)}`)}</StatusPill>}
+                  {!p.youPaid && !p.receivedAt && (p.canConfirm
+                    ? <Button size="sm" className="h-9" disabled={received.isPending} onClick={() => received.mutate(p.id)} data-testid="pp-received">{L('We received it', 'استلمنا')}</Button>
+                    : <StatusPill tone="wait">{L('Waiting for the manager to confirm', 'مستني المدير يأكد الاستلام')}</StatusPill>)}
+                </div>
               </li>
             ))}
           </ul>
@@ -202,6 +231,13 @@ function StatementView({ as, id, back }: { as: string | null; id: string; back: 
       {s.canProof && s.rest.who === 'YOU_PAY' && !paying && <Button className="h-11 w-full" onClick={() => { setPay((p) => ({ ...p, amount: String(s.rest.amount) })); setPaying(true) }}><Upload className="me-2 h-4 w-4" />{L('I paid — send the transfer picture', 'دفعت — ابعت صورة التحويل')}</Button>}
       {paying && (
         <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3">
+          {/* S818: where to send it (Settings → Payments, the same accounts families see) */}
+          {!!s.accounts?.length && (
+            <div className="rounded-xl bg-slate-50 p-2 text-xs" data-testid="pp-accounts">
+              <p className="mb-1 font-semibold text-slate-800">{L('Send it to', 'ابعتها على')}</p>
+              {s.accounts.map((a, i) => <ul key={i} className="mb-1">{accountRows(a).map((r) => <li key={r.label} className="flex justify-between gap-2"><span className="text-slate-500">{r.label}</span><span dir="ltr" className="font-semibold tabular-nums text-slate-900">{r.value}</span></li>)}</ul>)}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <label className="text-xs text-slate-600">{L('Amount', 'المبلغ')}<Input inputMode="decimal" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} className="mt-1 h-11" /></label>
             <label className="text-xs text-slate-600">{L('Day', 'اليوم')}<Input type="date" value={pay.paidOn} onChange={(e) => setPay({ ...pay, paidOn: e.target.value })} className="mt-1 h-11" /></label>

@@ -20,11 +20,13 @@ interface Report {
   lesson: { id: string; titleEn: string; titleAr: string; objectivesEn: string | null; objectivesAr: string | null } | null
   attendance: string
   missedLessonLink: string | null
-  previousHomework: { title: string; state: 'DONE' | 'LATE' | 'MISSING' | 'NOT_DUE'; grade: 'SHOWN' | 'GRADING' | 'LATER' | 'RETURNED' | 'NONE'; score: number | null; maxScore: number | null; gradesAt: string | null }[]
-  quizzes: { title: string; state: 'DONE' | 'GRADING' | 'NOT_TAKEN'; percent: number | null; passed: boolean | null }[]
-  activities?: { title: string; percent: number | null; completed: boolean }[]
-  nextHomework: { title: string; dueAt: string | null }[]
+  recap?: { parts: { title: string; titleEn: string; icon: string }[]; parentMessage: string; homework: string } | null
+  previousHomework: { title: string; titleAr: string; state: 'DONE' | 'LATE' | 'MISSING' | 'NOT_DUE'; grade: 'SHOWN' | 'GRADING' | 'LATER' | 'RETURNED' | 'NONE'; score: number | null; maxScore: number | null; gradesAt: string | null }[]
+  quizzes: { title: string; titleAr: string; state: 'DONE' | 'GRADING' | 'NOT_TAKEN'; percent: number | null; passed: boolean | null }[]
+  activities?: { title: string; titleAr: string; percent: number | null; completed: boolean }[]
+  nextHomework: { title: string; titleAr: string; dueAt: string | null }[]
   star: boolean
+  skills?: { en: string; ar: string; got: boolean }[]
   phrases: { en: string; ar: string }[]
   comment: string | null
   groupNote: string | null
@@ -92,6 +94,11 @@ function ReportBody({ id }: { id: string }) {
                 {((ar && r.lesson.objectivesAr) || r.lesson.objectivesEn) && <p className="whitespace-pre-line text-gray-700">{(ar && r.lesson.objectivesAr) || r.lesson.objectivesEn}</p>}
               </>
             ) : <p className="text-gray-500">{L('—', '—')}</p>}
+            {!!r.recap?.parts.length && (
+              <div data-testid="report-recap">{r.missedLessonLink && <p className="font-semibold">{L('What was missed:', 'اللي فات:')}</p>}
+                <ul className="grid gap-x-4 gap-y-0.5 sm:grid-cols-2">{r.recap.parts.map((p, i) => <li key={i}>{p.icon} {ar ? p.title : p.titleEn}</li>)}</ul></div>
+            )}
+            {r.recap?.parentMessage && !r.missedLessonLink && <p className="whitespace-pre-line rounded bg-gray-50 p-2">{r.recap.parentMessage}</p>}
             {r.groupNote && <p className="rounded bg-gray-50 p-2">{r.groupNote}</p>}
           </Section>
 
@@ -102,11 +109,13 @@ function ReportBody({ id }: { id: string }) {
             )}
           </Section>
 
+          {r.recap?.homework && <Section title={L('At home', 'في البيت')}><p className="whitespace-pre-line">{r.recap.homework}</p></Section>}
+
           {r.previousHomework.length > 0 && (
             <Section title={L('Homework of the last session', 'واجب الحصة اللي فاتت')}>
               {r.previousHomework.map((h, i) => (
                 <p key={i}>
-                  <span className="font-medium">{h.title}</span> — {hwState[h.state]}
+                  <span className="font-medium">{L(h.title, h.titleAr)}</span> — {hwState[h.state]}
                   {h.grade === 'SHOWN' && h.score != null && <strong> · {L('Grade', 'الدرجة')} {h.score} / {h.maxScore}</strong>}
                   {h.grade === 'GRADING' && <span className="text-gray-600"> · {L('grading in progress', 'جاري التصحيح')}</span>}
                   {h.grade === 'RETURNED' && <span className="text-gray-600"> · {L('the instructor asked for changes', 'المدرب طلب تعديلات')}</span>}
@@ -120,7 +129,7 @@ function ReportBody({ id }: { id: string }) {
             <Section title={L('Quiz', 'الكويز')}>
               {r.quizzes.map((q, i) => (
                 <p key={i}>
-                  <span className="font-medium">{q.title}</span> — {q.state === 'DONE' ? <strong>{q.percent}% {q.passed ? '✅' : ''}</strong> : q.state === 'GRADING' ? L('grading in progress', 'جاري التصحيح') : L('not taken', 'ماتحلّش')}
+                  <span className="font-medium">{L(q.title, q.titleAr)}</span> — {q.state === 'DONE' ? <strong>{q.percent}% {q.passed ? '✅' : ''}</strong> : q.state === 'GRADING' ? L('grading in progress', 'جاري التصحيح') : L('not taken', 'ماتحلّش')}
                 </p>
               ))}
             </Section>
@@ -129,7 +138,7 @@ function ReportBody({ id }: { id: string }) {
           {!!r.activities?.length && (
             <Section title={L('Interactive activities', 'الأنشطة التفاعلية')}>
               {r.activities.map((a, i) => (
-                <p key={i}><span className="font-medium">{a.title}</span> — {a.percent != null ? <strong>{a.percent}%</strong> : a.completed ? L('done ✅', 'خلّصه ✅') : L('not done yet', 'لسه ماخلّصهوش')}</p>
+                <p key={i}><span className="font-medium">{L(a.title, a.titleAr)}</span> — {a.percent != null ? <strong>{a.percent}%</strong> : a.completed ? L('done ✅', 'خلّصه ✅') : L('not done yet', 'لسه ماخلّصهوش')}</p>
               ))}
             </Section>
           )}
@@ -140,6 +149,11 @@ function ReportBody({ id }: { id: string }) {
             </Section>
           )}
 
+          {!!r.skills?.length && (
+            <div className="flex flex-wrap gap-1.5 text-xs" data-testid="report-skills">
+              {r.skills.map((s, i) => <span key={i} className={`rounded-full border px-2 py-0.5 ${s.got ? 'border-emerald-300' : 'border-amber-300'}`}>{s.got ? '✓' : '…'} {ar ? s.ar : s.en}{!s.got && ` (${ar ? 'لسه بيتعلمها' : 'still learning'})`}</span>)}
+            </div>
+          )}
           {(r.phrases.length > 0 || r.comment) && (
             <Section title={L("Instructor's note", 'كلمة المدرب')}>
               {r.phrases.length > 0 && <p className="flex flex-wrap gap-1">{r.phrases.map((p, i) => <span key={i} className="rounded-full border border-indigo-300 px-2 py-0.5 text-xs">{ar ? p.ar : p.en}</span>)}</p>}
@@ -151,7 +165,7 @@ function ReportBody({ id }: { id: string }) {
 
           {r.nextHomework.length > 0 && (
             <Section title={L('Next homework', 'الواجب الجاي')}>
-              {r.nextHomework.map((h, i) => <p key={i}><span className="font-medium">{h.title}</span>{h.dueAt ? ` — ${L('due', 'آخر معاد')} ${fmtTime(h.dueAt, ar)}` : ''}</p>)}
+              {r.nextHomework.map((h, i) => <p key={i}><span className="font-medium">{L(h.title, h.titleAr)}</span>{h.dueAt ? ` — ${L('due', 'آخر معاد')} ${fmtTime(h.dueAt, ar)}` : ''}</p>)}
             </Section>
           )}
 

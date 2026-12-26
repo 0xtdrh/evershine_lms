@@ -7,6 +7,10 @@
  * when recording deposits.
  */
 
+import { holdForManager } from '@/lib/discounts/hand-approval'
+import { overdueInvoiceWhere } from '@/lib/fees/overdue'
+import { cairoToday } from '@/lib/dates/cairo'
+import { PENDING_PROOF } from '@/lib/fees/pending-proof'
 import { canSeeStudent, invoiceWhere, requestPlaces } from '@/lib/places/server'
 import { studentSearchOr } from '@/lib/students/name-search'
 import { NextRequest } from 'next/server'
@@ -36,8 +40,9 @@ export async function GET(request: NextRequest) {
   const { page, limit, studentId, status, proofStatus, month, academicYear, search } = parsed.data
 
   let where: any = {
-    ...(status && { status }),
-    ...(proofStatus && { proofStatus }),
+    // S2533: the filter shows what the «overdue» number counts (a part-paid or not yet flagged late invoice too)
+    ...(status === 'OVERDUE' ? overdueInvoiceWhere(cairoToday()) : status && { status }),
+    ...(proofStatus === 'PENDING' && !status ? PENDING_PROOF : proofStatus && { proofStatus }),
     // WHY no mode: 'insensitive' — MySQL utf8mb4_unicode_ci collation handles
     // case-insensitive LIKE natively. mode: 'insensitive' is PostgreSQL-only.
     ...(month && { month: { contains: month } }),
@@ -181,6 +186,10 @@ async function POST_(request: NextRequest) {
     // hunt 18/12: a discount bigger than the items made a negative invoice (lowered the student's due + the reports)
     if (totalAmount < 0) return errors.validation({ errors: [{ path: ['discount'], message: 'The discount is bigger than the invoice · الخصم أكبر من الفاتورة' }] } as never)
 
+    // S2670 (owner 25/12): a discount above the limit waits for a manager; nothing is made yet
+    const waits = await holdForManager({ id: session.user.id, role: session.user.role }, { kind: 'FEES', studentId, subtotal, discount, body: parsed.data })
+    if (waits) return successResponse(waits, { status: 202 })
+
     // WHY 30s timeout: challan generation involves creating invoice + items + audit log
     // Default 5s timeout is too short for slower DB operations; 30s ensures completion
     const invoice = await prisma.$transaction(
@@ -196,7 +205,7 @@ async function POST_(request: NextRequest) {
             discount,
             lateFee,
             totalAmount,
-            status: 'ISSUED',
+            status: totalAmount === 0 ? 'PAID' : 'ISSUED', // S2548: a fully discounted invoice owes nothing (it was «late, 0 EGP» for ever)
             // Payment instructions are canonical server-owned data. The client
             // may display them, but cannot replace them on a financial record.
             bankAccounts,

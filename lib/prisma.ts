@@ -2,7 +2,8 @@ import { PrismaClient } from '@prisma/client'
 import { withAutoAudit } from './audit/auto'
 import { withMonthGuard } from './month-close/guard'
 import { currentActorId, runWithActor } from './audit/actor'
-import { withPoolLimits } from './db-url'
+import { poolSize, withPoolLimits } from './db-url'
+import { runInTx, txGate } from './db/tx-scope'
 import { withCacheFlush } from './cache/flush-on-write'
 import { withPushOnNotify } from './push/auto'
 import { isDbDownError, noteDbDown } from './db/down'
@@ -19,6 +20,10 @@ import { isTooLong, noteTooLong } from './month-close/refusal'
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient
 }
+
+// S2655 (25/12): Prisma's own limits (2 s to start, 5 s to finish) cancelled a normal save on a slow moment
+// (a group transfer on the test copy). A place that needs longer still passes its own.
+export const TX_LIMITS = { maxWait: 5_000, timeout: 15_000 }
 
 function createPrismaClient(): PrismaClient {
   const url = process.env.DATABASE_URL
@@ -41,6 +46,7 @@ function createPrismaClient(): PrismaClient {
     throw new Error('DATABASE_URL must start with mysql://')
   }
 
+  const gate = txGate(Math.max(1, poolSize(withPoolLimits(url, process.env)) - 1))
   const base = new PrismaClient({
     log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
     // small pool per instance (Aiven free has few connections) — see lib/db-url.ts
@@ -70,7 +76,9 @@ function createPrismaClient(): PrismaClient {
       return (arg: unknown, opts?: unknown) => {
         if (typeof arg !== 'function') return tx(arg, opts)
         const actor = currentActorId()
-        return tx((t: unknown) => runWithActor(actor, () => (arg as (x: unknown) => unknown)(t)), opts)
+        const limits = { ...TX_LIMITS, ...(opts as Partial<typeof TX_LIMITS> | undefined) }
+        // night 25/12: what the save reads on the way stays on its own connection, and one connection is always left free (lib/db/tx-scope.ts)
+        return gate(limits.maxWait, () => tx((t: unknown) => runWithActor(actor, () => runInTx(t, () => (arg as (x: unknown) => unknown)(t))), limits) as Promise<unknown>)
       }
     },
   })

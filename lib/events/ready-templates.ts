@@ -57,7 +57,7 @@ export const READY_TEMPLATES: TemplateInput[] = [
     costs: { perChild: [{ name: 'خامات بتخلص', amount: 25 }, { name: 'سناك', amount: 15 }], fixed: [{ name: 'المدرّب', amount: 400 }], marginPct: 50 },
     kit: [{ name: 'كيتات روبوت', qty: 1, perChild: true }, { name: 'تابلت / لابتوب', qty: 6, perChild: false }, { name: 'مشمع التراك', qty: 1, perChild: false }] }),
 
-  tpl({ key: 'robotics-birthday', kind: 'OTHER', titleEn: 'Robotics birthday party', titleAr: 'عيد ميلاد روبوتيكس', goal: 'INCOME',
+  tpl({ key: 'robotics-birthday', kind: 'BIRTHDAY', titleEn: 'Robotics birthday party', titleAr: 'عيد ميلاد روبوتيكس', goal: 'INCOME',
     summaryEn: 'A birthday in the branch: a robot challenge, a cake moment and a robot gift for the birthday child.', summaryAr: 'عيد ميلاد في الفرع: تحدي روبوت، ولحظة التورتة، وروبوت هدية لصاحب العيد.',
     ageFrom: 5, ageTo: 12, seats: 15, price: 250, certificate: false,
     pieces: [WELCOME(), ICE(), piece('CHALLENGE', 'Robot race in teams', 'سباق روبوتات فرق', 30), piece('BREAK', 'Cake and songs', 'التورتة والأغاني', 20, 'ALL', 'ASSISTANT'), piece('ACTIVITY', 'Each child codes a light show', 'كل طفل يبرمج عرض أنوار', 25), piece('AWARD', 'Gift for the birthday child', 'هدية صاحب العيد', 5, 'ALL', 'MANAGER'), PHOTO()],
@@ -67,7 +67,8 @@ export const READY_TEMPLATES: TemplateInput[] = [
 
   tpl({ key: 'summer-camp-5-days', kind: 'CAMP', titleEn: 'Summer camp: 5 days of robots', titleAr: 'معسكر صيفي: 5 أيام روبوتات', goal: 'INCOME', season: 'SUMMER',
     summaryEn: 'Five mornings: build, code, compete, and a show for the families on the last day.', summaryAr: 'خمس أيام الصبح: بناء وبرمجة ومسابقة، وعرض للأهالي آخر يوم.',
-    ageFrom: 7, ageTo: 14, seats: 20, price: 1500, certificate: true,
+    ageFrom: 7, ageTo: 14, seats: 20, price: 1500, certificate: true, days: 5,
+    dayGoals: [t2('Build the robot', 'نبني الروبوت'), t2('Make it move', 'نخلّيه يتحرك'), t2('Sensors', 'الحساسات'), t2('The competition', 'المسابقة'), t2('The show for the families', 'العرض للأهالي')],
     pieces: [WELCOME(), ICE(), piece('ACTIVITY', 'Day block: build', 'فقرة اليوم: بناء', 60), BREAK(20), piece('ACTIVITY', 'Day block: code', 'فقرة اليوم: برمجة', 60), piece('CHALLENGE', 'Daily mini challenge', 'تحدي اليوم الصغير', 30), piece('TALK', 'What did we learn today', 'اتعلمنا إيه النهارده', 10)],
     safety: [...SAFE_KIDS, SAFE_POWER, t2('Water and sun plan for outdoor time', 'مية وخطة للشمس في وقت برّه')], planB: [B_NET, B_POWER, B_TRAINER, B_RAIN],
     costs: { perChild: [{ name: 'كيت ياخده البيت', amount: 300 }, { name: 'سناكات (5 أيام)', amount: 100 }, { name: 'تيشيرت', amount: 120 }], fixed: [{ name: '2 مدرّبين × 5 أيام', amount: 5000 }], marginPct: 35 },
@@ -76,7 +77,8 @@ export const READY_TEMPLATES: TemplateInput[] = [
 
   tpl({ key: 'winter-camp-3-days', kind: 'CAMP', titleEn: 'Mid-year camp: 3 days', titleAr: 'معسكر نص السنة: 3 أيام', goal: 'INCOME', season: 'MIDYEAR',
     summaryEn: 'Three days in the mid-year holiday: a game in Scratch, a robot, and a mini competition.', summaryAr: 'تلات أيام في إجازة نص السنة: لعبة سكراتش، وروبوت، ومسابقة صغيرة.',
-    ageFrom: 6, ageTo: 13, seats: 16, price: 900, certificate: true,
+    ageFrom: 6, ageTo: 13, seats: 16, price: 900, certificate: true, days: 3,
+    dayGoals: [t2('A game in Scratch', 'لعبة سكراتش'), t2('A robot', 'روبوت'), t2('The mini competition and the show', 'المسابقة الصغيرة والعرض')],
     pieces: [WELCOME(), ICE(), piece('ACTIVITY', 'Morning project', 'مشروع الصبح', 60), BREAK(20), piece('ACTIVITY', 'Second project', 'المشروع التاني', 50), piece('CHALLENGE', 'Team challenge', 'تحدي الفرق', 30)],
     costs: { perChild: [{ name: 'خامات بتخلص', amount: 120 }, { name: 'سناكات', amount: 60 }], fixed: [{ name: '2 مدرّبين × 3 أيام', amount: 3000 }], marginPct: 35 },
     kit: [{ name: 'لابتوبات', qty: 8, perChild: false }, { name: 'كيتات روبوت', qty: 8, perChild: false }] }),

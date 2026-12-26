@@ -5,6 +5,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
@@ -17,8 +18,8 @@ const dateStringSchema = z.string().refine((value) => !Number.isNaN(new Date(val
 })
 
 const updateSchema = z.object({
-  title: z.string().min(2).max(200).optional(),
-  description: z.string().optional().nullable(),
+  title: z.string().min(2).max(SHORT_MAX, SHORT_TOO_LONG).optional(),
+  description: z.string().max(SHORT_MAX, SHORT_TOO_LONG).optional().nullable(),
   startDate: dateStringSchema.optional(),
   endDate: dateStringSchema.optional(),
   eventType: z.enum(['Holiday', 'Exam', 'Sports', 'Ceremony', 'Other']).optional(),

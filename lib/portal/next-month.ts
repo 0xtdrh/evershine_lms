@@ -64,7 +64,7 @@ export async function nextMonthFor(studentIds: string[]): Promise<NextMonthCard[
     const up = await import('@/lib/schedule/student-upcoming').then((m) => m.studentUpcomingSessions(q.studentId, { days: 60, limit: 20 })).catch(() => null)
     const startsOn = up?.sessions.find((s) => s.groupId === g.id && s.sessionNumber === 1 && s.status !== 'CANCELLED')?.date ?? null
     const at = startsOn ? new Date(`${startsOn}T12:00:00Z`) : new Date()
-    const price = await cyclePrice(g.level, g.campusId, g.priceOverride)
+    const price = await (await import('@/lib/family-packages/engine')).monthPriceFor(q.studentId, g.id, await cyclePrice(g.level, g.campusId, g.priceOverride))
     const disc = await computeForInvoice(prisma as never, q.studentId, g.id, price, { now: at })
     const fees = await feesThen(q.studentId, g.id, at)
     const wallet = await prepaidTotal(null, [q.studentId])

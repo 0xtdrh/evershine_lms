@@ -28,12 +28,12 @@ export function statusAfterPayments(totalDue: number, payments: StatementPayment
 
 /** A payment must go the way the money is owed and not pass the rest. null = fine. */
 export function paymentProblem(totalDue: number, payments: StatementPayment[], p: StatementPayment): string | null {
-  if (!(Number(p.amount) > 0)) return 'The amount must be more than zero'
+  if (!(Number(p.amount) > 0)) return 'The amount must be more than zero · المبلغ لازم يكون أكبر من صفر'
   const rest = remaining(totalDue, payments)
-  if (Math.abs(rest) < 0.01) return 'Nothing is left to pay on this statement'
-  if (rest > 0 && p.direction !== 'PARTNER_TO_TECHNOVA') return 'On this statement the partner owes TechNova'
-  if (rest < 0 && p.direction !== 'TECHNOVA_TO_PARTNER') return 'On this statement TechNova owes the partner'
-  if (Number(p.amount) - Math.abs(rest) > 0.009) return `More than what is left (${Math.abs(rest)})`
+  if (Math.abs(rest) < 0.01) return 'Nothing is left to pay on this statement · الكشف ده خالص، مفيش باقي'
+  if (rest > 0 && p.direction !== 'PARTNER_TO_TECHNOVA') return 'On this statement the partner owes TechNova · في الكشف ده الشريك هو اللي عليه لـ TechNova'
+  if (rest < 0 && p.direction !== 'TECHNOVA_TO_PARTNER') return 'On this statement TechNova owes the partner · في الكشف ده TechNova هي اللي عليها للشريك'
+  if (Number(p.amount) - Math.abs(rest) > 0.009) return `More than what is left (${Math.abs(rest)}) · أكتر من الباقي (${Math.abs(rest)})`
   return null
 }
 

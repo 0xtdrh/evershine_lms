@@ -7,17 +7,32 @@
  */
 
 import { Prisma, type PrismaClient } from '@prisma/client'
+import { inTx } from '../db/tx-scope'
 
 /** Tables whose changes are kept (Prisma model names). */
 export const AUDITED_MODELS = new Set([
+  'StaffDeputy', 'QualityVisit', 'StaffExit', 'StaffApplicationRequest', 'PayDeal', 'StaffAdvance', 'PayExtra', 'NewStudentCredit', 'FamilyPackage', 'PackageSubscription', 'MakeupBooking',
+  'InvItem', 'InvUnit', 'InvStock', 'InvNeed', 'InvCount', 'InvSupplier', 'InvOrder', 'InvRentAsk', 'WeekFile', 'LiveObservation', 'DailyGame', 'AdLink', 'LessonExam',
   'FormDef', 'Student', 'Guardian', 'ClassSection', 'StudentEnrollment', 'FeeInvoice', 'FeePayment', 'Teacher', 'Expense', 'Campus',
   'Level', 'AcademicSubject', 'Track', 'User', 'DiscountAssignment', 'DiscountType', 'Refund', 'SalarySlip', 'MoneyAccount',
   'AccountRoute', 'FeeType', 'FeeRule', 'Holiday', 'PaymentMethod', 'PaymentAccount', 'AppSetting', 'RolePermission',
-  'UserPermissionOverride', 'LocationPermissionOverride', 'Partner', 'PartnerDeal',
+  'UserPermissionOverride', 'LocationPermissionOverride', 'SchoolDesk', 'Incident', 'Partner', 'PartnerDeal',
   // S1124 (owner 18/12): every partner record that changes money or the work
   'PartnerStatement', 'PartnerStatementPayment', 'PartnerContract', 'PartnerProgramme', 'PartnerRequest', 'PartnerCollection', 'PartnerPackage', 'PartnerUserLink', 'CurriculumEdition', 'Agreement',
   'GroupRule', 'WalletTopUp', 'MoneyTransfer', 'CashCount', 'Budget', 'ExpenseCategoryDef', 'JobTitle', 'JobTitlePermission', 'TemporaryGrant', 'StaffFile',
+  // events batch 5: who a private event is for, its money, and what went wrong on a day
+  'EventHost', 'EventHostPayment', 'EventIncident',
+  // security night 25/12: an instructor's rate in one group / one place and his bonuses changed with no trace of who did it
+  'SubjectOffering', 'TeacherPlacePay', 'TeacherPayAdjustment',
+  // rule 37 (25/12): money rules, prices, who sees which place, and what is taken off / added to an invoice
+  'WalletRule', 'RefundRule', 'BookingRule', 'FeePolicy', 'TeacherPenaltyPolicy', 'PlacePrice', 'OneToOnePrice', 'EventPrice', 'StudentFeeCharge', 'InvoiceInstallment',
+  'WalletWithdrawal', 'EnrolmentCode', 'CourseUnlock', 'PackageTemplate', 'PackageOffer', 'PartnerAddonOrder', 'UserPlaceAccess', 'UserGroupAccess', 'Admin', 'GuardianInvite', 'PickupPerson',
+  'TeacherAbsence', 'SubstituteAssignment',
 ])
+
+/** Screens that save «delete all, write all again»: a bare count says nothing, so the rows themselves are kept (the first 50). */
+export const KEEP_ROWS = new Set(['WalletRule', 'RefundRule', 'BookingRule', 'PlacePrice', 'EventPrice', 'UserPlaceAccess', 'UserGroupAccess', 'StudentFeeCharge', 'InvoiceInstallment', 'TeacherPlacePay'])
+const MAX_ROWS = 50
 
 const SECRET = /password|token|secret|otp|hash/i
 const SKIP_FIELDS = new Set(['updatedAt', 'createdAt'])
@@ -37,6 +52,7 @@ export function sanitize(rec: Record<string, unknown> | null | undefined): Recor
   if (!rec) return null
   const out: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(rec)) {
+    if (v instanceof Uint8Array) continue // a picture is not a readable change
     if (SECRET.test(k) || SKIP_FIELDS.has(k) || (v !== null && typeof v === 'object' && !(v instanceof Date) && !Prisma.Decimal.isDecimal(v) && !Array.isArray(v) && 'id' in (v as object))) continue // relations left out
     out[k] = plain(v)
   }
@@ -60,14 +76,15 @@ type Write = (userId: string, action: string, entityType: string, entityId: stri
 let writeLog: Write = () => {}
 
 /** One audited write: runs it, then logs who / what / old → new. */
-async function audited(userId: string, model: string, operation: string, args: unknown, run: (a: unknown) => Promise<unknown>, findBefore: (where: unknown) => Promise<Record<string, unknown> | null>): Promise<unknown> {
+async function audited(userId: string, model: string, operation: string, args: unknown, run: (a: unknown) => Promise<unknown>, findBefore: (where: unknown) => Promise<Record<string, unknown> | null>, findRows: (where: unknown) => Promise<Record<string, unknown>[]>): Promise<unknown> {
   const a = args as { where?: unknown; data?: Record<string, unknown> }
+  const clean = (r: Record<string, unknown> | null) => { const c = sanitize(r); if (c && model === 'EnrolmentCode') delete c.code; return c } // a code is worth money: never readable from the log
   if (operation === 'update' || operation === 'delete' || operation === 'upsert') {
     const before = a.where ? await findBefore(a.where).catch(() => null) : null
     const result = (await run(args)) as Record<string, unknown> | null
     const id = (result?.id as string | undefined) ?? (before?.id as string | undefined) ?? null
-    if (operation === 'delete') writeLog(userId, 'DELETE', model, id, { auto: true, before: sanitize(before) })
-    else if (!before) writeLog(userId, 'CREATE', model, id, { auto: true, after: sanitize(result) })
+    if (operation === 'delete') writeLog(userId, 'DELETE', model, id, { auto: true, before: clean(before) })
+    else if (!before) writeLog(userId, 'CREATE', model, id, { auto: true, after: clean(result) })
     else {
       // a write that selects only a few fields: rebuild the new record from the old one + the plain values written
       const written: Record<string, unknown> = {}
@@ -81,16 +98,19 @@ async function audited(userId: string, model: string, operation: string, args: u
   }
   if (operation === 'create') {
     const result = (await run(args)) as Record<string, unknown> | null
-    writeLog(userId, 'CREATE', model, (result?.id as string | undefined) ?? null, { auto: true, after: sanitize(result) })
+    writeLog(userId, 'CREATE', model, (result?.id as string | undefined) ?? null, { auto: true, after: clean(result) })
     return result
   }
   if (operation === 'updateMany' || operation === 'deleteMany' || operation === 'createMany') {
+    const keep = KEEP_ROWS.has(model)
+    const gone = keep && operation === 'deleteMany' ? await findRows(a.where).catch(() => []) : null
     const result = (await run(args)) as { count?: number }
     if (result?.count) {
       const one = Array.isArray(a.data) ? null : a.data
       const fields = one ? Object.keys(one).filter((k) => !SECRET.test(k)) : []
+      const rows = gone ?? (keep && operation === 'createMany' ? ([a.data].flat() as Record<string, unknown>[]) : null)
       const action = operation === 'updateMany' ? 'UPDATE_MANY' : operation === 'deleteMany' ? 'DELETE_MANY' : 'CREATE_MANY'
-      writeLog(userId, action, model, null, { auto: true, count: result.count, fields, set: operation === 'updateMany' ? sanitize(one) : null })
+      writeLog(userId, action, model, null, { auto: true, count: result.count, fields, set: operation === 'updateMany' ? sanitize(one) : null, ...(rows ? { rows: rows.slice(0, MAX_ROWS).map((r) => sanitize(r)) } : {}) })
     }
     return result
   }
@@ -116,8 +136,10 @@ export function withAutoAudit(base: PrismaClient, whoIsActing: () => string | nu
           if (!model || !AUDITED_MODELS.has(model) || !WRITE_OPS.has(operation)) return query(args)
           const userId = whoIsActing()
           if (!userId) return query(args)
-          const delegate = (base as unknown as Record<string, { findUnique: (a: unknown) => Promise<Record<string, unknown> | null> }>)[lowerFirst(model)]
-          return audited(userId, model, operation, args, query, (where) => delegate.findUnique({ where }))
+          // inside a save the old values are read on the save's own connection, never on a second one (lib/db/tx-scope.ts)
+          type Reader = { findUnique: (a: unknown) => Promise<Record<string, unknown> | null>; findMany: (a: unknown) => Promise<Record<string, unknown>[]> }
+          const delegate = ((inTx() ?? base) as Record<string, Reader>)[lowerFirst(model)]
+          return audited(userId, model, operation, args, query, (where) => delegate.findUnique({ where }), (where) => delegate.findMany({ where, take: MAX_ROWS }))
         },
       },
     },

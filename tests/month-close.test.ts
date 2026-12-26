@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addMonths, autoLockDue, canLockYm, cleanSettings, DEFAULT_MONTH_CLOSE_SETTINGS, isLocked, latestLockedEnd, monthRange,
+  addMonths, autoLockDue, canLockYm, cleanSettings, DEFAULT_MONTH_CLOSE_SETTINGS, isLocked, pastMonthsEnd, monthRange,
   rowYm, touchesClosedFields, ymOf,
 } from '@/lib/month-close/rules'
 
@@ -43,8 +43,9 @@ describe('month close — which rows are closed', () => {
     expect(isLocked(locks, '2026-09', [])).toBe(false) // a company row (e.g. a salary slip) needs a company close
   })
   it('newer rows are skipped quickly', () => {
-    expect(latestLockedEnd([])).toBeNull()
-    expect(latestLockedEnd(locks)!.getTime()).toBeGreaterThan(monthRange('2026-09').to.getTime())
+    const now = new Date('2026-10-15T10:00:00Z')
+    expect(pastMonthsEnd(now).getTime()).toBeGreaterThan(monthRange('2026-09').to.getTime())
+    expect(pastMonthsEnd(now).getTime()).toBeLessThan(new Date('2026-10-03').getTime())
   })
   it('dates each kind of row by the day it happened', () => {
     expect(rowYm('FeePayment', { paymentDate: new Date('2026-10-03T08:00:00Z'), createdAt: new Date('2026-10-03T08:00:00Z') })).toBe('2026-10')

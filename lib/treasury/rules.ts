@@ -16,12 +16,12 @@ export const ACCOUNT_KIND_LABEL: Record<AccountKind | 'PARTNER', [string, string
   EWALLET: ['Mobile wallet', 'محفظة موبايل'], GATEWAY: ['Online gateway', 'دفع أونلاين'], OTHER: ['Other', 'أخرى'],
 }
 
-export const MOVEMENT_KINDS = ['PAYMENT', 'TOPUP', 'REFUND', 'WITHDRAWAL', 'EXPENSE', 'SALARY', 'PARTNER', 'TRANSFER', 'ADJUST'] as const
+export const MOVEMENT_KINDS = ['PAYMENT', 'TOPUP', 'REFUND', 'WITHDRAWAL', 'EXPENSE', 'SALARY', 'PARTNER', 'EVENT', 'TRANSFER', 'ADJUST'] as const
 export type MovementKind = (typeof MOVEMENT_KINDS)[number]
 export const MOVEMENT_KIND_LABEL: Record<MovementKind, [string, string]> = {
   PAYMENT: ['Invoice payment', 'دفع فاتورة'], TOPUP: ['Wallet top-up', 'شحن محفظة'], REFUND: ['Refund (cash)', 'استرداد كاش'],
   WITHDRAWAL: ['Wallet withdrawal', 'سحب من المحفظة'], EXPENSE: ['Expense', 'مصروف'], SALARY: ['Salary', 'مرتب'],
-  PARTNER: ['Partner payment', 'دفعة شريك'], TRANSFER: ['Transfer', 'تحويل'], ADJUST: ['Count difference', 'فرق جرد'],
+  PARTNER: ['Partner payment', 'دفعة شريك'], EVENT: ['Private event', 'فعالية خاصة'], TRANSFER: ['Transfer', 'تحويل'], ADJUST: ['Count difference', 'فرق جرد'],
 }
 
 export interface Route { method: string; campusId: string | null; accountId: string }
@@ -77,8 +77,23 @@ export interface TreasurySettings {
   /** owner 8/12: one person's expenses in the last 7 days (this one included) from this total also wait — a big expense can
    *  not be split into small ones. 0 = no weekly limit */
   expenseWeeklyFrom: number
+  /** S2615 (owner 25/12): a cash refund above this amount is approved by someone other than the one who asked for it. 0 = every one */
+  cashRefundFrom: number
 }
-export const DEFAULT_TREASURY_SETTINGS: TreasurySettings = { dailyCloseRequired: true, closeAfterHour: 18, tolerance: 0, transferNeedsApproval: true, branchToCompany: true, expenseApprovalOn: true, expenseApprovalFrom: 1000, expenseWeeklyFrom: 3000 }
+export const DEFAULT_TREASURY_SETTINGS: TreasurySettings = { dailyCloseRequired: true, closeAfterHour: 18, tolerance: 0, transferNeedsApproval: true, branchToCompany: true, expenseApprovalOn: true, expenseApprovalFrom: 1000, expenseWeeklyFrom: 3000, cashRefundFrom: 1000 }
+
+/** S2614 (owner 25/12): changing these on an approved expense sends it back for approval (the receipt and the notes do not). */
+export const EXPENSE_CHECKED = ['title', 'description', 'amount', 'category', 'categoryId', 'date', 'campusId', 'paymentSource', 'paymentReference'] as const
+/** Expense.beforeEdit: the approved values, and who edited. */
+export type ExpenseBefore = Partial<Record<(typeof EXPENSE_CHECKED)[number], string | number | null>> & { byId: string }
+const plain = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : v === undefined || v === null || v === '' ? null : typeof v === 'object' ? Number(v) : v)
+/** What an edit really changes (the form sends every field, also the ones nobody touched). */
+export function expenseChanges(before: Record<string, unknown>, after: Record<string, unknown>): string[] {
+  return Object.keys(after).filter((k) => after[k] !== undefined && (k === 'amount' ? Math.abs(Number(before[k]) - Number(after[k])) >= 0.005 : plain(before[k]) !== plain(after[k])))
+}
+
+/** S2615: does this refund need a second person? (the wallet keeps the money with us, so only cash) */
+export const refundNeedsTwo = (r: { method: string; amount: number }, s: Pick<TreasurySettings, 'cashRefundFrom'>) => r.method === 'CASH' && r.amount > Math.max(0, Number(s.cashRefundFrom) || 0) + 0.001
 
 /** Does a new (or raised) expense wait for a second person's approval? `weekBefore` = the same person's other expenses
  *  recorded in the last 7 days (not removed). */
@@ -96,10 +111,11 @@ export function expenseWaitKind(amount: number, role: string, s: Pick<TreasurySe
 }
 
 /** Who may approve / reject a waiting expense: never the person who recorded it, except Super Admin. */
-export function expenseDecisionRefusal(e: { isApproved: boolean; isDeleted: boolean; recordedByUserId: string | null }, user: { id: string; role: string }): string | null {
+export function expenseDecisionRefusal(e: { isApproved: boolean; isDeleted: boolean; recordedByUserId: string | null; editedById?: string | null }, user: { id: string; role: string }): string | null {
   if (e.isDeleted) return 'This expense was removed · المصروف ده اتشال'
   if (e.isApproved) return 'Already approved · اتوافق عليه قبل كده'
   if (e.recordedByUserId === user.id && user.role !== 'SUPER_ADMIN') return 'Another person must approve an expense you recorded · لازم شخص تاني يوافق على مصروف انت اللي سجّلته'
+  if (e.editedById === user.id && user.role !== 'SUPER_ADMIN') return 'Another person must approve an expense you edited · لازم شخص تاني يوافق على مصروف انت اللي عدّلته'
   return null
 }
 

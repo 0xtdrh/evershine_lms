@@ -8,6 +8,7 @@ const db = vi.hoisted(() => ({
     rows: [] as { key: string; createdAt: Date }[],
     findMany: vi.fn(),
     create: vi.fn(),
+    count: vi.fn(),
     deleteMany: vi.fn(),
   },
 }))
@@ -43,6 +44,8 @@ beforeEach(() => {
     db.rateLimitHit.rows.push({ key: data.key, createdAt: new Date() })
     return data
   })
+  db.rateLimitHit.count.mockImplementation(async ({ where }: { where: { key: string; createdAt: { gte: Date } } }) =>
+    db.rateLimitHit.rows.filter((r) => r.key === where.key && r.createdAt >= where.createdAt.gte).length)
   db.rateLimitHit.deleteMany.mockResolvedValue({ count: 0 })
   db.admissionRequest.count.mockResolvedValue(0)
   db.admissionRequest.findFirst.mockResolvedValue(null)

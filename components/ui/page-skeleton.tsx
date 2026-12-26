@@ -1,5 +1,7 @@
 'use client'
 
+import { L } from '@/lib/i18n/client'
+
 /**
  * Phase 2 item 7-أ (29/11): one loading shape for every page instead of a lone spinner — the page's outline appears at once
  * (title, a few cards / rows) so nothing jumps when the data arrives. Respects «reduce motion» (no pulse).
@@ -10,7 +12,7 @@ export function PageSkeleton({ variant = 'list', rows = 5, title = true }: { var
   const bar = 'rounded-lg bg-slate-200 motion-safe:animate-pulse'
   return (
     <div className="space-y-4" aria-busy="true" aria-live="polite">
-      <span className="sr-only">Loading…</span>
+      <span className="sr-only">{L('Loading…', 'بيحمّل…')}</span>
       {title && (
         <div className="space-y-2">
           <div className={`h-7 w-56 max-w-[70%] ${bar}`} />

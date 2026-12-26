@@ -1,14 +1,15 @@
 /**
  * Partners B2: one statement in the portal.
  * GET  — the statement with «how it was computed», payments, the partner's objections and transfer pictures.
- * POST { action: 'object', text } | { action: 'proof', amount, method, paidOn, reference?, fileName, mime, file (base64) }
+ * POST { action: 'object', text } | { action: 'received', paymentId } (S819) | { action: 'proof', amount, method, paidOn, reference?, fileName, mime, file (base64) }
  */
+import { clientIpFrom } from '@/lib/http/client-ip'
 import type { NextRequest } from 'next/server'
 import { errors, successResponse } from '@/lib/api-response'
 import { MINUTE, rateLimit } from '@/lib/rate-limit-db'
 import { ask, refuse } from '@/lib/partner-portal/http'
 import { portalLog } from '@/lib/partner-portal/server'
-import { outcome } from '@/lib/partners/http'
+import { outcome, outcomeStrict } from '@/lib/partners/http'
 import { moneyAllowed, objectStatement, portalStatement, sendProof } from '@/lib/partner-portal/money'
 import { demoMoney } from '@/lib/partner-portal/demo'
 import { PROOF_MAX_BYTES } from '@/lib/partner-portal/money-rules'
@@ -36,6 +37,8 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   if (!limited.ok) return errors.rateLimited(limited.resetAt)
   const { id } = await params
   const b = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>
+  // S819: the manager confirms money TechNova paid (once, with the device and IP)
+  if (b.action === 'received') return outcomeStrict(await (await import('@/lib/partner-portal/receipts')).confirmReceived(ctx, b.paymentId, request.headers.get('user-agent'), clientIpFrom(request.headers)), 'Thank you · شكراً')
   if (b.action === 'object') return outcome(await objectStatement(ctx, id, b.text), 'Sent · اتبعت')
   if (b.action === 'proof') {
     const raw = typeof b.file === 'string' ? b.file : ''

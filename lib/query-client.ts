@@ -23,12 +23,17 @@ export const queryClient: QueryClient = new QueryClient({
     onError: (e, _v, _c, m) => { if (!m.options.onError && !m.meta?.quiet) notify.error(e.message) },
   }),
   defaultOptions: {
+    // S2657 (25/12): the default stops a save while the phone is offline: the button turned for ever, and when the internet came
+    // back the save was sent by itself with what was on the screen THEN (attendance of group A pressed, group B recorded).
+    // «always» = it runs now or fails now, and nothing goes out later by itself. The quiz and the homework wait on purpose (own setting).
+    mutations: { networkMode: 'always' },
     queries: {
       staleTime: 60 * 1000,
       // Q06 / S900 (owner 15/12): back to this tab → lists load again (another tab may have changed them), but NEVER while
       // something typed here is not saved (an open form keeps what the person wrote). Same data = same object, so screens
       // that fill a form from the data are not touched unless the data really changed.
       refetchOnWindowFocus: () => !hasUnsavedTyping(),
+      refetchOnReconnect: () => !hasUnsavedTyping(), // S2657: the same when the internet comes back (the last words typed were wiped)
       retry: 1,
     },
   },

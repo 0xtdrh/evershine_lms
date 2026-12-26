@@ -16,8 +16,8 @@ import { z } from 'zod'
 const ARGON2_OPTIONS = { memoryCost: 65536, timeCost: 3, parallelism: 4, outputLen: 32 }
 
 const createAdminSchema = z.object({
-  firstName: z.string().min(1, 'First name is required').max(50),
-  lastName: z.string().min(1, 'Last name is required').max(50),
+  firstName: z.string().trim().min(1, 'First name is required').max(50), // S2128 (23/12): a name of spaces only is no name
+  lastName: z.string().trim().min(1, 'Last name is required').max(50),
   email: z.string().email('Invalid email address').toLowerCase().trim(),
   password: z.string().min(8, 'Password must be at least 8 characters long'),
   role: z.enum(['ADMIN', 'SUPER_ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING']),

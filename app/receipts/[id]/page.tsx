@@ -6,6 +6,7 @@
  * ?print=1 opens the print dialog as soon as it loads.
  */
 
+import { WaSend } from '@/components/whatsapp/WaSend'
 import { use, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -15,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { ArrowLeft, Copy, MessageCircle, Printer } from 'lucide-react'
 import { I18nProvider, L, useI18n } from '@/lib/i18n/client'
 import { PaymentVoidButton } from '@/components/payments/PaymentVoidButton'
+import { PaperFoot } from '@/components/prints/PaperFoot'
 
 /** final test X20 (11/12): built-in payment methods in Arabic too (custom ones keep their own name) */
 const METHOD_AR: Record<string, string> = { Cash: 'كاش', Wallet: 'محفظة', WALLET: 'محفظة', 'Bank Transfer': 'تحويل بنكي', InstaPay: 'إنستاباي', 'Vodafone Cash': 'فودافون كاش', Online: 'أونلاين', Card: 'كارت' }
@@ -29,7 +31,7 @@ interface Receipt {
   receivedBy: string
   student: { id: string; name: string; registrationNumber: string }
   parent: { name: string; phone: string } | null
-  invoice: { id: string; number: string; month: string; subtotal: number; discount: number; total: number; paidSoFar: number; remaining: number; group: string | null; course: string | null; level: string | null }
+  invoice: { id: string; number: string; month: string; subtotal: number; discount: number; total: number; paidSoFar: number; refunded: number; remaining: number; group: string | null; course: string | null; level: string | null }
   company: { companyName: string; companyPhone: string; companyAddress: string; receiptFooter: string; receiptPaper: '80mm' | '58mm' | 'A4' }
   text: string
   whatsappTo: string | null
@@ -92,11 +94,10 @@ function Receipt({ id }: { id: string }) {
         <Button onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" /> {L('Print', 'اطبع')} ({paper})</Button>
         {r.whatsappTo ? (
           <Button asChild className="bg-emerald-600 hover:bg-emerald-700">
-            <a
+            <WaSend
               href={`https://wa.me/${r.whatsappTo}?text=${encodeURIComponent(r.text)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => {
+              studentId={r.student.id}
+              onSent={() => {
                 // Phase A: written to the student's contact log (staff only; ignored for parents).
                 fetch('/api/contact-logs', {
                   method: 'POST',
@@ -106,7 +107,7 @@ function Receipt({ id }: { id: string }) {
               }}
             >
               <MessageCircle className="mr-2 h-4 w-4" /> {L('Send on WhatsApp', 'ابعت واتساب')}
-            </a>
+            </WaSend>
           </Button>
         ) : (
           <span className="self-center text-xs text-gray-500">{L('No parent phone for WhatsApp', 'مفيش تليفون ولي أمر للواتساب')}</span>
@@ -148,10 +149,12 @@ function Receipt({ id }: { id: string }) {
         {r.transactionId && row('Ref.', r.transactionId)}
         {row('المدفوع لحد دلوقتي · Paid so far', money(r.invoice.paidSoFar))}
         {row('الباقي · Remaining', money(r.invoice.remaining), true)}
+        {r.invoice.refunded > 0 && r.status !== 'VOIDED' && <div className="my-1 border border-black px-1 py-0.5 font-bold">{row('رجع من الفاتورة دي بعد كده · Refunded since', money(r.invoice.refunded), true)}</div>}
         {row('استلم · Received by', r.receivedBy)}
         {r.status === 'VOIDED' && <div className="mt-2 border-2 border-black py-1 text-center font-bold" style={{ fontSize: thermal ? '15px' : '20px' }}>ملغي · CANCELLED<div style={{ fontSize: '11px', fontWeight: 'normal' }}>اتسجل بالغلط ومش محسوب · recorded by mistake, not counted</div></div>}
         {r.status !== 'COMPLETED' && r.status !== 'VOIDED' && <div className="mt-1 text-center font-bold">STATUS: {r.status}</div>}
         <hr className="my-2 border-dashed border-black" />
+        {r.status === 'COMPLETED' && <PaperFoot paper="receipt" small={thermal} />}
         {r.company.receiptFooter && <div className="text-center">{r.company.receiptFooter}</div>}
         <div className="mt-1 text-center text-[0.85em]">{L('Keep this receipt', 'احتفظ بالإيصال')}</div>
       </div>

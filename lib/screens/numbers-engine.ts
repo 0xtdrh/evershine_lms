@@ -4,6 +4,9 @@
  * «may leave» count reuses the churn engine and is cached 10 min (it is heavy).
  * Same sums as the home page (lib/insights) and today tasks (lib/today/server.ts) so a number is the same everywhere.
  */
+import { feeStatusWhere } from '@/lib/students/money-summary'
+import { overdueInvoiceWhere } from '@/lib/fees/overdue'
+import { PENDING_PROOF } from '@/lib/fees/pending-proof'
 import { prisma } from '@/lib/prisma'
 import { cached } from '@/lib/cache/ttl'
 import { checkPermission } from '@/lib/rbac'
@@ -71,8 +74,8 @@ async function studentNumbers(keys: string[], user: User, places: Places, campus
       ])
       out[k] = { value: now, change: changePct(now, before), changeBy: changeByCount(now, before) }
     }
-    if (k === 'OVERDUE') out[k] = { value: await prisma.student.count({ where: { ...base, feeStatus: 'OVERDUE' } as never }) }
-    if (k === 'PARTIAL') out[k] = { value: await prisma.student.count({ where: { ...base, feeStatus: 'PARTIALLY_PAID' } as never }) }
+    if (k === 'OVERDUE') out[k] = { value: await prisma.student.count({ where: { AND: [base, feeStatusWhere('OVERDUE', p.today)] } as never }) }
+    if (k === 'PARTIAL') out[k] = { value: await prisma.student.count({ where: { AND: [base, feeStatusWhere('PARTIALLY_PAID', p.today)] } as never }) }
     if (k === 'NO_GROUP') out[k] = { value: await prisma.student.count({ where: { ...base, enrollmentStatus: 'ACTIVE', enrollments: { none: { status: 'ACTIVE' } } } as never }) }
     if (k === 'AT_RISK') out[k] = { value: await atRisk(user, places, campusId) }
   }))
@@ -111,8 +114,8 @@ async function collectionNumbers(keys: string[], places: Places) {
       const [now, before] = await Promise.all([sum({ paymentDate: { gte: p.monthStart } }), sum({ paymentDate: { gte: p.prevMonthStart, lt: p.prevSameEnd } })])
       out[k] = { value: now, money: true, change: changePct(now, before) }
     }
-    if (k === 'OVERDUE_INV') out[k] = { value: await prisma.feeInvoice.count({ where: { status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, dueDate: { lt: new Date(`${p.today}T00:00:00Z`) }, ...invoiceWhere(places) } as never }) }
-    if (k === 'PROOFS') out[k] = { value: await prisma.feeInvoice.count({ where: { proofStatus: 'PENDING', ...invoiceWhere(places) } as never }) }
+    if (k === 'OVERDUE_INV') out[k] = { value: await prisma.feeInvoice.count({ where: { ...overdueInvoiceWhere(p.today), ...invoiceWhere(places) } as never }) }
+    if (k === 'PROOFS') out[k] = { value: await prisma.feeInvoice.count({ where: { ...PENDING_PROOF, ...invoiceWhere(places) } as never }) }
   }))
   return out
 }
@@ -174,10 +177,10 @@ async function invoiceNumbers(keys: string[], places: Places) {
   const w = invoiceWhere(places)
   const out: Record<string, Omit<NumberValue, 'key' | 'en' | 'ar'>> = {}
   await Promise.all(keys.map(async (k) => {
-    if (k === 'OVERDUE_INV') out[k] = { value: await prisma.feeInvoice.count({ where: { status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] }, dueDate: { lt: new Date(`${p.today}T00:00:00Z`) }, ...w } as never }) }
+    if (k === 'OVERDUE_INV') out[k] = { value: await prisma.feeInvoice.count({ where: { ...overdueInvoiceWhere(p.today), ...w } as never }) }
     if (k === 'UNPAID') out[k] = { value: await prisma.feeInvoice.count({ where: { status: 'ISSUED', ...w } as never }) }
     if (k === 'PARTIAL_INV') out[k] = { value: await prisma.feeInvoice.count({ where: { status: 'PARTIALLY_PAID', ...w } as never }) }
-    if (k === 'PROOFS') out[k] = { value: await prisma.feeInvoice.count({ where: { proofStatus: 'PENDING', ...w } as never }) }
+    if (k === 'PROOFS') out[k] = { value: await prisma.feeInvoice.count({ where: { ...PENDING_PROOF, ...w } as never }) }
   }))
   return out
 }
@@ -312,7 +315,8 @@ async function treasuryNumbers(keys: string[], user: User, places: Places) {
   return out
 }
 
-const PORTAL_ROLES = ['STUDENT', 'PARENT', 'GUARDIAN']
+// partner people have their own screen and are not in the staff list, so they are not counted here either
+const PORTAL_ROLES = ['STUDENT', 'PARENT', 'GUARDIAN', 'PARTNER']
 async function staffNumbers(keys: string[], user: User) {
   const p = periods()
   const { visibleUserIds } = await import('@/lib/places/server')
@@ -348,14 +352,17 @@ async function partnerNumbers(keys: string[], user: User, places: Places) {
   return out
 }
 
-async function leaveNumbers(keys: string[]) {
+async function leaveNumbers(keys: string[], user: User) {
+  const { visibleUserIds } = await import('@/lib/places/server')
+  const seen = await visibleUserIds(user as never)
+  const mine = seen ? { applicantId: { in: seen } } : {}
   const p = periods()
   const day = new Date(`${p.today}T12:00:00Z`)
   const out: Out = {}
   await Promise.all(keys.map(async (k) => {
-    if (k === 'LV_PENDING') out[k] = { value: await prisma.leaveRequest.count({ where: { status: 'PENDING' } }) }
-    if (k === 'LV_TODAY') out[k] = { value: await prisma.leaveRequest.count({ where: { status: 'APPROVED', startDate: { lte: day }, endDate: { gte: new Date(`${p.today}T00:00:00Z`) } } }) }
-    if (k === 'LV_MONTH') out[k] = { value: await prisma.leaveRequest.count({ where: { status: 'APPROVED', startDate: { gte: p.monthStart } } }) }
+    if (k === 'LV_PENDING') out[k] = { value: await prisma.leaveRequest.count({ where: { ...mine, status: 'PENDING' } }) }
+    if (k === 'LV_TODAY') out[k] = { value: await prisma.leaveRequest.count({ where: { ...mine, status: 'APPROVED', startDate: { lte: day }, endDate: { gte: new Date(`${p.today}T00:00:00Z`) } } }) }
+    if (k === 'LV_MONTH') out[k] = { value: await prisma.leaveRequest.count({ where: { ...mine, status: 'APPROVED', startDate: { gte: p.monthStart } } }) }
   }))
   return out
 }
@@ -433,7 +440,7 @@ export async function screenNumbers(user: User, screen: Screen, campusId?: strin
       : screen === 'expenses' ? await expenseNumbers(keys, places)
       : screen === 'treasury' ? await treasuryNumbers(keys, user, places)
       : screen === 'staff' ? await staffNumbers(keys, user)
-      : screen === 'leaves' ? await leaveNumbers(keys)
+      : screen === 'leaves' ? await leaveNumbers(keys, user)
       : screen === 'partners' ? await partnerNumbers(keys, user, places)
       : screen === 'announcements' ? await announcementNumbers(keys, user, places)
       : screen === 'sessionReports' ? await sessionReportNumbers(keys, user, places)

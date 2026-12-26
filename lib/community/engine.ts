@@ -403,10 +403,12 @@ export async function pickWinners(user: User, challengeId: string, picks: { post
       discountAssignmentId = a.id
       await prisma.communityWinner.update({ where: { id: winnerId }, data: { discountAssignmentId } })
     }
+    // S2055: a winner also gets Nova points + coins (source CONTEST; nothing while Nova is off; once per challenge)
+    const nova = await import('@/lib/nova/engine').then((m) => m.give({ studentId: e.authorStudentId, source: 'CONTEST', refKey: `COMM:${c.id}:${e.authorStudentId}`, byId: user.id, reason: c.titleAr })).catch(() => null)
     await notifyFamilies([e.authorStudentId], 'COMMUNITY_WIN', (st) => ({
       title: `${st.firstName} won a TechNova challenge! 🏆`, titleAr: `${st.firstName} ${forChild(st, 'كسب', 'كسبت')} تحدي TechNova! 🏆`,
-      message: `«${c.titleEn}»${stamp ? ' — a new stamp in the passport' : ''}${dtype ? ' — and a discount on the next invoice' : ''}.`,
-      messageAr: `«${c.titleAr}»${stamp ? ' — ختم جديد في الجواز' : ''}${dtype ? ' — وخصم على الفاتورة الجاية' : ''}.`, relatedId: e.id,
+      message: `«${c.titleEn}»${stamp ? ' — a new stamp in the passport' : ''}${dtype ? ' — and a discount on the next invoice' : ''}${nova?.coins ? ` — +${nova.coins} Nova coins` : ''}.`,
+      messageAr: `«${c.titleAr}»${stamp ? ' — ختم جديد في الجواز' : ''}${dtype ? ' — وخصم على الفاتورة الجاية' : ''}${nova?.coins ? ` — +${nova.coins} عملة نوفا` : ''}.`, relatedId: e.id,
     }), { includeStudent: true })
   }
   return { winners: given }

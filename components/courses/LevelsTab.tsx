@@ -16,6 +16,7 @@ import type { HubDetail, HubItem } from '@/lib/courses/hub-engine'
 import type { HubLevel } from '@/lib/courses/hub-rules'
 import { Field, field, Panel, soft } from './parts'
 import { AR_NOUN, arCount, money, perText } from './text'
+import { BringPanel } from './BringPanel'
 
 function LevelDialog({ level, subjectId, levels, onClose }: { level: HubLevel | null; subjectId: string; levels: HubLevel[]; onClose: () => void }) {
   const qc = useQueryClient()
@@ -135,6 +136,7 @@ export function LevelsTab({ item, detail }: { item: HubItem; detail?: HubDetail 
         )
       })}
       {detail && <PlacePricesPanel key={item.id} item={item} places={detail.places} />}
+      <BringPanel key={`bring-${item.id}`} item={item} />
       {edit && <LevelDialog level={edit.level} subjectId={edit.subjectId} levels={item.levels.filter((l) => l.subjectId === edit.subjectId)} onClose={() => setEdit(null)} />}
     </div>
   )

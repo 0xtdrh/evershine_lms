@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
   if (!session?.user) return errors.unauthorized()
   if (!checkPermission(session.user.role as never, 'bulk_messages', 'read')) return errors.forbidden()
   const sp = req.nextUrl.searchParams
-  const parsed = listSchema.safeParse({ kind: sp.get('kind'), groupId: sp.get('groupId') || undefined, campusId: sp.get('campusId') || undefined })
+  const parsed = listSchema.safeParse({ kind: sp.get('kind'), groupId: sp.get('groupId') || undefined, campusId: sp.get('campusId') || undefined, ids: sp.get('ids') || undefined })
   if (!parsed.success) return errors.badRequest('Pick a list · اختار القايمة')
   try {
     return successResponse(await previewBulk(session.user, { ...parsed.data, text: sp.get('text')?.slice(0, 1000) || undefined } as never))

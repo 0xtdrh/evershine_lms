@@ -72,7 +72,7 @@ async function poolFor(campusId: string | null, kind: Kind, s: CrmSettings): Pro
 }
 
 async function pickOwner(campusId: string | null, kind: Kind, s: CrmSettings): Promise<string | null> {
-  const pool = await poolFor(campusId, kind, s)
+  const pool = await (await import('@/lib/leaves/engine')).atWork(await poolFor(campusId, kind, s)) // S2675
   if (!pool.length) return null
   const load = await prisma.crmContact.groupBy({ by: ['ownerId'], where: { ownerId: { in: pool }, status: 'OPEN' }, _count: { _all: true } })
   return [...pool].sort((a, b) => (load.find((l) => l.ownerId === a)?._count._all ?? 0) - (load.find((l) => l.ownerId === b)?._count._all ?? 0))[0]
@@ -85,6 +85,8 @@ export type TouchInput = {
   guardianId?: string | null; campusId?: string | null; source?: string | null; campaign?: string | null
   children?: { firstName?: string; dob?: string }[]; event?: { kind: EventKind | 'NOTE'; refType?: string; refId?: string; note?: string }
   byUserId?: string | null
+  /** S2775: the team chose the ad by hand (a customer who wrote on WhatsApp) */
+  adLinkId?: string | null
 }
 
 /** Make the file of this mobile (or update it): the same mobile is always the same file. Returns its id. */
@@ -92,6 +94,10 @@ export async function touchContact(v: TouchInput): Promise<string | null> {
   const phone = v.phone ? canonPhone(v.phone) : null
   if (!phone && !v.guardianId) return null
   const s = await crmSettings()
+  // S2775: the ad that brought him (from the link he pressed); a person of the team typing a customer is not a visitor of an ad
+  const ad = v.byUserId ? null : await (await import('@/lib/ads/engine')).adOf(v.source)
+  const adLinkId = v.adLinkId ?? ad?.id ?? null
+  if (ad) v = { ...v, source: ad.source, campaign: v.campaign ?? ad.name }
   let c = phone ? await prisma.crmContact.findUnique({ where: { phone } }) : await prisma.crmContact.findFirst({ where: { guardianId: v.guardianId } })
   // a family that is already a customer (a guardian with this mobile) is linked
   const guardianId = v.guardianId ?? (phone ? (await prisma.guardian.findFirst({ where: { phoneNumber: phone }, select: { id: true } }))?.id ?? null : null)
@@ -102,7 +108,7 @@ export async function touchContact(v: TouchInput): Promise<string | null> {
       data: {
         kind, name: (v.name || v.orgName || phone || 'Unknown').slice(0, 160), orgName: v.orgName ?? null, phone, email: v.email ?? null,
         guardianId, campusId: v.campusId ?? null, ownerId: await pickOwner(v.campusId ?? null, kind, s),
-        firstSource: v.source ?? null, lastSource: v.source ?? null, campaign: v.campaign ?? null,
+        firstSource: v.source ?? null, lastSource: v.source ?? null, campaign: v.campaign?.slice(0, 60) ?? null, adLinkId,
         firstDueAt: addWorkingHours(now, s.firstContactHours, s.workHours), children: v.children?.length ? v.children : undefined, createdById: v.byUserId ?? null,
       },
     })
@@ -114,7 +120,9 @@ export async function touchContact(v: TouchInput): Promise<string | null> {
       where: { id: c.id },
       data: {
         ...(v.name && (!c.name || c.name === c.phone) ? { name: v.name.slice(0, 160) } : {}), ...(v.email && !c.email ? { email: v.email } : {}), ...(guardianId && !c.guardianId ? { guardianId } : {}),
-        ...(v.campusId && !c.campusId ? { campusId: v.campusId } : {}), ...(v.source ? { lastSource: v.source } : {}), ...(v.campaign ? { campaign: v.campaign } : {}),
+        ...(v.campusId && !c.campusId ? { campusId: v.campusId } : {}), ...(v.source ? { lastSource: v.source } : {}), ...(v.campaign ? { campaign: v.campaign.slice(0, 60) } : {}),
+        // an ad gets the credit only for somebody who was not a customer yet
+        ...(adLinkId && !c.adLinkId && ['KNOWN', 'TRIED', 'CHOSEN'].includes(c.stage) ? { adLinkId } : {}),
         // a «not now» / lost family that comes back is open again
         ...(c.status === 'LOST' || c.status === 'NOT_NOW' ? { status: 'OPEN', notNowUntil: null } : {}),
       },
@@ -211,6 +219,14 @@ export async function listContacts(user: User, q: { q?: string; kind?: string; s
   return { total, lateCount, rows: q.q || q.status || q.kind ? shaped : workOrder(shaped).concat(shaped.filter((r) => r.step.key === 'NONE')) }
 }
 
+/** S2665: what the staff wrote on a child of this family: do not contact / a child passed away. */
+async function familyStop(guardianId: string | null): Promise<'DECEASED' | 'NO_CONTACT' | null> {
+  if (!guardianId) return null
+  const kids = await prisma.student.findMany({ where: { guardians: { some: { id: guardianId } } }, select: { id: true } })
+  const kinds = [...(await (await import('@/lib/students/stop')).stopKinds(kids.map((k) => k.id))).values()]
+  return kinds.includes('DECEASED') ? 'DECEASED' : kinds.includes('NO_CONTACT') ? 'NO_CONTACT' : null
+}
+
 export async function getContact(user: User, id: string) {
   const c = await prisma.crmContact.findFirst({ where: { AND: [{ id }, await whereFor(user)] } })
   if (!c) throw new CrmError('NOT_FOUND', 'Not found · مش موجود')
@@ -225,7 +241,7 @@ export async function getContact(user: User, id: string) {
   const forms = await prisma.formResponse.findMany({ where: { OR: [{ phone: c.phone ?? '-' }, ...(c.guardianId ? [{ guardianId: c.guardianId }] : [])] }, select: { id: true, formId: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 20 })
   const formNames = await prisma.formDef.findMany({ where: { id: { in: forms.map((f) => f.formId) } }, select: { id: true, titleEn: true, titleAr: true } })
   return {
-    ...c, waits: await waitsOf(c.guardianId), heat: heatOf(c.score), step: stepFor(c, new Date(), s), owner: c.ownerId ? { id: c.ownerId, displayName: names.get(c.ownerId) ?? null } : null,
+    ...c, familyStop: await familyStop(c.guardianId), waits: await waitsOf(c.guardianId), heat: heatOf(c.score), step: stepFor(c, new Date(), s), owner: c.ownerId ? { id: c.ownerId, displayName: names.get(c.ownerId) ?? null } : null,
     events: events.map((e) => ({ ...e, by: e.byUserId ? names.get(e.byUserId) ?? null : null })),
     tasks, opportunities: opps,
     forms: forms.map((f) => ({ ...f, title: formNames.find((n) => n.id === f.formId) ?? null })),
@@ -351,6 +367,15 @@ export async function contactedFamily(v: { studentId: string; guardianId?: strin
   await prisma.crmEvent.create({ data: { contactId: c.id, kind: v.channel, outcome: v.outcome, note: v.note, refType: 'CONTACT_LOG', refId: v.logId, byUserId: v.userId } })
   await prisma.crmContact.update({ where: { id: c.id }, data: { lastContactAt: now, ...(c.firstContactAt ? {} : { firstContactAt: now }) } })
   await refresh(c.id)
+}
+
+/** S2053: a line in the family's customer file from another system (e.g. a seat offer). kind NOTE = never moves the journey. Never throws. */
+export async function familyNote(studentId: string, note: string, ref: { type: string; id: string }, userId: string | null = null) {
+  try {
+    const files = await prisma.crmContact.findMany({ where: { guardianId: { in: (await guardiansOf([studentId])).map((g) => g.id) } }, select: { id: true } })
+    for (const f of files) await prisma.crmEvent.create({ data: { contactId: f.id, kind: 'NOTE', note: note.slice(0, 1000), refType: ref.type.slice(0, 20), refId: ref.id.slice(0, 40), byUserId: userId } })
+    return files.length
+  } catch (e) { console.error('[CRM_NOTE]', e); return 0 }
 }
 
 const guardiansOf = (studentIds: string[]) => prisma.guardian.findMany({ where: { students: { some: { id: { in: studentIds } } } }, select: { id: true } })

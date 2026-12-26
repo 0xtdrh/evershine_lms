@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
@@ -9,8 +10,8 @@ interface RouteParams {
 }
 
 const updateSchema = z.object({
-  title: z.string().min(2).max(200).optional(),
-  description: z.string().nullable().optional(),
+  title: z.string().min(2).max(SHORT_MAX, SHORT_TOO_LONG).optional(),
+  description: z.string().max(SHORT_MAX, SHORT_TOO_LONG).nullable().optional(),
   type: z.enum(['ASSIGNMENT', 'QUIZ', 'CP', 'MID_TERM', 'FINAL_TERM', 'OTHER']).optional(),
   dueDate: z.string().nullable().optional(),
   maxMarks: z.coerce.number().min(1).optional(),

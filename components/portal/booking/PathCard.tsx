@@ -5,7 +5,8 @@
  * is chosen. After it: the course we suggest, where the child starts and why. «I know the course» skips it.
  */
 import Link from 'next/link'
-import { Check } from 'lucide-react'
+import { Check, Share2 } from 'lucide-react'
+import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { ageText } from '@/lib/site/courses'
@@ -51,6 +52,14 @@ export function PathCard({ person, courses, onOpen, onSkip }: { person: Person; 
             <ul className="mt-2 space-y-1.5 text-sm text-slate-700">{why.map((w) => <li key={w} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden />{w}</li>)}</ul></div>
         )}
         {course && <button type="button" onClick={() => onOpen(course.slug)} className={go}>{L(`See what ${name} will make`, `شوف ${name} ${person.gender === 'FEMALE' ? 'هتعمل' : 'هيعمل'} إيه`)}</button>}
+        {/* S939 (owner 15/12): share the path from here too (the result card /t/r/<token>, no child data beyond the first name) */}
+        <button type="button" data-testid="path-share" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-white text-sm font-semibold text-emerald-800"
+          onClick={async () => {
+            const url = `${window.location.origin}/t/r/${(level ?? track).token}`
+            const text = L(`${name}'s path at TechNova`, `طريق ${name} في TechNova`)
+            try { if (navigator.share) { await navigator.share({ title: text, text, url }); return } } catch (e) { if ((e as Error).name === 'AbortError') return }
+            try { await navigator.clipboard.writeText(url); notify.success(L('Link copied', 'اتنسخ اللينك')) } catch { window.open(`https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`, '_blank') }
+          }}><Share2 className="h-4 w-4" aria-hidden />{L('Share', 'شارك')}</button>
         {person.test && <Link href={testLink(person, person.test)} className="flex min-h-11 items-center justify-center text-sm font-semibold text-blue-700">{L('Not right? Take the test again', 'النتيجة مش مناسبة؟ عيد الاختبار')}</Link>}
       </section>
     )

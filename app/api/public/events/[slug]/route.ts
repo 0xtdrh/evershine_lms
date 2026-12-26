@@ -19,11 +19,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     }
   }
   try {
-    const e = await publicEvent((await params).slug, { preview })
     // S1331: opened from a friend's passport (?gp=<invite code>)
     const gp = req.nextUrl.searchParams.get('gp')
     // batch 3: which channel / version brought the visitor (?src=), counted once per visitor (?v=1), never a preview
     const src = gp ? `GP:${gp}` : req.nextUrl.searchParams.get('src')
+    const e = await publicEvent((await params).slug, { preview, src })
     const m = await import('@/lib/events/marketing')
     if (!preview && req.nextUrl.searchParams.get('v') === '1') await m.countView(e.id, src).catch((err) => console.warn('[EVENT_VIEW]', err))
     const more = await m.publicExtras((await params).slug, src)

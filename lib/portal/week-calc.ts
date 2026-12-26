@@ -29,7 +29,7 @@ export function lastFriday(today: string): string {
   return ymd(new Date(at(today).getTime() - ((wd + 2) % 7) * DAY))
 }
 
-export interface ChildWeekLite { firstName: string; attended: number; sessions: number; homeworkDone: number; homeworkOpen: number; learning: boolean }
+export interface ChildWeekLite { mark?: number | null; nova?: { points: number; badges: string[] } | null; gym?: { days: number; pct: number } | null; firstName: string; attended: number; sessions: number; homeworkDone: number; homeworkOpen: number; learning: boolean }
 
 /** One short Arabic line per child (the notification text); English for the English screen. */
 export function weekLine(c: ChildWeekLite): { en: string; ar: string } {
@@ -37,6 +37,7 @@ export function weekLine(c: ChildWeekLite): { en: string; ar: string } {
   const en: string[] = [`attended ${c.attended}/${c.sessions}`]
   const ar: string[] = [`حضر ${c.attended} من ${c.sessions}`]
   if (c.homeworkDone) { en.push(`${c.homeworkDone} homework sent`); ar.push(`سلّم ${c.homeworkDone} واجب`) }
+  if (c.mark != null) { en.push(`homework mark ${c.mark}%`); ar.push(`درجة الواجب ${c.mark}%`) }
   if (c.homeworkOpen) { en.push(`${c.homeworkOpen} homework left`); ar.push(`فاضل ${c.homeworkOpen} واجب`) }
   return { en: `${c.firstName}: ${en.join(', ')}.`, ar: `${c.firstName}: ${ar.join('، ')}.` }
 }

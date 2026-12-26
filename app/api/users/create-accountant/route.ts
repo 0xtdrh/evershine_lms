@@ -30,8 +30,8 @@ import { z } from 'zod'
 const ARGON2_OPTIONS = { memoryCost: 65536, timeCost: 3, parallelism: 4, outputLen: 32 }
 
 const createAccountantSchema = z.object({
-  firstName:    z.string().min(1, 'First name is required').max(50).trim(),
-  lastName:     z.string().min(1, 'Last name is required').max(50).trim(),
+  firstName:    z.string().trim().min(1, 'First name is required').max(50), // S2128: trim first, then check
+  lastName:     z.string().trim().min(1, 'Last name is required').max(50),
   email:        z.string().email('Invalid email address').toLowerCase().trim(),
   password:     z.string().min(8, 'Password must be at least 8 characters'),
   phoneNumber:  z.string().min(7, 'Phone number is required').max(20).trim(),

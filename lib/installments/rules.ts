@@ -7,6 +7,7 @@
  *  - A late part = a reminder only (owner 5/12: the lessons are never locked for it) + «your work today» for the office.
  *  - The invoice's due date follows the next unpaid part, so every «late invoices» list keeps one meaning.
  */
+import { isRealDay } from '@/lib/validation/day'
 import { z } from 'zod'
 
 export const partSchema = z.object({
@@ -95,7 +96,7 @@ export const invoiceDueDate = (parts: SchedulePart[], paidAmount: number, today:
 /** A schedule edited by hand must still add up to the invoice total and keep its dates in order. */
 export function checkEdited(parts: SchedulePart[], total: number): string | null {
   if (parts.length < 1 || parts.length > 6) return 'Between 1 and 6 parts · من قسط لـ 6 أقساط'
-  if (parts.some((p) => !(p.amount > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(p.dueDate))) return 'Each part needs an amount and a date · كل قسط محتاج مبلغ وتاريخ'
+  if (parts.some((p) => !(p.amount > 0) || !isRealDay(p.dueDate))) return 'Each part needs an amount and a date · كل قسط محتاج مبلغ وتاريخ'
   if (Math.abs(r2(parts.reduce((a, p) => a + p.amount, 0)) - r2(total)) > 0.01) return 'The parts must add up to the invoice total · لازم مجموع الأقساط يساوي إجمالي الفاتورة'
   for (let i = 1; i < parts.length; i++) if (parts[i].dueDate < parts[i - 1].dueDate) return 'The dates must be in order · التواريخ لازم تكون بالترتيب'
   return null

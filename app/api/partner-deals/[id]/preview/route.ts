@@ -3,13 +3,14 @@
  * calculated live from the system (money collected, refunds, discounts, sessions, students). Nothing is saved.
  */
 
+import { isRealDay } from '@/lib/validation/day'
 import { NextRequest } from 'next/server'
 import type { Role } from '@prisma/client'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { previewDeal } from '@/lib/partners/deal-engine'
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/
+const DATE = { test: isRealDay }
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { session, error } = await requireSession()

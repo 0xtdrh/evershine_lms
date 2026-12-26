@@ -13,9 +13,10 @@ const ROLE_ONLY: Record<string, string> = {
   // Super Admin only — the owner's security decision (who changes permissions / passwords / backups)
   'Easy Permissions': 'Super Admin only', 'Permissions': 'Super Admin only', 'Credential Management': 'Super Admin only', 'Backups': 'Super Admin only', 'Who Saw What': 'Super Admin only (step 8 log)',
   // everyone gets their own part inside (the page itself limits what each person sees)
-  'Tasks & Projects': 'own tasks for every staff member', 'Community': 'own scope for every role', 'Complaints': 'own complaints for families',
+  'Tasks & Projects': 'own tasks for every staff member', 'Brain Gym': 'the student\'s own Nova Daily page (N1)', 'Brain Gym (family)': 'the parent\'s own children: trial, plans, play with a young child (N3)', 'Community': 'own scope for every role', 'Complaints': 'own complaints for families',
   'Events': 'families see the events of their children (no events permission); staff screens check events:* inside',
-  'Team Rankings': 'own place for every staff member',
+  'Student Questions': 'an instructor answers his own groups; the managers see their places (S2769)',
+  'Team Rankings': 'own place for every staff member', 'My File': 'own pay, times and work for every staff member (S2681)', 'My Salary': 'own payslips for every staff member (S2677)',
   // old template screens (Super Admin only in middleware) / old academic pages
   'Class Attendance (Legacy)': 'legacy', 'Classes (Legacy)': 'legacy', 'Academic Queries': 'old template page', 'Timetable': 'old timetable system',
   // personal pages of one role

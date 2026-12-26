@@ -1,5 +1,6 @@
 'use client'
 
+import { saveAskingClash } from '@/lib/clash-client'
 import { ask } from '@/components/ui/confirm-dialog'
 import { useState } from 'react'
 import { useSession } from 'next-auth/react'
@@ -541,16 +542,13 @@ export default function AcademicEnginePage() {
 
   const createOffering = useMutation({
     mutationFn: () =>
-      fetchApi('/api/subject-offerings', {
-        method: 'POST',
-        body: JSON.stringify({
+      saveAskingClash('/api/subject-offerings', {
           ...offeringForm,
           academicYearId: activeYear?.id,
           teacherId: offeringForm.teacherId || null,
           electiveGroupId: offeringForm.isMandatory
             ? null
             : offeringForm.electiveGroupId || null,
-        }),
       }),
     onSuccess: () => {
       notify.success('Course offering created')
@@ -816,9 +814,7 @@ export default function AcademicEnginePage() {
 
   const updateOffering = useMutation({
     mutationFn: ({ id, teacherId }: { id: string; teacherId: string | null }) =>
-      fetchApi(`/api/subject-offerings/${id}`, {
-        method: 'PATCH', body: JSON.stringify({ teacherId }),
-      }),
+      saveAskingClash(`/api/subject-offerings/${id}`, { teacherId }, 'PATCH'),
     onSuccess: () => {
       notify.success('Teacher assignment updated')
       qc.invalidateQueries({ queryKey: ['subject-offerings'] })

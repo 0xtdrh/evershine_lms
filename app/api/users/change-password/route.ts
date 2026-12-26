@@ -2,6 +2,7 @@
  * POST /api/users/change-password — Allow any logged-in user to change their own password securely
  */
 
+import { MINUTE, rateLimit } from '@/lib/rate-limit-db'
 import { passwordProblem } from '@/lib/security/password-policy'
 import { NextRequest } from 'next/server'
 import { auth } from '@/lib/auth'
@@ -19,6 +20,10 @@ export async function POST(request: NextRequest) {
   if (!session?.user) {
     return errors.unauthorized()
   }
+
+  // security night 25/12: guessing the current password from an open session is limited like the sign-in
+  const limited = await rateLimit(`change-password:${session.user.id}`, 10, 15 * MINUTE)
+  if (!limited.ok) return errors.rateLimited(limited.resetAt)
 
   let body: any
   try {

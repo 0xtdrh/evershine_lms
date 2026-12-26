@@ -20,6 +20,8 @@ import { ChildRecordedCard, type PortalCourse } from '@/components/portal/ChildR
 import { PauseCircle } from 'lucide-react'
 import type { ChildKid } from './ChildCard'
 import { Hidden } from './Hidden'
+import { MakeupCard } from '@/components/makeup/MakeupCard'
+import { CalendarSubscribe } from '@/components/portal/CalendarSubscribe'
 
 const small = 'inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800'
 
@@ -47,6 +49,7 @@ export function SessionsTab({ k }: { k: ChildKid }) {
           ? <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-700">{L('Excuse sent', 'العذر اتبعت')}</span>
           : <button type="button" className={small} onClick={() => setExcuse(key)} data-testid="will-miss">{L('Will miss it', k.girl ? 'هتغيب' : 'هيغيب')}</button>
       }} />
+      <CalendarSubscribe />
       {k.areas.learning && <HomeActivityFamily studentId={k.id} />}
       {k.recordedOnly ? null : k.areas.learning
         ? <AttendanceTimeline studentId={k.id} action={(gid, date, status) => {
@@ -55,6 +58,7 @@ export function SessionsTab({ k }: { k: ChildKid }) {
             return <button type="button" className={`${small} me-2`} onClick={() => setExcuse(key)} data-testid="send-excuse">{L('Send an excuse', 'عذر')}</button>
           }} />
         : <Hidden />}
+      {can && !k.recordedOnly && <MakeupCard studentId={k.id} family />}
       {can && !k.recordedOnly && (
         <Link href={`/dashboard/requests?s=${k.id}`} className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 text-sm font-medium text-slate-700">
           <PauseCircle className="h-4 w-4" aria-hidden /> {L('Freeze, stop or change the time', 'تجميد أو إيقاف أو تغيير المعاد')}

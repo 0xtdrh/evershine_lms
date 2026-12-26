@@ -18,6 +18,7 @@ import { checkPermission } from '@/lib/rbac'
 import { errors, successResponse } from '@/lib/api-response'
 import { buildLedgerReport, LedgerEntry } from '@/lib/excel/ledger-report'
 import { getExpenseColumnSupport } from '@/lib/accounting/expense-columns'
+import { staffUserIdsOf } from '@/lib/finance/pnl-totals'
 import { cairoToday } from '@/lib/dates/cairo'
 import { expenseCategoryNamer } from '@/lib/treasury/expense-category'
 
@@ -83,17 +84,8 @@ export async function GET(req: NextRequest) {
     const salaryWhere: Prisma.SalarySlipWhereInput = {
       isDeleted: false,
       status: 'PAID',
-      ...(targetCampusId
-        ? {
-            employee: {
-              OR: [
-                { teacher: { campusId: targetCampusId } },
-                { accountant: { campusId: targetCampusId } },
-                { admin: { campusId: targetCampusId } },
-              ],
-            },
-          }
-        : {}),
+      // the slip has no relation to the person (employeeId only): asking for one broke this report for every branch accountant
+      ...(targetCampusId ? { employeeId: { in: await staffUserIdsOf(targetCampusId) } } : {}),
       ...(paymentSource ? { paymentSource: { contains: paymentSource } } : {}),
       ...(dateFilter ? { updatedAt: dateFilter } : {}),
     }
@@ -134,7 +126,7 @@ export async function GET(req: NextRequest) {
         payee: slip.employeeName,
         method: slip.paymentSource ?? 'Cash',
         reference: slip.accountNumber ?? '',
-        amount: Number(slip.netSalary),
+        amount: Number(slip.netSalary) + Number(slip.advancePart ?? 0),
       })
     }
 

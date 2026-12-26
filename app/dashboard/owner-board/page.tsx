@@ -19,6 +19,8 @@ import { useSession } from 'next-auth/react'
 import { OwnerSummaryCard } from '@/components/owner-board/OwnerSummaryCard'
 import { LaunchWatchCard } from '@/components/owner-board/LaunchWatchCard'
 import type { Tile } from '@/lib/owner-board/calc'
+import { FridayBoardView } from '@/components/weekly/FridayBoardView'
+import { useUrlTab } from '@/hooks/use-url-tab'
 
 type Data = OwnerBoard & { all: boolean; branches: { id: string; name: string }[]; canPickAll: boolean; canEditTargets: boolean }
 
@@ -85,6 +87,8 @@ export default function OwnerBoardPage() {
   const { can, ready } = useMyPermissions()
   const [campusId, setCampusId] = useState('')
   const [open, setOpen] = useState<string | null>(null)
+  const [tab, setTab] = useUrlTab()
+  const week = tab === 'week'
   const { data: session } = useSession()
   const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ['owner-board', campusId],
@@ -102,9 +106,12 @@ export default function OwnerBoardPage() {
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-bold text-slate-900">{title}</h1>
-          <p className="text-xs text-slate-500">{L(`${data.today} · compared with last month`, `${data.today} · مقارنةً بالشهر اللي فات`)}</p>
+          <p className="text-xs text-slate-500">{L(`${data.today} · ${week ? 'the week' : 'compared with last month'}`, `${data.today} · ${week ? 'لوحة الجمعة: أسبوعك في شاشة' : 'مقارنةً بالشهر اللي فات'}`)}</p>
         </div>
         <button type="button" onClick={() => refetch()} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-slate-200 bg-white" aria-label={L('Refresh', 'تحديث')}><RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} /></button>
+      </div>
+      <div className="flex gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
+        {([['month', L('The month', 'الشهر')], ['week', L('The week (Friday board)', 'الأسبوع (لوحة الجمعة)')]] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={week === (k === 'week')} onClick={() => setTab(k)} className={`min-h-11 flex-1 rounded-lg px-2 ${week === (k === 'week') ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{label}</button>)}
       </div>
       {(data.branches.length > 1 || data.canPickAll) && (
         <select className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm" value={campusId} onChange={(e) => { setCampusId(e.target.value); setOpen(null) }}>

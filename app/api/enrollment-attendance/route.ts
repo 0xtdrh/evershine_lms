@@ -1,4 +1,5 @@
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { quietly } from '@/lib/errors/quiet'
 import { cairoToday } from '@/lib/dates/cairo'
 import { attendanceChanges, isOldAttendanceDay } from '@/lib/attendance/old-date'
 import { groupWhere, requestPlaces } from '@/lib/places/server'
@@ -11,7 +12,7 @@ import { getRoomsSettings } from '@/lib/rooms/engine'
 import { requireSession, requirePermission, campusScope } from '@/lib/academic/api-helpers'
 import { markEnrollmentAttendanceSchema } from '@/lib/validation/academic'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
-import { resolveMarkedByTeacherId } from '@/lib/academic/attendance'
+import { creditFor } from '@/lib/attendance/session-credit'
 import { getTeacherByUserId, getTeacherClassSectionIds, teacherCanAccessClassSection } from '@/lib/academic/teacher-scope'
 import type { Role } from '@prisma/client'
 import { createStudentAbsenceAssessment } from '@/lib/penalties/assessments'
@@ -153,7 +154,7 @@ async function POST_(request: NextRequest) {
       if (notIn.some((e) => !had.has(e.id))) return errors.conflict('A student left the group (or has not paid to join) since this list was opened: refresh the page · فيه طالب خرج من الجروب أو لسه ما دفعش يدخل من ساعة ما الكشف اتفتح: حدّث الصفحة')
     }
 
-    const markedBy = await resolveMarkedByTeacherId(session.user.id)
+    const markedBy = await creditFor(session.user.id, classSectionId, attendanceDate)
     // Phase C: an approved parent excuse turns ABSENT into EXCUSED; remember the
     // old statuses so parents are only notified about real changes.
     const records = await applyExcuses(classSectionId, attendanceDate, submitted as {
@@ -167,6 +168,11 @@ async function POST_(request: NextRequest) {
         select: { studentEnrollmentId: true, status: true },
       })).map((r) => [r.studentEnrollmentId, r.status as string])
     )
+
+    // 2-هـ (S2785): a sheet kept on a phone with no internet says what it saw; somebody else marked it differently since → ask him, never overwrite
+    if (body.seen && typeof body.seen === 'object' && records.some((r) => { const now = before.get(r.studentEnrollmentId) ?? null; return now !== r.status && now !== ((body.seen as Record<string, unknown>)[r.studentEnrollmentId] ?? null) })) {
+      return errorResponse('ATT_NEWER', 'Somebody marked this session after you · حد تاني سجّل الحصة دي بعدك', 409)
+    }
 
     // a02 batch 5: how each student attended (his own way that day, else the session's) + detail / minutes
     const [sessionMode, studentModes, roomsSettings, enrolls] = await Promise.all([
@@ -236,6 +242,11 @@ async function POST_(request: NextRequest) {
     }
     await afterAttendanceSaved({ classSectionId, date: attendanceDate, before, after })
     await afterAttendanceForReport(classSectionId, attendanceDate)
+    // G1: «نوفا» attendance points (nothing while the module is off; never breaks the save)
+    void import('@/lib/nova/engine').then((m) => m.afterAttendance(classSectionId, attendanceDate)).catch(quietly('attendance → Nova points', undefined))
+    // KITS 24/12: the session's consumables come off the place's stock once (nothing while the module is off; never throws)
+    await (await import('@/lib/inventory/schedule')).consumeForSession(classSectionId, attendanceDate, session.user.id)
+    void import('@/lib/partner-portal/attendance-send').then((m) => m.afterAttendanceForPartner(classSectionId, attendanceDate)).catch(quietly('attendance → partner report', undefined))
     return createdResponse(results, 'Attendance saved')
   }
 
@@ -253,7 +264,7 @@ async function POST_(request: NextRequest) {
   const deniedSingle = await assertCanMarkGroup(session, target.classSectionId, activeYearSingle?.id, parsed.data.attendanceDate)
   if (deniedSingle) return deniedSingle
 
-  const markedBy = await resolveMarkedByTeacherId(session.user.id)
+  const markedBy = await creditFor(session.user.id, target.classSectionId, parsed.data.attendanceDate)
   const [single] = await applyExcuses(target.classSectionId, parsed.data.attendanceDate!, [
     { studentEnrollmentId: parsed.data.studentEnrollmentId!, status: parsed.data.status!, remarks: parsed.data.remarks ?? undefined },
   ])
@@ -299,6 +310,7 @@ async function POST_(request: NextRequest) {
     after: [single],
   })
   await afterAttendanceForReport(target.classSectionId, parsed.data.attendanceDate!)
+  void import('@/lib/nova/engine').then((m) => m.afterAttendance(target.classSectionId, parsed.data.attendanceDate!)).catch(() => undefined)
   return createdResponse(record)
 }
 

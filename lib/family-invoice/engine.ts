@@ -63,7 +63,13 @@ export async function payFamily(guardianId: string, v: { amount: number; method:
   const ref = `FAM-${cairoToday().replace(/-/g, '')}-${randomBytes(3).toString('hex').toUpperCase()}`
   const done: { invoiceId: string; amount: number; receiptNumber: string; paymentId: string }[] = []
   for (const p of plan) {
-    const r = await recordPayment({ invoiceId: p.id, amount: p.amount, method: v.method, source: 'STAFF', receivedBy: v.receivedBy, transactionId: ref, remarks: v.remarks ? `${v.remarks} · family payment` : 'Family payment · دفعة للعيلة' })
+    const r = await recordPayment({ invoiceId: p.id, amount: p.amount, method: v.method, source: 'STAFF', receivedBy: v.receivedBy, transactionId: ref, remarks: v.remarks ? `${v.remarks} · family payment` : 'Family payment · دفعة للعيلة' }).catch((e) => {
+      // an error after the first share must not answer «nothing was saved»: the person would pay the whole amount again
+      if (!done.length) throw e
+      console.error('[FAMILY_PAY]', e)
+      return null
+    })
+    if (!r) break
     if (!r.ok) {
       const f = r as { code: string; message: string }
       if (!done.length) throw new FamilyInvoiceError(f.code, f.message)

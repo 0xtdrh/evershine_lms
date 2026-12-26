@@ -1,5 +1,7 @@
 'use client'
 
+import { ReceiptRepeat } from '@/components/fees/ReceiptRepeat'
+import { FINANCE_WORKSPACE_ROLES } from '@/lib/navigation/collection'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { ListEmpty } from '@/components/ui/list-empty'
 import { ICONS } from '@/lib/ui/icons'
@@ -12,7 +14,7 @@ import { ParentWalletCard } from '@/components/portal/ParentWalletCard'
 import { StudentInvoicesHiddenNote } from '@/components/portal/StudentPortalWalletCard'
 import { cycleLabel } from '@/lib/i18n/labels'
 import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -92,10 +94,11 @@ function CollectPaymentModal({ invoice, onClose }: CollectPaymentModalProps) {
   const [remarks, setRemarks] = useState('')
   const [loading, setLoading] = useState(false)
   const afterPayment = useAfterPayment()
+  const remaining = invoice ? Number(invoice.totalAmount) - Number(invoice.paidAmount) : 0
+  // S2537: most families pay all that is left → the amount is ready (one tap less); a part payment is typed over it
+  useEffect(() => { setAmount(invoice && remaining > 0 ? String(remaining) : ''); setTransactionId(''); setRemarks('') }, [invoice?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!invoice) return null
-
-  const remaining = Number(invoice.totalAmount) - Number(invoice.paidAmount)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -125,7 +128,7 @@ function CollectPaymentModal({ invoice, onClose }: CollectPaymentModalProps) {
       onClose()
       afterPayment(res?.id, res?.receiptNumber) // open / print the receipt (Settings > Payments)
     } catch (err: any) {
-      notify.error(L('Failed to record payment', 'الدفع ماتسجلش'), { description: err.message })
+      notify.error(err.message || L('Failed to record payment', 'الدفع ماتسجلش')) // no «not recorded» title: after a cut nobody knows yet
     } finally {
       setLoading(false)
     }
@@ -186,6 +189,7 @@ function CollectPaymentModal({ invoice, onClose }: CollectPaymentModalProps) {
                 value={transactionId}
                 onChange={(e) => setTransactionId(e.target.value)}
               />
+              <ReceiptRepeat typed={transactionId} />
             </div>
           )}
           <div className="space-y-1.5">
@@ -193,7 +197,7 @@ function CollectPaymentModal({ invoice, onClose }: CollectPaymentModalProps) {
             <Input
               placeholder={L('Any notes...', 'أي ملاحظات…')}
               value={remarks}
-              onChange={(e) => setRemarks(e.target.value)}
+              onChange={(e) => setRemarks(e.target.value)} maxLength={500}
             />
           </div>
 
@@ -224,6 +228,7 @@ export default function FeesManagementPage() {
   useI18n() // re-render on a language switch
   const role = (session?.user?.role as string) || pageRole() || '' // S331: role sent with the page
   const isFamily = role === 'PARENT' || role === 'GUARDIAN'
+  const workspace = FINANCE_WORKSPACE_ROLES.includes(role) // S2532: the collection page refuses the others
   // final test wave 2 (12/12): the menu, «Record a payment» on the collection page and the home quick button send a
   // secretary / branch manager here with fees:read, but the page only let three roles in → «no access». Staff with the
   // permission get the staff view (the API already limits the invoices to their places).
@@ -290,6 +295,16 @@ export default function FeesManagementPage() {
 
   useEffect(() => { setPage(1) }, [searchTerm])
 
+  // S2535: «take the payment now» after a desk registration opens the pay sheet of that child's open invoice
+  const collectNow = searchParams.get('collect') === '1' && !!filterStudentId && !isFamily
+  const collectDone = useRef(false)
+  useEffect(() => {
+    if (!collectNow || collectDone.current || !data?.data?.length) return
+    const open = data.data.filter((f) => f.student?.id === filterStudentId && feeOpen(f))
+    collectDone.current = true
+    if (open.length === 1) setCollectInvoice(open[0])
+  }, [collectNow, data, filterStudentId])
+
   const invoices = data?.data ?? []
   const pagination = data?.pagination
 
@@ -311,7 +326,7 @@ export default function FeesManagementPage() {
       initial="initial"
       animate="animate"
       variants={staggerContainer}
-      className="space-y-6 max-w-7xl mx-auto"
+      className="space-y-6 max-w-7xl mx-auto pb-24 md:pb-0"
     >
       {/* Collect payment modal */}
       <CollectPaymentModal invoice={collectInvoice} onClose={() => setCollectInvoice(null)} />
@@ -341,14 +356,14 @@ export default function FeesManagementPage() {
             title={L('Invoices', 'الفواتير')}
             help={pagination ? `${pagination.total.toLocaleString('en-US')} ${L('invoices in this list', 'فاتورة في القايمة دي')}` : L('Every invoice of your branches', 'كل فواتير فروعك')}
             primary={{ label: L('Generate invoice', 'عمل فاتورة'), href: '/dashboard/fees/generate', icon: Plus }}
-            more={[{ label: L('Fee collection', 'التحصيل'), href: '/dashboard/accountant/fees', icon: CreditCard }]}
+            more={workspace ? [{ label: L('Fee collection', 'التحصيل'), href: '/dashboard/accountant/fees', icon: CreditCard }] : []}
           />
           <ScreenNumbers
             screen="invoices"
             pick={(n) => n.key === 'UNPAID' ? { active: statusFilter === 'ISSUED', onClick: () => setF({ status: statusFilter === 'ISSUED' ? '' : 'ISSUED' }) }
               : n.key === 'PARTIAL_INV' ? { active: statusFilter === 'PARTIALLY_PAID', onClick: () => setF({ status: statusFilter === 'PARTIALLY_PAID' ? '' : 'PARTIALLY_PAID' }) }
               : n.key === 'PROOFS' ? { active: proofStatusFilter === 'PENDING', onClick: () => setF({ proof: proofStatusFilter === 'PENDING' ? '' : 'PENDING' }) }
-              : n.key === 'OVERDUE_INV' ? { href: '/dashboard/accountant/fees?tab=defaulters' }
+              : n.key === 'OVERDUE_INV' ? (workspace ? { href: '/dashboard/accountant/fees?tab=defaulters' } : { active: statusFilter === 'OVERDUE', onClick: () => setF({ status: statusFilter === 'OVERDUE' ? '' : 'OVERDUE' }) })
               : undefined}
           />
           <AttentionLine screen="invoices" />

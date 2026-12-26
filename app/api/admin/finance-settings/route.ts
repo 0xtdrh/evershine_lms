@@ -38,6 +38,8 @@ const bodySchema = z.object({
     receiptFooter: z.string().trim().max(200).default(''),
     autoSendReceiptWhatsApp: z.boolean().default(false),
   }),
+  /** the accounts and methods that were on the screen when it was opened: only one of these may be removed by the save */
+  seen: z.object({ accounts: z.array(z.string()).max(200), methods: z.array(z.string()).max(200) }).optional(),
   accounts: z
     .array(
       z.object({
@@ -80,7 +82,7 @@ export async function PUT(request: NextRequest) {
   }
   const parsed = bodySchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
-  const { finance, accounts, methods } = parsed.data
+  const { finance, accounts, methods, seen } = parsed.data
 
   const names = methods.map((m) => m.name.toLowerCase())
   if (new Set(names).size !== names.length) return errors.badRequest('Two payment methods have the same name')
@@ -93,9 +95,10 @@ export async function PUT(request: NextRequest) {
   }
 
   await prisma.$transaction(async (tx) => {
-    // Accounts: update sent ones, create new ones, delete the rest.
+    // Accounts: update sent ones, create new ones, delete the ones removed on this screen (night 25/12: an account that
+    // somebody else added after this screen was opened is not in the list either, and used to be deleted with them).
     const keepAccountIds = accounts.filter((a) => a.id).map((a) => a.id!)
-    await tx.paymentAccount.deleteMany({ where: { id: { notIn: keepAccountIds } } })
+    await tx.paymentAccount.deleteMany({ where: { id: { notIn: keepAccountIds, ...(seen && { in: seen.accounts as string[] }) } } })
     for (const [i, a] of accounts.entries()) {
       const data = {
         kind: a.kind as string,
@@ -113,7 +116,7 @@ export async function PUT(request: NextRequest) {
     }
     // Methods: same, but built-in ones are never deleted (and keep their name).
     const keepMethodIds = methods.filter((m) => m.id).map((m) => m.id!)
-    await tx.paymentMethod.deleteMany({ where: { id: { notIn: keepMethodIds }, isSystem: false } })
+    await tx.paymentMethod.deleteMany({ where: { id: { notIn: keepMethodIds, ...(seen && { in: seen.methods as string[] }) }, isSystem: false } })
     for (const [i, m] of methods.entries()) {
       const current = existingMethods.find((x) => x.id === m.id)
       if (current) {

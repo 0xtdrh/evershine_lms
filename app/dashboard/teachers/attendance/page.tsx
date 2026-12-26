@@ -115,7 +115,7 @@ const STATUS_CONFIG: Record<
     label: 'Late',
     color: 'text-amber-700 dark:text-amber-400',
     bg: 'bg-amber-50 dark:bg-amber-950/30',
-    border: 'border-amber-200 dark:border-amber-905/50',
+    border: 'border-amber-200',
     Icon: Clock
   },
   EXCUSED: {

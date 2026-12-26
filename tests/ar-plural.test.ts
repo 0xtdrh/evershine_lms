@@ -13,4 +13,9 @@ describe('Arabic counts', () => {
     expect(arCount(30, AR_NOUN.day)).toBe('30 يوم')
     expect(arCount(0, AR_NOUN.student)).toBe('0 طالب')
   })
+  it('owner board: partners and event guests (23/12)', () => {
+    expect(arCount(2, AR_NOUN.partner)).toBe('2 شريكين')
+    expect(arCount(5, AR_NOUN.partner)).toBe('5 شركاء')
+    expect(arCount(3, AR_NOUN.guest)).toBe('3 ضيوف')
+  })
 })

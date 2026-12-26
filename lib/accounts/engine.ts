@@ -150,6 +150,7 @@ function memberData(guardianId: string, m: MemberInput) {
   return {
     guardianId, firstName: m.firstName, lastName: m.lastName, dateOfBirth: new Date(`${m.dob}T00:00:00Z`), gender: m.gender,
     school: m.school || null, experience: m.experience || null,
+    ...(m.health !== undefined ? { health: m.health || null } : {}),
   }
 }
 export const guardianOfUser = (userId: string) => prisma.guardian.findUnique({ where: { userId }, select: { id: true, firstName: true, lastName: true, phoneNumber: true, email: true, country: true, city: true, selfAccount: true, signupSource: true, partnerId: true } })

@@ -1,5 +1,7 @@
 'use client'
 
+import { waitsForManager } from '@/components/discounts/waits'
+import { ReceiptRepeat } from '@/components/fees/ReceiptRepeat'
 import { ICONS } from '@/lib/ui/icons'
 import { ScreenSkeleton } from '@/components/ui/screen-skeleton'
 import { FoldSection } from '@/components/ui/fold-section'
@@ -15,6 +17,8 @@ import { DataExchangeButtons } from '@/components/data/DataExchangeButtons'
 import { useState, useMemo, useCallback, useEffect } from 'react'
 import { useSession } from 'next-auth/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { DoubleReceipt } from '@/components/fees/DoubleReceipt'
+import { isDoubleProof } from '@/lib/fees/pending-proof'
 import { ApiError, fetchApi, fetchPaginatedApi } from '@/lib/api-client'
 import { formatMoneyL as formatCurrency } from '@/lib/i18n/money'
 import { AccessDenied } from '@/components/AccessDenied'
@@ -192,7 +196,7 @@ function IssueInvoiceTab() {
   const [dueDate, setDueDate] = useState('')
   const [discount, setDiscount] = useState('0')
   const [notes, setNotes]     = useState('')
-  const [items, setItems]     = useState<FeeItem[]>([{ description: 'Tuition Fee', amount: '' }])
+  const [items, setItems]     = useState<FeeItem[]>([{ description: 'Course fee', amount: '' }])
 
   const { data: sData, isFetching } = useQuery({
     queryKey: ['fee-student-search', query],
@@ -213,7 +217,7 @@ function IssueInvoiceTab() {
       if (!dueDate) throw new Error(L('Set a due date', 'حدد آخر ميعاد للدفع'))
       const valid = items.filter(it => it.description && parseFloat(it.amount) > 0)
       if (!valid.length) throw new Error(L('Add at least one item with an amount', 'ضيف بند واحد على الأقل بمبلغ'))
-      await fetchApi('/api/accountant/fees/invoices', {
+      return fetchApi<unknown>('/api/accountant/fees/invoices', {
         method: 'POST',
         body: JSON.stringify({
           studentId: student.id, month, academicYear: ay,
@@ -223,10 +227,10 @@ function IssueInvoiceTab() {
         }),
       })
     },
-    onSuccess: () => {
-      notify.success(L('Invoice issued', 'الفاتورة اتعملت'), { description: L(`For ${student?.firstName} ${student?.lastName}`, `للطالب ${student?.firstName} ${student?.lastName}`) })
+    onSuccess: (made) => {
+      if (!waitsForManager(made)) notify.success(L('Invoice issued', 'الفاتورة اتعملت'), { description: L(`For ${student?.firstName} ${student?.lastName}`, `للطالب ${student?.firstName} ${student?.lastName}`) })
       queryClient.invalidateQueries({ queryKey: ['accountant-fees'] })
-      setStudent(null); setQuery(''); setItems([{ description: 'Tuition Fee', amount: '' }])
+      setStudent(null); setQuery(''); setItems([{ description: 'Course fee', amount: '' }])
       setDiscount('0'); setNotes(''); setDueDate('')
     },
     onError: (e: unknown) => notify.error(L('Invoice failed', 'الفاتورة ماتعملتش'), { description: e instanceof Error ? e.message : L('Unknown error', 'حصل خطأ') }),
@@ -299,7 +303,7 @@ function IssueInvoiceTab() {
             </div>
             <div className="space-y-1">
               <Label htmlFor="inv-notes">{L('Notes', 'ملاحظات')}</Label>
-              <Textarea id="inv-notes" rows={2} value={notes} onChange={e => setNotes(e.target.value)} placeholder={L('Optional remarks…', 'ملاحظات (اختياري)…')} />
+              <Textarea id="inv-notes" maxLength={500} rows={2} value={notes} onChange={e => setNotes(e.target.value)} placeholder={L('Optional remarks…', 'ملاحظات (اختياري)…')} />
             </div>
           </CardContent>
         </Card>
@@ -736,8 +740,11 @@ function PaymentProofsTab() {
                       </p>
                     )}
 
+                    <ReceiptRepeat invoiceId={inv.id} />
                     {/* Action Buttons */}
-                    <div className="flex gap-2">
+                    {isDoubleProof(inv.status) ? (
+                      <DoubleReceipt key={inv.proofUrl} invoiceId={inv.id} cancelled={inv.status === 'CANCELLED'} declared={Number(inv.proofDeclaredAmount ?? 0)} proofUrl={inv.proofUrl} child={inv.student.firstName} />
+                    ) : <div className="flex gap-2">
                       <Button
                         size="sm"
                         className="flex-1 bg-green-600 hover:bg-green-700 text-white gap-1 text-xs"
@@ -762,7 +769,7 @@ function PaymentProofsTab() {
                       >
                         <X className="w-3.5 h-3.5" /> {L('Reject', 'رفض')}
                       </Button>
-                    </div>
+                    </div>}
                   </div>
                 )
               })}
@@ -830,7 +837,7 @@ function PaymentProofsTab() {
               <Textarea
                 placeholder={actionType === 'REJECT' ? L('Reason for rejection (required)', 'سبب الرفض (لازم)') : L('Optional notes...', 'ملاحظات (اختياري)…')}
                 value={actionRemarks}
-                onChange={(e) => setActionRemarks(e.target.value)}
+                onChange={(e) => setActionRemarks(e.target.value)} maxLength={500}
                 rows={3}
               />
             </div>

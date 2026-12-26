@@ -1,3 +1,4 @@
+import { toUtcDay } from '@/lib/data-exchange/parse'
 import { cairoToday } from '@/lib/dates/cairo'
 /**
  * POST /api/teacher-portal/attendance/import/student
@@ -10,7 +11,7 @@ import { cairoToday } from '@/lib/dates/cairo'
  *     1. Allows TEACHER, ADMIN, and SUPER_ADMIN roles.
  *     2. Enforces class-section ownership for TEACHER role — teachers can only
  *        import attendance for sections they are assigned to teach.
- *     3. Resolves markedByTeacherId via the shared resolveMarkedByTeacherId()
+ *     3. Resolves markedByTeacherId via the shared creditFor() (lib/attendance/session-credit)
  *        helper, consistent with manual attendance marking.
  *
  * Security:
@@ -26,7 +27,7 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
-import { resolveMarkedByTeacherId } from '@/lib/academic/attendance'
+import { creditCache } from '@/lib/attendance/session-credit'
 import {
   getTeacherByUserId,
   teacherCanAccessClassSection,
@@ -39,15 +40,7 @@ import { syncGroupProgress } from '@/lib/groups/sync-progress'
 
 // ── Date helper ────────────────────────────────────────────────────────────────
 
-function parseExcelDate(val: unknown): Date | null {
-  if (!val) return null
-  if (val instanceof Date) return val
-  if (typeof val === 'number') {
-    return new Date(Math.round((val - 25569) * 86400 * 1000))
-  }
-  const d = new Date(String(val).trim())
-  return isNaN(d.getTime()) ? null : d
-}
+const parseExcelDate = toUtcDay // S2556: day first, like every other import (it read 12/05 as 5 December)
 
 // ── Route ──────────────────────────────────────────────────────────────────────
 
@@ -146,7 +139,8 @@ export async function POST(req: NextRequest) {
     }
 
     // ── Resolve who will be recorded as the attendance marker ────────────
-    const markedBy = await resolveMarkedByTeacherId(session.user.id)
+    const credit = creditCache(session.user.id)
+    const groupOf = new Map(enrollments.map((e) => [e.id, e.classSectionId]))
 
     // ── Section-access cache (teacher role only) ─────────────────────────
     // Cache per-section auth checks to avoid N DB calls for repeated sections
@@ -294,8 +288,9 @@ export async function POST(req: NextRequest) {
     }
 
     // ── ACID transaction ─────────────────────────────────────────────────
+    const markers = await Promise.all(parsedRecords.map((r) => credit(groupOf.get(r.studentEnrollmentId)!, r.attendanceDate.toISOString().slice(0, 10))))
     await prisma.$transaction(async (tx) => {
-      for (const rec of parsedRecords) {
+      for (const [i, rec] of parsedRecords.entries()) {
         const attendanceRecord = await tx.enrollmentAttendanceRecord.upsert({
           where: {
             studentEnrollmentId_attendanceDate: {
@@ -308,12 +303,12 @@ export async function POST(req: NextRequest) {
             attendanceDate:      rec.attendanceDate,
             status:              rec.status,
             remarks:             rec.remarks,
-            markedByTeacherId:   markedBy,
+            markedByTeacherId:   markers[i],
           },
           update: {
             status:            rec.status,
             remarks:           rec.remarks,
-            markedByTeacherId: markedBy,
+            markedByTeacherId: markers[i],
           },
         })
         await createStudentAbsenceAssessment(tx, {

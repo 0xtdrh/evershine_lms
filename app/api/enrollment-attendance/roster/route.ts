@@ -11,6 +11,8 @@ import { excusesOn } from '@/lib/excuses/engine'
 import { onlineJoinsOn } from '@/lib/online/engine'
 import { sessionModeOn, studentModesOn } from '@/lib/delivery/session-modes'
 import { cairoToday } from '@/lib/dates/cairo'
+import { packageMarks } from '@/lib/family-packages/engine'
+import { guestsOn } from '@/lib/makeup/engine'
 
 /** Active enrollments in a class section for attendance marking with batch/shift filters. */
 export async function GET(request: NextRequest) {
@@ -109,6 +111,7 @@ export async function GET(request: NextRequest) {
   const tooOld = session.user.role === 'TEACHER' ? await teacherTooOldMessage(dateStr).catch(() => null) : null
   const notice = tooOld ? { code: 'TOO_OLD' as const, message: tooOld } : await attendanceNotice(classSectionId, dateStr).catch(() => null)
 
+  const marks = await packageMarks(classSectionId)
   return successResponse({
     academicYear: activeYear,
     classSectionId,
@@ -121,6 +124,7 @@ export async function GET(request: NextRequest) {
       present,
       absent,
     },
+    guests: await guestsOn(classSectionId, dateStr),
     enrollments: enrollments.map((e) => ({
       studentEnrollmentId: e.id,
       rollNumber: e.rollNumber,
@@ -137,6 +141,7 @@ export async function GET(request: NextRequest) {
       hasMedical: medical.has(e.studentId),
       excuse: excuses.get(e.studentId) ? { status: excuses.get(e.studentId)!.status, reason: excuses.get(e.studentId)!.reason, kind: excuses.get(e.studentId)!.kind ?? null } : null,
       onlineJoinedAt: joins.get(e.studentId) ?? null,
+      package: marks.get(e.studentId) ?? null,
       attendsAs: studentModes.get(e.studentId) ?? null,
       recordedWatchPercent: watched.get(e.studentId) ?? null,
     })),

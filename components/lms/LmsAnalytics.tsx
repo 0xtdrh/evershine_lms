@@ -31,7 +31,7 @@ interface Data {
   summary: { groups: number; students: number; openPct: number | null; homeworkDue: number; onTimePct: number | null; latePct: number | null; missingPct: number | null; homeworkAvg: number | null; quizAvg: number | null; gradingHours: number | null; pending: number; activitiesAvg?: number | null }
   groups: GroupRow[]
   risk: { studentId: string; name: string; reg: string; groupId: string; groupLabel: string; reasons: Reason[]; guardian: { id: string; name: string; phone: string } | null }[]
-  hard: { blockId: string; quiz: string; level: string; id: string; textEn: string; type: string; answered: number; percentCorrect: number | null; commonWrong: string | null }[]
+  hard: { blockId: string; quiz: string; quizAr: string; level: string; id: string; textEn: string; textAr: string; type: string; answered: number; percentCorrect: number | null; commonWrong: string | null; commonWrongAr: string | null }[]
   weeks: { week: string; lessons: number; homework: number; quizzes: number }[]
 }
 
@@ -297,8 +297,8 @@ export function LmsAnalytics() {
             {!data.hard.length ? <p className="text-sm text-slate-500">{L('Nothing to show yet.', 'لسه مفيش حاجة.')}</p> : data.hard.map((q) => (
               <div key={`${q.blockId}-${q.id}`} className="flex items-start justify-between gap-3 rounded-lg border border-slate-100 px-3 py-2 text-sm">
                 <div className="min-w-0">
-                  <div className="font-medium text-slate-800">{q.textEn || q.type}</div>
-                  <div className="text-xs text-slate-400">{q.level} · {q.quiz} · {q.answered} {L('answers', 'إجابة')}{q.commonWrong ? ` · ${L('most chosen wrong answer', 'أكتر إجابة غلط')}: ${q.commonWrong}` : ''}</div>
+                  <div className="font-medium text-slate-800">{L(q.textEn, q.textAr) || q.type}</div>
+                  <div className="text-xs text-slate-400">{q.level} · {L(q.quiz, q.quizAr)} · {q.answered} {L('answers', 'إجابة')}{q.commonWrong ? ` · ${L('most chosen wrong answer', 'أكتر إجابة غلط')}: ${L(q.commonWrong, q.commonWrongAr ?? q.commonWrong)}` : ''}</div>
                 </div>
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${(q.percentCorrect ?? 0) < 40 ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}`}>{q.percentCorrect}% {L('correct', 'صح')}</span>
               </div>

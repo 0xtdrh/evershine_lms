@@ -96,6 +96,8 @@ export async function linkReferral(input: { studentId: string; codeOrPhone: stri
   try {
     ref = await prisma.referral.create({ data: { code, referrerGuardianId: referrer.id, referredStudentId: student.id, createdById: input.userId, welcomeAssignmentId } })
   } catch (err) {
+    // security night 25/12: two links at the same moment — the loser's welcome discount goes with it (the child had it twice)
+    if (welcomeAssignmentId) await prisma.discountAssignment.deleteMany({ where: { id: welcomeAssignmentId } })
     if (isUniqueConflictOn(err, 'referredStudentId')) return { ok: false, code: 409, message: 'This student is already linked to a referral' }
     throw err
   }
@@ -116,7 +118,7 @@ export async function rewardReferralIfDue(studentId: string, userId: string) {
   try {
     const ref = await prisma.referral.findUnique({ where: { referredStudentId: studentId } })
     if (!ref || ref.status !== 'PENDING') return
-    const paid = await prisma.feeInvoice.count({ where: { studentId, status: 'PAID', totalAmount: { gt: 0 }, OR: [{ notes: null }, { NOT: { notes: { startsWith: 'EVENT:' } } }] } }) // an event ticket is not joining
+    const paid = await prisma.feeInvoice.count({ where: { studentId, status: 'PAID', totalAmount: { gt: 0 }, OR: [{ notes: null }, { NOT: { notes: { startsWith: 'EVENT' } } }] } }) // an event ticket / pass / gift ticket is not joining
     if (!paid) return
     const settings = await getReferralSettings()
     const amount = settings.rewardEnabled ? round2(Math.max(0, settings.rewardAmount)) : 0
@@ -155,7 +157,7 @@ export async function rewardReferralIfDue(studentId: string, userId: string) {
  * staff who handle referrals are told, to decide. Called after a refund is approved. One take-back per referral
  * (REWARDED → REVOKED claim). Never throws.
  */
-export async function takeBackReferralIfRefunded(studentId: string, userId: string) {
+export async function takeBackReferralIfRefunded(studentId: string, userId: string, opts: { receiptCancelled?: boolean } = {}) {
   try {
     const ref = await prisma.referral.findUnique({ where: { referredStudentId: studentId } })
     if (!ref || ref.status !== 'REWARDED') return null
@@ -164,31 +166,36 @@ export async function takeBackReferralIfRefunded(studentId: string, userId: stri
       prisma.studentEnrollment.count({ where: { studentId, status: 'ACTIVE' } }),
     ])
     const netPaid = round2(invoices.reduce((a, i) => a + Number(i.paidAmount) - Number(i.refundedAmount), 0))
-    if (netPaid > 0.01 || active > 0) return null
+    // night 25/12: a cancelled receipt = the money never came → the reward goes back even while the friend is still in his
+    // group, and waits again (PENDING): it is given when he really pays
+    if (netPaid > 0.01 || (active > 0 && !opts.receiptCancelled)) return null
     const claimed = await prisma.referral.updateMany({ where: { id: ref.id, status: 'REWARDED' }, data: { status: 'REVOKED' } })
+    // all of it is back → the reward waits for the real payment (a part already spent stays REVOKED: never paid twice)
+    const waitAgain = async () => { if (opts.receiptCancelled) await prisma.referral.updateMany({ where: { id: ref.id, status: 'REVOKED' }, data: { status: 'PENDING', rewardedAt: null, rewardAmount: null, rewardStudentId: null } }) }
     if (claimed.count !== 1) return null
     const amount = round2(Number(ref.rewardAmount ?? 0))
-    if (amount <= 0 || !ref.rewardStudentId) return { taken: 0, left: 0 }
+    if (amount <= 0 || !ref.rewardStudentId) { await waitAgain(); return { taken: 0, left: 0 } }
     const childId = ref.rewardStudentId
     const { walletBalance } = await import('@/lib/refunds/engine')
     const taken = await prisma.$transaction(async (tx) => {
       const balance = await walletBalance(childId, tx)
       const take = round2(Math.min(amount, Math.max(0, balance)))
       if (take > 0) {
-        await tx.walletTransaction.create({ data: { studentId: childId, amount: -take, type: 'ADJUSTMENT', note: `Referral reward taken back: the friend got the money back (${ref.code})`, createdById: userId } })
+        await tx.walletTransaction.create({ data: { studentId: childId, amount: -take, type: 'ADJUSTMENT', note: `Referral reward taken back: ${opts.receiptCancelled ? "the friend's receipt was cancelled" : 'the friend got the money back'} (${ref.code})`, createdById: userId } })
       }
       return take
     })
     const left = round2(amount - taken)
+    if (left <= 0) await waitAgain()
     const newcomer = await prisma.student.findUnique({ where: { id: studentId }, select: { firstName: true, lastName: true, campusId: true } })
     const who = `${newcomer?.firstName ?? ''} ${newcomer?.lastName ?? ''}`.trim() || '—'
-    await prisma.auditLog.create({ data: { userId, action: 'UPDATE', entityType: 'Referral', entityId: ref.id, changes: { status: 'REVOKED', reward: amount, takenBack: taken, alreadySpent: left } } }).catch(() => null)
+    await prisma.auditLog.create({ data: { userId, action: 'UPDATE', entityType: 'Referral', entityId: ref.id, changes: { status: opts.receiptCancelled && left <= 0 ? 'PENDING' : 'REVOKED', reward: amount, takenBack: taken, alreadySpent: left } } }).catch(() => null)
     if (left > 0) {
       const { usersWithPermission } = await import('@/lib/notifications/events')
       const staff = await usersWithPermission('referrals', 'update', newcomer?.campusId ?? null)
       await notifyUsers(staff, 'TREASURY_APPROVAL', {
-        title: `Referral reward already spent: ${left} EGP`, message: `${who} got all the money back. ${taken} EGP of the ${amount} EGP reward was taken back from the wallet; ${left} EGP was already spent — decide what to do.`,
-        titleAr: `مكافأة ترشيح اتصرفت: ${left} ج.م`, messageAr: `${who} استرد فلوسه كلها. اتسحب ${taken} ج.م من مكافأة ${amount} ج.م من المحفظة، و${left} ج.م كانت اتصرفت خلاص — قرر هتعمل إيه.`,
+        title: `Referral reward already spent: ${left} EGP`, message: `${who}: ${opts.receiptCancelled ? 'the receipt was cancelled' : 'got all the money back'}. ${taken} EGP of the ${amount} EGP reward was taken back from the wallet; ${left} EGP was already spent — decide what to do.`,
+        titleAr: `مكافأة ترشيح اتصرفت: ${left} ج.م`, messageAr: `${who}: ${opts.receiptCancelled ? 'الإيصال اتلغى' : 'استرد فلوسه كلها'}. اتسحب ${taken} ج.م من مكافأة ${amount} ج.م من المحفظة، و${left} ج.م كانت اتصرفت خلاص — قرر هتعمل إيه.`,
         relatedId: ref.id,
       })
     }
@@ -225,12 +232,12 @@ export async function referralSummaryForGuardianUser(userId: string) {
 }
 
 /** Staff report: every referral + the top referrers. */
-export async function referralReport(campusId?: string | null) {
+export async function referralReport(campusId?: string | string[] | null) {
   // place filter INSIDE the where (the referred child's place), so totals + top count every referral
   let where: { referredStudentId?: { in: string[] } } = {}
   if (campusId) {
     const all = await prisma.referral.findMany({ select: { referredStudentId: true } })
-    const inPlace = await prisma.student.findMany({ where: { id: { in: all.map((r) => r.referredStudentId) }, campusId }, select: { id: true } })
+    const inPlace = await prisma.student.findMany({ where: { id: { in: all.map((r) => r.referredStudentId) }, campusId: Array.isArray(campusId) ? { in: campusId } : campusId }, select: { id: true } })
     where = { referredStudentId: { in: inPlace.map((s) => s.id) } }
   }
   const [refs, grouped] = await Promise.all([

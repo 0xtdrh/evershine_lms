@@ -8,6 +8,7 @@
  *  S165                who to give it to: the qualified person with the fewest open tasks
  * Tests: tests/work-auto.test.ts.
  */
+import { isRealDay } from '@/lib/validation/day'
 
 export type Assignee = { kind: 'ROLE'; role: string } | { kind: 'USER'; userId: string }
 
@@ -37,6 +38,9 @@ export const AUTO_KINDS: AutoKind[] = [
   { key: 'TODAY_REQUESTS', when: 'DAILY', role: 'SECRETARY', hours: 6, priority: 'NORMAL', en: 'Answer today’s family requests', ar: 'رد على طلبات العائلات النهارده', href: '/dashboard/student-requests' },
   // S160 / S171 — made by what happens in the system
   { key: 'GROUP_BELOW_MIN', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 24, priority: 'HIGH', en: 'A group close to its start still misses students', ar: 'جروب قرّب ميعاده وناقصه طلاب', href: '/dashboard/groups' },
+  // S1720 / S1725 (owner 21/12): a group under its break-even (lib/loss) · a branch with no expenses for last month
+  { key: 'GROUP_LOSS', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 48, priority: 'HIGH', en: 'A group may lose money — add students, merge or decide', ar: 'جروب ممكن يخسر — زوّد طلاب، ادمج أو قرّر', href: '/dashboard/groups' },
+  { key: 'BRANCH_EXPENSES', when: 'EVENT', role: 'ACCOUNTANT', hours: 72, priority: 'NORMAL', en: 'Record the branch expenses of last month', ar: 'سجّل مصاريف الفرع للشهر اللي فات', href: '/dashboard/accountant/expenses' },
   { key: 'GROUP_SHRANK', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 48, priority: 'NORMAL', en: 'A running group lost students — merge or go on?', ar: 'جروب شغال الطلاب قلّوا فيه — ندمج ولا نكمّل؟', href: '/dashboard/groups' },
   { key: 'EVENT_GUEST', when: 'EVENT', role: 'SECRETARY', hours: 8, priority: 'HIGH', en: 'An event guest finished the gift or asked for a trial — call the family', ar: 'ضيف فعالية خلّص الهدية أو طلب تجربة — كلّم العيلة', href: '/dashboard/events?when=guests' },
   { key: 'RENEWAL_NO', when: 'EVENT', role: 'SECRETARY', hours: 24, priority: 'HIGH', en: 'A family said «not continuing» — call them', ar: 'عيلة قالت «مش مكمّلين» — كلّمها', href: '/dashboard/renewals' },
@@ -53,6 +57,18 @@ export const AUTO_KINDS: AutoKind[] = [
   { key: 'EDU_ATTENDANCE', when: 'EVENT', role: 'SECRETARY', hours: 24, priority: 'NORMAL', en: 'A student needs support because of absences — call the family', ar: 'طالب محتاج دعم بسبب الغياب — كلّم العيلة', href: '/dashboard/education?tab=support' },
   // step 4 (owner 4/12): «who may leave» — the secretary calls; late → the branch manager (24 h + 24 h = 48 h)
   { key: 'CHURN_RISK', when: 'EVENT', role: 'SECRETARY', hours: 24, priority: 'HIGH', en: 'A student may leave — call the family', ar: 'طالب ممكن يمشي — كلّم العيلة', href: '/dashboard/churn' },
+  // S2409 (owner 24/12): a partner is going quiet (attendance fell / no new student in 2 months) — the person in charge calls
+  { key: 'CHILD_SAD', when: 'EVENT', role: 'SECRETARY', hours: 48, priority: 'NORMAL', en: 'A child did not like the last 3 sessions — call the family', ar: 'طفل ماعجبتوش آخر 3 حصص — كلّم العيلة', href: '/dashboard/students' },
+  { key: 'SESSION_DISLIKED', when: 'EVENT', role: 'ADMIN', hours: 120, priority: 'NORMAL', en: 'Most children did not like a session — review it in the curriculum', ar: 'أغلب الأطفال ماعجبتهمش حصة — راجعها في المنهج', href: '/dashboard/curriculum' },
+  { key: 'PARTNER_QUIET', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 72, priority: 'NORMAL', en: 'A partner is going quiet — call them', ar: 'شريك بيهدى — كلّمه', href: '/dashboard/partners' },
+  // S547: an incident nobody followed (serious = at once, medium = a day, light = 3 days) or its follow-up day came
+  { key: 'INCIDENT_FOLLOW', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 24, priority: 'HIGH', en: 'Follow up an incident', ar: 'تابع حادثة', href: '/dashboard/incidents?status=DUE' },
+  // S1730: a school on the board with no workshop for a long time (settings of the board) — the branch manager plans one
+  { key: 'SCHOOL_QUIET', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 120, priority: 'NORMAL', en: 'A school with no workshop for a long time — plan one', ar: 'مدرسة من غير ورشة من زمان — حدّد واحدة', href: '/dashboard/schools/board?need=WORKSHOP' },
+  // 3-أ (S206): tomorrow's materials and checks, from the plan of the session → the group's instructor; late = one hour before the session
+  // S2769: a child's question under a lesson waits for its instructor; the time is the promise made to the child
+  { key: 'LESSON_QUESTION', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 24, priority: 'NORMAL', en: 'Answer the questions under the lessons', ar: 'رد على أسئلة الطلاب تحت الدروس', href: '/dashboard/lesson-questions' },
+  { key: 'LESSON_PREP', when: 'EVENT', role: 'BRANCH_MANAGER', hours: 24, priority: 'NORMAL', en: 'Prepare the session', ar: 'جهّز الحصة', href: '/dashboard/work' },
   { key: 'EXIT_REVIEW', when: 'EVENT', role: 'ADMIN', hours: 72, priority: 'NORMAL', en: 'Many students stop at one part of a lesson — review it', ar: 'طلاب كتير بيقفوا عند جزء في درس — راجعه', href: '/dashboard/learning-follow-up?tab=exits' },
 ]
 export const autoKind = (key: string) => AUTO_KINDS.find((k) => k.key === key) ?? null
@@ -96,7 +112,7 @@ export function escalationLevel(deadline: Date, now: Date, after: number): 0 | 1
 /** S173: «postpone it» — a reason and a date within 14 days. */
 export function snoozeProblem(until: string, reason: string, today: string): string | null {
   if (!reason || reason.trim().length < 3) return 'REASON'
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until <= today) return 'DATE'
+  if (!isRealDay(until) || until <= today) return 'DATE'
   const days = (Date.parse(`${until}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000
   return days > 14 ? 'TOO_FAR' : null
 }

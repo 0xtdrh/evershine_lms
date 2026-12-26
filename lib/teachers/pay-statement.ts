@@ -3,12 +3,15 @@
  * (lib/teachers/pay-statement-calc.ts). Rules are explained there. Read-only.
  */
 
+import { leavingRule, RULE_FIELDS } from '@/lib/teachers/leaving-rule'
+import { shareFacts, shareOf } from '@/lib/teachers/group-share'
+import { groupsHeHad } from '@/lib/attendance/session-credit'
 import { prisma } from '@/lib/prisma'
 import { bodyPeriods } from '@/lib/partners/body-teacher'
 import { bodyPaidRule, paidByTechNovaBetween, paidByTechNovaOn, pickPayRule } from '@/lib/teachers/employment'
 import { sessionsPerCycle } from '@/lib/groups/cycle-rules'
 import {
-  monthBounds, preDiscountValue, round2, statementGroup, statementTotals,
+  dividedAmount, formerDays, monthBounds, preDiscountValue, round2, statementGroup, statementTotals,
   type PayRule, type StatementAdjustment, type StatementGroup, type StatementGroupFacts, type StatementSession, type StatementTotals,
 } from './pay-statement-calc'
 import { groupIsOnline, modeOfDay, onlineFrom } from './online-pay'
@@ -28,9 +31,10 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10)
 const num = (v: unknown) => (v != null ? Number(v) : null)
 
 /** The pay rule of one instructor in one group: group override → his rate in the group's place → his default. */
-async function ruleFor(groupId: string, campusId: string, teacherId: string, teacherDefault: PayRule): Promise<PayRule> {
+async function ruleFor(groupId: string, campusId: string, teacherId: string, teacherDefault: PayRule, former = false): Promise<PayRule> {
   const [offering, placeRow] = await Promise.all([
-    prisma.subjectOffering.findFirst({ where: { classSectionId: groupId, teacherId }, orderBy: { createdAt: 'desc' }, select: { overrideFixedAmount: true, overridePercentOfStudentPayment: true, overridePerSessionAmount: true, overrideOnlineFixedAmount: true, overrideOnlinePercent: true, overrideOnlinePerSessionAmount: true, overrideOneToOnePerSession: true } }),
+    // a former instructor: the rule he had when he left — the group's row now belongs to someone else
+    former ? leavingRule(groupId, teacherId) : prisma.subjectOffering.findFirst({ where: { classSectionId: groupId, teacherId }, orderBy: { createdAt: 'desc' }, select: RULE_FIELDS }),
     prisma.teacherPlacePay.findUnique({ where: { teacherId_campusId: { teacherId, campusId } } }),
   ])
   const picked = pickPayRule<PayRule>(
@@ -85,9 +89,31 @@ export async function teacherPayStatement(
     }),
   ])
   const ownIds = new Set(own.map((g) => g.id))
-  const coverIds = [...new Set(subAdj.map((a) => a.classSectionId).filter((x): x is string => !!x && !ownIds.has(x)))]
+  // S2581: sessions he gave this month in groups that went to someone else since
+  const [taughtRows, taughtLogs, subDays] = await Promise.all([
+    prisma.enrollmentAttendanceRecord.findMany({
+      where: { attendanceDate: { gte: from, lt: to }, OR: [{ taughtByTeacherId: tId }, { taughtByTeacherId: null, markedByTeacherId: tId }] },
+      select: { attendanceDate: true, taughtByTeacherId: true, studentEnrollment: { select: { classSectionId: true } } },
+    }),
+    prisma.groupSessionLog.findMany({ where: { status: 'HELD', sessionDate: { gte: from, lt: to }, taughtByTeacherId: tId }, select: { classSectionId: true, sessionDate: true } }),
+    prisma.substituteAssignment.findMany({ where: { substituteTeacherId: tId, status: 'CONFIRMED', date: { gte: from, lt: to } }, select: { classSectionId: true, date: true } }),
+  ])
+  // S2576: lists the office saved were written in the first instructor's name: without «he taught it», a group he never had is not his
+  const had = await groupsHeHad(tId, [...new Set(taughtRows.map((r) => r.studentEnrollment.classSectionId))].filter((g) => !ownIds.has(g)))
+  const formerOf = formerDays(
+    [...taughtRows.filter((r) => r.taughtByTeacherId === tId || had.has(r.studentEnrollment.classSectionId)).map((r) => ({ groupId: r.studentEnrollment.classSectionId, day: ymd(r.attendanceDate) })), ...taughtLogs.map((l) => ({ groupId: l.classSectionId, day: ymd(l.sessionDate) }))],
+    ownIds, subDays.map((s) => ({ groupId: s.classSectionId, day: ymd(s.date) })),
+  )
+  // S2668: a group he gave away in an earlier month may still bring him money (a family paid later) or a correction
+  const older = await prisma.enrollmentAttendanceRecord.findMany({
+    where: { attendanceDate: { gte: new Date(from.getTime() - 120 * 86_400_000), lt: from }, OR: [{ taughtByTeacherId: tId }, { taughtByTeacherId: null, markedByTeacherId: tId }] },
+    select: { studentEnrollment: { select: { classSectionId: true } } },
+  })
+  for (const id of await groupsHeHad(tId, [...new Set(older.map((o) => o.studentEnrollment.classSectionId))].filter((x) => !ownIds.has(x) && !formerOf.has(x)))) formerOf.set(id, new Set())
+  const before = formerOf.size ? await prisma.classSection.findMany({ where: { AND: [{ id: { in: [...formerOf.keys()] } }, ...scopeWhere] }, select: groupSelect }) : []
+  const coverIds = [...new Set(subAdj.map((a) => a.classSectionId).filter((x): x is string => !!x && !ownIds.has(x) && !formerOf.has(x)))]
   const covered = coverIds.length ? await prisma.classSection.findMany({ where: { AND: [{ id: { in: coverIds } }, ...scopeWhere] }, select: groupSelect }) : []
-  const groupsAll = [...own.map((g) => ({ g, coveredOnly: false })), ...covered.map((g) => ({ g, coveredOnly: true }))]
+  const groupsAll = [...own.map((g) => ({ g, coveredOnly: false, former: null as Set<string> | null })), ...before.map((g) => ({ g, coveredOnly: false, former: formerOf.get(g.id) ?? null })), ...covered.map((g) => ({ g, coveredOnly: true, former: null }))]
 
   const teacherNames = new Map<string, string>()
   const nameOf = async (id: string | null) => {
@@ -100,8 +126,8 @@ export async function teacherPayStatement(
   }
 
   const facts: StatementGroupFacts[] = []
-  for (const { g, coveredOnly } of groupsAll) {
-    const rule = coveredOnly ? { fixed: null, percent: null, perSession: null } : await ruleFor(g.id, g.campusId, tId, teacherDefault)
+  for (const { g, coveredOnly, former } of groupsAll) {
+    const rule = coveredOnly ? { fixed: null, percent: null, perSession: null } : await ruleFor(g.id, g.campusId, tId, teacherDefault, !!former)
 
     // sessions: every held day of the group up to the end of the month (for numbering), credited teacher per day
     const [records, logs] = await Promise.all([
@@ -130,43 +156,56 @@ export async function teacherPayStatement(
       const mine = who === tId
       const paid = paidByTechNovaOn(periods, date)
       if (coveredOnly && !mine) continue
+      if (former && !former.has(d)) continue
       sessions.push({ date: d, n: i + 1, of, counted: mine && paid, otherTeacher: mine ? null : await nameOf(who), notPaidByTechNova: mine && !paid, mode: modeOfDay(d, g.scheduleSlots, modeOverrides), ...(noShows.has(d) && { noShowFactor }) })
     }
 
     // percent: money paid in the month on this group's invoices (before discount) minus refunds approved in the month
+    // S2668: more than one instructor had the group → divided by the sessions each one gave
+    const sf = coveredOnly ? null : await shareFacts(g.id), split = !!sf?.former.size
+    const now = split ? shareOf(sf!, tId, ymd(to)) : { part: former ? 0 : 1, mine: 0, of: 0 }, was = split ? shareOf(sf!, tId, ymd(from)).part : now.part
     const students: { student: string; preDiscountPaid: number }[] = []
-    if (rule.percent) {
+    if (rule.percent || rule.onlinePercent) {
+      const acc = new Map<string, { student: string; v: number; before: number }>()
+      const start = split && now.part !== was ? new Date(0) : from
       const [pays, refunds, freeInvoices] = await Promise.all([
         prisma.feePayment.findMany({
-          where: { status: 'COMPLETED', paymentDate: { gte: from, lt: to }, invoice: { classSectionId: g.id } },
+          where: { status: 'COMPLETED', paymentDate: { gte: start, lt: to }, invoice: { classSectionId: g.id } },
           select: { amount: true, paymentDate: true, invoice: { select: { subtotal: true, totalAmount: true, student: { select: { id: true, firstName: true, lastName: true } } } } },
         }),
         // Refund has no relation to its invoice: match by the group's invoice ids
         prisma.feeInvoice.findMany({ where: { classSectionId: g.id }, select: { id: true, subtotal: true, totalAmount: true, student: { select: { id: true, firstName: true, lastName: true } } } })
           .then(async (invs) => {
             const byId = new Map(invs.map((i) => [i.id, i]))
-            const rows = invs.length ? await prisma.refund.findMany({ where: { status: 'APPROVED', approvedAt: { gte: from, lt: to }, invoiceId: { in: [...byId.keys()] } }, select: { amount: true, approvedAt: true, invoiceId: true } }) : []
+            const rows = invs.length ? await prisma.refund.findMany({ where: { status: 'APPROVED', approvedAt: { gte: start, lt: to }, invoiceId: { in: [...byId.keys()] } }, select: { amount: true, approvedAt: true, invoiceId: true } }) : []
             return rows.map((r) => ({ ...r, invoice: byId.get(r.invoiceId)! }))
           }),
         // a 100% discount counts as fully paid (preDiscountCollected), in the month the invoice was made
         prisma.feeInvoice.findMany({
-          where: { classSectionId: g.id, totalAmount: { lte: 0 }, status: { not: 'CANCELLED' }, createdAt: { gte: from, lt: to } },
+          where: { classSectionId: g.id, totalAmount: { lte: 0 }, status: { not: 'CANCELLED' }, createdAt: { gte: start, lt: to } },
           select: { subtotal: true, createdAt: true, student: { select: { id: true, firstName: true, lastName: true } } },
         }),
       ])
-      const acc = new Map<string, { student: string; v: number }>()
-      const add = (s: { id: string; firstName: string; lastName: string }, v: number) => {
-        const cur = acc.get(s.id) ?? { student: `${s.firstName} ${s.lastName}`.trim(), v: 0 }
-        cur.v = round2(cur.v + v); acc.set(s.id, cur)
+      const add = (s: { id: string; firstName: string; lastName: string }, v: number, at: Date) => {
+        const cur = acc.get(s.id) ?? { student: `${s.firstName} ${s.lastName}`.trim(), v: 0, before: 0 }
+        if (at < from) cur.before = round2(cur.before + v)
+        else cur.v = round2(cur.v + v)
+        acc.set(s.id, cur)
       }
-      for (const p of pays) if (paidByTechNovaOn(periods, p.paymentDate)) add(p.invoice.student, preDiscountValue(Number(p.amount), Number(p.invoice.subtotal), Number(p.invoice.totalAmount)))
-      for (const r of refunds) if (r.approvedAt && paidByTechNovaOn(periods, r.approvedAt)) add(r.invoice.student, -preDiscountValue(Number(r.amount), Number(r.invoice.subtotal), Number(r.invoice.totalAmount)))
-      for (const f of freeInvoices) if (paidByTechNovaOn(periods, f.createdAt)) add(f.student, Number(f.subtotal))
-      for (const v of acc.values()) students.push({ student: v.student, preDiscountPaid: v.v })
+      for (const p of pays) if (paidByTechNovaOn(periods, p.paymentDate)) add(p.invoice.student, preDiscountValue(Number(p.amount), Number(p.invoice.subtotal), Number(p.invoice.totalAmount)), p.paymentDate)
+      for (const r of refunds) if (r.approvedAt && paidByTechNovaOn(periods, r.approvedAt)) add(r.invoice.student, -preDiscountValue(Number(r.amount), Number(r.invoice.subtotal), Number(r.invoice.totalAmount)), r.approvedAt)
+      for (const f of freeInvoices) if (paidByTechNovaOn(periods, f.createdAt)) add(f.student, Number(f.subtotal), f.createdAt)
+      for (const v of acc.values()) {
+        const his = split ? dividedAmount(v.v, v.before, now.part, was) : round2(v.v * now.part)
+        if (his || (!split && !former)) students.push({ student: v.student, preDiscountPaid: his })
+      }
     }
 
-    const fixedCounts = !!rule.fixed && !!g.startDate && g.startDate >= from && g.startDate < to
+    const paidFixed = (!!rule.fixed || !!rule.onlineFixed) && !coveredOnly && !!g.startDate && g.startDate < to
       && paidByTechNovaBetween(periods, g.startDate, g.expectedEndDate ?? g.startDate)
+    const startsNow = paidFixed && g.startDate! >= from
+    const fixedPart = paidFixed ? Math.round((startsNow ? now.part : now.part - was) * 1e6) / 1e6 : 0
+    const fixedCounts = fixedPart !== 0
 
     const manual = await prisma.teacherPayAdjustment.findMany({
       where: { teacherId: tId, classSectionId: g.id, substituteAssignmentId: null, createdAt: { gte: from, lt: to } },
@@ -179,9 +218,9 @@ export async function teacherPayStatement(
 
     if (!sessions.length && !students.length && !fixedCounts && !adjustments.length) continue
     facts.push({
-      id: g.id, label: `${g.className} ${g.sectionName}`.trim(), place: g.campus?.name ?? '', campusId: g.campusId, coveredOnly,
+      id: g.id, label: `${g.className} ${g.sectionName}`.trim(), place: g.campus?.name ?? '', campusId: g.campusId, coveredOnly, ...(former && { former: true }),
       online: groupIsOnline(g.campus?.kind, g.scheduleSlots), oneToOne: g.kind === 'ONE_TO_ONE',
-      rule, fixedCounts, sessions, students, adjustments,
+      rule, fixedCounts, fixedPart, ...(split && { share: { mine: now.mine, of: now.of } }), sessions, students, adjustments,
     })
   }
 

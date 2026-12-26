@@ -10,7 +10,7 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse, createdResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { ensureDraftAgreements } from '@/lib/agreements/engine'
-import { agreementSchema } from '@/lib/agreements/schema'
+import { agreementSchema, consentFrom } from '@/lib/agreements/schema'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,6 +36,7 @@ export async function POST(request: NextRequest) {
   const parsed = agreementSchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
   if (await prisma.agreement.findUnique({ where: { key: parsed.data.key! } })) return errors.conflict('An agreement with this key already exists')
-  const a = await prisma.agreement.create({ data: { ...(parsed.data as Required<typeof parsed.data>), updatedById: session.user.id } })
+  const { photos, publish, ...d } = parsed.data
+  const a = await prisma.agreement.create({ data: { ...(d as Required<typeof d>), photosFrom: consentFrom(photos, null, 1), publishFrom: consentFrom(photos && publish, null, 1), updatedById: session.user.id } })
   return createdResponse(a, 'Agreement created')
 }

@@ -109,6 +109,28 @@ export async function offerFreedSeats(groupId: string, o: { fromLevel?: boolean 
   }
 }
 
+/** S2053: every seat offer leaves a line in the child's contact log + the family's customer file (CRM). Never throws. */
+const TRACE = {
+  OFFER: ['🎟️ A seat was offered', '🎟️ اتعرض مكان'],
+  REFUSE: ['✖️ The family left the offered seat (keeps its place in line)', '✖️ العيلة سابت المكان المعروض (دورها في الطابور محفوظ)'],
+  MISS: ['⌛ The seat offer passed with no answer', '⌛ عرض المكان عدّى من غير رد'],
+  TAKEN: ['✅ The family took the offered seat', '✅ العيلة أخدت المكان المعروض'],
+} as const
+async function traceOffer(studentId: string, entryId: string, kind: keyof typeof TRACE, group: string, userId: string | null = null) {
+  try {
+    const [en, ar] = TRACE[kind]
+    const summary = `${ar}${group ? ` — ${group}` : ''} · ${en}`
+    const { logSystemContact } = await import('@/lib/contacts/contact-log')
+    await logSystemContact({ studentId, channel: 'SYSTEM', reason: 'WAITING', summary, userId })
+    await (await import('@/lib/crm/engine')).familyNote(studentId, summary, { type: 'WAITING', id: entryId }, userId)
+  } catch (e) { console.error('[SEAT_OFFER_TRACE]', e) }
+}
+async function groupLabel(groupId: string | null | undefined) {
+  if (!groupId) return ''
+  const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { className: true, sectionName: true, campusId: true } }).catch(() => null)
+  return g ? labelOf(g) : ''
+}
+
 /** This offer ended: the seat goes to the next child, from the same line the offer came from. */
 export const offerNext = (e: { classSectionId: string | null; offerGroupId: string | null }) =>
   offerFreedSeats(offerGroup(e)!, { fromLevel: !!e.offerGroupId && e.offerGroupId !== e.classSectionId })
@@ -122,6 +144,7 @@ async function tellOffered(entries: { id: string; studentId: string }[], g: { cl
   const group = labelOf(g)
   const text = (firstName: string) => offer({ child: firstName, group, link: familyLink() }, { when: at(until, false) }, { when: at(until, true) })
   for (const e of entries) {
+    await traceOffer(e.studentId, e.id, 'OFFER', group)
     const b = bookings.get(e.id)
     if (b) {
       await notifyGuardian(b.guardianId, 'SEAT_OFFER', { ...text(names.get(e.studentId)?.firstName ?? ''), relatedId: b.id })
@@ -148,6 +171,7 @@ export async function expireOffers(now = new Date()) {
   }
   if (!missed.length) return { ended: 0, offered: 0 }
   await logWaiting(missed.map((e) => ({ entryId: e.id, studentId: e.studentId, kind: 'MISS' as const, detail: { groupId: offerGroup(e) } })))
+  for (const e of missed) await traceOffer(e.studentId, e.id, 'MISS', await groupLabel(offerGroup(e)))
   for (const e of missed.filter((x) => x.missedOffers + 1 >= MAX_MISSED)) {
     const name = `${e.student.firstName} ${e.student.lastName}`.trim()
     await tellDesk(e.campusId, e.id, {
@@ -218,6 +242,7 @@ export async function answerSeat(i: { entryId: string; take: boolean; userId: st
     const c = await prisma.waitingListEntry.updateMany({ where: { id: e.id, status: 'WAITING', offerUntil: { gt: new Date() } }, data: { offerUntil: null, missedOffers: 0 } })
     if (!c.count) throw ended()
     await logWaiting([{ entryId: e.id, studentId: e.studentId, kind: 'REFUSE', detail: { groupId }, userId: i.userId }])
+    await traceOffer(e.studentId, e.id, 'REFUSE', await groupLabel(groupId), i.userId)
     await offerNext(e)
     return { joined: false }
   }
@@ -229,6 +254,7 @@ export async function answerSeat(i: { entryId: string; take: boolean; userId: st
       if (err instanceof BookingError) throw new WaitingError(err.code, err.message, err.status)
       throw err
     }
+    await traceOffer(e.studentId, e.id, 'TAKEN', await groupLabel(groupId), i.userId)
     return { joined: true }
   }
   const { withSeatLock } = await import('@/lib/groups/capacity')
@@ -247,5 +273,6 @@ export async function answerSeat(i: { entryId: string; take: boolean; userId: st
   await (await import('@/lib/groups/generate-invoices')).generateMissingCycleInvoices(groupId, i.userId, e.studentId)
   await (await import('@/lib/groups/entry')).holdUntilPaid(e.studentId, groupId).catch((err) => console.error('[SEAT_OFFER] hold until paid', err))
   await (await import('@/lib/groups/start')).checkReady(groupId)
+  await traceOffer(e.studentId, e.id, 'TAKEN', await groupLabel(groupId), i.userId)
   return { joined: true }
 }

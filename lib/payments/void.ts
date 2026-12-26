@@ -15,14 +15,14 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
-import { refreshGroupAfterPayment } from '@/lib/fees/guarded-payment'
+import { lockInvoice, refreshGroupAfterPayment } from '@/lib/fees/guarded-payment'
 import { notifyFamilies, notifyUsers } from '@/lib/notifications/events'
 import { securityAlert } from '@/lib/security/alerts'
 import { canDecide, cleanVoidSettings, DEFAULT_VOID_SETTINGS, invoiceAfterVoid, studentAfterVoid, VOID_PROBLEM_TEXT, voidProblem, type VoidSettings } from './void-rules'
 import { retryTx } from '@/lib/db/retry' // money deep check 28/11: a conflict at the same moment runs again instead of a 500
 
 const KEY = 'payments.void'
-export const getVoidSettings = async () => cleanVoidSettings(await getSetting<Partial<VoidSettings>>(KEY, DEFAULT_VOID_SETTINGS))
+export const getVoidSettings = async (db: Prisma.TransactionClient | typeof prisma = prisma) => cleanVoidSettings(await getSetting<Partial<VoidSettings>>(KEY, DEFAULT_VOID_SETTINGS, db))
 export async function saveVoidSettings(v: Partial<VoidSettings>, userId: string) {
   const next = cleanVoidSettings({ ...(await getVoidSettings()), ...v })
   await setSetting(KEY, next, userId)
@@ -40,7 +40,7 @@ async function problemOf(paymentId: string, db: Prisma.TransactionClient | typeo
   if (!p) return { p: null, problem: null }
   const mv = await db.moneyMovement.findUnique({ where: { feePaymentId: p.id }, select: { reconciledAt: true } })
   const problem = voidProblem({
-    settings: await getVoidSettings(), status: p.status, source: p.source, createdAt: opts.ignoreAge ? new Date() : p.createdAt, now: new Date(),
+    settings: await getVoidSettings(db), status: p.status, source: p.source, createdAt: opts.ignoreAge ? new Date() : p.createdAt, now: new Date(),
     amount: num(p.amount), invoicePaid: num(p.invoice.paidAmount), invoiceRefunded: num(p.invoice.refundedAmount), reconciled: !!mv?.reconciledAt,
   })
   return { p, problem }
@@ -89,6 +89,7 @@ export async function approveVoid(voidId: string, user: { id: string; role: stri
   let classSectionId: string | null = null
   try {
     await retryTx(async (tx) => {
+      await lockInvoice(tx, v.invoiceId) // before any read: a refund approved at the same moment is seen
       // the age was checked when the request was made, not again at approval
       const { p, problem } = await problemOf(v.paymentId, tx, { ignoreAge: true })
       if (!p) throw new VoidRefused('Payment not found')
@@ -131,6 +132,8 @@ export async function approveVoid(voidId: string, user: { id: string; role: stri
   try {
     await (await import('@/lib/bookings/engine')).reopenAfterVoid(v.invoiceId, [...new Set([v.requestedById, user.id])], v.receiptNumber ?? null)
   } catch (err) { console.error('[PAYMENT_VOID_BOOKING]', err) }
+  // the friend's first payment never came: the reward it gave goes back (never throws)
+  await (await import('@/lib/referrals/engine')).takeBackReferralIfRefunded(v.studentId, user.id, { receiptCancelled: true })
   const amount = num(v.amount)
   await notifyUsers([v.requestedById], 'PAYMENT_VOID_REQUEST', { title: 'Payment cancelled', message: `Receipt ${v.receiptNumber ?? ''} was cancelled`, titleAr: 'الدفعة اتلغت', messageAr: `الإيصال ${v.receiptNumber ?? ''} اتلغى بعد الموافقة`, relatedId: v.id })
   await notifyFamilies([v.studentId], 'PAYMENT_VOIDED', (s) => ({

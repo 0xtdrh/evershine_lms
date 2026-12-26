@@ -2,7 +2,7 @@
 
 import { AccountsManager } from '@/components/treasury/AccountsManager'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchApi } from '@/lib/api-client'
@@ -80,15 +80,17 @@ export default function FinanceSettingsPage() {
     enabled: canRead,
   })
   const [form, setForm] = useState<Settings | null>(null)
+  const opened = useRef<{ accounts: string[]; methods: string[] } | undefined>(undefined)
+  const show = (d: Settings) => { opened.current = { accounts: d.accounts.flatMap((a) => (a.id ? [a.id] : [])), methods: d.methods.flatMap((m) => (m.id ? [m.id] : [])) }; setForm(d) }
   useEffect(() => {
-    if (data) setForm(data)
+    if (data) show(data)
   }, [data])
 
   const save = useMutation({
-    mutationFn: (body: Settings) => fetchApi<Settings>('/api/admin/finance-settings', { method: 'PUT', body: JSON.stringify(body) }),
+    mutationFn: (body: Settings) => fetchApi<Settings>('/api/admin/finance-settings', { method: 'PUT', body: JSON.stringify({ ...body, seen: opened.current }) }),
     onSuccess: (res) => {
       notify.success(L('Payment settings saved', 'إعدادات الدفع اتحفظت'))
-      setForm(res)
+      show(res)
       qc.invalidateQueries({ queryKey: ['finance-settings'] })
       qc.invalidateQueries({ queryKey: ['payment-methods'] })
       qc.invalidateQueries({ queryKey: ['payment-accounts'] })

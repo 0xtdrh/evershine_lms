@@ -10,6 +10,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { movePaidFrom } from './paid-from'
 import { pickAccount, type Route } from './rules'
 
 const BATCH = 500
@@ -18,7 +19,7 @@ let last = 0
 
 const num = (v: unknown) => Number(v ?? 0)
 type New = {
-  direction: 'IN' | 'OUT'; amount: number; date: Date; kind: string; method: string | null; campusId: string | null; note?: string | null
+  id?: string; direction: 'IN' | 'OUT'; amount: number; date: Date; kind: string; method: string | null; campusId: string | null; note?: string | null
   feePaymentId?: string; topUpId?: string; refundId?: string; withdrawalId?: string; expenseId?: string; salarySlipId?: string; partnerPaymentId?: string
 }
 
@@ -104,6 +105,14 @@ export async function syncMovements(force = false): Promise<number> {
         n += await write(rows.map((s) => ({ direction: 'OUT', amount: num(s.netSalary), date: s.paymentDate ?? s.issueDate, kind: 'SALARY', method: s.paymentSource || 'Cash', campusId: camp.get(s.employeeId) ?? null, note: `${s.employeeName} · ${s.month}`, salarySlipId: s.id })), r)
       }
 
+      // advances on salaries (S2680): out the day they are approved; the slip that takes them back pays less
+      const adv = await missing(`SELECT a.id FROM StaffAdvance a LEFT JOIN MoneyMovement m ON m.id = CONCAT('adv_', a.id) WHERE m.id IS NULL AND a.status = 'APPROVED' LIMIT ${BATCH}`)
+      if (adv.length) {
+        const rows = await prisma.staffAdvance.findMany({ where: { id: { in: adv } } })
+        const names = await (await import('@/lib/contacts/contact-log')).staffNames(rows.map((a) => a.userId))
+        n += await write(rows.map((a) => ({ id: `adv_${a.id}`, direction: 'OUT', amount: num(a.amount), date: a.approvedAt ?? a.createdAt, kind: 'SALARY', method: a.method, campusId: null, note: `سلفة · Advance: ${names.get(a.userId) ?? ''}` })), r)
+      }
+
       // partner payments (both ways)
       const pp = await missing(`SELECT p.id FROM PartnerStatementPayment p LEFT JOIN MoneyMovement m ON m.partnerPaymentId = p.id WHERE m.id IS NULL LIMIT ${BATCH}`)
       if (pp.length) {
@@ -111,13 +120,20 @@ export async function syncMovements(force = false): Promise<number> {
         n += await write(rows.map((p) => ({ direction: p.direction === 'PARTNER_TO_TECHNOVA' ? 'IN' : 'OUT', amount: num(p.amount), date: p.paidAt, kind: 'PARTNER', method: p.method, campusId: p.statement?.campusId ?? null, note: p.statement?.number ?? null, partnerPaymentId: p.id })), r)
       }
 
-      // undone sources: deleted expenses, salaries no longer paid
-      await prisma.$executeRawUnsafe(`DELETE m FROM MoneyMovement m JOIN Expense e ON e.id = m.expenseId WHERE e.isDeleted = 1 OR e.isApproved = 0`)
+      // private events paid by a body (S1194): the movement's id carries the payment's, so no extra column is needed
+      const ev = await missing(`SELECT p.id FROM EventHostPayment p LEFT JOIN MoneyMovement m ON m.id = CONCAT('evp_', p.id) WHERE m.id IS NULL LIMIT ${BATCH}`)
+      if (ev.length) {
+        const rows = await prisma.eventHostPayment.findMany({ where: { id: { in: ev } }, include: { host: { select: { number: true, name: true, event: { select: { campusId: true } } } } } })
+        n += await write(rows.map((p) => ({ id: `evp_${p.id}`, direction: p.direction === 'OUT' ? 'OUT' : 'IN', amount: num(p.amount), date: p.paidAt, kind: 'EVENT', method: p.method, campusId: p.host.event.campusId, note: p.host.number ?? p.host.name })), r)
+      }
+
+      // undone sources: expenses not approved (an edit that waits keeps its movement, S2614), salaries no longer paid
+      await prisma.$executeRawUnsafe(`DELETE m FROM MoneyMovement m JOIN Expense e ON e.id = m.expenseId WHERE e.isDeleted = 0 AND e.isApproved = 0 AND e.beforeEdit IS NULL`)
       await prisma.$executeRawUnsafe(`DELETE m FROM MoneyMovement m JOIN SalarySlip s ON s.id = m.salarySlipId WHERE NOT (s.status = 'PAID' AND s.approvalStatus IN ('APPROVED','LEGACY'))`)
       // money check 28/11 (found by the e2e money rules): an expense / salary EDITED after it reached the cash box left the
       // old amount there. The movement follows its source — unless it was already matched with the bank statement
-      // (then the money rule shows the difference for a person to look at, nothing changes by itself).
-      await prisma.$executeRawUnsafe(`UPDATE MoneyMovement m JOIN Expense e ON e.id = m.expenseId SET m.amount = e.amount, m.date = e.date, m.campusId = e.campusId WHERE m.reconciledAt IS NULL AND e.isDeleted = 0 AND (ABS(m.amount - e.amount) >= 0.01 OR m.date <> e.date OR NOT (m.campusId <=> e.campusId))`)
+      // (then a person decides, nothing changes by itself). S2616 / S2617: also when a box was counted or a month closed after it.
+      n += await movePaidFrom()
       await prisma.$executeRawUnsafe(`UPDATE MoneyMovement m JOIN SalarySlip s ON s.id = m.salarySlipId SET m.amount = s.netSalary WHERE m.reconciledAt IS NULL AND ABS(m.amount - s.netSalary) >= 0.01`)
 
       // place movements that had no account yet, now that a route may exist

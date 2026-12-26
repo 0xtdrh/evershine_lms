@@ -7,6 +7,7 @@ import { portalLessonViewer } from '@/lib/lms/api'
 import { recordedError } from '@/lib/recorded/http'
 import { portalCourses, portalRenew } from '@/lib/recorded/engine'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,4 +26,4 @@ async function POST_(request: NextRequest) {
   try { return successResponse(await portalRenew(v!.studentId, parsed.data.groupId as string, v!.userId)) } catch (e) { return recordedError(e) }
 }
 
-export const POST = withMonthLock(POST_)
+export const POST = withOnce(withMonthLock(POST_), async ({ body }) => !!(await portalLessonViewer(String(body?.studentId))).v?.asParent)

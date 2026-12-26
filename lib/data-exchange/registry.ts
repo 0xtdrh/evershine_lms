@@ -8,6 +8,7 @@
  * RULE (owner 2026-10-17, one system): a new table people work with gets an entry here.
  */
 
+import { childListExport } from '@/lib/sensitive/rules'
 import type { AcademicResource as Resource, Action } from '@/lib/rbac'
 
 export type FieldType = 'text' | 'number' | 'date' | 'phone' | 'email' | 'enum' | 'bool' | 'ref'
@@ -34,7 +35,8 @@ export interface FieldDef {
 
 export type DatasetKey =
   | 'students' | 'guardians' | 'groups' | 'instructors' | 'courseStructure'
-  | 'invoices' | 'payments' | 'attendance' | 'waitingList' | 'expenses' | 'movements' | 'partners' | 'partnerStatements'
+  | 'invoices' | 'payments' | 'attendance' | 'waitingList' | 'expenses' | 'movements' | 'partners' | 'partnerStatements' | 'schoolsBoard' | 'incidents' | 'events' | 'eventBookings'
+  | 'inventoryItems' | 'inventoryUnits' | 'inventoryMoves'
 
 export interface DatasetDef {
   key: DatasetKey
@@ -50,6 +52,8 @@ export interface DatasetDef {
   page: string
   importNoteEn?: string
   importNoteAr?: string
+  /** KITS 24/12: a table of a switchable module is hidden (and refused) while the module is off */
+  module?: 'inventory'
   /** export filters this dataset understands */
   filters?: ('campus' | 'from' | 'to' | 'group' | 'status')[]
   fields: FieldDef[]
@@ -251,6 +255,7 @@ const CODES: Record<string, [string, string]> = {
   ON_LEAVE: ['On leave', 'في إجازة'], COMPLETED: ['Completed', 'خلص'], ISSUED: ['Issued', 'صادرة'], PAID: ['Paid', 'مدفوعة'],
   PARTIALLY_PAID: ['Partly paid', 'مدفوعة جزئيًا'], OVERDUE: ['Overdue', 'متأخرة'], CANCELLED: ['Cancelled', 'ملغية'],
   PRESENT: ['Present', 'حاضر'], ABSENT: ['Absent', 'غايب'], LATE: ['Late', 'متأخر'], EXCUSED: ['Excused', 'بعذر'],
+  DRAFT: ['Draft', 'مسودة'], PUBLISHED: ['Published', 'منشورة'], DONE: ['Closed', 'اتقفلت'], CONFIRMED: ['Confirmed', 'مؤكد'], WAITING: ['Waiting list', 'قائمة الانتظار'],
   STAFF: ['Staff', 'موظف'], PROOF: ['Receipt', 'إيصال'], ONLINE: ['Online', 'أونلاين'], WALLET: ['Wallet', 'المحفظة'],
 }
 export const codeLabel = (v: unknown, ar: boolean) => (typeof v === 'string' && CODES[v] ? CODES[v][ar ? 1 : 0] : v)
@@ -275,9 +280,11 @@ export const importFields = (d: DatasetDef) => d.fields.filter((f) => !f.exportO
 export const exportFields = (d: DatasetDef) => d.fields.filter((f) => !f.importOnly)
 
 /** What this person may do with a dataset (the permission check is passed in so overrides apply). */
-export function exchangeRights(d: DatasetDef, can: (r: Resource, a: Action) => boolean) {
+export function exchangeRights(d: DatasetDef, can: (r: Resource, a: Action) => boolean, role?: string) {
+  // S2667 (owner 25/12): the parents list only for management + front desk; an instructor takes no children list out
+  const scope = childListExport(role), closed = role !== undefined && ((d.key === 'guardians' && scope !== 'FULL') || (d.key === 'students' && scope === 'NONE'))
   return {
-    export: can('data_export', 'read') && can(d.exportPerm[0], d.exportPerm[1]),
+    export: !closed && can('data_export', 'read') && can(d.exportPerm[0], d.exportPerm[1]),
     import: d.canImport && !!d.importPerm && can('data_import', 'create') && can(d.importPerm[0], d.importPerm[1]),
   }
 }
@@ -311,5 +318,119 @@ export const PARTNER_STATEMENTS_DATASET: DatasetDef = {
     { key: 'left', en: 'Left', ar: 'الباقي', type: 'number' },
   ],
 }
-DATASETS.push(PARTNERS_DATASET, PARTNER_STATEMENTS_DATASET)
+/** Events batch 4: events (import = drafts, like «New event») and their bookings. */
+export const EVENTS_DATASET: DatasetDef = {
+  key: 'events', en: 'Events', ar: 'الفعاليات', descEn: 'Events with day, place, ages, seats and what came of them. Import makes drafts of one day.', descAr: 'الفعاليات باليوم والمكان والسن والأماكن واللي حصل فيها. الاستيراد بيعمل مسودات ليوم واحد.',
+  canImport: true, exportPerm: ['events', 'export'], importPerm: ['events', 'create'], page: '/dashboard/events', filters: ['campus', 'from', 'to'],
+  importNoteEn: 'Nothing is published: open each event, look at it and press «Publish».', importNoteAr: 'مفيش حاجة بتتنشر: افتح كل فعالية، راجعها، ودوس «انشر».',
+  fields: [
+    { key: 'titleAr', en: 'Name (Arabic)', ar: 'الاسم (عربي)', type: 'text', required: true, example: 'ورشة الحساسات' },
+    { key: 'titleEn', en: 'Name (English)', ar: 'الاسم (إنجليزي)', type: 'text', required: true, example: 'Sensors workshop' },
+    { key: 'kind', en: 'Kind', ar: 'النوع', type: 'enum', required: true, options: [
+      { value: 'WORKSHOP', en: 'Workshop', ar: 'ورشة' }, { value: 'CAMP', en: 'Camp', ar: 'معسكر' }, { value: 'COMPETITION', en: 'Competition', ar: 'مسابقة' }, { value: 'OPEN_DAY', en: 'Open day', ar: 'يوم مفتوح' },
+      { value: 'TRIP', en: 'Trip', ar: 'رحلة' }, { value: 'TALK', en: 'Parents talk', ar: 'لقاء أولياء أمور' }, { value: 'ONLINE', en: 'Online', ar: 'أونلاين' }] },
+    { key: 'date', en: 'Day', ar: 'اليوم', type: 'date', required: true, example: '25/01/2027' },
+    { key: 'start', en: 'From (17:00)', ar: 'من (17:00)', type: 'text', required: true, example: '17:00' },
+    { key: 'end', en: 'To (19:00)', ar: 'لحد (19:00)', type: 'text', required: true, example: '19:00' },
+    { key: 'campus', en: 'Branch / place', ar: 'الفرع / المكان', type: 'ref', ref: 'campus', hintEn: 'Empty = write the address', hintAr: 'فاضي = اكتب العنوان' },
+    { key: 'address', en: 'Address (outside)', ar: 'العنوان (لو بره)', type: 'text' },
+    { key: 'ageFrom', en: 'Age from', ar: 'السن من', type: 'number', example: '7' },
+    { key: 'ageTo', en: 'Age to', ar: 'السن لحد', type: 'number', example: '12' },
+    { key: 'seats', en: 'Seats', ar: 'الأماكن', type: 'number', example: '20' },
+    { key: 'price', en: 'Price of a child (EGP)', ar: 'سعر الطفل (ج.م)', type: 'number', example: '150', hintEn: 'Empty = free', hintAr: 'فاضي = مجانًا' },
+    { key: 'status', en: 'Status', ar: 'الحالة', type: 'text', exportOnly: true },
+    { key: 'booked', en: 'Children booked', ar: 'أطفال حجزوا', type: 'number', exportOnly: true },
+    { key: 'came', en: 'Came', ar: 'حضروا', type: 'number', exportOnly: true },
+    { key: 'partners', en: 'Partners', ar: 'الشركا', type: 'text', exportOnly: true },
+  ],
+}
+export const EVENT_BOOKINGS_DATASET: DatasetDef = {
+  key: 'eventBookings', en: 'Event bookings', ar: 'حجوزات الفعاليات', descEn: 'One row per child: the event, the family, the ticket, paid and came.', descAr: 'سطر لكل طفل: الفعالية، العيلة، التذكرة، المدفوع، والحضور.',
+  canImport: false, exportPerm: ['events', 'export'], page: '/dashboard/events', filters: ['campus', 'from', 'to'],
+  fields: [
+    { key: 'event', en: 'Event', ar: 'الفعالية', type: 'text' },
+    { key: 'date', en: 'Day', ar: 'اليوم', type: 'date' },
+    { key: 'child', en: 'Child', ar: 'الطفل', type: 'text' },
+    { key: 'contact', en: 'Parent', ar: 'ولي الأمر', type: 'text' },
+    { key: 'phone', en: 'Mobile', ar: 'الموبايل', type: 'phone' },
+    { key: 'ticket', en: 'Ticket', ar: 'التذكرة', type: 'text' },
+    { key: 'status', en: 'Status', ar: 'الحالة', type: 'text' },
+    { key: 'price', en: 'Price', ar: 'السعر', type: 'number' },
+    { key: 'came', en: 'Came', ar: 'حضر', type: 'bool', options: YESNO },
+    { key: 'source', en: 'Came from', ar: 'جه منين', type: 'text' },
+  ],
+}
+/** S1729: the schools board (money columns are empty for everybody but the management) */
+export const SCHOOLS_BOARD_DATASET: DatasetDef = {
+  key: 'schoolsBoard', en: 'Schools board', ar: 'لوحة المدارس', descEn: 'Each school: its stage, workshops, children who came / booked / paid / stayed, the next step.', descAr: 'كل مدرسة: المرحلة، الورش، ومين حضر وحجز ودفع وكمّل، والخطوة الجاية.',
+  canImport: false, exportPerm: ['crm', 'export'], page: '/dashboard/schools/board', filters: [],
+  fields: [
+    { key: 'name', en: 'School', ar: 'المدرسة', type: 'text' }, { key: 'stage', en: 'Stage', ar: 'المرحلة', type: 'text' }, { key: 'campus', en: 'Branch', ar: 'الفرع', type: 'text' }, { key: 'owner', en: 'In charge', ar: 'المسؤول', type: 'text' },
+    { key: 'workshops', en: 'Workshops', ar: 'الورش', type: 'number' }, { key: 'last', en: 'Last workshop', ar: 'آخر ورشة', type: 'date' }, { key: 'came', en: 'Came', ar: 'حضروا', type: 'number' }, { key: 'usedCode', en: 'Used the code', ar: 'بالكود', type: 'number' },
+    { key: 'booked', en: 'Booked', ar: 'حجزوا', type: 'number' }, { key: 'paid', en: 'Paid', ar: 'دفعوا', type: 'number' }, { key: 'stayed', en: 'Stayed (3 months)', ar: 'كمّلوا (3 شهور)', type: 'number' }, { key: 'next', en: 'Next step', ar: 'الخطوة الجاية', type: 'text' },
+    { key: 'income', en: 'Money in', ar: 'الفلوس اللي جت', type: 'number' }, { key: 'cost', en: 'Workshops cost', ar: 'تكلفة الورش', type: 'number' }, { key: 'net', en: 'Net', ar: 'الصافي', type: 'number' },
+  ],
+}
+/** S547: the incident log (never the children's names: they are on the page, for whoever may open it) */
+export const INCIDENTS_DATASET: DatasetDef = {
+  key: 'incidents', en: 'Incident log', ar: 'سجل الحوادث', descEn: 'Every incident: kind, place, group, what happened, what was done, how it closed. No names of children.', descAr: 'كل حادثة: النوع، المكان، الجروب، اللي حصل، اللي اتعمل، وخلصت على إيه. من غير أسماء الأطفال.',
+  canImport: false, exportPerm: ['incidents', 'export'], page: '/dashboard/incidents', filters: ['campus', 'from', 'to'],
+  fields: [
+    { key: 'number', en: 'Number', ar: 'الرقم', type: 'text' }, { key: 'date', en: 'Day', ar: 'اليوم', type: 'date' }, { key: 'kind', en: 'Kind', ar: 'النوع', type: 'text' }, { key: 'severity', en: 'How bad', ar: 'الدرجة', type: 'text' },
+    { key: 'place', en: 'Place', ar: 'المكان', type: 'text' }, { key: 'group', en: 'Group', ar: 'الجروب', type: 'text' }, { key: 'children', en: 'Children', ar: 'عدد الأطفال', type: 'number' }, { key: 'text', en: 'What happened', ar: 'اللي حصل', type: 'text' },
+    { key: 'action', en: 'Done at once', ar: 'اتعمل إيه ساعتها', type: 'text' }, { key: 'told', en: 'Families told', ar: 'أسر اتبلّغت', type: 'number' }, { key: 'status', en: 'State', ar: 'الحالة', type: 'text' }, { key: 'closed', en: 'How it ended', ar: 'خلصت على إيه', type: 'text' }, { key: 'by', en: 'Reported by', ar: 'اللي بلّغ', type: 'text' },
+  ],
+}
+DATASETS.push(INCIDENTS_DATASET, SCHOOLS_BOARD_DATASET, PARTNERS_DATASET, PARTNER_STATEMENTS_DATASET, EVENTS_DATASET, EVENT_BOOKINGS_DATASET)
+
+// KITS 24/12 (docs/design-kits-inventory.md): register from the biggest thing to the smallest — items, then units with QR
+const INV_FORMS = [{ value: 'UNIT', en: 'Numbered unit', ar: 'وحدة برقم' }, { value: 'SET', en: 'Set (kit / bag)', ar: 'طقم (كيت / شنطة)' }, { value: 'QTY', en: 'Counted pieces', ar: 'كمية بالعدد' }, { value: 'CONSUMABLE', en: 'Consumables', ar: 'مستهلكات' }]
+const INV_CATS = [{ value: 'KIT', en: 'Kit', ar: 'كيت' }, { value: 'DEVICE', en: 'Device', ar: 'جهاز' }, { value: 'PART', en: 'Part', ar: 'قطعة' }, { value: 'TOOL', en: 'Tool', ar: 'أداة' }, { value: 'CONSUMABLE', en: 'Consumable', ar: 'مستهلكات' }, { value: 'BAG', en: 'Bag', ar: 'شنطة' }, { value: 'OTHER', en: 'Other', ar: 'تاني' }]
+export const INVENTORY_ITEMS_DATASET: DatasetDef = {
+  key: 'inventoryItems', module: 'inventory', en: 'Stock items (catalogue)', ar: 'أصناف المخزون', descEn: 'Kits, devices, parts and consumables with their form, prices and minimum. Empty price = closed.', descAr: 'الكيتات والأجهزة والقطع والمستهلكات بشكلها وأسعارها والحد الأدنى. السعر الفاضي = مقفول.',
+  canImport: true, exportPerm: ['inventory', 'read'], importPerm: ['inventory', 'create'], page: '/dashboard/inventory',
+  importNoteEn: 'Components of a set are added on the screen after the import.', importNoteAr: 'مكوّنات الطقم بتتضاف من الشاشة بعد الاستيراد.',
+  fields: [
+    { key: 'code', en: 'Code (optional)', ar: 'الكود (اختياري)', type: 'text', example: 'ARD-KIT' },
+    { key: 'nameAr', en: 'Name (Arabic)', ar: 'الاسم (عربي)', type: 'text', required: true, example: 'كيت أردوينو' },
+    { key: 'nameEn', en: 'Name (English)', ar: 'الاسم (إنجليزي)', type: 'text', example: 'Arduino kit' },
+    { key: 'form', en: 'Form', ar: 'الشكل', type: 'enum', required: true, options: INV_FORMS },
+    { key: 'category', en: 'Category', ar: 'الفئة', type: 'enum', options: INV_CATS },
+    { key: 'unitCost', en: 'Cost (EGP)', ar: 'التكلفة (ج.م)', type: 'number', example: '900' },
+    { key: 'salePrice', en: 'Sale price (empty = closed)', ar: 'سعر البيع (فاضي = مقفول)', type: 'number' },
+    { key: 'rentMonthly', en: 'Rent a month (empty = closed)', ar: 'الإيجار في الشهر (فاضي = مقفول)', type: 'number' },
+    { key: 'minStock', en: 'Minimum', ar: 'الحد الأدنى', type: 'number', example: '5' },
+    { key: 'maintenanceEveryDays', en: 'Maintenance every (days)', ar: 'صيانة كل (يوم)', type: 'number' },
+    { key: 'units', en: 'Units', ar: 'الوحدات', type: 'number', exportOnly: true },
+    { key: 'pieces', en: 'Pieces', ar: 'القطع', type: 'number', exportOnly: true },
+  ],
+}
+export const INVENTORY_UNITS_DATASET: DatasetDef = {
+  key: 'inventoryUnits', module: 'inventory', en: 'Stock units (kits / devices with QR)', ar: 'وحدات المخزون (كيتات / أجهزة بـ QR)', descEn: 'Every numbered unit: its QR code, serial, place and where it is now. Import makes one unit per row with a new QR code.', descAr: 'كل وحدة برقم: الـ QR والسيريال والمكان وهي فين دلوقتي. الاستيراد بيعمل وحدة لكل سطر بكود QR جديد.',
+  canImport: true, exportPerm: ['inventory', 'read'], importPerm: ['inventory', 'create'], page: '/dashboard/inventory', filters: ['campus'],
+  fields: [
+    { key: 'code', en: 'QR code', ar: 'كود الـ QR', type: 'text', exportOnly: true },
+    { key: 'item', en: 'Item (code or Arabic name)', ar: 'الصنف (الكود أو الاسم)', type: 'text', required: true, example: 'كيت أردوينو' },
+    { key: 'campus', en: 'Branch / place', ar: 'الفرع / المكان', type: 'ref', ref: 'campus', required: true },
+    { key: 'serial', en: 'Serial', ar: 'السيريال', type: 'text' },
+    { key: 'label', en: 'Short name', ar: 'اسم قصير', type: 'text', example: 'شنطة 1' },
+    { key: 'shelf', en: 'Shelf', ar: 'الرف', type: 'text' },
+    { key: 'where', en: 'Where now', ar: 'فين دلوقتي', type: 'text', exportOnly: true },
+    { key: 'holder', en: 'With', ar: 'مع مين', type: 'text', exportOnly: true },
+    { key: 'condition', en: 'Condition', ar: 'الحالة', type: 'text', exportOnly: true },
+    { key: 'missing', en: 'Missing parts', ar: 'القطع الناقصة', type: 'number', exportOnly: true },
+    { key: 'cost', en: 'Cost', ar: 'التكلفة', type: 'number', exportOnly: true },
+  ],
+}
+export const INVENTORY_MOVES_DATASET: DatasetDef = {
+  key: 'inventoryMoves', module: 'inventory', en: 'Stock history', ar: 'حركات المخزون', descEn: 'Every take, return, move, use, damage and count correction.', descAr: 'كل استلام ورجوع ونقل وصرف وتلف وتسوية جرد.',
+  canImport: false, exportPerm: ['inventory', 'export'], page: '/dashboard/inventory', filters: ['campus', 'from', 'to'],
+  fields: [
+    { key: 'at', en: 'When', ar: 'إمتى', type: 'text' }, { key: 'kind', en: 'What happened', ar: 'اللي حصل', type: 'text' },
+    { key: 'item', en: 'Item', ar: 'الصنف', type: 'text' }, { key: 'unit', en: 'Unit', ar: 'الوحدة', type: 'text' }, { key: 'qty', en: 'Qty', ar: 'العدد', type: 'number' },
+    { key: 'campus', en: 'Place', ar: 'المكان', type: 'text' }, { key: 'from', en: 'From', ar: 'من', type: 'text' }, { key: 'to', en: 'To', ar: 'إلى', type: 'text' },
+    { key: 'missing', en: 'Missing parts', ar: 'الناقص', type: 'number' }, { key: 'by', en: 'By', ar: 'بواسطة', type: 'text' }, { key: 'note', en: 'Note', ar: 'ملاحظة', type: 'text' },
+  ],
+}
+DATASETS.push(INVENTORY_ITEMS_DATASET, INVENTORY_UNITS_DATASET, INVENTORY_MOVES_DATASET)
 

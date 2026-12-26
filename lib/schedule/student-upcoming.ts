@@ -24,6 +24,8 @@ export interface UpcomingSession {
   /** a02: BRANCH / ONLINE / RECORDED (a one-off change for this student wins) */
   mode: 'BRANCH' | 'ONLINE' | 'RECORDED'
   cancelReason: string | null
+  /** S2403: «what to bring» for this session (session > level > course > track); only on each group's next session */
+  bring?: { ar: string; en: string } | null
 }
 
 const addDays = (d: string, n: number) => new Date(new Date(`${d}T00:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10)
@@ -114,5 +116,15 @@ export async function studentUpcomingSessions(studentId: string, opts: { days?: 
     }
   }
   out.sort((a, b) => (a.date === b.date ? a.time.localeCompare(b.time) : a.date.localeCompare(b.date)))
-  return { today, sessions: out.slice(0, opts.limit ?? 8), waiting }
+  const sessions = out.slice(0, opts.limit ?? 8)
+  // S2403: the note goes on the first coming (not cancelled) session of each group
+  const firsts = new Map<string, UpcomingSession>()
+  for (const s of sessions) if (s.status !== 'CANCELLED' && !firsts.has(s.groupId)) firsts.set(s.groupId, s)
+  if (firsts.size) {
+    const { bringFor, bringKey } = await import('@/lib/bring/engine')
+    const items = [...firsts.values()].map((s) => ({ groupId: s.groupId, sessionInCycle: s.isExtra ? null : s.sessionNumber }))
+    const notes = await bringFor(items).catch(() => new Map())
+    for (const s of firsts.values()) s.bring = notes.get(bringKey(s.groupId, s.isExtra ? null : s.sessionNumber)) ?? null
+  }
+  return { today, sessions, waiting }
 }

@@ -45,6 +45,7 @@ export async function saveStaffFile(viewer: Who, userId: string, v: StaffFileInp
   const data = {
     hireDate: v.hireDate ?? null, contractType: v.contractType ?? null, contractStart: v.contractStart ?? null, contractEnd: v.contractEnd ?? null,
     probationEnd: v.probationEnd ?? null, jobDescription: v.jobDescription ?? null, notes: v.notes ?? null,
+    ...(v.leaveDays !== undefined && { leaveDays: v.leaveDays }),
   }
   return prisma.staffFile.upsert({ where: { userId }, create: { userId, ...data }, update: data })
 }
@@ -209,6 +210,8 @@ export async function reviewAct(actorId: string, kind: 'PERSONAL' | 'TEMPORARY' 
     const u = await prisma.user.findUnique({ where: { id }, select: { role: true } })
     if (!u || u.role === 'SUPER_ADMIN') throw new StaffError('NOT_FOUND', 'Not found · مش موجود', 404)
     await prisma.user.update({ where: { id }, data: { isActive: false, sessionsRevokedAt: new Date() } })
+    await prisma.teacher.updateMany({ where: { userId: id }, data: { isActive: false } }) // S2679: like every other way to stop an account
+    await (await import('./leaving')).releaseCovers(id)
     forgetPermissionContext(id)
   }
   return { kind, id, done: true }

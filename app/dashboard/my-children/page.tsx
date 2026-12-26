@@ -20,6 +20,7 @@ import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { BirthdayBanner } from '@/components/birthdays/BirthdayBanner'
 import { useBirthdayToday } from '@/components/birthdays/BirthdayCelebration'
+import { RentedKits } from '@/components/portal/RentedKits'
 import { FamilyAccountCard } from '@/components/portal/FamilyAccountCard'
 import { ChildCard, type ChildKid } from '@/components/portal/children/ChildCard'
 import { SessionsTab } from '@/components/portal/children/SessionsTab'
@@ -93,6 +94,8 @@ export default function MyChildrenPage() {
             </div>
           )}
           <ChildCard k={k} />
+          {/* 2-ج: the kit at home, only a child who rents one */}
+          <RentedKits studentId={k.id} />
           {/* S616: a child with no group gets «book for him» instead of empty sessions */}
           {!k.course && !k.waiting && (
             <div className="rounded-2xl border border-slate-200 bg-white p-4 text-center" data-testid="book-for-child">

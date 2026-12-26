@@ -60,6 +60,9 @@ export const templateSchema = z.object({
   prep: z.array(z.object({ title: text2, daysBefore: z.number().int().min(0).max(90), role: z.enum(['MANAGER', 'MARKETING', 'SECRETARY', 'INSTRUCTOR']).default('MANAGER') })).max(30).default([]),
   certificate: z.boolean().default(false),
   stamp: z.boolean().default(true),
+  /** S1395: a camp of N days in a row; each day may have its own goal (missing = the template's pieces for every day) */
+  days: z.number().int().min(1).max(30).default(1),
+  dayGoals: z.array(text2).max(30).default([]),
 }).refine((v) => v.ageFrom == null || v.ageTo == null || v.ageFrom <= v.ageTo, { message: 'Age from must be before age to · السن «من» لازم يبقى قبل «لحد»', path: ['ageTo'] })
 export type TemplateInput = z.infer<typeof templateSchema>
 
@@ -191,6 +194,20 @@ export function chooseScore(t: { goal: string; ageFrom: number | null; ageTo: nu
   if (s.came > 0) score += Math.min(15, Math.round((s.joinedAfter / s.came) * 30))
   return score
 }
+
+/** S1395: the days of an event made from a template — N days in a row from the first one; a camp's last day is the families' show. */
+export function templateDays(first: string, start: string, end: string, v: Pick<TemplateInput, 'days' | 'dayGoals' | 'kind'>) {
+  const n = Math.max(1, Math.min(30, v.days || 1))
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(`${first}T12:00:00Z`)
+    d.setUTCDate(d.getUTCDate() + i)
+    const g = v.dayGoals[i]
+    const goal = g ? (g.ar || g.en || '').trim() : ''
+    return { date: d.toISOString().slice(0, 10), start, end, isShow: n > 1 && v.kind === 'CAMP' && i === n - 1, ...(goal ? { plan: { goal, pieces: [] } } : {}) }
+  })
+}
+/** Built-in camps saved before S1395 had no number of days. */
+export const READY_DAYS: Record<string, number> = { 'summer-camp-5-days': 5, 'winter-camp-3-days': 3 }
 
 /** Copy of a template's key: «summer-camp» → «summer-camp-2» (S1224). */
 export function nextKey(key: string, taken: string[]) {

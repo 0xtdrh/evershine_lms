@@ -12,6 +12,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { fadeUp, staggerContainer } from '@/lib/animations'
 import { statusName } from '@/lib/i18n/status'
 import { L, useI18n } from '@/lib/i18n/client'
+import { payMonthName } from '@/lib/i18n/labels'
 import { egp } from '@/lib/i18n/money'
 
 interface SalarySlip {
@@ -51,9 +52,9 @@ function SlipCard({ slip }: { slip: SalarySlip }) {
             <Banknote className="w-4 h-4 text-indigo-600" />
           </div>
           <div className="min-w-0">
-            <p className="font-black text-gray-900 text-sm">{slip.month}</p>
+            <p className="font-black text-gray-900 text-sm">{L(payMonthName(slip.month, 'en'), payMonthName(slip.month, 'ar'))}</p>
             <p className="text-[11px] text-gray-400">
-              {new Date(slip.salaryPeriodStart).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))} — {new Date(slip.salaryPeriodEnd).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'))}
+              {new Date(slip.salaryPeriodStart).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'UTC' })} — {new Date(slip.salaryPeriodEnd).toLocaleDateString(L('en-GB', 'ar-EG-u-nu-latn'), { timeZone: 'UTC' })}
             </p>
           </div>
         </div>
@@ -155,7 +156,7 @@ export default function TeacherSalaryPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ['teacher-my-salary-slips', page],
-    queryFn: () => fetchPaginatedApi<SalarySlip>(`/api/accountant/salary-slips?limit=10&page=${page}`),
+    queryFn: () => fetchPaginatedApi<SalarySlip>(`/api/accountant/salary-slips?mine=1&limit=10&page=${page}`),
     enabled: status === 'authenticated',
   })
 

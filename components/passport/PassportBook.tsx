@@ -6,7 +6,7 @@
  * Used by the dashboard passport, the share link and (paper look) the print pages. Always light: it is paper.
  */
 
-import { arCount, AR_NOUN } from '@/lib/i18n/plural'
+import { arCount, arNounFor, AR_NOUN } from '@/lib/i18n/plural'
 import { L } from '@/lib/i18n/client'
 import { editionNumber, mrzLines, sealSvg } from '@/lib/passport/book'
 
@@ -144,10 +144,10 @@ export function DataPage({ look, ar, name, nameAr, number, edition, reg, joinedA
 
 /** The small numbers under the data page (only the ones switched on). */
 export function BookStats({ book, stamps }: { book: BookFields | null; stamps: number }) {
-  const items: { icon: string; v: number | string; en: string; ar: string }[] = [{ icon: '🛂', v: stamps, en: 'stamps', ar: 'ختم' }]
-  if (book?.hours != null) items.push({ icon: '⏱️', v: book.hours, en: 'hours learning', ar: 'ساعة تعلّم' })
-  if (book?.projects != null) items.push({ icon: '🛠️', v: book.projects, en: 'projects', ar: 'مشروع' })
-  if (book?.certificates != null) items.push({ icon: '🎓', v: book.certificates, en: 'certificates', ar: 'شهادة' })
+  const items: { icon: string; v: number | string; en: string; ar: string }[] = [{ icon: '🛂', v: stamps, en: 'stamps', ar: arNounFor(stamps, AR_NOUN.stamp) }]
+  if (book?.hours != null) items.push({ icon: '⏱️', v: book.hours, en: 'hours learning', ar: `${arNounFor(Math.trunc(Number(book.hours)), AR_NOUN.hour)} تعلّم` })
+  if (book?.projects != null) items.push({ icon: '🛠️', v: book.projects, en: 'projects', ar: arNounFor(book.projects, AR_NOUN.project) })
+  if (book?.certificates != null) items.push({ icon: '🎓', v: book.certificates, en: 'certificates', ar: arNounFor(book.certificates, AR_NOUN.certificate) })
   if (book?.tracks && book.tracks.length) items.push({ icon: '🏅', v: book.tracks.length, en: 'tracks graduated', ar: 'مسار اتخرّج منه' })
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">

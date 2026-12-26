@@ -13,6 +13,7 @@ import { checkPermission } from '@/lib/rbac'
 import { errorResponse, errors, successResponse } from '@/lib/api-response'
 import { approveRefund, canApproveRefunds, rejectRefund } from '@/lib/refunds/engine'
 import { getFinanceSettings } from '@/lib/fees/payment-settings'
+import { ApprovalError, decisionGate } from '@/lib/approvals/engine'
 import { withMonthLock } from '@/lib/month-close/with-lock'
 
 export const dynamic = 'force-dynamic'
@@ -55,10 +56,12 @@ async function PATCH_(request: NextRequest, { params }: { params: Promise<{ id: 
   if (!session?.user) return errors.unauthorized()
   if (!canApproveRefunds(session.user.role)) return errors.forbidden('Only someone with refund approval can do this')
   const { id } = await params
+  let amount: number | null = null
   {
     // M0: decide only refunds of the person's places
-    const rf = await prisma.refund.findUnique({ where: { id }, select: { invoiceId: true } })
+    const rf = await prisma.refund.findUnique({ where: { id }, select: { invoiceId: true, amount: true, status: true } })
     if (rf && !(await canSeeInvoice(session.user, rf.invoiceId))) return errors.forbidden()
+    amount = rf?.status === 'PENDING' ? Number(rf.amount) : null
   }
   let body: unknown
   try {
@@ -68,7 +71,9 @@ async function PATCH_(request: NextRequest, { params }: { params: Promise<{ id: 
   }
   const parsed = bodySchema.safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
-  const r = parsed.data.action === 'approve' ? await approveRefund(id, session.user.id) : await rejectRefund(id, session.user.id, parsed.data.reason)
+  // S2683: within his limit (or the one he stands in for)
+  if (amount !== null) try { await decisionGate(session.user, { power: 'refunds:approve', kind: 'REFUND', amount: parsed.data.action === 'approve' ? amount : 0, entityType: 'Refund', entityId: id }) } catch (e) { if (e instanceof ApprovalError) return errorResponse(e.code, e.message, e.status); throw e }
+  const r = parsed.data.action === 'approve' ? await approveRefund(id, session.user.id, { role: session.user.role }) : await rejectRefund(id, session.user.id, parsed.data.reason)
   if ('message' in r) return errorResponse('REFUND_REFUSED', r.message, r.status)
   return successResponse(r)
 }

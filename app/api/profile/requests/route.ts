@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { z } from 'zod'
@@ -6,7 +7,7 @@ import { z } from 'zod'
 const requestSchema = z.object({
   requestedField: z.enum(['displayName', 'profilePicture']),
   proposedValue: z.string().trim().max(500).optional().nullable(),
-  reason: z.string().trim().max(500).optional().nullable(),
+  reason: z.string().trim().max(SHORT_MAX, SHORT_TOO_LONG).optional().nullable(),
 })
 
 export async function GET() {

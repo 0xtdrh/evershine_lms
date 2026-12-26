@@ -5,6 +5,7 @@ import { createdResponse, errors } from '@/lib/api-response'
 import { memberSchema } from '@/lib/accounts/rules'
 import { addMember } from '@/lib/accounts/engine'
 import { accountError } from '@/lib/accounts/http'
+import { warnTwin } from '@/lib/family/twins'
 import { familySession } from '@/lib/accounts/portal'
 
 export async function POST(request: NextRequest) {
@@ -13,7 +14,10 @@ export async function POST(request: NextRequest) {
   const parsed = memberSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return errors.validation(parsed.error)
   try {
-    return createdResponse(await addMember(f.guardian.id, parsed.data))
+    const m = await addMember(f.guardian.id, parsed.data)
+    // X01: the other parent may have written this child already → the front desk hears before any booking
+    await warnTwin(m.id)
+    return createdResponse(m)
   } catch (e) {
     return accountError(e)
   }

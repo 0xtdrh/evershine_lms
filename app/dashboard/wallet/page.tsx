@@ -1,5 +1,6 @@
 'use client'
 
+import { ReceiptRepeat } from '@/components/fees/ReceiptRepeat'
 import { askText } from '@/components/ui/confirm-dialog'
 
 import { ICONS } from '@/lib/ui/icons'
@@ -46,6 +47,9 @@ export default function WalletPage() {
   const [urlTab, setUrlTab] = useUrlTab()
   const qc = useQueryClient()
   const { data: session } = useSession()
+  // S2557: a family that opens this address (it is the office's screen) goes to its own money page
+  const family = ['PARENT', 'GUARDIAN', 'STUDENT'].includes(session?.user?.role ?? '')
+  useEffect(() => { if (family) window.location.replace('/dashboard/fees') }, [family])
   const { data: perms } = useQuery({
     queryKey: ['my-permissions', session?.user?.role],
     queryFn: () => fetchApi<{ permissions: Record<string, string[]> }>('/api/me/permissions'),
@@ -59,6 +63,7 @@ export default function WalletPage() {
   const refresh = () => { for (const k of ['screen-numbers', 'wallet-topups', 'wallet-withdrawals', 'wallet']) qc.invalidateQueries({ queryKey: [k] }) }
   const tab = urlTab ?? (canTopUp ? 'topup' : 'approve')
 
+  if (family) return null
   return (
     <PageFrame phoneBar={canTopUp}>
       <PageHeader
@@ -180,6 +185,7 @@ function ApproveTab({ canApprove, onDone }: { canApprove: boolean; onDone: () =>
             <span>
               <Link href={`/dashboard/students/${t.student.id}`} className="font-medium hover:underline">{t.student.name}</Link> <span className="text-xs text-slate-400">{t.student.registrationNumber}</span>
               <span className="block text-xs text-slate-500">{money(t.amount)} · {new Date(t.createdAt).toLocaleString(L('en-GB', 'ar-EG-u-nu-latn'), { dateStyle: 'short', timeStyle: 'short' })}{t.remarks ? ` · ${t.remarks}` : ''}</span>
+              <ReceiptRepeat topUpId={t.id} />
             </span>
             <span className="flex gap-1.5">
               {t.proofUrl && <a href={t.proofUrl} target="_blank" rel="noreferrer"><Button size="sm" variant="outline" className="h-7 text-xs">{L('View receipt', 'شوف الإيصال')}</Button></a>}

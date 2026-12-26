@@ -11,7 +11,7 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { agreementStatus } from '@/lib/agreements/engine'
-import { agreementSchema } from '@/lib/agreements/schema'
+import { agreementSchema, consentFrom } from '@/lib/agreements/schema'
 
 export const dynamic = 'force-dynamic'
 
@@ -43,11 +43,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   try { body = await request.json() } catch { return errors.badRequest('Invalid JSON') }
   const parsed = agreementSchema.omit({ key: true }).partial().safeParse(body)
   if (!parsed.success) return errors.validation(parsed.error)
-  const d = parsed.data
+  const { photos, publish, ...d } = parsed.data
   const textChanged = (['titleEn', 'titleAr', 'bodyEn', 'bodyAr'] as const).some((k) => d[k] !== undefined && d[k] !== a[k])
   const updated = await prisma.agreement.update({
     where: { id },
-    data: { ...d, updatedById: session.user.id, ...(textChanged && { version: a.version + 1, publishedAt: new Date() }) },
+    data: { ...d, photosFrom: consentFrom(photos, a.photosFrom, a.version + (textChanged ? 1 : 0)), publishFrom: consentFrom(photos === false ? false : publish, a.publishFrom, a.version + (textChanged ? 1 : 0)), updatedById: session.user.id, ...(textChanged && { version: a.version + 1, publishedAt: new Date() }) },
   })
   return successResponse(updated, textChanged ? `Saved as version ${updated.version} — everyone must accept again` : 'Saved')
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import { saveAskingClash } from '@/lib/clash-client'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSession } from 'next-auth/react'
 import { fetchApi } from '@/lib/api-client'
@@ -37,10 +38,7 @@ export function FullGroupDialog({
   const canOverride = !!perms?.permissions?.group_capacity?.includes('approve')
   const send = useMutation({
     mutationFn: (mode: 'waitlist' | 'override') =>
-      fetchApi<{ waitlisted?: boolean; position?: number }>(`/api/groups/${target!.groupId}/students`, {
-        method: 'POST',
-        body: JSON.stringify({ studentId: target!.studentId, [mode]: true }),
-      }),
+      saveAskingClash<{ waitlisted?: boolean; position?: number }>(`/api/groups/${target!.groupId}/students`, { studentId: target!.studentId, [mode]: true }),
     onSuccess: (r) => {
       notify.success(r?.waitlisted ? L(`On the waiting list (#${r.position ?? '?'})`, `اتحط على قايمة الانتظار (رقم ${r.position ?? '?'})`) : L('Student added (over the limit)', 'الطالب اتضاف (فوق العدد)'))
       for (const k of ['group-detail', 'groups', 'waiting-list']) qc.invalidateQueries({ queryKey: [k] })

@@ -6,7 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { AcademicScopeFilters } from '@/components/academic/AcademicScopeFilters'
 import { useAcademicHierarchy } from '@/hooks/useAcademicHierarchy'
 import type { AcademicScopeState } from '@/lib/academic/types'
-import { fetchApi, fetchPaginatedApi } from '@/lib/api-client'
+import { fetchApi, fetchDirect, fetchPaginatedApi } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -441,7 +441,7 @@ export default function ResultsPage() {
 
   const exportMutation = useMutation({
     mutationFn: async () => {
-      const response = await fetch('/api/results/export', {
+      const response = await fetchDirect('/api/results/export', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

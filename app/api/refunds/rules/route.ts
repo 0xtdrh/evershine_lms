@@ -5,6 +5,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { z } from 'zod'
 import type { Role } from '@prisma/client'
 import { auth } from '@/lib/auth'
@@ -22,7 +23,7 @@ const ruleSchema = z.object({
   adminFeeType: z.enum(['FIXED', 'PERCENT']),
   adminFeeValue: z.number().min(0).max(100000),
   deductBasis: z.enum(['ATTENDED', 'HELD']),
-  note: z.string().trim().max(300).optional().nullable(),
+  note: z.string().trim().max(SHORT_MAX, SHORT_TOO_LONG).optional().nullable(),
 })
 const bodySchema = z.object({ rules: z.array(ruleSchema).max(200) })
 

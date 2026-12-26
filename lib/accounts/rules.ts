@@ -3,6 +3,8 @@
  * A family signs up first (or staff make the account for an offline family), adds its children, then books courses.
  */
 
+import { healthNote } from '@/lib/validation/health'
+import { cairoToday } from '@/lib/dates/cairo'
 import { z } from 'zod'
 import { normalizePhone } from '@/lib/site/request-rules'
 import { validPlace } from '@/lib/places/egypt'
@@ -40,6 +42,7 @@ const email = z.string().trim().toLowerCase().email().max(160)
 export const memberSchema = z.object({
   firstName: name, lastName: name, dob: day, gender: z.enum(['MALE', 'FEMALE']),
   school: z.string().trim().max(120).optional().nullable(), experience: z.string().trim().max(300).optional().nullable(),
+  /** S2664: allergy / health condition (optional) */ health: healthNote,
 })
 export type MemberInput = z.infer<typeof memberSchema>
 
@@ -68,7 +71,7 @@ export const signupAccountSchema = z
     if (v.governorate && !validPlace(v.governorate, v.city)) ctx.addIssue({ code: 'custom', path: ['city'], message: 'Choose a city inside the governorate · اختار مدينة في المحافظة' })
     if (v.who === 'SELF' && (!v.dob || !v.gender)) ctx.addIssue({ code: 'custom', path: ['dob'], message: 'Birthday and gender are needed · تاريخ الميلاد والنوع مطلوبين' })
     // B05 (11/12): a birthday in the future is refused (it used to be accepted)
-    if (v.who === 'SELF' && v.dob && v.dob > new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10)) ctx.addIssue({ code: 'custom', path: ['dob'], message: 'The date of birth is in the future · تاريخ الميلاد في المستقبل' })
+    if (v.who === 'SELF' && v.dob && v.dob > cairoToday()) ctx.addIssue({ code: 'custom', path: ['dob'], message: 'The date of birth is in the future · تاريخ الميلاد في المستقبل' })
     const digits = v.phone.replace(/\D/g, '')
     if (digits && v.password.replace(/\D/g, '') === digits) ctx.addIssue({ code: 'custom', path: ['password'], message: 'Do not use your phone number as the password · متستخدمش رقم الموبايل كباسورد' })
   })

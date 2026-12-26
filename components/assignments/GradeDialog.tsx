@@ -15,7 +15,9 @@ import { L } from '@/lib/i18n/client'
 
 interface Opt { id: string; textEn: string; textAr: string }
 interface Q { id: string; type: string; textEn: string; options: Opt[]; correct: (string | number)[]; tolerance?: number; points: number }
-interface Crit { id: string; titleEn: string; levels: { labelEn: string; points: number; descEn: string }[] }
+interface Crit { id: string; titleEn: string; titleAr?: string; levels: { labelEn: string; labelAr?: string; points: number; descEn: string; descAr?: string }[] }
+/** the reader's language, or the one that was written */
+const both = (en: string, ar?: string) => L(en || ar || '', ar || en)
 interface Data {
   student: { firstName: string; lastName: string; registrationNumber: string } | null
   titleEn: string | null
@@ -115,7 +117,7 @@ export function GradeDialog({ submissionId, onDone }: { submissionId: string; on
       {data.similar.length > 0 && <p className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-xs text-rose-700">{L('Looks like', 'شبه')}: {data.similar.map((x) => `${x.name} (${x.percent}%)`).join(', ')} — {L('check for copying.', 'اتأكد إنه مش منقول.')}</p>}
       {s.code && (
         <div className="space-y-1">
-          <pre dir="ltr" className="max-h-72 overflow-auto rounded-lg bg-slate-900 p-3 font-mono text-xs text-slate-100">{s.code}</pre>
+          <pre dir="ltr" className="max-h-72 overflow-auto rounded-lg bg-slate-900 p-3 font-mono text-xs text-white/90">{s.code}</pre>
           {a?.code?.tests.map((tc, i) => {
             const r2 = s.codeResults?.find((x) => x.id === tc.id)
             return <p key={tc.id} dir="ltr" className="flex items-center gap-1 text-xs">{r2?.passed ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <XCircle className="h-4 w-4 text-rose-600" />} Test {i + 1}: expected <b>{tc.expected}</b>{r2 && !r2.passed ? ` · got ${r2.output.slice(0, 80) || '—'}` : ''} ({tc.points}) <span className="text-slate-400">· {L("ran in the student's browser", 'اشتغل في متصفح الطالب')}</span></p>
@@ -179,10 +181,10 @@ export function GradeDialog({ submissionId, onDone }: { submissionId: string; on
             <tbody>
               {a!.rubric.criteria.map((c) => (
                 <tr key={c.id}>
-                  <td className="border border-slate-200 p-1 font-semibold">{c.titleEn}</td>
+                  <td className="border border-slate-200 p-1 font-semibold">{both(c.titleEn, c.titleAr)}</td>
                   {c.levels.map((l, i) => (
                     <td key={i} className={`cursor-pointer border border-slate-200 p-1 ${picks[c.id] === i ? 'bg-indigo-100 font-semibold' : 'hover:bg-slate-50'}`} onClick={() => setPicks({ ...picks, [c.id]: i })}>
-                      {l.labelEn} ({l.points}){l.descEn && <span className="block text-slate-500">{l.descEn}</span>}
+                      {both(l.labelEn, l.labelAr)} ({l.points}){(l.descEn || l.descAr) && <span className="block text-slate-500">{both(l.descEn, l.descAr)}</span>}
                     </td>
                   ))}
                 </tr>

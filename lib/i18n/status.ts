@@ -6,6 +6,8 @@
 import { L } from './client'
 
 export const STATUS_NAMES: Record<string, [en: string, ar: string]> = {
+  // why a child left a group (StudentEnrollment.withdrawalReason), shown in the change log (23/12)
+  PAYMENT_OVERDUE_WARNING: ['Payment overdue (warning)', 'تنبيه فلوس متأخرة'], UNPAID_AUTO: ['Left for not paying', 'خرج لعدم الدفع'], TRANSFERRED: ['Moved to another group', 'اتنقل لجروب تاني'],
   PENDING: ['Waiting', 'مستني'], UNDER_REVIEW: ['Under review', 'بيتراجع'], APPROVED: ['Approved', 'اتوافق عليه'], REJECTED: ['Rejected', 'اترفض'], DECLINED: ['Declined', 'اترفض'],
   CANCELLED: ['Cancelled', 'اتلغى'], COMPLETED: ['Completed', 'تمّ'], ACTIVE: ['Active', 'شغّال'], ENDED: ['Ended', 'خلص'], EXPIRED: ['Expired', 'انتهى'], USED: ['Used', 'اتستخدم'],
   PENDING_SUBSTITUTE_APPROVAL: ['Waiting for the substitute', 'مستني رد البديل'], CONFIRMED: ['Confirmed', 'اتأكد'],

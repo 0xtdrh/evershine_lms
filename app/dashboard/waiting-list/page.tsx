@@ -1,5 +1,6 @@
 'use client'
 
+import { saveAskingClash } from '@/lib/clash-client'
 import { ICONS } from '@/lib/ui/icons'
 import { FilterBar } from '@/components/ui/filter-bar'
 import { useUrlFilters } from '@/hooks/use-url-filters'
@@ -102,7 +103,7 @@ export default function WaitingListPage() {
     return [...open].sort((a, b) => score(b) - score(a) || a.label.localeCompare(b.label))
   }, [groups, addTo])
   const addToGroup = useMutation({
-    mutationFn: () => fetchApi(`/api/groups/${groupId}/students`, { method: 'POST', body: JSON.stringify({ studentId: addTo!.student.id }) }),
+    mutationFn: () => saveAskingClash(`/api/groups/${groupId}/students`, { studentId: addTo!.student.id }),
     onSuccess: () => {
       notify.success(L('Student added to the group', 'الطالب اتضاف للجروب'))
       setAddTo(null)

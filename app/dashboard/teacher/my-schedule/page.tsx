@@ -15,6 +15,7 @@ import { Loader2, Clock } from 'lucide-react'
 import { statusName } from '@/lib/i18n/status'
 import { sessionDay } from '@/lib/dates/session-day'
 import { L, useI18n } from '@/lib/i18n/client'
+import { sessionOfLabel } from '@/lib/groups/session-label'
 
 function apiErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof ApiError) {
@@ -169,7 +170,7 @@ export default function MySchedulePage() {
                           {s.isSubstituteCoverageHere && (
                             <Badge variant="outline" className="text-[10px] text-indigo-600 border-indigo-200">
                               {L('Substitute', 'بديل')}{s.coveringForName ? L(` for ${s.coveringForName}`, ` بدل ${s.coveringForName}`) : ''}
-                              {s.sessionNumber ? L(` · Session ${s.sessionNumber} of ${s.totalSessions}`, ` · حصة ${s.sessionNumber} من ${s.totalSessions}`) : ''}
+                              {s.sessionNumber ? ` · ${sessionOfLabel(s.sessionNumber, s.totalSessions)}` : ''}
                             </Badge>
                           )}
                           {s.isCancelled && <Badge variant="outline" className="text-[10px] text-rose-600 border-rose-200">{L('Cancelled', 'اتلغت')}</Badge>}
@@ -244,7 +245,7 @@ export default function MySchedulePage() {
               {remainingSessions.map((rs) => (
                 <label key={rs.date} className="flex items-center gap-2 border border-slate-100 rounded-lg px-3 py-2 text-sm cursor-pointer hover:bg-slate-50">
                   <input type="radio" name="session-pick" checked={pickedDate === rs.date} onChange={() => setPickedDate(rs.date)} />
-                  {L('Session', 'حصة')} {rs.sessionNumber} {L('of', 'من')} {rs.totalSessions} — {sessionDay(rs.date, L('en', 'ar') === 'ar')} · {rs.time}
+                  {sessionOfLabel(rs.sessionNumber, rs.totalSessions)} — {sessionDay(rs.date, L('en', 'ar') === 'ar')} · {rs.time}
                 </label>
               ))}
             </div>
@@ -264,7 +265,7 @@ export default function MySchedulePage() {
               {excuseTarget ? sessionDay(excuseTarget.date.slice(0, 10), L('en', 'ar') === 'ar') : ''} {L('— needs at least 6 hours notice unless force-majeure.', '— لازم قبلها بـ 6 ساعات على الأقل إلا لو ظرف قهري.')}
             </DialogDescription>
           </DialogHeader>
-          <Textarea placeholder={L('Reason', 'السبب')} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Textarea placeholder={L('Reason', 'السبب')} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
           <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
             <Checkbox checked={isForceMajeure} onCheckedChange={setIsForceMajeure} />
             {L('This is a force-majeure emergency (severe illness, bereavement)', 'ده ظرف قهري (مرض شديد، وفاة)')}

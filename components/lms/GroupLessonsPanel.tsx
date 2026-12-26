@@ -18,11 +18,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { ExamSheet } from '@/components/exam/ExamSheet'
 import { BookOpen, ChevronDown, ChevronUp, ExternalLink, Loader2, Lock, LockOpen, Trash2 } from 'lucide-react'
 
 interface Sess {
   id: string; number: number; titleEn: string; titleAr: string; objectivesEn: string | null; objectivesAr: string | null
-  open: boolean; current: boolean; inThisGroup: boolean; override: 'OPEN' | 'LOCKED' | null; scheduledAt: string | null; reason?: string
+  open: boolean; current: boolean; inThisGroup: boolean; override: 'OPEN' | 'LOCKED' | null; scheduledAt: string | null; reason?: string; workKind?: string
   gate?: { content?: boolean; homework?: string | null; quiz?: boolean } | null
 }
 interface Data {
@@ -84,6 +85,7 @@ export function GroupLessonsPanel({ groupId }: { groupId: string }) {
   const key = ['group-lessons', groupId]
   const { data, error } = useQuery({ queryKey: key, queryFn: () => fetchApi<Data>(`/api/groups/${groupId}/lessons`), enabled: !!groupId, retry: false })
   const refresh = () => qc.invalidateQueries({ queryKey: key })
+  const [examFor, setExamFor] = useState<string | null>(null)
   const [gateFor, setGateFor] = useState<number | null>(null)
   const act = useMutation({
     mutationFn: (b: object) => fetchApi(`/api/groups/${groupId}/lessons`, { method: 'PATCH', body: JSON.stringify(b) }),
@@ -170,8 +172,10 @@ export function GroupLessonsPanel({ groupId }: { groupId: string }) {
                 {s.override && <Button disabled={act.isPending} size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => act.mutate({ sessionNumber: s.number, action: 'auto' })}>{L('Automatic', 'تلقائي')}</Button>}
                 <HomeActivityChip groupId={groupId} s={s} info={homeAct} />
                 <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setNoteFor(noteFor === s.number ? null : s.number)}>{L('+ Note', '+ ملاحظة')}</Button>
+                {s.workKind === 'EXAM' && <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-rose-700" onClick={() => setExamFor(examFor === s.id ? null : s.id)}>{L('Exam marks', 'درجات الامتحان')}</Button>}
                 {s.gate && <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-indigo-700" onClick={() => setGateFor(gateFor === s.number ? null : s.number)}><Lock className="h-3 w-3" /> {L('Who finished?', 'مين خلّص؟')}</Button>}
               </span>
+              {examFor === s.id && <ExamSheet groupId={groupId} sessionId={s.id} />}
               {gateFor === s.number && <GateStudents groupId={groupId} sessionNumber={s.number} />}
               {noteFor === s.number && (
                 <div className="flex w-full flex-wrap gap-2">

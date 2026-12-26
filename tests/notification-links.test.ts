@@ -25,6 +25,9 @@ describe('S591 a notification opens the thing itself', () => {
     expect(notificationHref('INVOICE_NEW', 'inv1', 'STUDENT')).toBeNull()
     expect(notificationHref('ASSIGNMENT_NEW', null, 'STUDENT')).toBe('/dashboard/my-lessons')
     expect(notificationHref('ATTENDANCE_ABSENT', 'g1', 'ADMIN')).toBeNull()
+    // S2117: «new tasks for you today» / a late task opens the tasks page
+    expect(notificationHref('WORK_TASK', 't1', 'SECRETARY')).toBe('/dashboard/work')
+    expect(notificationHref('WORK_TASK_LATE', null, 'ADMIN')).toBe('/dashboard/work')
   })
   it('the phone notification follows the same rule (home when there is no page)', () => {
     expect(urlFor('RENEWAL_REQUEST', 's1', 'PARENT')).toBe('/dashboard/parent-home?sheet=renewal')

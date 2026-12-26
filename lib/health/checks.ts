@@ -6,6 +6,8 @@
 
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { prisma } from '@/lib/prisma'
+import { cairoToday } from '@/lib/dates/cairo'
+import { checkPermission } from '@/lib/rbac'
 import { queueKey } from '@/lib/waiting/queues-rules'
 import { loadPlaces, campusWhere, groupWhere, studentWhere, invoiceWhere, teacherWhere, type Places } from '@/lib/places/server'
 
@@ -23,7 +25,8 @@ const L_WEEK = 'أسبوع', L_MONTH = 'شهر'
 const sName = (s: { firstName: string; lastName: string; registrationNumber?: string | null }) => `${s.firstName} ${s.lastName}`.trim() + (s.registrationNumber ? ` (${s.registrationNumber})` : '')
 const gName = (g: { className: string; sectionName: string; campus?: { name: string } | null }) => `${g.className} ${g.sectionName}`.trim() + (g.campus ? ` — ${g.campus.name}` : '')
 
-async function run(p: Places): Promise<HealthCheck[]> {
+async function run(p: Places, role: string): Promise<HealthCheck[]> {
+  const sees = { treasury: checkPermission(role, 'treasury', 'read'), salaries: checkPermission(role, 'salaries', 'read') }
   const sw = studentWhere(p), gw = groupWhere(p)
   const activeStudent = { enrollmentStatus: 'ACTIVE' as const, ...sw }
   const activeGroup = { status: 'ACTIVE' as const, isActive: true, NOT: { kind: 'RECORDED' }, ...gw } // a02 M4: a recorded course has no instructor or schedule
@@ -40,7 +43,8 @@ async function run(p: Places): Promise<HealthCheck[]> {
     add({ key: 'studentNoGuardian', severity: 'HIGH', en: 'Students without a parent / guardian', ar: 'طلاب من غير ولي أمر', fixEn: 'Open the student and link a guardian (their phone is the portal login).', fixAr: 'افتح الطالب واربط ولي أمر (تليفونه هو دخول البوابة).' }, n, rows.map((s) => ({ id: s.id, label: sName(s), href: `/dashboard/students/${s.id}` })))
   }
   {
-    const where = { ...activeStudent, enrollments: { none: { status: 'ACTIVE' as const } }, waitingListEntries: { none: { status: 'WAITING' as const } } }
+    // S2551: a held seat (registered, not paid yet) is in a group too
+    const where = { ...activeStudent, enrollments: { none: { status: { in: ['ACTIVE' as const, 'AWAITING_PAYMENT' as const] } } }, waitingListEntries: { none: { status: 'WAITING' as const } } }
     const [n, rows] = await Promise.all([prisma.student.count({ where }), prisma.student.findMany({ where, select: stuSel, take: SAMPLE })])
     add({ key: 'studentNoGroup', severity: 'MEDIUM', en: 'Active students who are not in a group and not on the waiting list', ar: 'طلاب نشطين مش في جروب ومش في قايمة الانتظار', fixEn: 'Add them to a group or to the waiting list — or mark them withdrawn.', fixAr: 'ضيفهم لجروب أو لقايمة الانتظار — أو اعتبرهم منسحبين.' }, n, rows.map((s) => ({ id: s.id, label: sName(s), href: `/dashboard/students/${s.id}` })))
   }
@@ -172,6 +176,15 @@ async function run(p: Places): Promise<HealthCheck[]> {
       dup.slice(0, SAMPLE).map((d, i) => { const t = ts.find((x) => x.id === d.teacherId); return { id: `${d.teacherId}-${i}`, label: `${t ? `${t.firstName} ${t.lastName}`.trim() : ''} · ${d.date.toLocaleDateString('en-GB', { timeZone: 'UTC' })}`, href: '/dashboard/absence-requests' } }))
   }
   {
+    // S2710: a One-to-One session moved back to a day it had left before (until 25/12) is on a day that is still cancelled, so nobody sees it.
+    // Only a list: the extra session came AFTER the cancelling (a session that came first and was then moved away is right as it is).
+    const off = await prisma.cancelledSession.findMany({ where: { date: { gte: new Date(`${cairoToday()}T00:00:00Z`) }, classSection: { kind: 'ONE_TO_ONE', isActive: true, ...gw } }, select: { classSectionId: true, date: true, createdAt: true, classSection: { select: { className: true, enrollments: { where: { status: 'ACTIVE' }, select: { student: { select: { firstName: true, lastName: true } } } } } } } })
+    const extra = off.length ? await prisma.extraSession.findMany({ where: { classSectionId: { in: off.map((c) => c.classSectionId) }, reason: { in: ['One-to-One postponed', 'Instructor apology'] } }, select: { classSectionId: true, date: true, time: true, createdAt: true } }) : []
+    const hidden = off.flatMap((c) => { const x = extra.find((e) => e.classSectionId === c.classSectionId && +e.date === +c.date && e.createdAt > c.createdAt); return x ? [{ ...c, time: x.time }] : [] }).sort((a, b) => +a.date - +b.date)
+    add({ key: 'oneToOneHidden', severity: 'HIGH', en: 'One-to-One sessions that were moved but are not in the timetable', ar: 'حصص One-to-One اتنقلت ومش ظاهرة في الجدول', fixEn: 'Check the day with the family and the instructor. Nothing is changed by itself.', fixAr: 'اتأكد من الميعاد مع الأهل والمدرب. مفيش حاجة بتتغير لوحدها.' }, hidden.length,
+      hidden.slice(0, SAMPLE).map((h) => ({ id: `${h.classSectionId}-${h.date.toISOString().slice(0, 10)}`, label: `${h.classSection.enrollments.map((e) => sName(e.student)).join(' + ') || h.classSection.className} · ${h.date.toLocaleDateString('en-GB', { timeZone: 'UTC' })} ${h.time}`, href: `/dashboard/groups?group=${h.classSectionId}` })))
+  }
+  {
     // S1125: a partner body's own teacher is never paid by TechNova → never «no pay rule»
     const where = { isActive: true, partnerId: null, defaultFixedAmount: null, defaultPercentOfStudentPayment: null, defaultPerSessionAmount: null, subjectOfferings: { some: { classSection: { status: 'ACTIVE' as const } } }, ...teacherWhere(p) }
     const [n, rows] = await Promise.all([prisma.teacher.count({ where }), prisma.teacher.findMany({ where, select: { id: true, firstName: true, lastName: true }, take: SAMPLE })])
@@ -207,6 +220,15 @@ async function run(p: Places): Promise<HealthCheck[]> {
       }
     }
     add({ key: 'moneyNotPlaced', severity: 'LOW', en: 'Money movements not placed in a cash box / account', ar: 'حركات فلوس مش متسجلة على خزنة / حساب', fixEn: 'Link each payment method to its account in Settings → Payments.', fixAr: 'اربط كل طريقة دفع بحسابها من الإعدادات ← الدفع.' }, n, n ? [{ id: 'routes', label: `${n}`, href: '/dashboard/admin/finance-settings#accounts' }] : [])
+    // night 25/12: «paid from» was changed after the money was booked, and moving it would change a counted box / a closed month
+    if (sees.treasury) {
+      const { paidFromToDecide, PAID_FROM_WHY } = await import('@/lib/treasury/paid-from')
+      const rows = (await paidFromToDecide()).filter((r) => (p.all || (!!r.campusId && p.campusIds.includes(r.campusId))) && (r.kind !== 'SALARY' || sees.salaries))
+      const box = new Map((rows.length ? await prisma.moneyAccount.findMany({ select: { id: true, name: true } }) : []).map((a) => [a.id, a.name]))
+      const at = (id: string | null) => (id ? box.get(id) ?? '—' : '—')
+      add({ key: 'paidFromDiffers', severity: 'MEDIUM', en: 'Old expenses / salaries changed after the box was counted: waiting for a decision', ar: 'مصاريف أو مرتبات قديمة اتغيّرت بعد جرد الخزنة: مستنية قرار', fixEn: 'They were not moved by the system: a box was counted after them, the month is closed, or the bank matched them. Decide on each one at the top of «Accounts & cash boxes».', fixAr: 'السيستم مانقلهاش لوحده: الخزنة اتعدّت بعدها، أو الشهر مقفول، أو البنك طابقها. قرّر في كل واحدة من فوق صفحة «الحسابات والخزن».' }, rows.length,
+        rows.slice(0, SAMPLE).map((r) => ({ id: r.id, label: `${r.name} · ${r.amount} · ${at(r.fromAccountId)} → ${at(r.toAccountId)} · ${PAID_FROM_WHY[r.verdict as keyof typeof PAID_FROM_WHY].join(' / ')}`, href: '/dashboard/treasury#box-diffs' })))
+    }
   }
   // partners (S1125, owner 18/12): what makes a partner's statement or teaching wrong
   {
@@ -235,12 +257,26 @@ async function run(p: Places): Promise<HealthCheck[]> {
       add({ key: 'bodyTeacherNotAllowed', severity: 'HIGH', en: 'A partner’s own teacher on a group she may not teach (no qualification for the level)', ar: 'مدرّسة جهة على جروب مش مسموحلها تدرّسه (مالهاش شهادة تأهيل للمستوى)', fixEn: 'Give her the qualification certificate for the level (Certificates → instructors), or choose another instructor.', fixAr: 'اديها شهادة التأهيل للمستوى (الشهادات ← المدربين)، أو اختار مدرب تاني.' }, bad.length, bad.slice(0, SAMPLE))
     }
   }
+  // S2116 (23/12): a TechNova branch with no WhatsApp mobile — families' «WhatsApp the branch» buttons are hidden (it falls back to the landline)
+  {
+    const rows = await prisma.campus.findMany({ where: { AND: [{ isActive: true, kind: 'MAIN' }, campusWhere(p, 'id')] }, select: { id: true, name: true, whatsapp: true } })
+    const bad = rows.filter((c) => !/^01[0125]\d{8}$/.test((c.whatsapp ?? '').replace(/[\s-]/g, '').replace(/^\+?20/, '0')))
+    add({ key: 'branchNoWhatsapp', severity: 'MEDIUM', en: 'Branches without a WhatsApp mobile number', ar: 'فروع من غير رقم موبايل واتساب', fixEn: 'Open the branch and add its WhatsApp mobile (families see a «WhatsApp the branch» button only then).', fixAr: 'افتح الفرع وضيف موبايل الواتساب بتاعه (زرار «واتساب الفرع» عند الأهالي مش بيظهر غير كده).' }, bad.length, bad.slice(0, SAMPLE).map((c) => ({ id: c.id, label: c.name, href: `/dashboard/campuses/${c.id}` })))
+  }
+  // S2128 (23/12): an active staff account with no name anywhere — alerts, logs and «who did it» show «الإدارة» or an e-mail instead (only for whoever sees every place)
+  if (p.all) {
+    const users = await prisma.user.findMany({ where: { isActive: true, role: { in: ['ADMIN', 'ACCOUNTANT', 'SECRETARY', 'BRANCH_MANAGER', 'MARKETING'] }, OR: [{ displayName: null }, { displayName: '' }] }, select: { id: true, email: true } })
+    const ids = users.map((u) => u.id), who = { where: { userId: { in: ids } }, select: { userId: true, firstName: true } }
+    const named = new Set((await Promise.all([prisma.admin.findMany(who), prisma.secretary.findMany(who), prisma.accountant.findMany(who), prisma.branchManager.findMany(who), prisma.marketingStaff.findMany(who), prisma.teacher.findMany(who)])).flat().filter((x) => x.firstName?.trim()).map((x) => x.userId))
+    const bad = users.filter((u) => !named.has(u.id))
+    add({ key: 'staffNoName', severity: 'LOW', en: 'Staff accounts with no name', ar: 'حسابات موظفين من غير اسم', fixEn: 'Open the account and write the person\'s name (alerts and logs show «Management» or the e-mail until then).', fixAr: 'افتح الحساب واكتب اسم الموظف (التنبيهات والسجلات بتكتب «الإدارة» أو الإيميل لحد كده).' }, bad.length, bad.slice(0, SAMPLE).map((u) => ({ id: u.id, label: u.email, href: `/dashboard/staff/${u.id}` })))
+  }
   return out
 }
 
 export async function dataHealth(user: Who) {
   const p = await loadPlaces(user)
-  const checks = await run(p)
+  const checks = await run(p, user.role)
   const order: Record<Severity, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 }
   checks.sort((a, b) => (a.count ? 0 : 1) - (b.count ? 0 : 1) || order[a.severity] - order[b.severity])
   return { checks, problems: checks.reduce((n, c) => n + (c.count ? 1 : 0), 0) }
@@ -250,7 +286,7 @@ export async function dataHealth(user: Who) {
 export async function deskFixList(user: Who) {
   const { cached } = await import('@/lib/cache/ttl')
   return cached(`desk-fix:${user.id}`, 10 * 60_000, async () => {
-    const all = await run(await loadPlaces(user))
+    const all = await run(await loadPlaces(user), user.role)
     const checks = DESK_KEYS.map((k) => all.find((c) => c.key === k)).filter((c): c is HealthCheck => !!c)
     return { checks, problems: checks.reduce((n, c) => n + (c.count ? 1 : 0), 0), items: checks.reduce((n, c) => n + c.count, 0) }
   })

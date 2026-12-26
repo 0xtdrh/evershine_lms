@@ -63,4 +63,6 @@ export const discountRulesSchema = z.object({
   earlyRenewalTypeId: z.string().min(1).nullable().optional(),
   /** Phase C: birthday discount type (null = off; missing = unchanged) */
   birthdayTypeId: z.string().min(1).nullable().optional(),
+  /** S2670: a hand-typed discount above this % waits for a manager (missing = unchanged) */
+  handMaxPercent: z.number().min(0).max(100).optional(),
 })

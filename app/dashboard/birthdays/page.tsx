@@ -2,6 +2,7 @@
 
 /** Phase C: birthdays of students, parents and staff — today / this week / this month. */
 
+import { WaSend } from '@/components/whatsapp/WaSend'
 import { LoadFailed } from '@/components/ui/list-empty'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useState } from 'react'
@@ -130,9 +131,9 @@ export default function BirthdaysPage() {
                   <div className="flex flex-wrap gap-2">
                     {wa && (
                       <Button asChild size="sm" className="h-8 gap-1 bg-emerald-600 hover:bg-emerald-700">
-                        <a href={`https://wa.me/${wa}?text=${encodeURIComponent(p.greeting)}`} target="_blank" rel="noopener noreferrer" onClick={() => logWhatsApp(p)}>
+                        <WaSend href={`https://wa.me/${wa}?text=${encodeURIComponent(p.greeting)}`} onSent={() => logWhatsApp(p)}>
                           <MessageCircle className="h-3.5 w-3.5" /> {p.kind === 'STUDENT' ? L('Greet the parent on WhatsApp', 'عايد على ولي الأمر واتساب') : L('Greet on WhatsApp', 'عايد واتساب')}
-                        </a>
+                        </WaSend>
                       </Button>
                     )}
                     {p.kind === 'STUDENT' && (

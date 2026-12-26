@@ -55,7 +55,7 @@ export async function plTotals(start: Date, end: Date, campusId: string | null) 
   const [feeAgg, expenseAgg, salaryAgg, refundAgg] = await Promise.all([
     prisma.feePayment.aggregate({ where: feeWhere, _sum: { amount: true } }),
     prisma.expense.aggregate({ where: expenseWhere, _sum: { amount: true } }),
-    prisma.salarySlip.aggregate({ where: salaryWhere, _sum: { netSalary: true } }),
+    prisma.salarySlip.aggregate({ where: salaryWhere, _sum: { netSalary: true, advancePart: true } }),
     prisma.refund.aggregate({ where: refundWhere, _sum: { amount: true } }),
   ])
 
@@ -71,14 +71,20 @@ export async function plTotals(start: Date, end: Date, campusId: string | null) 
     take: 1000,
   })).map(({ categoryId, ...e }) => { const n = namer({ categoryId, category: e.category }); return { ...e, category: n.en, categoryAr: n.ar } })
 
-  const income = num(feeAgg._sum.amount), refunds = num(refundAgg?._sum.amount), salaries = num(salaryAgg._sum.netSalary), expenses = num(expenseAgg._sum.amount)
-  const { partnerIncome, partnerCost } = await partnerTotals(start, end, campusId)
+  const income = num(feeAgg._sum.amount), refunds = num(refundAgg?._sum.amount), salaries = num(salaryAgg._sum.netSalary) + num(salaryAgg._sum.advancePart), expenses = num(expenseAgg._sum.amount)
+  const [{ partnerIncome, partnerCost }, eventIncome] = await Promise.all([partnerTotals(start, end, campusId), eventTotals(start, end, campusId)])
   return {
-    income, refunds, expenses, salaries, partnerIncome, partnerCost,
-    totalIncome: income - refunds + partnerIncome,
+    income, refunds, expenses, salaries, partnerIncome, partnerCost, eventIncome,
+    totalIncome: income - refunds + partnerIncome + eventIncome,
     totalExpenses: expenses + salaries + partnerCost,
     feeItems, expenseItems,
   }
+}
+
+/** S1194: what bodies paid for their private events, less what went back. A family's birthday is a normal invoice, counted above. */
+export async function eventTotals(start: Date, end: Date, campusId: string | null) {
+  const rows = await prisma.eventHostPayment.groupBy({ by: ['direction'], where: { paidAt: { gte: start, lte: end }, ...(campusId ? { host: { event: { campusId } } } : {}) }, _sum: { amount: true } })
+  return Math.round(rows.reduce((s, r) => s + (r.direction === 'OUT' ? -1 : 1) * num(r._sum.amount), 0) * 100) / 100
 }
 
 /**

@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchApi } from '@/lib/api-client'
+import { fetchApi, fetchDirect } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -17,7 +17,7 @@ import { PayAccounts, accountKey, rememberAccount } from './PayAccounts'
 import { Wallet, Plus, ArrowRightLeft, Undo2, FileText } from 'lucide-react'
 import { L } from '@/lib/i18n/client'
 
-interface ChildWallet { studentId: string; name: string; balance: number; reward?: number; visibleToStudent: boolean; invoicesVisibleToStudent: boolean; minimumTopUp: number; withdrawalAllowed: boolean; pendingTopUps: { id: string; amount: number; createdAt: string }[]; transactions: LedgerRow[] }
+interface ChildWallet { studentId: string; name: string; balance: number; reward?: number; bonusAtRisk?: number; visibleToStudent: boolean; invoicesVisibleToStudent: boolean; minimumTopUp: number; withdrawalAllowed: boolean; pendingTopUps: { id: string; amount: number; createdAt: string }[]; transactions: LedgerRow[] }
 interface Data { wallets: ChildWallet[]; online: { enabled: boolean; feePercent: number; feeFixed: number }; accounts: { label: string; accountNumber?: string | null; accountName?: string | null; kind?: string }[]; payoutMethods: string[]; withdrawFees?: Record<string, { type: 'FIXED' | 'PERCENT'; value: number } | null> }
 type Mode = { kind: 'topup' | 'transfer' | 'withdraw'; child: ChildWallet } | null
 
@@ -55,7 +55,7 @@ export function ParentWalletCard() {
       if (mode!.kind === 'topup') {
         const fd = new FormData()
         fd.append('studentId', c.studentId); fd.append('amount', String(n)); fd.append('file', file!); if (remarks) fd.append('remarks', remarks)
-        const res = await fetch('/api/guardian-portal/wallet/topups', { method: 'POST', body: fd })
+        const res = await fetchDirect('/api/guardian-portal/wallet/topups', { method: 'POST', body: fd }, 'RECEIPT')
         if (res.ok) rememberAccount(data?.accounts.find((a) => accountKey(a) === account))
         const body = await res.json().catch(() => ({}))
         if (!res.ok) throw new Error(body?.error?.message || L('Could not send the receipt', 'الإيصال ماتبعتش'))
@@ -122,6 +122,7 @@ export function ParentWalletCard() {
               {mode?.kind === 'topup' && (mode.child.minimumTopUp ? `${L('Minimum', 'أقل مبلغ')} ${money(mode.child.minimumTopUp)}.` : L('Any amount.', 'أي مبلغ.'))}
               {mode?.kind === 'transfer' && `${L('Balance', 'الرصيد')} ${money(mode.child.balance)}.`}
               {mode?.kind === 'withdraw' && L('Needs approval. A fee may apply depending on how the money goes back.', 'محتاج موافقة. ممكن يكون فيه رسوم حسب طريقة رجوع الفلوس.')}
+              {mode?.kind === 'withdraw' && (mode.child.bonusAtRisk ?? 0) > 0 && <b className="mt-1 block text-amber-800">{L(`The top-up bonus not used yet (${money(mode.child.bonusAtRisk!)}) ends if you withdraw.`, `مكافأة الشحن اللي لسه ما استخدمتوهاش (${money(mode.child.bonusAtRisk!)}) هتنتهي لو سحبتوا.`)}</b>}
               {mode?.kind === 'withdraw' && (mode.child.reward ?? 0) > 0 && ` ${L('Most you can ask:', 'أقصى مبلغ:')} ${money(mode.child.balance - (mode.child.reward ?? 0))} (${L('the referral reward is for courses only', 'مكافأة الإحالة للكورسات بس')}).`}
             </DialogDescription>
           </DialogHeader>
@@ -139,7 +140,7 @@ export function ParentWalletCard() {
                     {/* S599: one-tap copy, the account used last first */}
                     <PayAccounts accounts={data.accounts} value={account} onChange={setAccount} />
                     <div className="space-y-1"><Label>{L('Transfer receipt (photo or PDF)', 'إيصال التحويل (صورة أو PDF)')}</Label><Input type="file" accept="image/jpeg,image/png,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
-                    <div className="space-y-1"><Label>{L('Note (optional)', 'ملاحظة (اختياري)')}</Label><Input value={remarks} onChange={(e) => setRemarks(e.target.value)} /></div>
+                    <div className="space-y-1"><Label>{L('Note (optional)', 'ملاحظة (اختياري)')}</Label><Input value={remarks} onChange={(e) => setRemarks(e.target.value)} maxLength={500} /></div>
                   </>
                 )}
               </>

@@ -4,6 +4,7 @@
  * GET ?from&to[&status&groupId] — list for the Session reports page, with what is missing + sessions without attendance.
  */
 
+import { isRealDay } from '@/lib/validation/day'
 import type { Role } from '@prisma/client'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession } from '@/lib/academic/api-helpers'
@@ -12,7 +13,7 @@ import { missingAttendance, staffList, staffSession } from '@/lib/session-report
 import { cairoToday } from '@/lib/dates/cairo'
 
 const DAY = 86_400_000
-const isDay = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s)
+const isDay = (s: string | null): s is string => !!s && isRealDay(s)
 
 export async function GET(req: Request) {
   const { session, error } = await requireSession()

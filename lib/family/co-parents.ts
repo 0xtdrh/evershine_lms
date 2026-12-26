@@ -37,6 +37,9 @@ export async function coParentsOf(guardianId: string): Promise<string[]> {
   return [...new Set(rows.flatMap((r) => [r.fromGuardianId, r.toGuardianId]).filter((x): x is string => !!x && x !== guardianId))]
 }
 
+/** X01: the other parent had written the same child in his own account → that copy joins the student (twins.ts). */
+const absorb = async (studentIds: string[]) => { const { absorbCopies } = await import('./twins'); for (const id of studentIds) await absorbCopies(id) }
+
 /** A child linked to one parent is linked to that parent's partner too (new bookings, admissions). Never breaks the caller. */
 export async function linkCoParents(studentId: string) {
   try {
@@ -50,6 +53,7 @@ export async function linkCoParents(studentId: string) {
         if (canAddParent(now, role, g.id).ok) await prisma.student.update({ where: { id: studentId }, data: { guardians: { connect: { id: g.id } } } })
       }
     }
+    await absorb([studentId])
   } catch (e) { console.warn('[CO-PARENTS] link', e) }
 }
 
@@ -122,18 +126,20 @@ export async function inviteInfo(token: string) {
 /** X13: the branch switched something off for this parent and child → that child is not shared by this parent's invite. */
 async function limitedFor(guardianId: string, studentId: string): Promise<boolean> {
   const a = await prisma.guardianAccess.findUnique({ where: { guardianId_studentId: { guardianId, studentId } } }).catch(() => null)
-  return !!a && (!a.money || !a.learning || !a.media || !a.requests)
+  return !!a && (!a.money || !a.learning || !a.media || !a.requests || a.noPickup)
 }
 
 async function linkToChildrenOf(fromGuardianId: string, guardianId: string, role: 'FATHER' | 'MOTHER') {
   const linked: string[] = [], skipped: string[] = []
-  for (const k of await childrenOf(fromGuardianId)) {
+  const kids = await childrenOf(fromGuardianId)
+  for (const k of kids) {
     if (await limitedFor(fromGuardianId, k.id)) { skipped.push(k.firstName); continue }
     const c = canAddParent(await parentsOfChild(k.id), role, guardianId)
     if (c.ok) { await prisma.student.update({ where: { id: k.id }, data: { guardians: { connect: { id: guardianId } } } }); linked.push(k.firstName) }
     else if (c.code === 'ALREADY_LINKED') linked.push(k.firstName)
     else skipped.push(k.firstName)
   }
+  await absorb(kids.map((k) => k.id))
   return { linked, skipped }
 }
 
@@ -213,6 +219,7 @@ export async function branchLinkParent(user: User, input: { studentId: string; f
     else if (cc.code === 'ALREADY_LINKED') linked.push(s?.firstName ?? '')
     else skipped.push(s?.firstName ?? '')
   }
+  await absorb([...ids])
   await prisma.guardianInvite.create({ data: { fromGuardianId: first[0]?.id ?? null, toGuardianId: guardianId, firstName: input.firstName.trim(), lastName: input.lastName?.trim() || null, phone, role: input.role, status: 'ACCEPTED', viaBranch: true, createdById: user.id, acceptedAt: new Date(), studentIds: linked as never } })
   const t = ROLE_TEXT[input.role]
   // owner: the parent already there is told

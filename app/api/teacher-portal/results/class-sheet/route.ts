@@ -7,6 +7,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -23,7 +24,7 @@ const scoreSchema = z.object({
   obtainedMarks: z.number().min(0).nullable(),
   isAbsent: z.boolean().default(false),
   isNotApplicable: z.boolean().default(false),
-  remarks: z.string().max(500).optional(),
+  remarks: z.string().max(SHORT_MAX, SHORT_TOO_LONG).optional(),
 }).superRefine((score, ctx) => {
   if (score.isAbsent && score.isNotApplicable) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['isNotApplicable'], message: 'A subject cannot be both absent and N/A.' })
@@ -36,7 +37,7 @@ const scoreSchema = z.object({
 const rowSchema = z.object({
   studentId: z.string().min(1),
   manualPosition: z.number().int().positive().nullable().optional(),
-  teacherRemarks: z.string().max(1000).optional(),
+  teacherRemarks: z.string().max(SHORT_MAX, SHORT_TOO_LONG).optional(),
   customFields: z.array(z.object({ label: z.string().trim().min(1).max(100), value: z.string().max(500) })).max(50).optional(),
   subjectResults: z.array(scoreSchema).min(1).max(100),
 }).superRefine((row, ctx) => {

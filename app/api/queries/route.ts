@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import type { NotificationType } from '@/lib/notifications/dispatch'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -10,7 +11,7 @@ import type { Role } from '@prisma/client'
 const createQuerySchema = z.object({
   teacherId: z.string(),
   subject: z.string().min(2).max(100),
-  queryText: z.string().min(5).max(2000),
+  queryText: z.string().min(5).max(SHORT_MAX, SHORT_TOO_LONG),
 })
 
 const queryParamSchema = z.object({

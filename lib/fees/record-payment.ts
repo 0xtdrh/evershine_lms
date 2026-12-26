@@ -38,6 +38,8 @@ export interface RecordPaymentInput {
   paymentDate?: Date
   /** Extra invoice fields to set in the same update (e.g. proofStatus on approval). */
   invoiceUpdate?: Prisma.FeeInvoiceUpdateManyMutationInput
+  /** The payment is refused when the invoice no longer matches this (e.g. the proof was decided by someone else meanwhile). */
+  onlyIf?: Prisma.FeeInvoiceWhereInput
   /** Audit-log action/entity (proof approvals log as an invoice UPDATE, like before). */
   audit?: { action: 'CREATE' | 'UPDATE'; entityType: 'FeePayment' | 'FeeInvoice'; extra?: Record<string, unknown> }
   /** Skip the group's "no installments" rule (credit moved from another group, docs/design-student-transfer.md). */
@@ -142,7 +144,7 @@ export async function recordPayment(input: RecordPaymentInput): Promise<RecordPa
         paidAmount: newPaid,
         status: invoiceStatus,
         ...input.invoiceUpdate,
-      })
+      }, { totalAmount: invoice.totalAmount, status: { notIn: ['CANCELLED', 'PAID'] }, ...input.onlyIf }) // edited / cancelled in between = refused
 
       // Student fee summary (denormalised), never below zero.
       const remainingStudentDue = Math.max(0, Number(invoice.student.dueAmount) - amount)
@@ -215,6 +217,10 @@ export async function recordPayment(input: RecordPaymentInput): Promise<RecordPa
   } catch (err) {
     if (err instanceof InvoiceChangedError) return { ok: false, code: 'CHANGED', message: err.message }
     if (err instanceof PaymentRefusedError) return { ok: false, code: 'REFUSED', message: err.message }
+    // S2719: the invoice was deleted while this payment was being saved. Nothing was written: say so instead of a 500.
+    if ((err as { code?: string } | null)?.code === 'P2003' && !(await prisma.feeInvoice.count({ where: { id: input.invoiceId } }))) {
+      return { ok: false, code: 'CHANGED', message: new InvoiceChangedError().message }
+    }
     throw err
   }
 }

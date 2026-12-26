@@ -11,6 +11,7 @@ import { Loader2 } from 'lucide-react'
 import { statusName } from '@/lib/i18n/status'
 import { sessionDay } from '@/lib/dates/session-day'
 import { L, useI18n } from '@/lib/i18n/client'
+import { sessionOfLabel } from '@/lib/groups/session-label'
 
 function apiErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof ApiError) {
@@ -78,7 +79,7 @@ export default function MySubstitutionsPage() {
           <div>
             <h2 className="text-sm font-semibold text-slate-700 mb-2">{L('Sessions I covered', 'الحصص اللي غطيتها')}</h2>
             {(!data || data.asSubstitute.length === 0) ? (
-              <p className="text-sm text-slate-400">{L('Nothing yet.', 'لسه مفيش.')}</p>
+              <p className="text-sm text-slate-400">{L('Nothing yet. A session you cover for a colleague shows here.', 'لسه مفيش. أي حصة تغطيها مكان زميلك هتظهر هنا.')}</p>
             ) : (
               <div className="space-y-2">
                 {data.asSubstitute.map((day) => (
@@ -89,7 +90,7 @@ export default function MySubstitutionsPage() {
                         <div key={s.id} className="flex items-center justify-between border border-slate-100 rounded-lg px-3 py-2 text-sm">
                           <div>
                             <p className="text-slate-800">
-                              {s.sessionNumber ? <span className="font-semibold text-indigo-600">{L('Session', 'حصة')} {s.sessionNumber} {L('of', 'من')} {s.totalSessions} · </span> : null}
+                              {s.sessionNumber ? <span className="font-semibold text-indigo-600">{sessionOfLabel(s.sessionNumber, s.totalSessions)} · </span> : null}
                               {s.time && <span className="font-semibold">{s.time} · </span>}{s.groupLabel} {L('— covering for', '— بدل')} {s.originalTeacherName}
                             </p>
                             <p className="text-xs text-slate-400">{s.courseName} — {s.levelName}</p>
@@ -118,7 +119,7 @@ export default function MySubstitutionsPage() {
           <div>
             <h2 className="text-sm font-semibold text-slate-700 mb-2">{L('My absence requests', 'طلبات غيابي')}</h2>
             {(!data || data.asAbsent.length === 0) ? (
-              <p className="text-sm text-slate-400">{L('Nothing yet.', 'لسه مفيش.')}</p>
+              <p className="text-sm text-slate-400">{L('None. To ask for a day off, open «My times and absence».', 'مفيش. لو هتغيب عن حصة، اطلب من «مواعيدي والغياب».')}</p>
             ) : (
               <div className="space-y-2">
                 {data.asAbsent.map((day) => (
@@ -128,7 +129,7 @@ export default function MySubstitutionsPage() {
                       {day.items.map((it) => (
                         <div key={it.id} className="border border-slate-100 rounded-lg px-3 py-2 text-sm">
                           <div className="flex items-center justify-between">
-                            <p className="text-slate-800">{it.scope === 'FULL_DAY' ? L('Whole day', 'اليوم كله') : `${it.groupLabel}${it.sessionNumber ? L(` · Session ${it.sessionNumber} of ${it.totalSessions}`, ` · حصة ${it.sessionNumber} من ${it.totalSessions}`) : ''}`}</p>
+                            <p className="text-slate-800">{it.scope === 'FULL_DAY' ? L('Whole day', 'اليوم كله') : `${it.groupLabel}${it.sessionNumber ? ` · ${sessionOfLabel(it.sessionNumber, it.totalSessions)}` : ''}`}</p>
                             <Badge variant="outline" className="text-[10px]">{statusName(it.status)}</Badge>
                           </div>
                           <p className="text-xs text-slate-400">{it.reason}</p>

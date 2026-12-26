@@ -176,7 +176,7 @@ export async function studentAssignments(studentId: string) {
 export async function studentAssignment(studentId: string, groupId: string, blockId: string) {
   const b = await prisma.curriculumBlock.findUnique({ where: { id: blockId } })
   if (!b || b.type !== 'ASSIGNMENT' || !visibleTo(b.audience, 'STUDENT')) return fail('NOT_FOUND', 'Assignment not found')
-  const access = await studentLessonAccess(studentId, groupId, b.sessionId)
+  const access = await studentLessonAccess(studentId, groupId, b.sessionId, 'OPEN')
   if (!access.ok) return fail(access.code!, access.message!)
   const data = parseAssignment(b.data)
   if (!data) return fail('NOT_FOUND', 'Assignment not found')
@@ -315,6 +315,7 @@ export async function saveSubmission(studentId: string, groupId: string, blockId
     create: { studentId, blockId, sessionId: ctx.sessionId, classSectionId: groupId },
     update: {},
   }).catch(() => undefined)
+  if (submit) (await import('@/lib/nova/learning')).novaHomework({ studentId, groupId, blockId, graded: saved.status === 'GRADED', score: saved.score, maxScore: saved.maxScore }) // S2050
   const showNow = ctx.policy.showGrades === 'IMMEDIATE' || (ctx.policy.showGrades === 'AFTER_DUE' && !!ctx.dueAt && Date.now() >= ctx.dueAt.getTime())
   if (onlyAuto && showNow) await prisma.assignmentNotice.create({ data: { classSectionId: groupId, blockId, kind: 'RESULT', studentId } }).catch(() => undefined)
   return { ok: true, value: { status: saved.status, score: showNow ? saved.score : null } }
@@ -447,6 +448,7 @@ export async function gradeSubmission(user: { id: string; role: string; campusId
     where: { id: s.id },
     data: { status: 'GRADED', score, maxScore: totalMax(data), autoScore: auto, autoDetail, rubricScores, feedback, gradedAt: new Date(), gradedById: user.id, ...extras },
   })
+  ;(await import('@/lib/nova/learning')).novaHomework({ studentId: s.studentId, groupId: s.classSectionId, blockId: s.blockId, graded: true, score, maxScore: totalMax(data), byId: user.id }) // S2050
   // tell the family now, or later from the daily job when the grade's release time comes
   if (await resultVisibleNow(s.classSectionId, s.blockId, s.studentId)) {
     await prisma.assignmentNotice.deleteMany({ where: { classSectionId: s.classSectionId, blockId: s.blockId, kind: 'RESULT', studentId: s.studentId } })
@@ -486,6 +488,7 @@ export async function markInClass(user: { id: string; role: string; campusId?: s
       update: { inClass: true, status: graded ? 'GRADED' : 'SUBMITTED', ...(graded ? { score: manualMax(data), gradedAt: new Date(), gradedById: user.id } : {}) },
     })
     await prisma.lessonProgress.upsert({ where: { studentId_blockId: { studentId, blockId } }, create: { studentId, blockId, sessionId: b.sessionId, classSectionId: groupId }, update: {} }).catch(() => undefined)
+    ;(await import('@/lib/nova/learning')).novaHomework({ studentId, groupId, blockId, graded, score: graded ? manualMax(data) : null, maxScore: max, byId: user.id }) // S2050
     count++
   }
   return { ok: true, value: { count } }

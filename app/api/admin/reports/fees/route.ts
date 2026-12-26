@@ -2,6 +2,7 @@
  * GET /api/admin/reports/fees — outstanding ledger, total collected fee amounts, and overdue accounts.
  */
 
+import { withStudentMoney } from '@/lib/students/money-summary'
 import { invoiceWhere, studentWhere } from '@/lib/places/rules'
 import { requestPlaces } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
   const places = await requestPlaces(session.user)
   const campusFilter = studentWhere(places)
 
-  const [totalCollected, students] = await Promise.all([
+  const [totalCollected, rows] = await Promise.all([
     // Total collected sum (payments completed)
     prisma.feePayment.aggregate({
       where: {
@@ -60,6 +61,7 @@ export async function GET(request: NextRequest) {
     }),
   ])
 
+  const students = (await withStudentMoney(rows)).sort((a, b) => b.dueAmount - a.dueAmount) // S2544
   const totalOutstanding = students.reduce((sum, s) => sum + Number(s.dueAmount), 0)
   const overdueCount = students.filter(s => Number(s.dueAmount) > 0).length
 

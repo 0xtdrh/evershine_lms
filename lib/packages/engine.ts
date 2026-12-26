@@ -4,6 +4,7 @@
  * Maths = lib/packages/rules.ts (recomputed here on every save: the browser's numbers are never trusted).
  * Callers check the permission; cost / floor / profit leave this file only through `staffView` (never the public one).
  */
+import { isRealDay } from '@/lib/validation/day'
 import { createHash, randomBytes } from 'node:crypto'
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
@@ -22,7 +23,7 @@ const bad = (message: string, code: Fail['code'] = 'INVALID'): Fail => ({ ok: fa
 const clip = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n)
 const sha = (s: string) => createHash('sha256').update(s).digest('hex')
 const num = (v: unknown) => Number(v ?? 0)
-const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(new Date(`${v}T00:00:00Z`).getTime())
+const isDay = (v: unknown): v is string => typeof v === 'string' && isRealDay(v)
 const day = (v: string) => new Date(`${v}T00:00:00.000Z`)
 const dayOf = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null)
 
@@ -441,6 +442,15 @@ export async function cancelPackage(partnerId: string, id: string): Promise<Outc
     return { ok: true, value: null }
   }
   if (!['DRAFT', 'NEEDS_OK', 'SENT', 'DECLINED'].includes(p.status)) return bad('This package is already closed · الباقة دي مقفولة بالفعل', 'CONFLICT')
+  // PK06 (20/12): the open link stops offering it first (the body could still accept a cancelled package); nothing left = withdrawn
+  const open = await prisma.packageOffer.findMany({ where: { partnerId, status: { in: ['SENT', 'VIEWED'] } }, select: { id: true, packageIds: true } })
+  for (const o of open) {
+    const ids = (o.packageIds ?? []) as string[]
+    if (!ids.includes(id)) continue
+    const left = ids.filter((x) => x !== id)
+    const done = await prisma.packageOffer.updateMany({ where: { id: o.id, status: { in: ['SENT', 'VIEWED'] } }, data: left.length ? { packageIds: left } : { status: 'WITHDRAWN' } })
+    if (!done.count) return bad('The partner has just answered this offer; refresh the page · الشريك لسه رادد على العرض ده؛ حدّث الصفحة', 'CONFLICT')
+  }
   await prisma.partnerPackage.update({ where: { id }, data: { status: 'CANCELLED' } })
   return { ok: true, value: null }
 }

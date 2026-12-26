@@ -43,6 +43,9 @@ export const AUTO_RULES: Record<string, { en: string; ar: string; threshold: boo
   EVENTS: { en: 'Took part in N events (event stamps)', ar: 'شارك في N فعالية (أختام فعاليات)', threshold: true },
   REFERRALS: { en: 'Brought N friends who registered', ar: 'جاب N صاحب سجّلوا', threshold: true },
   COLLECTOR: { en: 'Collected N stamps', ar: 'جمع N ختم', threshold: true },
+  // S2054: the other systems of the child
+  NOVA_POINTS: { en: 'Reached N Nova points', ar: 'وصل لـ N نقطة نوفا', threshold: true },
+  DAILY_DAYS: { en: 'Played the brain gym on N days', ar: 'لعب جيم المخ N يوم', threshold: true },
 }
 
 /** Arabic count for each rule's «N <noun>» (owner 21/11: «10 حصص» not «10 حصة»). */
@@ -54,6 +57,7 @@ const AUTO_RULE_NOUN: Record<string, ArNoun> = {
   PERFECT_ACTIVITY: { one: 'نشاط', two: 'نشاطين', few: 'أنشطة' }, RECORDED_DONE: { one: 'كورس', two: 'كورسين', few: 'كورسات' },
   EVENTS: { one: 'فعالية', two: 'فعاليتين', few: 'فعاليات' }, REFERRALS: { one: 'صاحب', two: 'صاحبين', few: 'صحاب' },
   COLLECTOR: { one: 'ختم', two: 'ختمين', few: 'أختام' },
+  NOVA_POINTS: { one: 'نقطة', two: 'نقطتين', few: 'نقط' }, DAILY_DAYS: { one: 'يوم', two: 'يومين', few: 'أيام' },
 }
 
 /** The rule sentence with its number filled in, in the screen's language. */
@@ -142,6 +146,9 @@ export interface Facts {
   eventStamps?: number
   /** stamps already taken, not counting COLLECTOR stamps themselves */
   stampsTaken?: number
+  /** S2054: Nova points (not voided) and days the brain gym was played */
+  novaXp?: number
+  dailyDays?: number
 }
 
 export interface Award { refKey: string; label?: string; color?: string }
@@ -180,6 +187,8 @@ export function autoAwards(stamp: { rule: string | null; threshold: number | nul
     case 'EVENTS': return once((f.eventStamps ?? 0) >= Math.max(1, n))
     case 'REFERRALS': return once(n > 0 && f.referrals >= n)
     case 'COLLECTOR': return once(n > 0 && (f.stampsTaken ?? 0) >= n)
+    case 'NOVA_POINTS': return once(n > 0 && (f.novaXp ?? 0) >= n)
+    case 'DAILY_DAYS': return once(n > 0 && (f.dailyDays ?? 0) >= n)
     default: return []
   }
 }

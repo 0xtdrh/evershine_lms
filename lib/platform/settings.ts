@@ -11,9 +11,11 @@ export const MODULES = [
   { key: 'lms', label: 'LMS (lessons, homework, quizzes)', labelAr: 'المنصة التعليمية (الدروس والواجبات والكويزات)' },
   { key: 'passport', label: 'TechNova Passport', labelAr: 'جواز TechNova' },
   { key: 'gamification', label: 'Gamification (XP, badges, challenges, store)', labelAr: 'التحفيز (النقاط والأوسمة والتحديات والمتجر)' },
+  { key: 'novaDaily', label: 'Nova Daily (brain gym: a short game a day)', labelAr: 'Nova Daily (جيم المخ: لعبة قصيرة كل يوم)' },
   { key: 'platformFee', label: 'Platform subscription fee', labelAr: 'رسوم اشتراك المنصة' },
   { key: 'addons', label: 'Add-ons shop', labelAr: 'متجر الإضافات' },
   { key: 'treasury', label: 'Treasury & cash flow', labelAr: 'الخزينة والتدفق النقدي' },
+  { key: 'inventory', label: 'Kits & tools stock (units, QR take / return, counts)', labelAr: 'مخزون الكيتات والأدوات (الوحدات، الاستلام بالـ QR، الجرد)' },
   { key: 'agreements', label: 'Agreements (parents must accept before using the portal)', labelAr: 'الموافقات (لازم ولي الأمر يوافق قبل استخدام البوابة)' },
 ] as const
 
@@ -21,7 +23,7 @@ export type ModuleKey = (typeof MODULES)[number]['key']
 export type ModuleSwitches = Record<ModuleKey, boolean>
 
 /** New modules start OFF; the owner switches them on when ready. Agreements are ON (they protect the company). */
-export const MODULE_DEFAULTS: ModuleSwitches = { lms: false, passport: false, gamification: false, platformFee: false, addons: false, treasury: false, agreements: true }
+export const MODULE_DEFAULTS: ModuleSwitches = { lms: false, passport: false, gamification: false, novaDaily: false, platformFee: false, addons: false, treasury: false, inventory: false, agreements: true }
 
 export interface LanguageDefaults { staff: Locale; portal: Locale }
 export const LANGUAGE_DEFAULTS: LanguageDefaults = { staff: 'ar', portal: 'ar' }

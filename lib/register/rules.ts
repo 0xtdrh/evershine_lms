@@ -9,6 +9,7 @@
  *  4. «pay at the branch»: the seat is held 48 WORKING hours (reminder after 24 h — the booking reminders), editable.
  * Tests: tests/register-rules.test.ts.
  */
+import { healthNote } from '@/lib/validation/health'
 import { z } from 'zod'
 import { DEFAULT_HOURS, addWorkingHours, type WorkHours } from '@/lib/crm/journey'
 import { realDay } from '@/lib/validation/day'
@@ -32,8 +33,12 @@ export type Card = {
   reason?: CardReason | null
   /** S426: first name (+ photo when switched on) — only for a signed-in family / the desk, never a visitor */
   instructor?: { firstName: string; photoUrl: string | null } | null
+  /** S2549: nobody wrote which ages this course is for: never offered as «suits the age», and never picked for the family */
+  ageUnknown?: boolean
   /** S432: the group takes the fee in parts (ClassSection.installmentsAllowed) */
   installments?: boolean
+  /** S2744: the packages offered in this group (empty = none) */
+  packages?: import('@/lib/family-packages/engine').PackageOffer[]
 }
 
 /** The first session on or after today (YYYY-MM-DD), from the weekly slots and the group's start day. */
@@ -66,7 +71,8 @@ export function rankCards(cards: Card[], prefs: { campusId?: string | null } = {
 
 /** The 3 ready cards (only cards with a seat): the best per course first (so three different courses when there are), then more of
  *  the best course; nothing with a seat → the waiting-list card. A full group is never offered as ready. */
-export function topCards(ranked: Card[], n = 3): Card[] {
+export function topCards(all: Card[], n = 3): Card[] {
+  const ranked = [...all.filter((c) => !c.ageUnknown), ...all.filter((c) => c.ageUnknown)] // S2549: a course with no ages comes last
   const out: Card[] = []
   for (const c of ranked) if (out.length < n && !out.some((x) => x.slug === c.slug) && hasSeat(c)) out.push(c)
   for (const c of ranked) if (out.length < n && !out.includes(c) && hasSeat(c)) out.push(c)
@@ -74,11 +80,14 @@ export function topCards(ranked: Card[], n = 3): Card[] {
   return out
 }
 
+/** The card chosen for the family before it touches anything: never one whose ages are unknown (a girl of 6 got her brother's group of 15). */
+export const readyPick = (top: Card[], askedForIt = false): Card | null => (top[0] && (askedForIt || !top[0].ageUnknown) ? top[0] : null)
+
 /** Brothers and sisters: a group every child can join (same level, seats for all), the soonest first; null = none. */
 export function commonGroup(perChild: Card[][]): Card | null {
   if (perChild.length < 2) return null
   const need = perChild.length
-  const first = perChild[0].filter((c) => c.groupId && c.mode !== 'RECORDED' && !c.full && (c.free == null || c.free >= need))
+  const first = perChild[0].filter((c) => !c.ageUnknown && c.groupId && c.mode !== 'RECORDED' && !c.full && (c.free == null || c.free >= need))
   const ok = first.filter((c) => perChild.slice(1).every((list) => list.some((x) => x.groupId === c.groupId)))
   return rankCards(ok)[0] ?? null
 }
@@ -110,7 +119,7 @@ const day = realDay().refine((v) => { const d = new Date(`${v}T00:00:00Z`); retu
 export const childSchema = z.object({
   /** an existing child of the family (signed-in family or staff) */
   person: z.string().min(3).max(60).nullish(),
-  firstName: name.optional(), lastName: z.string().trim().max(60).nullish(), dob: day.optional(), gender: z.enum(['MALE', 'FEMALE']).optional(),
+  firstName: name.optional(), lastName: z.string().trim().max(60).nullish(), dob: day.optional(), gender: z.enum(['MALE', 'FEMALE']).optional(), health: healthNote,
 }).refine((c) => !!c.person || (!!c.firstName && !!c.dob && !!c.gender), { message: 'Name, birthday and gender · الاسم وتاريخ الميلاد والنوع' })
 
 export const choiceSchema = z.object({
@@ -121,6 +130,9 @@ export const choiceSchema = z.object({
   campusId: z.string().max(40).nullish(),
   plan: z.enum(['SUBSCRIPTION', 'ONE_TIME']).nullish(),
   experience: z.enum(['NEW', 'BEFORE']).nullish(),
+  /** S2744: the package he chose in this group, by the month or the whole level at once */
+  packageId: z.string().max(40).nullish(),
+  packagePlan: z.enum(['MONTH', 'LEVEL']).nullish(),
 })
 
 export const registerSchema = z.object({
@@ -157,7 +169,7 @@ export type RegisterInput = z.infer<typeof registerSchema>
 
 export type CardReason = 'SIBLING' | 'MY_BRANCH' | 'SOONEST' | 'FROM_HOME' | 'ANY_TIME'
 export const REASON_TEXT: Record<CardReason, { en: string; ar: string }> = {
-  SIBLING: { en: 'Same group as the brother / sister', ar: 'نفس جروب أخوه' },
+  SIBLING: { en: 'Same group as the brother / sister', ar: 'مع أخوه أو أخته' },
   MY_BRANCH: { en: 'In your branch', ar: 'في فرعك' },
   SOONEST: { en: 'Soonest start', ar: 'أقرب ميعاد' },
   FROM_HOME: { en: 'From home', ar: 'من البيت' },

@@ -3,8 +3,8 @@
  * POST /api/accountant/expenses — Create a new expense record
  */
 
-import { campusWhere, narrow, placeForCreate } from '@/lib/places/rules'
-import { requestPlaces } from '@/lib/places/server'
+import { allowsCampus, campusWhere, narrow, placeForCreate } from '@/lib/places/rules'
+import { loadPlaces, requestPlaces } from '@/lib/places/server'
 import { NextRequest } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { auth } from '@/lib/auth'
@@ -15,6 +15,7 @@ import { createExpenseSchema, expenseQuerySchema } from '@/lib/validation/expens
 import { expenseCategoryWhere, resolveExpenseCategory } from '@/lib/treasury/expense-category'
 import { getExpenseColumnSupport, isExpensePaymentColumnMissingError } from '@/lib/accounting/expense-columns'
 import { withMonthLock } from '@/lib/month-close/with-lock'
+import { withOnce } from '@/lib/http/once'
 import { getTreasurySettings } from '@/lib/treasury/engine'
 import { expenseWaitKind } from '@/lib/treasury/rules'
 import { announcePendingExpense, weekTotalOf } from '@/lib/expenses/approval'
@@ -98,6 +99,7 @@ export async function GET(request: NextRequest) {
     isApproved: true,
     approvedBy: true,
     waitKind: true,
+    beforeEdit: true,
     overReason: true,
     isDeleted: true,
     createdAt: true,
@@ -248,4 +250,4 @@ async function POST_(request: NextRequest) {
 }
 
 // a03: a write into a closed month answers 409 with the reason
-export const POST = withMonthLock(POST_)
+export const POST = withOnce(withMonthLock(POST_), async ({ user, answer }) => checkPermission(user.role, 'expenses', 'create') && allowsCampus(await loadPlaces(user), answer?.data?.campusId))

@@ -290,26 +290,27 @@ export function quizScore(attempts: { score: number | null; maxScore: number | n
 
 /** Per question: how many answered, % correct, the most chosen wrong option. */
 export function itemAnalysis(rows: { questions: QuizQuestion[]; answers: Record<string, QuizAnswer>; detail: QuizResult[] }[]) {
-  const map = new Map<string, { id: string; textEn: string; type: string; answered: number; correct: number; wrong: Record<string, number> }>()
+  const map = new Map<string, { id: string; textEn: string; textAr: string; type: string; answered: number; correct: number; wrong: Record<string, number> }>()
+  const arabic: Record<string, string> = {} // the wrong option's words in Arabic
   for (const row of rows) {
     for (const q of row.questions) {
-      const m = map.get(q.id) ?? { id: q.id, textEn: q.textEn, type: q.type, answered: 0, correct: 0, wrong: {} }
+      const m = map.get(q.id) ?? { id: q.id, textEn: q.textEn || q.textAr, textAr: q.textAr || q.textEn, type: q.type, answered: 0, correct: 0, wrong: {} }
       const d = row.detail.find((x) => x.id === q.id)
       const a = row.answers?.[q.id]
       if (a !== undefined && a !== null && a !== '') {
         m.answered++
         if (d?.correct) m.correct++
         else if (typeof a === 'string' || typeof a === 'number') {
-          const label = q.options.find((o) => o.id === String(a))?.textEn ?? String(a)
+          const o = q.options.find((x) => x.id === String(a)), label = o?.textEn || o?.textAr || String(a)
+          arabic[`${q.id}:${label}`] = o?.textAr || label
           m.wrong[label] = (m.wrong[label] ?? 0) + 1
         }
       }
       map.set(q.id, m)
     }
   }
-  return [...map.values()].map((m) => ({
-    ...m,
-    percentCorrect: m.answered ? Math.round((m.correct / m.answered) * 100) : null,
-    commonWrong: Object.entries(m.wrong).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null,
-  })).sort((a, b) => (a.percentCorrect ?? 101) - (b.percentCorrect ?? 101))
+  return [...map.values()].map((m) => {
+    const commonWrong = Object.entries(m.wrong).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+    return { ...m, percentCorrect: m.answered ? Math.round((m.correct / m.answered) * 100) : null, commonWrong, commonWrongAr: commonWrong === null ? null : arabic[`${m.id}:${commonWrong}`] }
+  }).sort((a, b) => (a.percentCorrect ?? 101) - (b.percentCorrect ?? 101))
 }

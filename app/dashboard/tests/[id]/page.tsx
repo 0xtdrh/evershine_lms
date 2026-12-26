@@ -39,8 +39,16 @@ export default function TestBuilder({ params }: { params: Promise<{ id: string }
     onError: (e: Error) => notify.error(e.message),
   })
   const status = useMutation({
-    mutationFn: (s: string) => fetchApi(`/api/tests/${id}/status`, { method: 'POST', body: JSON.stringify({ status: s }) }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['test', id] }); qc.invalidateQueries({ queryKey: ['tests'] }); notify.success(L('Saved', 'اتحفظ')) },
+    mutationFn: async (s: string) => {
+      try { return await fetchApi(`/api/tests/${id}/status`, { method: 'POST', body: JSON.stringify({ status: s }) }) } catch (e) {
+        // S934: another published track test for the same ages → say it will be replaced in registration, publish only on «yes»
+        if ((e as { code?: string }).code !== 'OTHER_MAIN') throw e
+        // FB16 (22/12): «no» is a choice, not an error — nothing changes and no red message repeats the question
+        if (!(await ask((e as Error).message, { title: L('Publish this track test?', 'تنشر اختبار المسار ده؟') }))) return 'KEPT' as const
+        return fetchApi(`/api/tests/${id}/status`, { method: 'POST', body: JSON.stringify({ status: s, replace: true }) })
+      }
+    },
+    onSuccess: (r) => { if (r === 'KEPT') return; qc.invalidateQueries({ queryKey: ['test', id] }); qc.invalidateQueries({ queryKey: ['tests'] }); notify.success(L('Saved', 'اتحفظ')) },
     onError: (e: Error) => notify.error(e.message),
   })
   if (ready && !can('tests', 'read')) return <AccessDenied title={L('Tests', 'الاختبارات')} message={L('You do not have access.', 'مالكش صلاحية.')} />
@@ -86,14 +94,14 @@ export default function TestBuilder({ params }: { params: Promise<{ id: string }
                 {edit && <button type="button" aria-label={L('Remove', 'شيل')} onClick={() => setT({ ...t, questions: t.questions.filter((_, j) => j !== i) })} className="ms-auto p-2 text-slate-400 hover:text-rose-600"><Trash2 className="h-4 w-4" /></button>}
               </div>
               <textarea aria-label={L('Question in Arabic', 'السؤال عربي')} dir="rtl" disabled={!edit} className={area} value={q.textAr} onChange={(e) => setQ(i, { textAr: e.target.value })} />
-              <textarea aria-label={L('Question in English', 'السؤال إنجليزي')} dir="ltr" disabled={!edit} placeholder="English" className={area} value={q.textEn} onChange={(e) => setQ(i, { textEn: e.target.value })} />
+              <textarea aria-label={L('Question in English', 'السؤال إنجليزي')} dir="ltr" disabled={!edit} placeholder={L('English', 'إنجليزي')} className={area} value={q.textEn} onChange={(e) => setQ(i, { textEn: e.target.value })} />
               <input aria-label={L('Picture link (optional)', 'لينك صورة (اختياري)')} placeholder={L('Picture link (optional)', 'لينك صورة (اختياري)')} dir="ltr" disabled={!edit} className={inp} value={q.imageUrl ?? ''} onChange={(e) => setQ(i, { imageUrl: e.target.value || null })} />
               <div className="space-y-2">
                 {q.options.map((o, k) => (
                   <div key={o.id} className="space-y-1.5 rounded-xl bg-slate-50 p-2">
                     <div className="flex gap-2">
                       <input aria-label={L('Answer in Arabic', 'الإجابة عربي')} dir="rtl" disabled={!edit} className={inp} value={o.textAr} onChange={(e) => setQ(i, { options: q.options.map((x, m) => (m === k ? { ...x, textAr: e.target.value } : x)) })} />
-                      <input aria-label={L('Answer in English', 'الإجابة إنجليزي')} dir="ltr" disabled={!edit} placeholder="English" className={inp} value={o.textEn} onChange={(e) => setQ(i, { options: q.options.map((x, m) => (m === k ? { ...x, textEn: e.target.value } : x)) })} />
+                      <input aria-label={L('Answer in English', 'الإجابة إنجليزي')} dir="ltr" disabled={!edit} placeholder={L('English', 'إنجليزي')} className={inp} value={o.textEn} onChange={(e) => setQ(i, { options: q.options.map((x, m) => (m === k ? { ...x, textEn: e.target.value } : x)) })} />
                       {edit && q.options.length > 2 && <button type="button" aria-label={L('Remove', 'شيل')} onClick={() => setQ(i, { options: q.options.filter((_, m) => m !== k) })} className="p-2 text-slate-400"><Trash2 className="h-4 w-4" /></button>}
                     </div>
                     {t.kind === 'LEVEL' ? (
@@ -123,13 +131,13 @@ export default function TestBuilder({ params }: { params: Promise<{ id: string }
           {t.outcomes.map((o, i) => (
             <section key={i} className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
               <div className="flex gap-2">
-                <input aria-label="Emoji" disabled={!edit} className={`${inp} w-16 text-center text-lg`} value={o.emoji ?? ''} onChange={(e) => setO(i, { emoji: e.target.value || null })} />
+                <input aria-label={L('Emoji', 'إيموجي')} disabled={!edit} className={`${inp} w-16 text-center text-lg`} value={o.emoji ?? ''} onChange={(e) => setO(i, { emoji: e.target.value || null })} />
                 <input aria-label={L('Title in Arabic', 'العنوان عربي')} dir="rtl" disabled={!edit} className={inp} value={o.titleAr} onChange={(e) => setO(i, { titleAr: e.target.value })} />
                 {edit && t.outcomes.length > 1 && <button type="button" aria-label={L('Remove', 'شيل')} onClick={() => setT({ ...t, outcomes: t.outcomes.filter((_, j) => j !== i) })} className="p-2 text-slate-400"><Trash2 className="h-4 w-4" /></button>}
               </div>
-              <input aria-label={L('Title in English', 'العنوان إنجليزي')} dir="ltr" placeholder="English" disabled={!edit} className={inp} value={o.titleEn} onChange={(e) => setO(i, { titleEn: e.target.value })} />
+              <input aria-label={L('Title in English', 'العنوان إنجليزي')} dir="ltr" placeholder={L('English', 'إنجليزي')} disabled={!edit} className={inp} value={o.titleEn} onChange={(e) => setO(i, { titleEn: e.target.value })} />
               <textarea aria-label={L('Text in Arabic', 'الكلام عربي')} dir="rtl" disabled={!edit} className={area} value={o.textAr} onChange={(e) => setO(i, { textAr: e.target.value })} />
-              <textarea aria-label={L('Text in English', 'الكلام إنجليزي')} dir="ltr" placeholder="English" disabled={!edit} className={area} value={o.textEn} onChange={(e) => setO(i, { textEn: e.target.value })} />
+              <textarea aria-label={L('Text in English', 'الكلام إنجليزي')} dir="ltr" placeholder={L('English', 'إنجليزي')} disabled={!edit} className={area} value={o.textEn} onChange={(e) => setO(i, { textEn: e.target.value })} />
               <input aria-label={L('Picture link (optional)', 'لينك صورة (اختياري)')} placeholder={L('Picture link (optional)', 'لينك صورة (اختياري)')} dir="ltr" disabled={!edit} className={inp} value={o.imageUrl ?? ''} onChange={(e) => setO(i, { imageUrl: e.target.value || null })} />
               <input aria-label={L('Course page to book (website course link name)', 'صفحة الكورس للحجز (اسم لينك الكورس في الموقع)')} placeholder={L('Course to book: its website link name, e.g. robotics-kids', 'الكورس للحجز: اسم لينكه في الموقع، مثلاً robotics-kids')} dir="ltr" disabled={!edit} className={inp} value={o.courseSlug ?? ''} onChange={(e) => setO(i, { courseSlug: e.target.value || null })} />
             </section>

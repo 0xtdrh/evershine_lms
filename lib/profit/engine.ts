@@ -23,8 +23,9 @@ import { loadPlaces, type Who } from '@/lib/places/server'
 import { profitability, rollup, DEFAULT_METHODS, BASES, forecastNext, type Basis, type CostItem, type Methods, type Result, type Unit } from './rules'
 
 export const PROFIT_KEY = 'profit.settings'
-export interface ProfitSettings { methods: Methods; lowMarginPct: number; companyCampusIds: string[]; companyCategoryKeys: string[]; defaultSessionMinutes: number }
-export const DEFAULT_PROFIT: ProfitSettings = { methods: DEFAULT_METHODS, lowMarginPct: 15, companyCampusIds: [], companyCategoryKeys: [], defaultSessionMinutes: 90 }
+/** lossAlerts / expensesReminderDay: S1720 / S1725 «the group will lose» (lib/loss) — on by default, reminder on the 3rd */
+export interface ProfitSettings { methods: Methods; lowMarginPct: number; companyCampusIds: string[]; companyCategoryKeys: string[]; defaultSessionMinutes: number; lossAlerts: boolean; expensesReminderDay: number }
+export const DEFAULT_PROFIT: ProfitSettings = { methods: DEFAULT_METHODS, lowMarginPct: 15, companyCampusIds: [], companyCategoryKeys: [], defaultSessionMinutes: 90, lossAlerts: true, expensesReminderDay: 3 }
 
 export async function profitSettings(): Promise<ProfitSettings> {
   const s = await getSetting<Partial<ProfitSettings>>(PROFIT_KEY, {})
@@ -35,11 +36,14 @@ export async function profitSettings(): Promise<ProfitSettings> {
     companyCampusIds: Array.isArray(s.companyCampusIds) ? s.companyCampusIds.map(String).slice(0, 50) : [],
     companyCategoryKeys: Array.isArray(s.companyCategoryKeys) ? s.companyCategoryKeys.map(String).slice(0, 50) : [],
     defaultSessionMinutes: Number(s.defaultSessionMinutes) >= 15 && Number(s.defaultSessionMinutes) <= 600 ? Number(s.defaultSessionMinutes) : 90,
+    lossAlerts: s.lossAlerts !== false,
+    expensesReminderDay: Number(s.expensesReminderDay) >= 1 && Number(s.expensesReminderDay) <= 28 ? Math.round(Number(s.expensesReminderDay)) : 3,
   }
 }
 export async function saveProfitSettings(v: ProfitSettings, userId: string) {
   await setSetting(PROFIT_KEY, v, userId)
   cache.clear()
+  ;(await import('@/lib/loss/engine')).clearLossCache() // the loss warning reads the same settings
 }
 
 const num = (v: unknown) => Number(v ?? 0)
@@ -225,7 +229,7 @@ export async function monthProfit(month: string, lang: 'en' | 'ar' = 'ar'): Prom
   const [expenses, cats, slips] = await Promise.all([
     prisma.expense.findMany({ where: { isDeleted: false, isApproved: true, date: { gte: from, lt: to } }, select: { amount: true, campusId: true, category: true, categoryId: true, workProjectId: true } }),
     prisma.expenseCategoryDef.findMany({ select: { id: true, key: true, nameEn: true, nameAr: true } }),
-    prisma.salarySlip.findMany({ where: salaryWhereFor(from, new Date(to.getTime() - 1)), select: { employeeId: true, netSalary: true } }),
+    prisma.salarySlip.findMany({ where: salaryWhereFor(from, new Date(to.getTime() - 1)), select: { employeeId: true, netSalary: true, advancePart: true } }),
   ])
   const catOf = (e: { category: string; categoryId: string | null }) => {
     const c = (e.categoryId ? cats.find((x) => x.id === e.categoryId) : cats.find((x) => x.key === e.category)) ?? DEFAULT_EXPENSE_CATEGORIES.find((x) => x.key === e.category)
@@ -254,8 +258,8 @@ export async function monthProfit(month: string, lang: 'en' | 'ar' = 'ar'): Prom
       const u = users.find((x) => x.id === s.employeeId)
       if (!u || u.teacher) continue // instructors: their pay is already on their groups
       const place = u.branchManager?.campusId ?? u.secretary?.campusId ?? u.marketingStaff?.campusId ?? u.accountant?.campusId ?? u.admin?.campusId ?? null
-      if (!place || companyPlace.has(place) || u.admin || u.accountant || u.marketingStaff) put(company, label, num(s.netSalary))
-      else put((branchCosts[place] ??= []), label, num(s.netSalary))
+      if (!place || companyPlace.has(place) || u.admin || u.accountant || u.marketingStaff) put(company, label, num(s.netSalary) + num(s.advancePart))
+      else put((branchCosts[place] ??= []), label, num(s.netSalary) + num(s.advancePart))
     }
   }
   // a branch with costs but no unit this month: its costs go to the company pool, so nothing is lost

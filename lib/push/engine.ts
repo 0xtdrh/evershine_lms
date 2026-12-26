@@ -9,6 +9,8 @@ import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { quietSettings } from '@/lib/quiet/engine'
 import { isQuiet, lastNight, QUIET_EXEMPT, QUIET_ROLES, quietFor } from '@/lib/quiet/rules'
+import { rhythm } from '@/lib/notifications/rhythm'
+import { waits } from '@/lib/notifications/rhythm-rules'
 import { isGone, payloadOf, quietSummaryRow, SILENT_TYPES, type PushRow } from './rules'
 
 let ready: { publicKey: string } | null = null
@@ -54,12 +56,14 @@ export async function pushRows(rows: PushRow[], opts: { ignoreQuiet?: boolean } 
   if (!subs.length) return 0
   // S591: the tap opens the thing itself — the page depends on who receives it (a parent vs a student)
   const roles = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(subs.map((x) => x.userId))] } }, select: { id: true, role: true } })).map((u) => [u.id, String(u.role)]))
-  const quiet = await quietSettings()
+  const quiet = await quietSettings(), rh = await rhythm()
   await setup()
   let sent = 0
   for (const r of list) {
     // S659: quiet hours — held in the bell, summed up in the morning
     if (!opts.ignoreQuiet && quietFor(quiet, roles.get(r.userId), r.type)) continue
+    // S2764: nice-to-know things of a family wait for the Friday message (they are in the bell)
+    if (waits(rh, r.type, roles.get(r.userId))) continue
     const body = JSON.stringify(payloadOf(r, roles.get(r.userId)))
     for (const s of subs.filter((x) => x.userId === r.userId)) {
       try {

@@ -14,6 +14,7 @@
  *    keep their share of the counted sessions only
  */
 
+import { addToNote } from '@/lib/db/note'
 import { placeInQueue } from '@/lib/waiting/engine'
 import { transferClosed } from './transfer-lock'
 import { cyclePrice } from '@/lib/pricing/group-price'
@@ -25,11 +26,12 @@ import { isUniqueConflictOn } from '@/lib/ids/sequence'
 import { groupContext, typeMatchesScope } from '@/lib/discounts/engine'
 import { nextRefundNumber, payFromWallet, resolveRefundRule } from '@/lib/refunds/engine'
 import { sessionsPerCycle } from './cycle-rules'
-import { generateMissingCycleInvoices } from './generate-invoices'
+import { generateMissingCycleInvoices, heldSessions } from './generate-invoices'
 import { findGroupInstructorOffering } from './instructor'
 import { groupSeats, notifySeatFreed } from './capacity'
-import { computeTransferMoney, discountOptions, type DiscountAction, type TransferMoney } from './transfer-calc'
+import { computeTransferMoney, discountOptions, restOfCycle, type DiscountAction, type TransferMoney } from './transfer-calc'
 import { cairoToday } from '@/lib/dates/cairo'
+import { retryTx } from '@/lib/db/retry'
 
 type Db = Prisma.TransactionClient | typeof prisma
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -105,6 +107,8 @@ export interface TransferPreview {
   }) | null
   /** The student already has an invoice for the new group's current cycle (e.g. was in it before) */
   newGroupInvoice: { id: string; challanNumber: string; totalAmount: number; paidAmount: number } | null
+  /** S2506: what the new group bills now (before discounts) — the sessions still to come */
+  newBill: { amount: number; sessions: number | null; cycle: number } | null
   discounts: TransferDiscountItem[]
   /** Seats in the new group (phase A capacity) */
   toSeats: { max: number | null; count: number; free: number | null; full: boolean }
@@ -117,16 +121,17 @@ async function oldInvoiceOf(db: Db, studentId: string, classSectionId: string) {
     where: { studentId, classSectionId, status: { not: 'CANCELLED' } },
     orderBy: { createdAt: 'desc' },
     select: {
-      id: true, challanNumber: true, totalAmount: true, paidAmount: true, refundedAmount: true, status: true, notes: true, proofStatus: true,
+      id: true, challanNumber: true, totalAmount: true, paidAmount: true, refundedAmount: true, status: true, notes: true, proofStatus: true, sessionsBilled: true, createdAt: true,
       level: { select: { numberOfSessions: true, numberOfMonths: true, pricingType: true } },
     },
   })
 }
 
-async function countSessions(db: Db, basis: 'ATTENDED' | 'HELD', classSectionId: string, studentId: string) {
+/** `since`: an invoice for part of the month (S2506) counts only what was held after the student came */
+async function countSessions(db: Db, basis: 'ATTENDED' | 'HELD', classSectionId: string, studentId: string, since?: Date | null) {
   if (basis === 'HELD') {
     const dates = await db.enrollmentAttendanceRecord.findMany({
-      where: { studentEnrollment: { classSectionId } },
+      where: { studentEnrollment: { classSectionId }, ...(since && { createdAt: { gte: since } }) },
       select: { attendanceDate: true },
       distinct: ['attendanceDate'],
     })
@@ -159,17 +164,24 @@ export async function previewTransfer(studentId: string, fromId: string, toId: s
     return { ok: false, status: 409, message: 'The student is already in the new group' }
   }
 
+  // S2739: the other group may be for another package, or hold more children than his package promises
+  const packages = await import('@/lib/family-packages/engine')
+  const problem = await packages.movePackageProblem(studentId, fromId, toId, db)
+  if (problem) return { ok: false, status: 409, message: problem }
+
   // ── money (old invoice) ──
   let invoice: TransferPreview['invoice'] = null
-  const inv = await oldInvoiceOf(db, studentId, fromId)
+  // the whole level is already paid: the new group costs nothing and the old invoice stays as it is
+  const paidLevel = await packages.levelPaidMove(studentId, fromId, to.level.id, db)
+  const inv = paidLevel ? null : await oldInvoiceOf(db, studentId, fromId)
   if (inv) {
     const pendingRefund = await db.refund.count({ where: { invoiceId: inv.id, status: 'PENDING' } })
     if (pendingRefund) return { ok: false, status: 409, message: 'A refund on the old invoice is waiting for approval. Approve or reject it first.' }
     if (inv.proofStatus === 'PENDING') return { ok: false, status: 409, message: 'A payment proof on the old invoice is waiting for review. Review it first.' }
     const rule = await resolveRefundRule(db, await groupContext(db, fromId))
     const levelForCycle = inv.level ?? from.level
-    const sessionsInCycle = levelForCycle ? sessionsPerCycle(levelForCycle, from.cycleSessions) : null
-    const sessionsCounted = await countSessions(db, rule.deductBasis, fromId, studentId)
+    const sessionsInCycle = inv.sessionsBilled ?? (levelForCycle ? sessionsPerCycle(levelForCycle, from.cycleSessions) : null)
+    const sessionsCounted = await countSessions(db, rule.deductBasis, fromId, studentId, inv.sessionsBilled ? inv.createdAt : null)
     const money = computeTransferMoney({
       totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), refundedAmount: Number(inv.refundedAmount),
       sessionsInCycle, sessionsCounted,
@@ -188,6 +200,8 @@ export async function previewTransfer(studentId: string, fromId: string, toId: s
     where: { studentId, classSectionId: toId, cycleNumber, status: { not: 'CANCELLED' } },
     select: { id: true, challanNumber: true, totalAmount: true, paidAmount: true },
   })
+
+  const cycleTo = sessionsPerCycle(to.level, to.cycleSessions)
 
   // ── discounts ──
   const toCtx = await groupContext(db, toId)
@@ -222,6 +236,7 @@ export async function previewTransfer(studentId: string, fromId: string, toId: s
       fromEnrollmentId: fromEnr.id,
       invoice,
       newGroupInvoice: existingNew ? { id: existingNew.id, challanNumber: existingNew.challanNumber, totalAmount: Number(existingNew.totalAmount), paidAmount: Number(existingNew.paidAmount) } : null,
+      newBill: existingNew ? null : { ...restOfCycle(await packages.moveMonthPrice(studentId, fromId, toId, to.price, db), cycleTo, await heldSessions(toId)), cycle: cycleTo },
       discounts,
       toSeats: await groupSeats(toId, db),
     },
@@ -291,7 +306,7 @@ async function executeTransferUnlocked(input: ExecuteTransferInput): Promise<Exe
 
   let out: { transferId: string; credit: number; refundNumber: string | null; owed: number; cancelled: number }
   try {
-    out = await prisma.$transaction(async (tx) => {
+    out = await retryTx(async (tx) => {
       // The student must still be in the old group.
       const moved = await tx.studentEnrollment.updateMany({
         where: { id: p.fromEnrollmentId, status: 'ACTIVE' },
@@ -334,7 +349,7 @@ async function executeTransferUnlocked(input: ExecuteTransferInput): Promise<Exe
             totalAmount: money.newTotal,
             refundedAmount: { increment: money.credit },
             status,
-            notes: inv.notes ? `${inv.notes}\n${note}` : note,
+            notes: addToNote(inv.notes, note),
           },
         })
         if (upd.count !== 1) throw new TransferError(409, 'The old invoice was just changed; try again')
@@ -398,6 +413,8 @@ async function executeTransferUnlocked(input: ExecuteTransferInput): Promise<Exe
         toEnrollmentId = created.id
       }
 
+      await (await import('@/lib/family-packages/engine')).movePackage(input.studentId, input.fromClassSectionId, input.toClassSectionId, tx)
+
       // ── discounts ──
       const decisionLog: { assignmentId: string; typeName: string; action: DiscountAction }[] = []
       for (const d of p.discounts) {
@@ -452,7 +469,7 @@ async function executeTransferUnlocked(input: ExecuteTransferInput): Promise<Exe
   // ── bill the new group (same as adding a student) ──
   let warning: string | null = null
   try {
-    await generateMissingCycleInvoices(input.toClassSectionId, input.userId, input.studentId)
+    await generateMissingCycleInvoices(input.toClassSectionId, input.userId, input.studentId, { moved: true })
   } catch (err) {
     console.error('[TRANSFER_NEW_INVOICE]', err)
     warning = 'The student was moved, but the new invoice could not be created. Use “Generate invoices” on the new group.'

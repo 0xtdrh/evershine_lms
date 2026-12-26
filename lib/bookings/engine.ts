@@ -1,4 +1,5 @@
 import { joinQueue, leaveQueue, placeEntry } from '@/lib/waiting/engine'
+import { quietly } from '@/lib/errors/quiet'
 import { offerGroup } from '@/lib/waiting/rules'
 import { withNamedLock } from '@/lib/db/named-lock'
 /**
@@ -20,7 +21,9 @@ import { prisma } from '@/lib/prisma'
 import { bookableGroupPlaces, partnerOnlyFor } from '@/lib/partners/join'
 import { cairoToday } from '@/lib/dates/cairo'
 import { publicCatalog, type PublicCourse } from '@/lib/site/courses-store'
+import { packageOffers, subscribe, type PackageOffer } from '@/lib/family-packages/engine'
 import { cyclePrice } from '@/lib/pricing/group-price'
+import { forgetQuote, heldUntil, priceHoldDays, priceToBill } from './quote'
 import { effectiveModes } from '@/lib/delivery/modes'
 import { groupSeats, notifySeatFreed, waitForGroup, withSeatLock } from '@/lib/groups/capacity'
 import { resolveBatchId } from '@/lib/batches/default-batch'
@@ -57,6 +60,22 @@ async function codeFor(raw: string | null | undefined, c: PublicCourse, phone: s
   if (!raw?.trim()) return null
   const target: CodeTarget = { listing: c.slug, trackId: c.trackId, courseIds: c.courseIds, ...extra }
   return lookupCode(raw, c.slug, phone, target)
+}
+
+/**
+ * S844 (owner 15/12): will this child get the siblings discount? Shown in the booking window before confirming (the invoice
+ * still decides — lib/discounts/engine.ts computeForInvoice). A child already a student uses the same rule as the invoice;
+ * a new child (not a student yet) is registered after the others, so «second and later» is true when a sibling is learning now.
+ */
+export async function siblingPreview(guardianId: string, studentId: string | null) {
+  const type = await prisma.discountType.findFirst({ where: { kind: 'SIBLING', isActive: true, autoApply: true }, select: { name: true, valueType: true, value: true } })
+  if (!type) return null
+  const { getDiscountRules, siblingDiscountApplies } = await import('@/lib/discounts/engine')
+  const rules = await getDiscountRules()
+  let applies: boolean
+  if (studentId) applies = await siblingDiscountApplies(prisma as never, studentId, rules.siblingAppliesTo)
+  else applies = (await prisma.studentEnrollment.count({ where: { status: 'ACTIVE', classSection: { status: 'ACTIVE' }, student: { isActive: true, guardians: { some: { id: guardianId } } } } })) > 0
+  return applies ? { name: type.name, kind: type.valueType === 'PERCENT' ? ('PERCENT' as const) : ('AMOUNT' as const), value: Number(type.value) } : null
 }
 
 /** Everything a family needs to choose: the starting level, the online / branch groups with details, the recorded plans. */
@@ -104,7 +123,7 @@ export async function bookingOptions(guardian: Guardian, personKey: string, slug
     return {
       id: g.id, name: [g.className, g.sectionName].filter(Boolean).join(' '), campusId: g.campus.id, campusName: g.campus.name, online: g.campus.kind === 'ONLINE',
       slots, startDate: g.startDate ? g.startDate.toISOString().slice(0, 10) : null, free: seats.free, full: seats.full,
-      price: await cyclePrice(level, g.campus.id, g.priceOverride), installments: g.installmentsAllowed,
+      price: await cyclePrice(level, g.campus.id, g.priceOverride), installments: g.installmentsAllowed, packages: await packageOffers(g.id),
     }
   }))
   const branches = await prisma.campus.findMany({
@@ -118,7 +137,10 @@ export async function bookingOptions(guardian: Guardian, personKey: string, slug
   const result = (await (await import('@/lib/tests/path')).familyPaths(guardian.id, [person])).get(person.key)?.level ?? null
   const tested = startAt(result?.levelId, levels.map((l) => l.id))
   const recorded = modes.includes('RECORDED') ? await prisma.recordedCourse.findFirst({ where: { levelId: level.id, isActive: true } }) : null
+  const sibling = await siblingPreview(guardian.id, person.studentId).catch(() => null)
   return {
+    /** fix batch 22/12 (S844): the brothers / sisters discount the invoice will take, shown BEFORE «confirm» */
+    sibling,
     person: { key: person.key, firstName: person.firstName, age: person.age },
     course: { slug: c.slug, title: c.title, trackId: c.trackId, refType: c.refType },
     /** a full track for a child who may have learned before: ask, and let TechNova set the level */
@@ -159,10 +181,13 @@ async function bookOnce(guardian: Guardian, v: BookInput, extra: { holdHours?: n
   const person = (await familyOf(guardian.id)).find((p) => p.key === v.person)!
   let campusId: string | null = null
   let groupId: string | null = null
+  let pkg: PackageOffer | null = null
+  let quotedPrice: number | null = null // S2501: what the family saw
   const placement = v.experience === 'BEFORE' && opts.askExperience
   if (v.mode === 'RECORDED') {
     if (!opts.recorded) throw new BookingError('NO_WAY', 'This course is not offered recorded · الكورس ده مش متاح مسجل')
     if (!placement && !opts.recorded.plans.some((p) => p.plan === v.plan)) throw new BookingError('NO_PLAN', 'Choose a plan · اختار النظام')
+    quotedPrice = opts.recorded.plans.find((p) => p.plan === v.plan)?.price ?? null
     campusId = await onlineCampusId()
     if (!campusId) throw new BookingError('NO_WAY', 'Online learning is not set up yet · التعلم أونلاين لسه مش جاهز')
   } else {
@@ -173,19 +198,32 @@ async function bookOnce(guardian: Guardian, v: BookInput, extra: { holdHours?: n
       if (!g) throw new BookingError('NO_GROUP', 'This group is not available · الجروب ده مش متاح')
       groupId = g.id
       campusId = g.campusId
+      quotedPrice = g.price
+      if (v.packageId) {
+        pkg = g.packages.find((p) => p.id === v.packageId) ?? null
+        if (!pkg) throw new BookingError('NO_PACKAGE', 'This package is not offered in this group · الباقة دي مش متاحة في الجروب ده')
+        if (v.packagePlan === 'LEVEL' && pkg.level === null) throw new BookingError('NO_PACKAGE', 'The whole level at once is not offered here · الدفع للمستوى كله مش متاح هنا')
+        quotedPrice = pkg.base // S2501: the monthly price he saw
+      } else if (g.packages.length && !g.full) throw new BookingError('PACKAGE_NEEDED', 'Choose a package first · اختار الباقة الأول')
     } else {
       campusId = v.mode === 'ONLINE' ? await onlineCampusId() : opts.branch?.find((b) => b.id === v.campusId)?.id ?? null
       if (!campusId) throw new BookingError('NO_PLACE', 'Choose a branch · اختار الفرع')
     }
   }
+  // 20/12: waiting for the course never stops the family from taking a real group (the wait then closes, W11); a child both
+  // parents follow has one booking, whoever made it (X01)
   const open = await prisma.courseBooking.findFirst({
-    where: { guardianId: guardian.id, listingSlug: v.slug, status: { in: OPEN_STATUSES }, OR: [...(person.memberId ? [{ memberId: person.memberId }] : []), ...(person.studentId ? [{ studentId: person.studentId }] : [])] },
+    where: { listingSlug: v.slug, status: { in: groupId ? OPEN_STATUSES.filter((x) => x !== 'WAITING') : OPEN_STATUSES }, OR: [...(person.memberId ? [{ guardianId: guardian.id, memberId: person.memberId }] : []), ...(person.studentId ? [{ studentId: person.studentId }] : [])] },
     select: { id: true },
   })
   if (open) throw new BookingError('ALREADY', 'There is already a booking for this course · فيه حجز للكورس ده بالفعل', 409)
   if (person.studentId && groupId && (await prisma.studentEnrollment.count({ where: { studentId: person.studentId, classSectionId: groupId, status: 'ACTIVE' } }))) {
     throw new BookingError('ALREADY', 'Already in this group · موجود في الجروب ده بالفعل', 409)
   }
+
+  // S2671: no booking on top of a session the child already has (a manager may still add him from the group page)
+  const clash = person.studentId && groupId ? (await (await import('@/lib/schedule/clash')).childClash(person.studentId, groupId))[0] : null
+  if (clash) throw new BookingError('TIME_CLASH', clash.text, 409)
 
   // the code: checked again for this group, one use taken now
   let code: string | null = null
@@ -204,7 +242,7 @@ async function bookOnce(guardian: Guardian, v: BookInput, extra: { holdHours?: n
   const row = await prisma.courseBooking.create({
     data: {
       guardianId: guardian.id, memberId: person.memberId, studentId: person.studentId, listingSlug: v.slug, levelId: opts.level.id, mode: v.mode, plan: v.plan ?? null,
-      campusId, classSectionId: groupId, code, status: placement ? 'PLACEMENT' : rule.confirm === 'STAFF' ? 'REVIEW' : 'HOLD', createdById: guardian.userId,
+      campusId, classSectionId: groupId, quotedPrice, familyPackageId: pkg?.id ?? null, packagePlan: pkg ? v.packagePlan ?? 'MONTH' : null, code, status: placement ? 'PLACEMENT' : rule.confirm === 'STAFF' ? 'REVIEW' : 'HOLD', createdById: guardian.userId,
       ...(phoneCheck && !placement ? { reason: PHONE_CHECK_REASON } : {}),
       source: extra.source ?? (v.link && groupId === v.link ? 'GROUP_LINK' : guardian.partnerId ? 'PARTNER' : null),
       campaign: extra.campaign?.trim().slice(0, 40) || null,
@@ -226,30 +264,9 @@ async function bookOnce(guardian: Guardian, v: BookInput, extra: { holdHours?: n
 /** Makes the real student the first time a child is booked (same fields an approved admission makes). */
 export async function studentFor(person: FamilyPerson, guardian: Guardian, campusId: string, online: boolean): Promise<string> {
   if (person.studentId) return person.studentId
-  const m = await prisma.familyMember.findUnique({ where: { id: person.memberId! } })
-  if (!m) throw new BookingError('NOT_FOUND', 'Child not found', 404)
-  if (m.studentId) return m.studentId
-  const reg = await nextRegistrationNumber()
-  const passwordHash = await hash(reg.replace(/\//g, ''), ARGON2_OPTIONS)
-  const year = Number(cairoToday().slice(0, 4))
-  const batchId = await resolveBatchId(campusId, null)
-  const student = await prisma.$transaction(async (tx) => {
-    let email = `${reg.replace(/\//g, '').toLowerCase()}@students.technova.local`
-    if (await tx.user.findUnique({ where: { email } })) email = `${reg.replace(/\//g, '').toLowerCase()}.${Date.now()}@students.technova.local`
-    const user = await tx.user.create({ data: { email, passwordHash, role: 'STUDENT', isActive: true } })
-    const s = await tx.student.create({
-      data: {
-        userId: user.id, registrationNumber: reg, admissionNumber: reg, firstName: m.firstName, lastName: m.lastName,
-        fatherName: m.isSelf ? m.lastName : guardian.firstName, dateOfBirth: m.dateOfBirth, gender: m.gender === 'FEMALE' ? 'FEMALE' : 'MALE',
-        address: guardian.city ?? '-', city: guardian.city ?? '-', phoneNumber: guardian.phoneNumber, emergencyContact: guardian.phoneNumber,
-        schoolName: m.school, priorProgrammingExperience: m.experience, fullNameEn: m.nameEn ?? null, campusId, batchId, rollNumber: reg.replace(/\//g, '-'),
-        deliveryMode: online ? 'ONLINE' : 'PHYSICAL', academicYear: `${year}-${year + 1}`, sourceOfInfo: 'WEBSITE',
-        idCardQRCode: `TN-QR-${reg.replace(/\//g, '-')}`, guardians: { connect: { id: guardian.id } },
-      },
-    })
-    await tx.familyMember.update({ where: { id: m.id }, data: { studentId: s.id } })
-    return s
-  })
+  const r = await withNamedLock('tn-new-student', () => makeStudent(person, guardian, campusId, online), () => { throw new BookingError('BUSY', 'Being saved right now, try again · بيتسجّل دلوقتي، جرّب تاني', 409) })
+  if (!r.made) return r.id
+  const { m, student } = r.made
   // د2 (owner 5/12): the child's sign-in name, shown to the family
   await (await import('@/lib/accounts/username-engine')).ensureUsername(student.userId, student.firstName).catch((e) => console.warn('[BOOKING] username', e))
   // X02: the other parent of this family account follows the new child too
@@ -264,6 +281,41 @@ export async function studentFor(person: FamilyPerson, guardian: Guardian, campu
     await linkReferral({ studentId: student.id, codeOrPhone: ref.referredBy, userId: guardian.userId }).catch((e) => console.warn('[BOOKING] referral', e))
   }
   return student.id
+}
+
+/**
+ * One new student at a time in the whole system (S2628): two parents signing up one child, or two families at the same moment, took the
+ * same registration number and one of them got an error. The second one reads the family again and finds the student.
+ */
+async function makeStudent(person: FamilyPerson, guardian: Guardian, campusId: string, online: boolean) {
+  const m = await prisma.familyMember.findUnique({ where: { id: person.memberId! } })
+  if (!m) throw new BookingError('NOT_FOUND', 'Child not found', 404)
+  if (m.studentId) return { id: m.studentId, made: null }
+  // X01 (20/12): the other parent already registered this child → the same student, never a second file
+  const known = await (await import('@/lib/family/twins')).childOfPair(guardian.id, m)
+  if (known) return { id: known, made: null }
+  const reg = await nextRegistrationNumber()
+  const passwordHash = await hash(reg.replace(/\//g, ''), ARGON2_OPTIONS)
+  const year = Number(cairoToday().slice(0, 4))
+  const batchId = await resolveBatchId(campusId, null)
+  const student = await prisma.$transaction(async (tx) => {
+    let email = `${reg.replace(/\//g, '').toLowerCase()}@students.technova.local`
+    if (await tx.user.findUnique({ where: { email } })) email = `${reg.replace(/\//g, '').toLowerCase()}.${Date.now()}@students.technova.local`
+    const user = await tx.user.create({ data: { email, passwordHash, role: 'STUDENT', isActive: true } })
+    const s = await tx.student.create({
+      data: {
+        userId: user.id, registrationNumber: reg, admissionNumber: reg, firstName: m.firstName, lastName: m.lastName,
+        fatherName: m.isSelf ? m.lastName : guardian.firstName, dateOfBirth: m.dateOfBirth, gender: m.gender === 'FEMALE' ? 'FEMALE' : 'MALE',
+        address: guardian.city ?? '-', city: guardian.city ?? '-', phoneNumber: guardian.phoneNumber, emergencyContact: guardian.phoneNumber,
+        schoolName: m.school, priorProgrammingExperience: m.experience, medicalNotes: m.health, fullNameEn: m.nameEn ?? null, campusId, batchId, rollNumber: reg.replace(/\//g, '-'),
+        deliveryMode: online ? 'ONLINE' : 'PHYSICAL', academicYear: `${year}-${year + 1}`, sourceOfInfo: 'WEBSITE',
+        idCardQRCode: `TN-QR-${reg.replace(/\//g, '-')}`, guardians: { connect: { id: guardian.id } },
+      },
+    })
+    await tx.familyMember.update({ where: { id: m.id }, data: { studentId: s.id } })
+    return s
+  })
+  return { id: student.id, made: { m, student } }
 }
 
 /** Places a booking. X07: into a group → one family at a time per group (the last seat goes to one family only). */
@@ -285,6 +337,7 @@ export async function takeQueueOffer(guardianId: string, bookingId: string, acto
   if (b.status !== 'WAITING' || !e || !groupId || e.status !== 'WAITING' || !e.offerUntil || e.offerUntil <= new Date()) throw new BookingError('NO_OFFER', 'This seat offer has ended · عرض المكان ده خلص', 409)
   await withSeatLock(groupId, async () => {
     if (!(await placeEntry(e.id, groupId, actorId, { offered: true }))) throw new BookingError('NO_OFFER', 'This seat offer has ended · عرض المكان ده خلص', 409)
+    await forgetQuote({ id: b.id }, groupId)
     await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'HOLD', waitingEntryId: null, classSectionId: groupId } })
     await placeUnlocked(b.id, actorId)
   })
@@ -314,8 +367,10 @@ async function placeUnlocked(bookingId: string, actorId: string, holdHours?: num
   if (b.mode === 'RECORDED') {
     const { enrol } = await import('@/lib/recorded/engine')
     // the family books its own child: the staff place checks of enrol() are passed as the company
-    const r = await enrol({ id: actorId, role: 'SUPER_ADMIN' } as never, { studentId, campusId: b.campusId!, levelId: b.levelId!, plan: (b.plan as 'ONE_TIME' | 'SUBSCRIPTION') ?? 'ONE_TIME' })
+    const r = await enrol({ id: actorId, role: 'SUPER_ADMIN' } as never, { studentId, campusId: b.campusId!, levelId: b.levelId!, plan: (b.plan as 'ONE_TIME' | 'SUBSCRIPTION') ?? 'ONE_TIME' }, { price: (now) => bookedOr(b, now) })
     groupId = r.groupId
+    // S845 (owner 15/12): the recorded course's rules are accepted at booking too (the family saw them in the booking dialog)
+    await rulesAcceptedAtBooking(b.guardianId, studentId, r.groupId).catch((e) => console.error('[BOOKING] rules acceptance (recorded)', e))
   } else if (!groupId) {
     const level = await prisma.level.findUnique({ where: { id: b.levelId! }, select: { subjectId: true } })
     const w = await joinQueue({ studentId, subjectId: level!.subjectId, levelId: b.levelId, campusId: b.campusId!, source: 'BOOKING', userId: actorId })
@@ -332,11 +387,13 @@ async function placeUnlocked(bookingId: string, actorId: string, holdHours?: num
     const old = await prisma.studentEnrollment.findFirst({ where: { studentId, classSectionId: groupId }, select: { id: true } })
     if (old) await prisma.studentEnrollment.update({ where: { id: old.id }, data: { status: 'ACTIVE', withdrawalReason: null } })
     else await createYearEnrollmentForStudent({ studentId, academicYearId: year.id, classSectionId: groupId, rollNumber: reg.replace(/\//g, '-'), deliveryMode: b.mode === 'ONLINE' ? 'ONLINE' : 'PHYSICAL' })
+    // S2735: on his package before the first invoice; closed or full meanwhile → the group's normal price, and the desk is told by the log
+    if (b.familyPackageId) await subscribe({ studentId, groupId, packageId: b.familyPackageId, plan: b.packagePlan === 'LEVEL' ? 'LEVEL' : 'MONTH', userId: actorId, monthly: b.quotedPrice === null ? undefined : await bookedPackagePrice(b, b.familyPackageId) }).catch((e) => console.error('[BOOKING] package', e))
     const { generateMissingCycleInvoices } = await import('@/lib/groups/generate-invoices')
     await generateMissingCycleInvoices(groupId, actorId, studentId).catch((e) => console.error('[BOOKING] first invoice', e))
     // six phases E: an "after payment" group keeps the seat but the child joins only when paid (the booking tells the family)
     await (await import('@/lib/groups/entry')).holdUntilPaid(studentId, groupId, { tellFamily: false }).catch((e) => console.error('[BOOKING] hold until paid', e))
-    await (await import('@/lib/groups/start')).checkReady(groupId).catch(() => false)
+    await (await import('@/lib/groups/start')).checkReady(groupId).catch(quietly('booking → ready to start', false))
     // W11 (final test, 15/12): the family booked a group itself → the child's other waits for this course (same level, or
     // level not decided) are answered, the same as when the desk adds him (it never blocks the booking)
     try {
@@ -359,6 +416,13 @@ async function placeUnlocked(bookingId: string, actorId: string, holdHours?: num
   await tellFamily(b.id)
 }
 
+const bookedOr = async (b: { quotedPrice: unknown; createdAt: Date }, now: number) => priceToBill(now, b.quotedPrice === null ? null : Number(b.quotedPrice), b.createdAt, await priceHoldDays())
+
+async function bookedPackagePrice(b: { quotedPrice: unknown; createdAt: Date }, packageId: string) {
+  const p = await prisma.familyPackage.findUnique({ where: { id: packageId }, select: { monthly: true } })
+  return p ? bookedOr(b, Number(p.monthly)) : undefined
+}
+
 async function rulesAcceptedAtBooking(guardianId: string | null, studentId: string, groupId: string) {
   if (!guardianId) return
   const g = await prisma.guardian.findUnique({ where: { id: guardianId }, select: { userId: true } })
@@ -375,10 +439,20 @@ async function rulesAcceptedAtBooking(guardianId: string | null, studentId: stri
 async function dueByHold(invoiceId: string, holdUntil: Date) {
   try {
     await prisma.feeInvoice.updateMany({ where: { id: invoiceId, dueDate: { gt: holdUntil }, status: { in: ['ISSUED', 'OVERDUE'] } }, data: { dueDate: holdUntil } })
+    // S2550: the first instalment is what confirms the seat, so it cannot be later than the hold («instalment 1: 1 Jan», seat gone on 27 Dec)
+    const day = new Date(`${cairoToday(holdUntil)}T00:00:00Z`)
+    await prisma.invoiceInstallment.updateMany({ where: { invoiceId, n: 1, dueDate: { gt: day } }, data: { dueDate: day } })
   } catch (e) { console.error('[BOOKING] due by hold', e) } // never breaks the booking
 }
 
 // ── keeping bookings up to date ──────────────────────────────────────────────
+
+/** What the first instalment asks for (null = no schedule). */
+async function firstPart(invoiceId: string | null): Promise<number | null> {
+  if (!invoiceId) return null
+  const p = await prisma.invoiceInstallment.findFirst({ where: { invoiceId, n: 1 }, select: { amount: true } })
+  return p ? Number(p.amount) : null
+}
 
 let lastSync = 0
 /** `guardianId`: only that family, at once (its own page). Without: everyone, at most every 30 s (or `force`, the daily job). */
@@ -403,8 +477,8 @@ export async function syncBookings(force: boolean | { guardianId: string } = fal
     if (b.status === 'WAITING') {
       const w = b.waitingEntryId ? await prisma.waitingListEntry.findUnique({ where: { id: b.waitingEntryId }, select: { status: true, placedClassSectionId: true } }) : null
       if (w?.status === 'PLACED') {
-        // W11: the child already has a confirmed booking in that group (the family booked it) → this wait is answered, not a second booking
-        const twin = w.placedClassSectionId && b.studentId ? await prisma.courseBooking.findFirst({ where: { id: { not: b.id }, studentId: b.studentId, classSectionId: w.placedClassSectionId, status: 'CONFIRMED' }, select: { id: true } }) : null
+        // W11: the child already has a booking in that group (the family booked it, also before paying) → this wait is answered, not a second booking
+        const twin = w.placedClassSectionId && b.studentId ? await prisma.courseBooking.findFirst({ where: { id: { not: b.id }, studentId: b.studentId, classSectionId: w.placedClassSectionId, status: { in: ['REVIEW', 'HOLD', 'CONFIRMED'] } }, select: { id: true } }) : null
         if (twin) await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'CANCELLED', reason: 'booked another group of this course' } })
         else await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'CONFIRMED', confirmedAt: new Date(), classSectionId: w.placedClassSectionId ?? b.classSectionId } })
       }
@@ -416,7 +490,8 @@ export async function syncBookings(force: boolean | { guardianId: string } = fal
     // (the parent may be on the Paymob page when the hold ends; the webhook would then find a cancelled invoice)
     const paying = inv && b.invoiceId ? await prisma.onlinePayment.count({ where: { invoiceId: b.invoiceId, status: 'PENDING', createdAt: { gte: new Date(Date.now() - 2 * 3600_000) } } }) : 0
     const state = inv ? { totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), refundedAmount: Number(inv.refundedAmount ?? 0), status: inv.status, proofStatus: paying ? 'PENDING' : inv.proofStatus } : null
-    if (invoicePaid(state, !!inv?.classSection?.installmentsAllowed)) {
+    const parts = !!inv?.classSection?.installmentsAllowed
+    if (invoicePaid(state, parts, parts ? await firstPart(b.invoiceId) : null)) {
       await prisma.courseBooking.update({ where: { id: b.id }, data: { status: 'CONFIRMED', confirmedAt: new Date(), holdUntil: null } })
       await tellFamily(b.id)
       confirmed++
@@ -432,6 +507,12 @@ export async function syncBookings(force: boolean | { guardianId: string } = fal
       }
       await release(b.id, 'EXPIRED', 'Not paid in time · مادفعش في الميعاد')
       expired++
+    } else if (b.holdUntil && b.holdUntil <= new Date() && state && state.paidAmount > 0 && state.proofStatus !== 'PENDING') {
+      // night 25/12: a part smaller than the first instalment and the time is over: there is money, so a person decides
+      if (b.remindersSent < 3) {
+        await prisma.courseBooking.update({ where: { id: b.id }, data: { remindersSent: 3 } })
+        await tellStaffUnpaidAttending(b.id, state.paidAmount)
+      }
     } else if (b.holdUntil && !(state && state.paidAmount > 0)) {
       // six phases E: remind the family a day and 3 hours before the seat is let go
       const left = (new Date(b.holdUntil).getTime() - Date.now()) / 3_600_000
@@ -458,7 +539,20 @@ async function release(bookingId: string, status: BookingStatus, reason: string,
   if (b.studentId && b.classSectionId && b.status === 'HOLD') {
     await prisma.studentEnrollment.updateMany({ where: { studentId: b.studentId, classSectionId: b.classSectionId, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] } }, data: { status: 'WITHDRAWN', withdrawalReason: status === 'EXPIRED' ? 'BOOKING_EXPIRED' : 'BOOKING_CANCELLED' } })
     if (b.invoiceId) await prisma.feeInvoice.updateMany({ where: { id: b.invoiceId, paidAmount: 0 }, data: { status: 'CANCELLED', notes: `Booking ${status.toLowerCase()} · الحجز ${status === 'EXPIRED' ? 'انتهى' : 'اتلغى'}` } })
-    await notifySeatFreed(b.classSectionId).catch(() => null)
+    await notifySeatFreed(b.classSectionId).catch(quietly('booking → seat freed', null))
+    // events session note (22/12): the group may have gone on to next month while the booking was still unpaid — the child
+    // was carried into the new group with a new invoice. Follow «continue next month» and take him out there too, as long
+    // as nothing was paid there (a paid month is the family's choice and stays).
+    let next = (await prisma.classSection.findUnique({ where: { id: b.classSectionId }, select: { advancedToId: true } }))?.advancedToId ?? null
+    for (let hop = 0; next && hop < 6; hop++) {
+      const paid = await prisma.feeInvoice.count({ where: { studentId: b.studentId, classSectionId: next, paidAmount: { gt: 0 } } })
+      if (paid) break
+      const out = await prisma.studentEnrollment.updateMany({ where: { studentId: b.studentId, classSectionId: next, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] } }, data: { status: 'WITHDRAWN', withdrawalReason: status === 'EXPIRED' ? 'BOOKING_EXPIRED' : 'BOOKING_CANCELLED' } })
+      if (!out.count) break
+      await prisma.feeInvoice.updateMany({ where: { studentId: b.studentId, classSectionId: next, paidAmount: 0, status: { not: 'CANCELLED' } }, data: { status: 'CANCELLED', notes: `Booking ${status.toLowerCase()} · الحجز ${status === 'EXPIRED' ? 'انتهى' : 'اتلغى'}` } })
+      await notifySeatFreed(next).catch(quietly('booking → seat freed', null))
+      next = (await prisma.classSection.findUnique({ where: { id: next }, select: { advancedToId: true } }))?.advancedToId ?? null
+    }
   }
   if (b.waitingEntryId) await leaveQueue({ id: b.waitingEntryId }, 'BOOKING_ENDED', deciderId)
   if (b.code && !paidSomething) await giveBackCode(b).catch((e) => console.warn('[BOOKING] code not given back', e))
@@ -494,7 +588,7 @@ export async function reopenAfterVoid(invoiceId: string, staffIds: string[], rec
   const inv = await prisma.feeInvoice.findUnique({ where: { id: invoiceId }, select: { totalAmount: true, paidAmount: true, refundedAmount: true, status: true, proofStatus: true, classSection: { select: { installmentsAllowed: true } } } })
   if (!inv) return 0
   // still paid enough (installments / another payment): the booking stays confirmed
-  if (invoicePaid({ totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), refundedAmount: Number(inv.refundedAmount ?? 0), status: inv.status, proofStatus: inv.proofStatus }, !!inv.classSection?.installmentsAllowed)) return 0
+  if (invoicePaid({ totalAmount: Number(inv.totalAmount), paidAmount: Number(inv.paidAmount), refundedAmount: Number(inv.refundedAmount ?? 0), status: inv.status, proofStatus: inv.proofStatus }, !!inv.classSection?.installmentsAllowed, await firstPart(invoiceId))) return 0
   const rules = await prisma.bookingRule.findMany()
   let n = 0
   for (const b of rows) {
@@ -573,7 +667,7 @@ export async function decide(staff: { id: string; role: string }, bookingId: str
     const opts = await placementOptions(b.id)
     if (!place2?.levelId || !opts.levels.some((l) => l.id === place2.levelId)) throw new BookingError('NO_LEVEL', 'Choose the level · اختار المستوى')
     if (place2.groupId && !opts.groups.some((g) => g.id === place2.groupId && g.levelId === place2.levelId)) throw new BookingError('NO_GROUP', 'Choose a group of this level · اختار جروب من المستوى ده')
-    await prisma.courseBooking.update({ where: { id: b.id }, data: { levelId: place2.levelId, classSectionId: place2.groupId || null, plan: b.mode === 'RECORDED' ? place2.plan || b.plan || 'ONE_TIME' : b.plan, status: 'REVIEW', decidedById: staff.id } })
+    await prisma.courseBooking.update({ where: { id: b.id }, data: { levelId: place2.levelId, classSectionId: place2.groupId || null, plan: b.mode === 'RECORDED' ? place2.plan || b.plan || 'ONE_TIME' : b.plan, quotedPrice: null, status: 'REVIEW', decidedById: staff.id } })
     await place(b.id, staff.id)
   } else if (action === 'APPROVE') {
     if (b.status !== 'REVIEW') throw new BookingError('CLOSED', 'Already decided · اتقرر قبل كده', 409)
@@ -629,14 +723,16 @@ export async function shape(rows: Awaited<ReturnType<typeof prisma.courseBooking
     attended.set(`${e.studentId}|${e.classSectionId}`, (attended.get(`${e.studentId}|${e.classSectionId}`) ?? 0) + n)
   }
   const offers = new Map((waitingIds.length ? await prisma.waitingListEntry.findMany({ where: { id: { in: waitingIds }, status: 'WAITING', offerUntil: { gt: new Date() } }, select: { id: true, offerUntil: true } }) : []).map((e) => [e.id, e.offerUntil]))
+  const days = rows.some((b) => b.quotedPrice !== null) ? await priceHoldDays() : 0
   return rows.map((b) => {
+    const kept = b.quotedPrice !== null && !b.invoiceId && ['REVIEW', 'HOLD', 'WAITING'].includes(b.status) ? heldUntil(b.createdAt, days) : null
     const l = listings.find((x) => x.slug === b.listingSlug)
     const g = groups.find((x) => x.id === b.classSectionId)
     const inv = invoices.find((x) => x.id === b.invoiceId)
     const who = students.find((x) => x.id === b.studentId) ?? members.find((x) => x.id === b.memberId)
     const lv = levels.find((x) => x.id === b.levelId)
     return {
-      id: b.id, status: b.status as BookingStatus, statusText: STATUS_TEXT[b.status as BookingStatus], mode: b.mode, plan: b.plan, code: b.code,
+      id: b.id, keptPrice: kept && kept > new Date() ? { amount: Number(b.quotedPrice), until: kept } : null, status: b.status as BookingStatus, statusText: STATUS_TEXT[b.status as BookingStatus], mode: b.mode, plan: b.plan, code: b.code,
       // C05: never the link name (nova-explorer) — the course title, else the course of the level
       course: { slug: b.listingSlug, en: l?.titleEn || lv?.subject?.name || b.listingSlug, ar: l?.titleAr || l?.titleEn || lv?.subject?.name || b.listingSlug }, level: lv ? `${lv.subject?.name ?? ''} — ${lv.name}` : null,
       who: who ? `${who.firstName} ${who.lastName}` : '—', registrationNumber: (who as { registrationNumber?: string } | undefined)?.registrationNumber ?? null,
@@ -677,11 +773,14 @@ async function tellStaff(bookingId: string, guardian: Guardian, person: FamilyPe
   } catch (e) { console.warn('[BOOKING_NOTIFY]', e) }
 }
 
-async function tellStaffUnpaidAttending(bookingId: string) {
+async function tellStaffUnpaidAttending(bookingId: string, partPaid?: number) {
   try {
     const v = await bookingView(bookingId)
     const staff = await staffForBooking(bookingId, ['SUPER_ADMIN', 'ADMIN', 'SECRETARY', 'BRANCH_MANAGER'])
-    await notifyUsers(staff, 'BOOKING_NEW', {
+    await notifyUsers(staff, 'BOOKING_NEW', partPaid ? {
+      title: `Paid less than the first instalment: ${v?.who ?? ''} — ${v?.course.en ?? ''}`, message: `The seat time ended and only ${partPaid} EGP came in. Decide: collect the rest, more time, or let the seat go.`,
+      titleAr: `دفع أقل من أول قسط: ${v?.who ?? ''} — ${v?.course.ar ?? ''}`, messageAr: `مهلة المكان خلصت واللي وصل ${partPaid} ج.م بس. قرّر: تحصيل الباقي، مهلة تانية، أو المكان يفضى.`, relatedId: bookingId,
+    } : {
       title: `Unpaid but attending: ${v?.who ?? ''} — ${v?.course.en ?? ''}`, message: 'The seat time ended unpaid, but the student already attends. Decide: Exclude, or give more time.',
       titleAr: `مادفعش وبيحضر: ${v?.who ?? ''} — ${v?.course.ar ?? ''}`, messageAr: 'مهلة المكان خلصت من غير دفع، بس الطالب بيحضر فعلًا. قرّر: استبعاد أو مهلة تانية.', relatedId: bookingId,
     })

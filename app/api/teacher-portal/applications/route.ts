@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { errors, createdResponse, paginatedResponse } from '@/lib/api-response'
@@ -7,7 +8,7 @@ import { z } from 'zod'
 const createSchema = z.object({
   type: z.enum(['LEAVE', 'ADVANCE_SALARY', 'PROGRESS_UPDATE', 'OTHER']),
   title: z.string().min(2).max(100),
-  description: z.string().min(5),
+  description: z.string().max(SHORT_MAX, SHORT_TOO_LONG).min(5),
 })
 
 const querySchema = z.object({

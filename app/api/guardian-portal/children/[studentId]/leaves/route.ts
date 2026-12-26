@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { errors, createdResponse, successResponse } from '@/lib/api-response'
@@ -10,7 +11,7 @@ const createLeaveSchema = z.object({
   leaveType: z.enum(['CASUAL', 'SICK', 'EMERGENCY', 'OTHER']),
   startDate: z.string().refine((d) => !isNaN(new Date(d).getTime()), 'Invalid date'),
   endDate: z.string().refine((d) => !isNaN(new Date(d).getTime()), 'Invalid date'),
-  reason: z.string().min(5, 'Reason must be at least 5 characters').max(1000),
+  reason: z.string().min(5, 'Reason must be at least 5 characters').max(SHORT_MAX, SHORT_TOO_LONG),
 })
 
 export async function GET(

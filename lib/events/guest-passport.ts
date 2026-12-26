@@ -223,7 +223,7 @@ async function giftQuestions(data: VideoData, seed: string) {
 
 /** The next open event a friend of this age may book (the same branch first). */
 async function nextEvent(p: Row, age: number | null) {
-  const rows = await prisma.event.findMany({ where: { status: 'PUBLISHED', inviteOnly: false, audience: 'ANYONE', formId: { not: null }, days: { some: { date: { gte: cairoToday() } } } }, include: { days: true }, take: 100 })
+  const rows = await prisma.event.findMany({ where: { status: 'PUBLISHED', inviteOnly: false, host: { is: null }, audience: 'ANYONE', formId: { not: null }, days: { some: { date: { gte: cairoToday() } } } }, include: { days: true }, take: 100 })
   const open = rows.map((e) => ({ e, first: sortDays(e.days)[0] })).filter((x) => x.first && startsAt(x.first) > new Date() && ageFits(x.e, age ?? x.e.ageFrom))
   open.sort((a, b) => Number(b.e.campusId === p.campusId) - Number(a.e.campusId === p.campusId) || a.first.date.localeCompare(b.first.date))
   const x = open[0]

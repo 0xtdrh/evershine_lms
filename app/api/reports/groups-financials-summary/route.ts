@@ -13,7 +13,7 @@ import { prisma } from '@/lib/prisma'
 import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { getActiveAcademicYear } from '@/lib/academic/engine'
-import { computeTeacherGroupPay } from '@/lib/groups/teacher-pay'
+import { computeTeacherGroupPay, formerTeachersPay } from '@/lib/groups/teacher-pay'
 import type { Role } from '@prisma/client'
 import { checkPermission } from '@/lib/rbac'
 
@@ -63,6 +63,7 @@ export async function GET(_request: NextRequest) {
       const breakdown = await computeTeacherGroupPay(g.id, teacherId, g.currentCycleNumber)
       teacherPay = breakdown.total
     }
+    for (const p of await formerTeachersPay(g.id, g.currentCycleNumber)) teacherPay += p.total // S2668
 
     const key = g.campus.id
     if (!byBranch.has(key)) {

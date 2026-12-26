@@ -19,6 +19,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import { useI18n } from '@/lib/i18n/client'
+import { collectionHref } from '@/lib/navigation/collection'
 
 interface NavItem {
   href: string
@@ -33,7 +34,7 @@ const home: NavItem = { href: '/dashboard', label: 'Home', ar: 'الرئيسية
 const settings: NavItem = { href: '/dashboard/settings', label: 'Settings', ar: 'الإعدادات', icon: Settings }
 const students: NavItem = { href: '/dashboard/students', label: 'Students', ar: 'الطلاب', icon: Users }
 const groups: NavItem = { href: '/dashboard/groups', label: 'Groups', ar: 'الجروبات', icon: UsersRound }
-const collection: NavItem = { href: '/dashboard/accountant/fees', label: 'Fee Collection', ar: 'التحصيل', icon: Banknote }
+const collection = (role: string): NavItem => ({ href: collectionHref(role), label: 'Fee Collection', ar: 'التحصيل', icon: Banknote })
 // phase 2 (owner 28/11): the parent's bar = home / children / money / messages / more
 const portal: NavItem[] = [
   { href: '/dashboard/parent-home', label: 'Home', ar: 'الرئيسية', icon: LayoutDashboard },
@@ -42,7 +43,7 @@ const portal: NavItem[] = [
   { href: '/dashboard/announcements', label: 'Announcements', ar: 'الرسائل', icon: MessageCircle },
   { href: '/dashboard/more', label: 'More', ar: 'المزيد', icon: MoreHorizontal },
 ]
-const ROLE_NAV_MAP: Record<string, NavItem[]> = {
+export const ROLE_NAV_MAP: Record<string, NavItem[]> = {
   STUDENT: [
     home,
     { href: '/dashboard/learning', label: 'My Learning', ar: 'تعلّمي', icon: BookOpen },
@@ -59,12 +60,12 @@ const ROLE_NAV_MAP: Record<string, NavItem[]> = {
     { href: '/dashboard/lms', label: 'LMS', ar: 'المنصة', icon: BookOpen },
     settings,
   ],
-  SUPER_ADMIN: [home, students, groups, collection, { href: '/dashboard/settings-center', label: 'Settings Centre', ar: 'الإعدادات', icon: Settings }],
-  ADMIN: [home, students, groups, collection, { href: '/dashboard/settings-center', label: 'Settings Centre', ar: 'الإعدادات', icon: Settings }],
-  BRANCH_MANAGER: [home, students, groups, collection, { href: '/dashboard/schedule', label: 'Groups Schedule', ar: 'الجدول', icon: CalendarClock }],
-  SECRETARY: [home, students, groups, { href: '/dashboard/attendance/sections', label: 'Attendance', ar: 'الحضور', icon: ClipboardCheck }, collection],
+  SUPER_ADMIN: [home, students, groups, collection('SUPER_ADMIN'), { href: '/dashboard/settings-center', label: 'Settings Centre', ar: 'الإعدادات', icon: Settings }],
+  ADMIN: [home, students, groups, collection('ADMIN'), { href: '/dashboard/settings-center', label: 'Settings Centre', ar: 'الإعدادات', icon: Settings }],
+  BRANCH_MANAGER: [home, students, groups, collection('BRANCH_MANAGER'), { href: '/dashboard/schedule', label: 'Groups Schedule', ar: 'الجدول', icon: CalendarClock }],
+  SECRETARY: [home, students, groups, { href: '/dashboard/attendance/sections', label: 'Attendance', ar: 'الحضور', icon: ClipboardCheck }, collection('SECRETARY')],
   ACCOUNTANT: [
-    home, collection,
+    home, collection('ACCOUNTANT'),
     { href: '/dashboard/wallet', label: 'Wallet & Top-ups', ar: 'المحفظة', icon: Wallet },
     { href: '/dashboard/accountant/expenses', label: 'Expense Ledger', ar: 'المصروفات', icon: BookOpen },
     settings,

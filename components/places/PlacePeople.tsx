@@ -126,7 +126,7 @@ export function PlacePeople({ places }: { places: { id: string; name: string }[]
                 {addable.map((t) => <option key={t.id} value={t.id}>{t.name} — {t.primary}</option>)}
               </select>
               <Button size="sm" variant="outline" disabled={!pick || addTeacher.isPending} onClick={() => addTeacher.mutate()}><Plus className="me-1 h-4 w-4" />{L('Add', 'ضيف')}</Button>
-              {can('teachers', 'create') && <Link href="/dashboard/teachers/new"><Button size="sm" variant="ghost">{L('New instructor', 'مدرب جديد')}</Button></Link>}
+              {can('teachers', 'create') && <Link href={`/dashboard/teachers/new?campusId=${target}`}><Button size="sm" variant="ghost">{L('New instructor', 'مدرب جديد')}</Button></Link>}
               {places.length > 1 && !place && <span className="text-xs text-slate-500">{L('Adds to:', 'هيتضاف لـ:')} {places[0].name}</span>}
             </div>
           )}

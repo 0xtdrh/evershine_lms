@@ -18,6 +18,7 @@ import { cairoToday } from '@/lib/dates/cairo'
 import type { PayStatement } from '@/lib/teachers/pay-statement'
 import type { StatementSlip } from '@/lib/salaries/from-statement'
 import { MonthInput } from '@/components/ui/month-input'
+import { PaperFoot } from '@/components/prints/PaperFoot'
 
 type Statement = PayStatement & { slip?: StatementSlip | null; canApprove?: boolean }
 
@@ -68,7 +69,7 @@ function View({ id }: { id: string }) {
       <style>{'@media print { @page { size: A4; margin: 12mm; } body { background: #fff; } }'}</style>
       <div className="mx-auto mb-4 flex max-w-3xl flex-wrap items-center justify-center gap-2 px-4 print:hidden">
         <label className="text-sm" htmlFor="ps-month">{L('Month', 'الشهر')}</label>
-        <MonthInput id="ps-month" className="h-9 w-40" value={month} onChange={setMonth} />
+        <MonthInput id="ps-month" className="h-9 w-40" value={month} max={thisMonth()} onChange={setMonth} />
         <select aria-label={L('Place', 'الفرع')} className="h-9 rounded-md border px-2 text-sm" value={campusId} onChange={(e) => { setCampusId(e.target.value); setGroupId('') }}>
           <option value="">{L('All places', 'كل الفروع')}</option>
           {places.map(([cid, name]) => <option key={cid} value={cid}>{name}</option>)}
@@ -133,7 +134,7 @@ function View({ id }: { id: string }) {
           {st.groups.map((g) => (
             <section key={g.id} className="mb-5 break-inside-avoid">
               <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2 border-b pb-1">
-                <h2 className="text-sm font-bold">{g.label} <span className="font-normal text-gray-500">· {g.place} · {KIND(g.payKind, g.coveredOnly)}</span></h2>
+                <h2 className="text-sm font-bold">{g.label} <span className="font-normal text-gray-500">· {g.place} · {KIND(g.payKind, g.coveredOnly)}{g.former && ` · ${L('before the group went to another instructor', 'قبل ما الجروب يروح لمدرب تاني')}`}</span></h2>
                 <b>{money(g.total)}</b>
               </div>
               {(g.onlineSessions > 0 || g.recordedSessions > 0 || g.online) && (
@@ -142,6 +143,9 @@ function View({ id }: { id: string }) {
                   {L('branch sessions', 'حصص فرع')} {g.branchSessions} = {money(g.branchAmount)} · {L('online sessions', 'حصص أونلاين')} {g.onlineSessions} = {money(g.onlineAmount)}
                   {g.recordedSessions > 0 && <> · {L('recorded (not paid per session)', 'مسجلة (من غير أجر بالحصة)')} {g.recordedSessions}</>}
                 </p>
+              )}
+              {g.share && (g.percentAmount !== 0 || g.fixedAmount !== 0) && (
+                <p className="mb-1 rounded bg-sky-50 px-2 py-1 text-xs text-sky-900" data-testid="pay-share">{L(`More than one instructor had this group: ${g.share.mine} of ${g.share.of} sessions. The percentage / fixed amount is divided by the sessions.`, `الجروب ده كان مع أكتر من مدرب: ${g.share.mine} من ${g.share.of} حصص. النسبة أو المبلغ الثابت متقسّم بعدد الحصص.`)}</p>
               )}
               {g.payKind === 'NONE' && !g.coveredOnly && (
                 <p className="mb-1 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800 print:hidden">{L('⚠ No pay is set for this instructor in this group — set it on the group page (instructor pay) or on the instructor page, then open the statement again.', '⚠ مفيش أجر متحدد للمدرب ده في الجروب ده — حدده من صفحة الجروب (أجر المدرب) أو من صفحة المدرب، وافتح الكشف تاني.')}</p>
@@ -175,6 +179,7 @@ function View({ id }: { id: string }) {
             <p key={i} className={`text-xs ${a.amount < 0 ? 'text-red-700' : 'text-emerald-700'}`}>{a.amount < 0 ? L('Deduction', 'خصم') : L('Bonus', 'إضافة')} · {a.date} · {a.reason}: <b>{money(Math.abs(a.amount))}</b></p>
           ))}
           <div className="mt-4 flex justify-between border-t-2 pt-2 text-base font-bold" style={{ borderColor: '#1B4F8A' }}><span>{L('Net', 'الصافي')}</span><span>{money(st.totals.net)}</span></div>
+          <PaperFoot paper="teacherPay" />
           <p className="mt-6 text-center text-xs text-gray-400">TechNova · {cairoToday()}</p>
         </div>
       )}

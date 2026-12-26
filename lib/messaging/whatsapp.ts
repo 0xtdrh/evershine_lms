@@ -25,21 +25,14 @@ export function isAutoWhatsAppConfigured(): boolean {
  * NOTE: business-initiated messages need an approved template on Meta's side;
  * wire the template name here when the account is set up.
  */
-export async function sendWhatsAppText(phone: string, text: string, opts: { now?: boolean } = {}): Promise<boolean> {
+export async function sendWhatsAppText(phone: string, text: string, opts: import('@/lib/whatsapp/engine').OutOpts = {}): Promise<boolean> {
   if (!isAutoWhatsAppConfigured()) return false
   const to = whatsappNumber(phone)
   if (!to) return false
   try {
-    if (!opts.now) {
-      const { holdMessage, isQuietNow } = await import('@/lib/quiet/engine')
-      if (await isQuietNow()) { await holdMessage(phone, text); return true }
-    }
-    const res = await fetch(`https://graph.facebook.com/v20.0/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${process.env.WHATSAPP_CLOUD_TOKEN}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body: text } }),
-    })
-    return res.ok
+    // fix batch part د (22/12): every message goes through the outbox (stop list, month limit, quiet hours, queue, retries)
+    const { enqueue } = await import('@/lib/whatsapp/engine')
+    return await enqueue(phone, to, text, opts)
   } catch (err) {
     console.error('[WHATSAPP_SEND]', err)
     return false

@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server'
+import { SHORT_MAX, SHORT_TOO_LONG } from '@/lib/validation/note'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { z } from 'zod'
 
 const reviewSchema = z.object({
   status: z.enum(['APPROVED', 'REJECTED']),
-  reviewerNote: z.string().trim().max(500).optional().nullable(),
+  reviewerNote: z.string().trim().max(SHORT_MAX, SHORT_TOO_LONG).optional().nullable(),
 })
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {

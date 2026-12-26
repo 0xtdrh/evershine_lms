@@ -62,6 +62,7 @@ export async function recordWatch(studentId: string, r: WatchReport) {
       create: { studentId, blockId: b.id, sessionId: b.sessionId, classSectionId: r.groupId },
       update: {},
     }).catch(() => null)
+    ;(await import('@/lib/nova/learning')).novaLesson(studentId, r.groupId, b.id, true) // S2050
     const g = await prisma.classSection.findUnique({ where: { id: r.groupId }, select: { kind: true } })
     if (g?.kind === 'RECORDED') await (await import('@/lib/recorded/engine')).tryCertificate(studentId, r.groupId).catch(() => null)
   }

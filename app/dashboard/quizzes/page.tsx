@@ -106,13 +106,13 @@ function Paper({ groupId, quiz, students, onDone }: { groupId: string; quiz: Qui
 }
 
 function Analysis({ groupId, blockId }: { groupId: string; blockId: string }) {
-  const { data } = useQuery({ queryKey: ['quiz-analysis', groupId, blockId], queryFn: () => fetchApi<{ id: string; textEn: string; type: string; answered: number; percentCorrect: number | null; commonWrong: string | null }[]>(`/api/quizzes/analysis?b=${blockId}&g=${groupId}`) })
+  const { data } = useQuery({ queryKey: ['quiz-analysis', groupId, blockId], queryFn: () => fetchApi<{ id: string; textEn: string; textAr: string; type: string; answered: number; percentCorrect: number | null; commonWrong: string | null; commonWrongAr: string | null }[]>(`/api/quizzes/analysis?b=${blockId}&g=${groupId}`) })
   if (!data) return <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
   if (!data.length) return <p className="text-sm text-slate-500">{L('No finished tries yet.', 'لسه مفيش محاولات خلصت.')}</p>
   return (
     <table className="w-full text-xs">
       <thead><tr className="text-start text-slate-500"><th className="p-1 text-start">{L('Question (hardest first)', 'السؤال (الأصعب الأول)')}</th><th className="p-1">{L('Answered', 'جاوبوا')}</th><th className="p-1">{L('Correct', 'صح')}</th><th className="p-1 text-start">{L('Most chosen wrong answer', 'أكتر إجابة غلط اتختارت')}</th></tr></thead>
-      <tbody>{data.map((r) => <tr key={r.id} className="border-t border-slate-100"><td className="p-1">{r.textEn || typeLabel(r.type)}</td><td className="p-1 text-center">{r.answered}</td><td className={`p-1 text-center font-semibold ${(r.percentCorrect ?? 100) < 50 ? 'text-rose-600' : 'text-emerald-700'}`}>{r.percentCorrect ?? '—'}%</td><td className="p-1">{r.commonWrong ?? '—'}</td></tr>)}</tbody>
+      <tbody>{data.map((r) => <tr key={r.id} className="border-t border-slate-100"><td className="p-1">{L(r.textEn, r.textAr) || typeLabel(r.type)}</td><td className="p-1 text-center">{r.answered}</td><td className={`p-1 text-center font-semibold ${(r.percentCorrect ?? 100) < 50 ? 'text-rose-600' : 'text-emerald-700'}`}>{r.percentCorrect ?? '—'}%</td><td className="p-1">{(r.commonWrong && L(r.commonWrong, r.commonWrongAr ?? r.commonWrong)) ?? '—'}</td></tr>)}</tbody>
     </table>
   )
 }
@@ -181,7 +181,7 @@ export default function QuizzesPage() {
           <SelectContent>{(groups ?? []).map((g) => <SelectItem key={g.id} value={g.id}>{g.label} · {g.course} {g.level}</SelectItem>)}</SelectContent>
         </Select>
       </div>
-      {!groupId ? null : isLoading || !data ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : !data.quizzes.length ? <p className="text-sm text-slate-500">{L("This group's curriculum has no quizzes.", 'منهج الجروب ده مفيهوش كويزات.')}</p> : data.quizzes.map((q) => (
+      {!groupId ? null : isLoading || !data ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : !data.quizzes.length ? <p className="text-sm text-slate-500">{L("This group's curriculum has no quizzes. Choose another group above.", 'منهج الجروب ده مفيهوش كويزات. اختار جروب تاني من فوق.')}</p> : data.quizzes.map((q) => (
         <Card key={q.blockId}>
           <CardHeader className="pb-2">
             <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">

@@ -11,6 +11,7 @@ import { errors, successResponse } from '@/lib/api-response'
 import { requireSession, requirePermission } from '@/lib/academic/api-helpers'
 import { getTeacherByUserId } from '@/lib/academic/teacher-scope'
 import { canSeeTeacher } from '@/lib/places/server'
+import { tellSubstitutesNotNeeded } from '@/lib/leaves/engine'
 import type { Role } from '@prisma/client'
 
 export async function POST(
@@ -24,7 +25,7 @@ export async function POST(
   const { id } = await params
   const absence = await prisma.teacherAbsence.findUnique({
     where: { id },
-    include: { substitutes: { select: { status: true } } },
+    include: { substitutes: { select: { id: true, status: true, substituteTeacher: { select: { userId: true } }, classSection: { select: { className: true, sectionName: true } } } } },
   })
   if (!absence) return errors.notFound('Absence request')
   if (absence.status === 'CANCELLED' || absence.status === 'REJECTED') {
@@ -50,6 +51,9 @@ export async function POST(
       data: { status: 'DECLINED' },
     }),
   ])
+
+  // S2692: somebody already asked to cover it hears that it is over
+  await tellSubstitutesNotNeeded(absence.substitutes.filter((s) => s.status !== 'DECLINED').map((s) => ({ id: s.id, userId: s.substituteTeacher.userId, group: `${s.classSection.className} ${s.classSection.sectionName}`, day: absence.date.toISOString().slice(0, 10) })))
 
   return successResponse(updated)
 }

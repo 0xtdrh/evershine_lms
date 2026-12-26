@@ -16,6 +16,9 @@
 import { hasUnsavedTyping, installTypedGuard, SESSION_HOLD_EVENT } from './ui/typed-guard'
 import { browserLang, localizeFieldMessage, localizeMessage, networkMessage, validationSummary } from './i18n/api-messages'
 import { DB_DOWN_EVENT, checkDatabaseAfterError, noteRequestWorked } from './db/health-client'
+import { ENDED_HEADER, KEY_LIFE_MS, MAYBE_SAVED, newRequestKey, NOT_SENT, ONCE_HEADER, OTHER_TRY, pressEnded, REPEATED_HEADER, savesOnce } from './http/once-rules'
+import { notify } from './notify'
+import { noteServerTime } from './ui/phone-clock'
 import { announceFieldErrors } from './ui/field-errors'
 import { perfRequestEnd, perfRequestStart } from './perf/client'
 
@@ -102,8 +105,13 @@ export function sessionHoldResolved() { leavingExpiredSession = false }
 export function signOutToLogin() {
   leavingExpiredSession = true
   // S55: back to the same page after signing in again
-  const to = `/login?expired=1&callbackUrl=${encodeURIComponent(window.location.pathname + window.location.search)}`
-  import('next-auth/react').then(({ signOut }) => signOut({ callbackUrl: to })).catch(() => { window.location.href = to })
+  const back = encodeURIComponent(window.location.pathname + window.location.search)
+  // S843: ask WHY before the cookie is cleared (password changed on another device / account stopped) and carry it to the sign-in page
+  const go = (why: string | null) => {
+    const to = `/login?expired=1${why ? `&why=${why}` : ''}&callbackUrl=${back}`
+    import('next-auth/react').then(({ signOut }) => signOut({ callbackUrl: to })).catch(() => { window.location.href = to })
+  }
+  fetch('/api/public/session-reason', { cache: 'no-store' }).then((r) => r.json()).then((j: { why?: string | null }) => go(j?.why === 'PASSWORD_CHANGED' || j?.why === 'STOPPED' || j?.why === 'OTHER_DEVICE' ? j.why : null)).catch(() => go(null))
 }
 
 /**
@@ -113,6 +121,8 @@ export function signOutToLogin() {
  * a new change as usual.
  */
 const inFlight = new Map<string, Promise<any>>()
+/** Night 25/12: a POST whose answer never came keeps its key, so sending it again never saves twice (lib/http/once-rules.ts). */
+const unanswered = new Map<string, { key: string; at: number; told?: boolean }>()
 
 /** S861: fired after any saved change (POST / PUT / PATCH / DELETE that worked). */
 export const DATA_WROTE_EVENT = 'tn-data-wrote'
@@ -124,12 +134,48 @@ function baseRequest(endpoint: string, options: RequestInit = {}): Promise<any> 
   const key = `${method} ${endpoint} ${options.body ?? ''}`
   const running = inFlight.get(key)
   if (running) return running
-  const p = sendRequest(endpoint, options).finally(() => inFlight.delete(key))
+  if (method !== 'POST') return track(key, sendRequest(endpoint, options))
+  const old = unanswered.get(key), kept = old && Date.now() - old.at <= KEY_LIFE_MS ? old : undefined
+  // S2657: offline before the press → do not even try, so «it was not sent» is certain. Not while an earlier try to the same place
+  // still has no answer (or is on its way): that one may be saved, so the old sentence and its key stay.
+  if (savesOnce(endpoint) && offline() && !waitingFor(endpoint).length && !onItsWay(endpoint)) return Promise.reject(new ApiError(NOT_SENT(endpoint)[browserLang()], 0, 'NETWORK'))
+  const press = kept ?? { key: newRequestKey(), at: Date.now() }, said: Said = {}
+  return track(key, sendRequest(endpoint, { ...options, headers: { ...(options.headers as Record<string, string>), [ONCE_HEADER]: press.key } }, said)
+    .then((r) => { unanswered.delete(key); if (kept && said.repeated) sayRepeated(kept.at); else if (savesOnce(endpoint)) sayOtherTry(endpoint); return r }, (e) => {
+      if (e instanceof ApiError && pressEnded({ status: e.status, code: e.code, ended: !!said.ended }, !!kept)) unanswered.delete(key); else unanswered.set(key, press)
+      throw maybeSaved(endpoint, e) ? new ApiError(MAYBE_SAVED[browserLang()], e.status, e.code) : e
+    }))
+}
+const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false
+/** A try with other details is still on its way: it may be saved, so nobody may say «the payment was not sent» yet. */
+const onItsWay = (endpoint: string) => [...inFlight.keys()].some((k) => k.startsWith(`POST ${endpoint} `))
+const waitingFor = (endpoint: string) => [...unanswered].filter(([k, v]) => k.startsWith(`POST ${endpoint} `) && Date.now() - v.at <= KEY_LIFE_MS)
+/** «Try again» is not enough on a payment: the first question is «was it saved?». A reason the server knows (a closed month…) stays. */
+const maybeSaved = (endpoint: string, e: unknown): e is ApiError => e instanceof ApiError && savesOnce(endpoint)
+  && (e.code === 'NETWORK' || (e.status >= 500 && ['INTERNAL_ERROR', 'UNKNOWN_ERROR'].includes(e.code)))
+const at = (t: number) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
+/** Saved now, while an earlier try to the same place with other details never got its answer: said once. */
+function sayOtherTry(endpoint: string) {
+  const others = waitingFor(endpoint).filter(([, v]) => !v.told)
+  if (!others.length) return
+  others.forEach(([, v]) => { v.told = true })
+  const [title, text] = OTHER_TRY[browserLang()]
+  notify.warning(title, { id: 'request-other-try', duration: 20_000, description: text(at(Math.max(...others.map(([, v]) => v.at)))) })
+}
+/** What the server said about the press beside its answer. */
+interface Said { ended?: boolean; repeated?: boolean }
+/** The person may have meant a second, equal one (the first is in the list already): say that nothing new was recorded. */
+function sayRepeated(first: number) {
+  const ar = browserLang() === 'ar', when = at(first)
+  notify.warning(ar ? 'دي كانت متسجّلة من المرة الأولى' : 'This was already saved the first time', { id: 'request-repeated', duration: 20_000, description: ar ? `اتسجّلت ${when}، وماتسجّلش حاجة جديدة دلوقتي. لو عايز تسجّل واحدة كمان زيها، سجّلها من جديد.` : `Saved ${when}. Nothing new was recorded now. To record another one like it, enter it again.` })
+}
+function track(key: string, sent: Promise<any>): Promise<any> {
+  const p = sent.finally(() => inFlight.delete(key))
   inFlight.set(key, p)
   return p
 }
 
-async function sendRequest(endpoint: string, options: RequestInit = {}): Promise<any> {
+async function sendRequest(endpoint: string, options: RequestInit = {}, said: Said = {}): Promise<any> {
   const headers = {
     'Accept': 'application/json',
     ...options.headers,
@@ -157,6 +203,10 @@ async function sendRequest(endpoint: string, options: RequestInit = {}): Promise
   } finally {
     perfRequestEnd(endpoint, t0)
   }
+
+  said.ended = response.headers?.get?.(ENDED_HEADER) === '1'
+  said.repeated = response.headers?.get?.(REPEATED_HEADER) === '1'
+  if (endpoint === '/api/security/policy') noteServerTime(response.headers?.get?.('date'))
 
   if (!response.ok) {
     if (response.status === 401) leaveExpiredSession(endpoint)
@@ -220,7 +270,9 @@ async function sendRequest(endpoint: string, options: RequestInit = {}): Promise
   // S861 (12/12): a change was saved → the key numbers above the screen reload fresh (components/ui/key-numbers.tsx)
   const m = (options.method ?? 'GET').toUpperCase()
   if (m !== 'GET' && m !== 'HEAD' && typeof window !== 'undefined' && !endpoint.startsWith('/api/perf') && !endpoint.startsWith('/api/activity')) window.dispatchEvent(new Event(DATA_WROTE_EVENT))
-  return response.json()
+  if (m !== 'POST') return response.json()
+  // the line was cut in the middle of the answer: the change is not known to the person, so it counts as unanswered
+  return response.json().catch((e) => { throw e instanceof DOMException && e.name === 'AbortError' ? e : new ApiError(networkMessage(browserLang()), 0, 'NETWORK') })
 }
 
 /**
@@ -245,6 +297,27 @@ export async function fetchPaginatedApi<T>(
   return {
     data: (json.data ?? []) as T[],
     pagination: json.pagination ?? { page: 1, limit: 50, total: 0, totalPages: 1 },
+  }
+}
+
+/**
+ * S2657: the few places that call `fetch` themselves (a file, an export). A dead connection gave the browser's own «Failed to
+ * fetch» in English. A receipt has no request key: after it went out nobody knows if it arrived, so she looks before sending again.
+ */
+export async function fetchDirect(url: string, init: RequestInit, what: 'RECEIPT' | 'FILE' = 'FILE'): Promise<Response> {
+  const lang = browserLang(), wasOffline = offline()
+  try {
+    if (wasOffline) throw new TypeError('offline')
+    const res = await fetch(url, init)
+    // a 5xx that is not our own answer (the gateway gave up waiting): the receipt may have arrived
+    if (what === 'RECEIPT' && res.status >= 500 && !(await res.clone().json().catch(() => null))?.error) throw new TypeError('no answer from the system')
+    return res
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e
+    if (what !== 'RECEIPT') throw new ApiError(networkMessage(lang), 0, 'NETWORK')
+    throw new ApiError(wasOffline
+      ? (lang === 'ar' ? 'مفيش نت، الإيصال ماتبعتش. اللي كتبته لسه موجود، دوس تاني لما النت يرجع.' : 'No internet: the receipt was not sent. What you typed is still here; press again when the internet is back.')
+      : (lang === 'ar' ? 'الرد ماوصلش، ومش عارفين الإيصال وصل ولا لأ. قبل ما تبعته تاني، افتح الصفحة من جديد وشوف لو مكتوب إن فيه إيصال بيتراجع.' : 'No answer came back, so we do not know if the receipt arrived. Before sending it again, reload the page and see if a receipt is waiting to be checked.'), 0, 'NETWORK')
   }
 }
 

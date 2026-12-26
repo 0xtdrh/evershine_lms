@@ -8,10 +8,12 @@
 import type { PrismaClient } from '@prisma/client'
 import { forgetCached } from './ttl'
 import { forgetSessionState } from '../session-cache'
+import { inTx } from '../db/tx-scope'
+import { rightsTouched, stampRights } from './rights-stamp'
 
 const WRITES = new Set(['create', 'createMany', 'createManyAndReturn', 'update', 'updateMany', 'upsert', 'delete', 'deleteMany'])
 /** written on almost every request (sign-in checks, activity pings, logs, views) — they never change a task count */
-const NOISY = new Set(['RateLimitHit', 'UserActivityDay', 'AuditLog', 'LessonView', 'VideoViewing', 'VideoWatch', 'OnlineJoin', 'CspReport', 'WebsiteVisit', 'DocumentCounter', 'Notification'])
+const NOISY = new Set(['RateLimitHit', 'UserActivityDay', 'AuditLog', 'LessonView', 'VideoViewing', 'VideoWatch', 'OnlineJoin', 'CspReport', 'WebsiteVisit', 'DocumentCounter', 'Notification', 'RequestOnce'])
 
 export const CACHE_PREFIXES = ['today:', 'insights:']
 
@@ -26,6 +28,9 @@ export function withCacheFlush<T extends PrismaClient>(client: T): T {
             const id = (args as { where?: { id?: string } })?.where?.id ?? (out as { id?: string } | null)?.id
             forgetSessionState(typeof id === 'string' ? id : undefined)
           }
+          // S2526: the other copies of the server forget it too, in seconds
+          const who = WRITES.has(operation) ? rightsTouched(model, operation, args) : null
+          if (who) await stampRights(inTx() ?? client, who)
           if (WRITES.has(operation) && !NOISY.has(model)) for (const p of CACHE_PREFIXES) forgetCached(p, true)
           return out
         },

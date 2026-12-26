@@ -4,7 +4,7 @@
  * Never returned: parents' phones / e-mails, medical notes, addresses, what a family paid, instructors' pay, our profit.
  */
 import { prisma } from '@/lib/prisma'
-import { viewerGroups } from './server'
+import { branchOnly, viewerGroups } from './server'
 import { cairoToday } from '@/lib/dates/cairo'
 import { cleanSlots } from '@/lib/groups/schedule-calendar'
 import { slotsOnDate } from './day-slots'
@@ -12,7 +12,7 @@ import { joinStats, ensureJoinCode } from '@/lib/partners/join'
 import { demoGroup, demoGroups, demoHome, demoReferral, demoSeats, demoToday } from './demo'
 import type { PortalCtx } from './server'
 import { arrivalsToday, bodyCollects, marksToday } from './ops'
-import { attendancePct, childName, shortChildName, screensFor, teaches, trainerLabel, weekSteps, type Coop, type WeekStep } from './rules'
+import { attendancePct, childName, shortChildName, screensFor, teaches, ownTrainerLabel, trainerLabel, weekSteps, type Coop, type WeekStep } from './rules'
 
 const DAY = 86_400_000
 const PRESENT = ['PRESENT', 'LATE']
@@ -20,7 +20,7 @@ const dayOf = (d: Date) => d.toISOString().slice(0, 10)
 
 /** The partner's places and the groups this person may see (a viewer with given groups sees only those). */
 export async function scope(ctx: PortalCtx) {
-  const places = await prisma.campus.findMany({ where: { partnerId: ctx.partnerId }, select: { id: true, name: true } })
+  const places = await prisma.campus.findMany({ where: { partnerId: ctx.partnerId, ...(branchOnly(ctx) && { id: { in: branchOnly(ctx)! } }) }, select: { id: true, name: true } })
   const placeIds = places.map((p) => p.id)
   const only = await viewerGroups(ctx)
   const groupWhere = { campusId: { in: placeIds }, ...(only && { id: { in: only } }) }
@@ -42,7 +42,7 @@ async function loadGroups(ctx: PortalCtx) {
     select: {
       id: true, className: true, sectionName: true, campusId: true, programmeId: true, scheduleSlots: true, startDate: true, unnamedHeadcount: true, maxStudents: true,
       level: { select: { name: true, subject: { select: { name: true } } } },
-      subjectOfferings: { where: { teacherId: { not: null } }, orderBy: { createdAt: 'desc' }, take: 1, select: { teacher: { select: { firstName: true } } } },
+      subjectOfferings: { where: { teacherId: { not: null } }, orderBy: { createdAt: 'desc' }, take: 1, select: { teacher: { select: { firstName: true, partnerId: true } } } },
       _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } },
     },
   })
@@ -68,7 +68,7 @@ async function attendanceOf(enrollmentIds: string[], from: Date) {
 // ── home ─────────────────────────────────────────────────────────────────────
 export async function portalHome(ctx: PortalCtx) {
   const money = await (await import('./money')).moneyAllowed(ctx)
-  const base = { partner: { name: ctx.partnerName, kind: ctx.kind }, role: ctx.role, coops: ctx.coops, screens: screensFor(ctx.coops, ctx.role, { money, collect: ctx.demo ? false : await bodyCollects(ctx.partnerId) }), preview: ctx.preview, demo: ctx.demo, today: cairoToday() }
+  const base = { partner: { name: ctx.partnerName, kind: ctx.kind }, role: ctx.role, coops: ctx.coops, screens: screensFor(ctx.coops, ctx.role, { money, collect: ctx.demo ? false : await bodyCollects(ctx.partnerId), events: await (await import('@/lib/events/partner-portal')).hasEvents(ctx), branch: !!branchOnly(ctx), addons: await (await import('@/lib/partners/addons')).hasAddons(ctx) }), preview: ctx.preview, demo: ctx.demo, today: cairoToday() }
   if (ctx.demo) return { ...base, ...demoHome(ctx.demo) }
 
   const out: Record<string, unknown> = {}
@@ -103,6 +103,10 @@ export async function portalHome(ctx: PortalCtx) {
   return { ...base, ...out, week: { done: week.steps.filter((s) => s.done).length, total: week.steps.length } }
 }
 
+/** S2572: the body's own instructor was shown to it as «TechNova instructor»: it knows its own person, so the name is shown. */
+const trainerOf = (ctx: PortalCtx, t: { firstName: string; partnerId: string | null } | null | undefined) =>
+  t?.partnerId && t.partnerId === ctx.partnerId ? ownTrainerLabel(t.firstName) : trainerLabel(t?.firstName, !!ctx.switches.showTrainerName)
+
 // ── programmes & groups ──────────────────────────────────────────────────────
 export async function portalGroups(ctx: PortalCtx) {
   if (ctx.demo) return demoGroups(ctx.demo)
@@ -121,7 +125,7 @@ export async function portalGroups(ctx: PortalCtx) {
     unnamed: !g._count.enrollments && !!g.unnamedHeadcount,
     maxStudents: g.maxStudents,
     started: !!g.startDate,
-    trainer: trainerLabel(g.subjectOfferings[0]?.teacher?.firstName, !!ctx.switches.showTrainerName),
+    trainer: trainerOf(ctx, g.subjectOfferings[0]?.teacher),
   }))
   return { programmes, groups, places: places.length > 1 ? places : [], noClassGiven }
 }
@@ -196,7 +200,7 @@ export async function portalToday(ctx: PortalCtx) {
       groupId: g.id, group: `${g.className} ${g.sectionName ?? ''}`.trim(), place: placeName.get(g.campusId) ?? '', time: s.time, state,
       present: mine.length ? mine.filter((m) => PRESENT.includes(m.status)).length : log?.status === 'HELD' ? log.headcount ?? null : null,
       expected: g._count.enrollments || g.unnamedHeadcount || 0,
-      trainer: licence ? { en: 'Your teacher', ar: 'مدرّسكم' } : trainerLabel(g.subjectOfferings[0]?.teacher?.firstName, !!ctx.switches.showTrainerName),
+      trainer: licence ? { en: 'Your teacher', ar: 'مدرّسكم' } : trainerOf(ctx, g.subjectOfferings[0]?.teacher),
       // a licensed programme: their own teacher teaches, so their coordinator records that the session happened
       canRecord: licence && ctx.role !== 'VIEWER' && !ctx.preview && state === 'SCHEDULED',
       arrivedAt: licence ? null : arrived.get(g.id) ?? null,

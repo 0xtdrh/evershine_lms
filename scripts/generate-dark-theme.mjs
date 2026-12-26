@@ -28,7 +28,8 @@ import path from 'node:path'
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..')
 const THEME = fs.readFileSync(path.join(ROOT, 'node_modules/tailwindcss/theme.css'), 'utf8')
-const OUT = path.join(ROOT, 'app/dark-theme.generated.css')
+// DARK_THEME_OUT: write somewhere else (tests/dark-theme-fresh.test.ts compares a fresh run with the saved file)
+const OUT = process.env.DARK_THEME_OUT || path.join(ROOT, 'app/dark-theme.generated.css')
 
 const palette = {}
 for (const m of THEME.matchAll(/--color-([a-z]+)-(\d+):\s*(oklch\([^)]+\))/g)) {
@@ -108,6 +109,9 @@ for (const n of NEUTRALS) for (const s of SHADES) if (palette[n]?.[s]) lightVars
 for (const n of NEUTRALS) {
   for (const s of ['700', '800', '900', '950']) {
     rule(`bg-${n}-${s}`, `background-color:${palette[n][s]}`)
+    // night 25/12: the see-through forms too — «bg-slate-950/95» (the instructor's welcome card) turned white under white text,
+    // and the shade behind a window («bg-slate-900/50») turned into a white fog. Under 20% it is a tint and follows the theme.
+    for (const o of [20, 25, 30, 40, 50, 60, 70, 75, 80, 85, 90, 95]) rule(`bg-${n}-${s}/${o}`, `background-color:${mix(palette[n][s], o)}`)
     rule(`from-${n}-${s}`, `--tw-gradient-from:${palette[n][s]}`)
     rule(`via-${n}-${s}`, `--tw-gradient-via:${palette[n][s]};--tw-gradient-via-stops:var(--tw-gradient-position),var(--tw-gradient-from) var(--tw-gradient-from-position),var(--tw-gradient-via) var(--tw-gradient-via-position),var(--tw-gradient-to) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-via-stops)`)
     rule(`to-${n}-${s}`, `--tw-gradient-to:${palette[n][s]}`)
@@ -149,6 +153,7 @@ for (const c of COLORS) {
   }
   for (const [s, to] of Object.entries(TEXT_LIGHTER)) {
     rule(`text-${c}-${s}`, `color:${p[to]}`)
+    for (const o of [60, 70, 75, 80, 90, 95]) rule(`text-${c}-${s}/${o}`, `color:${mix(p[to], o)}`) // night 25/12: dark brown on dark
   }
 }
 
