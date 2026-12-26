@@ -3,7 +3,7 @@ import { amountsOf, FIRST_AMOUNTS, modeOf, modeSchema, tableFor } from '@/lib/ap
 import { limitFor } from '@/lib/approvals/rules'
 import { DECISIONS, gatherDecisions, TASKS } from '@/lib/today/catalog'
 
-const A = { DISCOUNT: 10, REFUND: 500, EXPENSE: 3000, VOID: 500, PAYROLL: 0 }
+const A = { DISCOUNT: 10, REFUND: 500, EXPENSE: 3000, VOID: 500, TRANSFER: 10000, BOX: 100, PAYROLL: 0 }
 describe('S2799: who approves the money', () => {
   it('nothing chosen, or a half-written table, is no choice', () => {
     expect(modeOf({})).toBeNull()

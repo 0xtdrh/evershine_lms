@@ -53,10 +53,12 @@ function Limits() {
   }
   return (
     <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4" data-testid="limits">
-      <div><h2 className="font-bold text-slate-900">{L('Approves alone up to', 'يوافق لوحده لحد')}</h2><p className="text-sm text-slate-600">{L('Empty = no limit. Above it, the request goes to the direct manager. A job title wins over the role.', 'فاضي = من غير حد. اللي فوقه بيروح لمديره المباشر. المسمّى الوظيفي أقوى من الدور.')}</p></div>
+      <div><h2 className="font-bold text-slate-900">{L('A number for one role or job title', 'رقم خاص لدور أو مسمّى')}</h2><p className="text-sm text-slate-600">{L('Empty = no limit. Above it, the request goes to the direct manager. A job title wins over the role.', 'فاضي = من غير حد. اللي فوقه بيروح لمديره المباشر. المسمّى الوظيفي أقوى من الدور.')}</p></div>
+      <details><summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-indigo-700">{L('Open the table', 'افتح الجدول')}</summary>
       <div className="space-y-3">{rows.map((r) => (
         <fieldset key={r.key} className="rounded-xl bg-slate-50 p-3"><legend className="px-1 text-sm font-semibold text-slate-800">{r.name}</legend>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">{LIMIT_KINDS.map((k) => <Field key={k} label={`${L(KIND_INFO[k].en, KIND_INFO[k].ar)} (${KIND_INFO[k].unit === '%' ? '%' : L('EGP', 'ج.م')})`}><Input className="h-11 bg-white" inputMode="decimal" disabled={!sa} placeholder={L('no limit', 'من غير حد')} value={val(r.key, k)} onChange={(e) => setEdit({ ...edit, [`${r.key}|${k}`]: e.target.value })} /></Field>)}</div></fieldset>))}</div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{LIMIT_KINDS.map((k) => <Field key={k} label={`${L(KIND_INFO[k].en, KIND_INFO[k].ar)} (${KIND_INFO[k].unit === '%' ? '%' : L('EGP', 'ج.م')})`}><Input className="h-11 bg-white" inputMode="decimal" disabled={!sa} placeholder={L('no limit', 'من غير حد')} value={val(r.key, k)} onChange={(e) => setEdit({ ...edit, [`${r.key}|${k}`]: e.target.value })} /></Field>)}</div></fieldset>))}</div>
+      </details>
       {sa ? <Button className="h-11" onClick={save} disabled={!Object.keys(edit).length}>{L('Save the limits', 'احفظ الحدود')}</Button> : <p className="text-sm text-slate-600">{L('Only the owner changes them.', 'المالك بس بيغيّرها.')}</p>}
     </section>
   )

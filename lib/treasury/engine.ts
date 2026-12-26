@@ -5,6 +5,7 @@
  * Permissions: treasury read / create (transfer, count) / approve / update (accounts, routes). Server-only.
  */
 
+import { decisionGate } from '@/lib/approvals/engine'
 import { movementNote } from './salary-note'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
@@ -248,6 +249,7 @@ export async function decideTransfer(user: Who, id: string, action: 'approve' | 
     // the approver must see both ends (a branch → company deposit is approved by someone who sees every place)
     await assertAccount(user, t.toAccountId)
     if (t.createdById === user.id && user.role !== 'SUPER_ADMIN') throw new TreasuryError('Another person must approve your transfer')
+    if (action === 'approve') await decisionGate(user, { power: null, kind: 'TRANSFER', amount: Number(t.amount), entityType: 'MoneyTransfer', entityId: id })
   }
   const status = action === 'approve' ? 'APPROVED' : action === 'reject' ? 'REJECTED' : 'CANCELLED'
   const decide = async () => {
@@ -318,6 +320,7 @@ export async function decideCount(user: Who, id: string, action: 'approve' | 're
   if (!c || c.status !== 'PENDING') throw new TreasuryError('Nothing to decide')
   await assertAccount(user, c.accountId)
   if (c.countedById === user.id && user.role !== 'SUPER_ADMIN') throw new TreasuryError('Another person must approve your count')
+  if (action === 'approve') await decisionGate(user, { power: null, kind: 'BOX', amount: Math.abs(Number(c.difference)), entityType: 'CashCount', entityId: id })
   await withNamedLock(`tn-box:${c.accountId}`, async () => {
     // night 25/12: a newer count of the same box already holds this difference — approving both would book it twice
     if (action === 'approve' && (await prisma.cashCount.count({ where: { accountId: c.accountId, id: { not: id }, createdAt: { gt: c.createdAt }, status: { not: 'REJECTED' } } }))) throw new TreasuryError('This box was counted again after this one: decide the newer count, and refuse this one · الخزنة اتجردت تاني بعد الجرد ده: وافق على الأحدث وارفض ده')

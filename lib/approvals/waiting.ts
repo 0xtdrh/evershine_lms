@@ -24,8 +24,8 @@ export interface Waiting {
 }
 const POWER: Record<WaitKind, DeputyPower | null> = { EXPENSE: 'expenses:approve', REFUND: 'refunds:approve', VOID: 'payment_voids:approve', DISCOUNT: null, WITHDRAW: null, TRANSFER: null, BOX: null, EXCUSE: null, LEAVE: 'leaves:approve' }
 /** The kinds with a number in the limits table. */
-const LIMITED: Partial<Record<WaitKind, LimitKind>> = { EXPENSE: 'EXPENSE', REFUND: 'REFUND', VOID: 'VOID', DISCOUNT: 'DISCOUNT' }
-/** No number and no stand-in: whoever has the permission answers, the owner too. */
+const LIMITED: Partial<Record<WaitKind, LimitKind>> = { EXPENSE: 'EXPENSE', REFUND: 'REFUND', VOID: 'VOID', DISCOUNT: 'DISCOUNT', WITHDRAW: 'REFUND', TRANSFER: 'TRANSFER', BOX: 'BOX' }
+/** No stand-in: whoever has the permission answers, the owner too. */
 const OPEN_PERM: Partial<Record<WaitKind, string>> = { WITHDRAW: 'wallet', TRANSFER: 'treasury', BOX: 'treasury', EXCUSE: 'absence_excuses' }
 
 /** What the branch manager may decide today (the owner sees the rest as his). */
@@ -55,7 +55,7 @@ export async function waitingFor(user: Who, places: Places): Promise<Waiting[]> 
     may('leaves') ? prisma.leaveRequest.findMany({ where: { status: 'PENDING', ...(owner ? {} : { applicantId: { not: user.id } }), ...(staff ? { AND: [{ applicantId: { in: staff } }] } : {}) }, orderBy: { createdAt: 'asc' }, take: 200, select: { id: true, applicantName: true, leaveType: true, startDate: true, endDate: true, reason: true, createdAt: true } }) : [],
     limitTable(), prisma.user.findUnique({ where: { id: user.id }, select: { jobTitleId: true } }), owner ? [] : standsFor(user.id), owner ? managerPowers() : null,
   ])
-  // the rest has no money limit: a wallet withdrawal, money moved between boxes, a box that did not add up, an absence excuse
+  // the rest: a wallet withdrawal, money moved between boxes, a box that did not add up, an absence excuse
   const [withdrawals, accounts, groups] = await Promise.all([
     may('wallet') ? prisma.walletWithdrawal.findMany({ where: { status: 'PENDING', ...ofKids }, orderBy: { createdAt: 'asc' }, take: 200, select: { id: true, studentId: true, amount: true, reason: true, payoutMethod: true, requestedById: true, createdAt: true } }) : [],
     may('treasury') ? prisma.moneyAccount.findMany({ where: places.all ? {} : campusWhere(places), select: { id: true, name: true } }) : [],
@@ -87,7 +87,7 @@ export async function waitingFor(user: Who, places: Places): Promise<Waiting[]> 
     ...discounts.map((d) => ({ ...none, kind: 'DISCOUNT' as const, id: d.id, title: d.child, note: d.invoice, amount: d.discount, percent: d.percent, by: d.by, at: new Date(d.at).toISOString(), side: side('DISCOUNT', d.percent) })),
     ...withdrawals.map((w) => ({ ...none, kind: 'WITHDRAW' as const, id: w.id, title: child(w.studentId), note: [w.payoutMethod, w.reason].filter(Boolean).join(' · '), amount: Number(w.amount), by: names.get(w.requestedById) ?? '', at: w.createdAt.toISOString(), side: side('WITHDRAW', Number(w.amount)) })),
     ...transfers.map((t) => ({ ...none, kind: 'TRANSFER' as const, id: t.id, title: `${box(t.fromAccountId)} ← ${box(t.toAccountId)}`, note: t.note, amount: Number(t.amount), by: names.get(t.createdById) ?? '', at: t.createdAt.toISOString(), side: side('TRANSFER', Number(t.amount)) })),
-    ...boxes.map((b) => ({ ...none, kind: 'BOX' as const, id: b.id, title: box(b.accountId), note: b.note, amount: Number(b.difference), count: { expected: Number(b.expected), counted: Number(b.counted) }, by: names.get(b.countedById) ?? '', at: b.createdAt.toISOString(), side: side('BOX', null) })),
+    ...boxes.map((b) => ({ ...none, kind: 'BOX' as const, id: b.id, title: box(b.accountId), note: b.note, amount: Number(b.difference), count: { expected: Number(b.expected), counted: Number(b.counted) }, by: names.get(b.countedById) ?? '', at: b.createdAt.toISOString(), side: side('BOX', Math.abs(Number(b.difference))) })),
     ...excuses.map((x) => ({ ...none, kind: 'EXCUSE' as const, id: x.id, title: child(x.studentId), note: x.reason, amount: null, day: x.sessionDate.toISOString(), by: '', at: x.createdAt.toISOString(), side: side('EXCUSE', null) })),
     ...leaves.map((l) => ({ ...none, kind: 'LEAVE' as const, id: l.id, title: l.applicantName, note: l.reason, amount: null, by: '', at: l.createdAt.toISOString(), leave: { type: l.leaveType, from: l.startDate.toISOString(), to: l.endDate.toISOString() }, side: side('LEAVE', null) })),
   ]

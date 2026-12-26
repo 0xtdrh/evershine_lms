@@ -6,19 +6,21 @@
 import { z } from 'zod'
 import { isRealDay } from '@/lib/validation/day'
 
-export const LIMIT_KINDS = ['DISCOUNT', 'REFUND', 'EXPENSE', 'VOID', 'PAYROLL'] as const
+export const LIMIT_KINDS = ['DISCOUNT', 'REFUND', 'EXPENSE', 'VOID', 'TRANSFER', 'BOX', 'PAYROLL'] as const
 export type LimitKind = (typeof LIMIT_KINDS)[number]
 /** What each decision is called, its unit, and the permission that lets somebody take it. */
 export const KIND_INFO: Record<LimitKind, { en: string; ar: string; unit: '%' | 'EGP'; perm: [string, string] | null }> = {
   DISCOUNT: { en: 'Discount', ar: 'خصم', unit: '%', perm: null },
-  REFUND: { en: 'Refund', ar: 'استرداد', unit: 'EGP', perm: ['refunds', 'approve'] },
+  REFUND: { en: 'Refund or wallet withdrawal', ar: 'استرداد أو سحب من المحفظة', unit: 'EGP', perm: ['refunds', 'approve'] },
   EXPENSE: { en: 'Expense', ar: 'مصروف', unit: 'EGP', perm: ['expenses', 'approve'] },
   VOID: { en: 'Cancelling a receipt', ar: 'إلغاء إيصال', unit: 'EGP', perm: ['payment_voids', 'approve'] },
+  TRANSFER: { en: 'Moving money between accounts', ar: 'تحويل بين الحسابات', unit: 'EGP', perm: ['treasury', 'approve'] },
+  BOX: { en: 'Cash box difference', ar: 'فرق في الخزنة', unit: 'EGP', perm: ['treasury', 'approve'] },
   PAYROLL: { en: 'Paying salaries (one press)', ar: 'صرف مرتبات (الضغطة الواحدة)', unit: 'EGP', perm: ['salaries', 'approve'] },
 }
 const amount = z.number().min(0).max(10_000_000).nullable()
 /** key = a role («ADMIN») or «T:<job title id>»; the title wins. */
-export const limitsSchema = z.record(z.string().regex(/^([A-Z_]{4,20}|T:[\w-]{5,40})$/), z.object({ DISCOUNT: amount.optional(), REFUND: amount.optional(), EXPENSE: amount.optional(), VOID: amount.optional(), PAYROLL: amount.optional() }).strict())
+export const limitsSchema = z.record(z.string().regex(/^([A-Z_]{4,20}|T:[\w-]{5,40})$/), z.object({ DISCOUNT: amount.optional(), REFUND: amount.optional(), EXPENSE: amount.optional(), VOID: amount.optional(), TRANSFER: amount.optional(), BOX: amount.optional(), PAYROLL: amount.optional() }).strict())
   .refine((v) => Object.keys(v).length <= 60, 'Too many rows · صفوف كتير')
 export type LimitTable = z.infer<typeof limitsSchema>
 

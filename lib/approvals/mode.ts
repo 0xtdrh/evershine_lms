@@ -7,12 +7,12 @@ export type Mode = (typeof MODES)[number]
 export type Amounts = Record<LimitKind, number>
 /** Who runs a branch: these two roles get the numbers; a job title with its own number still wins over them. */
 export const RUNNERS = ['BRANCH_MANAGER', 'ADMIN'] as const
-export const FIRST_AMOUNTS: Amounts = { DISCOUNT: 10, REFUND: 500, EXPENSE: 3000, VOID: 500, PAYROLL: 0 }
+export const FIRST_AMOUNTS: Amounts = { DISCOUNT: 10, REFUND: 500, EXPENSE: 3000, VOID: 500, TRANSFER: 10000, BOX: 100, PAYROLL: 0 }
 
 const egp = z.number().min(0).max(1_000_000)
 export const modeSchema = z.object({
   mode: z.enum(MODES),
-  amounts: z.object({ DISCOUNT: z.number().min(0).max(100), REFUND: egp, EXPENSE: egp, VOID: egp, PAYROLL: z.number().min(0).max(10_000_000) }).strict(),
+  amounts: z.object({ DISCOUNT: z.number().min(0).max(100), REFUND: egp, EXPENSE: egp, VOID: egp, TRANSFER: egp, BOX: egp, PAYROLL: z.number().min(0).max(10_000_000) }).strict(),
   /** the branch manager may see and approve expenses */
   expenses: z.boolean(),
   /** an expense waits from this amount · one person's total in 7 days (0 = off) */

@@ -2,7 +2,8 @@
 
 import { auth } from '@/lib/auth'
 import { checkPermission, normalizeRole } from '@/lib/rbac'
-import { errors } from '@/lib/api-response'
+import { errorResponse, errors } from '@/lib/api-response'
+import { ApprovalError } from '@/lib/approvals/engine'
 import { TreasuryError } from './engine'
 
 export async function treasuryUser(action: 'read' | 'create' | 'update' | 'approve', opts: { countOnly?: boolean } = {}) {
@@ -17,5 +18,6 @@ export async function treasuryUser(action: 'read' | 'create' | 'update' | 'appro
 
 export function treasuryError(e: unknown) {
   if (e instanceof TreasuryError) return errors.badRequest(e.message)
+  if (e instanceof ApprovalError) return errorResponse(e.code, e.message, e.status)
   throw e
 }
