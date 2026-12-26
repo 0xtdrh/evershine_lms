@@ -34,7 +34,7 @@ export default function WatchLive() {
       <div><p className="text-xs text-slate-500">{d.group} · {d.by} · 👁 {L('view only', 'مشاهدة بس')}</p><h1 className="text-lg font-bold text-slate-900">{d.number}. {d.lesson}</h1></div>
       {d.endedAt && <p className={box}>{L('The live lesson ended', 'الحصة المباشرة خلصت')}</p>}
       <div className="grid gap-3 lg:grid-cols-3">
-        <div className={`${box} lg:col-span-2`}><p className="mb-2 text-xs text-slate-500">{L('On the class screen now', 'اللي على شاشة الفصل دلوقتي')} · {d.step + 1} / {steps.length}</p>{step ? <LiveStep block={step} /> : <p className="text-slate-500">—</p>}</div>
+        <div className={`${box} lg:col-span-2`}><p className="mb-2 text-xs text-slate-500">{L('On the class screen now', 'اللي على شاشة الفصل دلوقتي')}{!!steps.length && ` · ${d.step + 1} / ${steps.length}`}</p>{step ? <LiveStep block={step} /> : <p className="text-slate-500">—</p>}</div>
         <div className="space-y-3">
           <div className={box}><p className="mb-1 font-semibold">🧭 {L('Lesson plan', 'خطة الحصة')}</p>
             {d.running && <p className="rounded-xl bg-indigo-50 p-2 text-indigo-900">▶ {d.running.title} · {spentMinutes(d.running)}′ / {d.running.planned}′</p>}

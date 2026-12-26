@@ -12,6 +12,7 @@
 import { randomBytes, randomInt } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { canManageGroupLessons, studentSafeData } from '@/lib/lms/engine'
+import { readPlan } from '@/lib/lesson-plan/rules'
 import { visibleTo } from '@/lib/curriculum/blocks'
 import { addRoomIp, attendanceFromLive, classCode, clampStep, deviceState, lateMinutes, liveSteps, nameFree, outsideRoom, shortName } from './rules'
 
@@ -35,12 +36,13 @@ async function stepsOf(sessionId: string) {
 export async function startLive(user: Who, groupId: string, sessionId: string) {
   if (!(await canManageGroupLessons(user, groupId))) fail('FORBIDDEN', 'Not your group', 'مش جروبك')
   const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { curriculumEditionId: true, levelId: true } })
-  const s = await prisma.curriculumSession.findUnique({ where: { id: sessionId }, select: { id: true, editionId: true } })
+  const s = await prisma.curriculumSession.findUnique({ where: { id: sessionId }, select: { id: true, editionId: true, plan: true } })
   const ed = s ? await prisma.curriculumEdition.findUnique({ where: { id: s.editionId }, select: { levelId: true, status: true } }) : null
   if (!g || !s || !ed || ed.levelId !== g.levelId || !['PUBLISHED', 'ARCHIVED'].includes(ed.status)) fail('INVALID', 'This lesson is not in the group’s published curriculum', 'الدرس ده مش في منهج الجروب المنشور')
   const guide = await (await import('@/lib/guide-access/engine')).guideFor(user, sessionId)
   if (guide && !guide.open) fail('GUIDE_CLOSED', 'This session is not open now', 'الحصة دي مش مفتوحة دلوقتي')
-  if (!(await stepsOf(sessionId)).length) fail('EMPTY', 'The lesson has nothing for students yet', 'الدرس لسه مفيهوش حاجة للطلاب')
+  // a practical session may have a plan for the instructor and nothing on the children's screens
+  if (!(await stepsOf(sessionId)).length && !readPlan(s!.plan)?.parts.length) fail('EMPTY', 'The lesson has nothing for students yet', 'الدرس لسه مفيهوش حاجة للطلاب')
   const open = await prisma.liveClass.findFirst({ where: { groupId, sessionId, ...openWhere() }, select: { id: true } })
   if (open) return { id: open.id, reopened: true }
   const old = await prisma.liveClass.findMany({ where: { groupId, endedAt: null }, select: { id: true } })

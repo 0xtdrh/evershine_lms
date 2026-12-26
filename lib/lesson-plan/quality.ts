@@ -15,7 +15,7 @@ import { deviceState } from '@/lib/live/rules'
 import { livePlanOf, freezePlan, planFail, planView, qualitySettings } from './engine'
 import { faultTable, scorePct, type Score } from './team-rules'
 import { materialsAt } from './links'
-import { readPlan, teamsFor, type LiveReport } from './rules'
+import { PART_LABEL, readPlan, teamsFor, type LiveReport } from './rules'
 
 type Who = { id: string; role: string; campusId?: string | null }
 const can = (u: Who, a: 'read' | 'approve' | 'update') => checkPermission(u.role as never, 'lesson_quality', a)
@@ -114,7 +114,7 @@ export async function watchLive(user: Who, liveId: string, withContent: boolean)
   for (const j of joins) { const s = deviceState(j, now, x.live.step); devices[s] = (devices[s] ?? 0) + 1 }
   return {
     id: liveId, group: x.group, lesson: x.session?.titleAr || x.session?.titleEn || '', number: x.session?.number ?? 0, by: names.get(x.live.startedById) ?? '—', step: x.live.step, locked: x.live.locked, startedAt: x.live.startedAt, endedAt: x.live.endedAt, devices, teams,
-    running: plan?.running ?? null, logs: plan?.logs.map((l) => ({ title: l.title, type: l.type, status: l.status, spent: l.spent, planned: l.planned })) ?? [], left: plan?.plan.parts.filter((p) => plan.left.includes(p.id)).map((p) => ({ title: p.title, type: p.type, minutes: p.minutes })) ?? [],
+    running: plan?.running ?? null, logs: plan?.logs.map((l) => ({ title: l.title || PART_LABEL[l.type as keyof typeof PART_LABEL]?.[1] || '', type: l.type, status: l.status, spent: l.spent, planned: l.planned })) ?? [], left: plan?.plan.parts.filter((p) => plan.left.includes(p.id)).map((p) => ({ title: p.title || PART_LABEL[p.type][1], type: p.type, minutes: p.minutes })) ?? [],
     mine: mine && { explain: mine.explain, manage: mine.manage, follow: mine.follow, practice: mine.practice, note: mine.note },
     ...(withContent ? { content: await liveContent(x.live.displayToken, 'screen').catch((e) => { if (e instanceof LiveError) return null; throw e }) } : {}),
   }

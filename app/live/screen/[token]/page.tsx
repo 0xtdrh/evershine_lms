@@ -71,7 +71,7 @@ export default function LiveScreen() {
         </div>
       ) : step ? <div className="mx-auto max-w-5xl text-xl"><LiveStep block={step} big /></div> : null}
       {offline && <p className="fixed bottom-3 start-3 rounded-full bg-amber-100 px-3 py-1 text-sm text-amber-800">{L('Connection lost — trying again…', 'الاتصال فصل — بنحاول تاني…')}</p>}
-      <p className="mt-4 text-center text-sm text-slate-400">{s.step + 1} / {lesson.steps.length}</p>
+      {!!lesson.steps.length && <p className="mt-4 text-center text-sm text-slate-400">{s.step + 1} / {lesson.steps.length}</p>}
     </div>
   )
 }

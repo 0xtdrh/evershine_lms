@@ -75,6 +75,8 @@ export function readQty(q: string): { count: number; per: 'STUDENT' | 'TEAM' | '
   return { count, per: 'GROUP', perTeam: null }
 }
 /** The file of the curriculum team fills the whole plan. Returns null when it is not such a file. */
+// the team's file writes «Hook», «Build», «PRIMM …»: a kind, not a title — left empty, each reader sees its name in his language
+const JUST_KIND = /^(hook|learn|build|debug|show|test|break|question|exit|primm\b.*)$/i
 export function planFromFile(raw: unknown): { plan: LessonPlan; duration: number | null; titleAr: string; titleEn: string } | null {
   const f = raw as Record<string, unknown> | null
   if (!f || typeof f !== 'object' || !list(f.timeline).length) return null
@@ -84,7 +86,7 @@ export function planFromFile(raw: unknown): { plan: LessonPlan; duration: number
   const parts = (list(f.timeline) as Record<string, unknown>[]).slice(0, 30).map((t, i) => {
     const title = s(t.part, 120), type = TYPE_WORDS.find(([re]) => re.test(title))?.[1] ?? 'LEARN'
     return {
-      id: `p${i + 1}`, type, title, minutes: Math.min(240, Math.max(1, Math.round(Number(t.min) || 5))), need: (type === 'BUILD' || type === 'TEST' ? 'MUST' : type === 'BREAK' ? 'OPTIONAL' : 'SHOULD') as Need,
+      id: `p${i + 1}`, type, title: JUST_KIND.test(title) ? '' : title, minutes: Math.min(240, Math.max(1, Math.round(Number(t.min) || 5))), need: (type === 'BUILD' || type === 'TEST' ? 'MUST' : type === 'BREAK' ? 'OPTIONAL' : 'SHOULD') as Need,
       teacher: s(t.trainer, 1500), student: s(t.student, 1500), points: type === 'BUILD' ? steps : [],
       script: type === 'HOOK' ? [s(f.story, 1500), s(f.mission_text, 500)].filter(Boolean).join('\n') : type === 'LEARN' ? s(f.predict, 1500) : '',
       mistakes: type === 'BUILD' ? errors.map((e) => `${e.problem}: ${e.fix}`).join('\n').slice(0, 1500) : type === 'DEBUG' ? Object.values(bug(f.bug)).filter(Boolean).join(' — ') : '',

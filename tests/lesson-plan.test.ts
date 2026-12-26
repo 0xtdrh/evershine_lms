@@ -19,6 +19,7 @@ describe('the file of the curriculum team', () => {
     expect(plan.errors).toHaveLength(2)
     expect(plan.parentMessage && plan.homework && plan.next).toBeTruthy()
   })
+  it('«Hook», «PRIMM …» are kinds, not titles: each reader sees them in his language', () => { expect(plan.parts.map((p) => p.title)).toEqual(['', '', '', '', '']); expect(planFromFile({ ...file, timeline: [{ part: 'ركّب العجل', min: 20 }] })!.plan.parts[0].title).toBe('ركّب العجل') })
   it('refuses something else', () => { for (const x of [null, 5, {}, { timeline: [] }, []]) expect(planFromFile(x)).toBeNull() })
   it('quantities', () => {
     expect(readQty('2 لكل طالبين')).toEqual({ count: 2, per: 'TEAM', perTeam: 2 })
@@ -59,7 +60,7 @@ describe('the report', () => {
     expect(liveReport(plan, all, 45)).toMatchObject({ pct: 100, colour: 'GREEN', missedMust: [] })
     expect(liveReport(plan, [log('p1', 0, 40), ...all.slice(1)], 45).pct).toBe(100)
   })
-  it('a must left out is red', () => { const r = liveReport(plan, all.filter((l) => l.partId !== 'p3'), 45); expect(r.colour).toBe('RED'); expect(r.missedMust).toEqual(['Build']) })
+  it('a must left out is red', () => { const r = liveReport(plan, all.filter((l) => l.partId !== 'p3'), 45); expect(r.colour).toBe('RED'); expect(r.missedMust).toEqual(['عملي']) })
   it('skipped with a reason counts half', () => { const r = liveReport(plan, [...all.slice(0, 4), log('p5', 105, 105, { status: 'SKIPPED', reason: 'TIME' })], 45); expect(r.pct).toBe(93); expect(r.skipped).toHaveLength(1) })
   it('practical under the minimum costs ten, unless the class was waiting', () => {
     const short = [log('p1', 0, 10), log('p2', 10, 80), log('p3', 80, 100), log('p4', 100, 110), log('p5', 110, 120)]

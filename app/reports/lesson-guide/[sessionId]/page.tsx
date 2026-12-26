@@ -20,7 +20,7 @@ function Guide({ id }: { id: string }) {
   if (!data.can.edit && !data.can.approve) return <p className="p-8 text-center" dir={dir}>{L('Only the curriculum team prints this guide.', 'فريق المنهج بس اللي بيطبع الدليل ده.')}</p>
   if (!plan) return <p className="p-8 text-center" dir={dir}>{L('This session has no plan yet.', 'الحصة دي مالهاش خطة لسه.')}</p>
   return (
-    <div className="keep-light min-h-screen bg-white" dir={dir} data-document-page>
+    <div className="keep-light min-h-screen bg-white" dir={dir}>
       <div className="flex justify-center gap-2 p-3 print:hidden"><Button onClick={() => window.print()}><Printer className="me-1 h-4 w-4" />{L('Print', 'اطبع')}</Button><LanguageSwitch /></div>
       <GuideSheet {...data.session} plan={plan} sub={data.level?.name} />
     </div>

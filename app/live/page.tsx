@@ -119,9 +119,9 @@ export default function LivePage() {
           <p className="text-2xl font-bold">{L('Eyes on the instructor 👀', 'بص على المدرب 👀')}</p>
         </div>
       )}
-      <div className="flex items-center justify-between text-xs text-slate-500"><span>{lesson?.title}</span><span>{(poll.step ?? 0) + 1} / {lesson?.steps.length ?? '…'}</span></div>
+      <div className="flex items-center justify-between text-xs text-slate-500"><span>{lesson?.title}</span><span>{lesson && !lesson.steps.length ? '' : `${(poll.step ?? 0) + 1} / ${lesson?.steps.length ?? '…'}`}</span></div>
       {token && <TeamDevice token={token} version={poll.version} />}
-      {step ? <LiveStep block={step} /> : <Loader2 className="mx-auto h-8 w-8 animate-spin text-indigo-500" />}
+      {step ? <LiveStep block={step} /> : lesson ? <p className="mt-10 text-center text-xl font-semibold text-slate-800">{L('Look at your instructor and work with your hands 🛠️', 'خليك مع المدرب، الشغل بإيدينا النهارده 🛠️')}</p> : <Loader2 className="mx-auto h-8 w-8 animate-spin text-indigo-500" />}
       {offline && <p className="text-center text-xs text-amber-700">{L('Connection lost — trying again…', 'الاتصال فصل — بنحاول تاني…')}</p>}
       {err && <p className="text-center text-xs text-rose-600">{err}</p>}
     </div>

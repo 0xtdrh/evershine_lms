@@ -96,7 +96,7 @@ export default function LessonPage() {
       <div className="space-y-1">
         <Link href="/dashboard/learning?tab=lessons" className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700"><ArrowLeft className="h-3 w-3 rtl:rotate-180" /> {t('les.back')}</Link>
         <h1 className={`font-bold text-slate-900 ${kid ? 'text-3xl' : 'text-2xl'}`}>{pick(s.titleEn, s.titleAr) || t('cur.session', { n: s.number })}</h1>
-        <p className="text-sm text-slate-500">{data.group.courseName} — {data.group.levelName} · {t('cur.session', { n: s.number })}{s.durationMin ? ` · ${s.durationMin} min` : ''}</p>
+        <p className="text-sm text-slate-500">{data.group.courseName} — {data.group.levelName} · {t('cur.session', { n: s.number })}{s.durationMin ? ` · ${L(`${s.durationMin} min`, `${s.durationMin} دقيقة`)}` : ''}</p>
       </div>
 
       {pick(s.missionEn ?? null, s.missionAr ?? null) && (

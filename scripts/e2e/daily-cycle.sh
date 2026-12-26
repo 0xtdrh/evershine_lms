@@ -9685,6 +9685,10 @@ curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null; curl -
 check "S214: attendance of a planned session nobody followed → «without the plan», once, and in the manager's work today" "$(M "SELECT COUNT(*) FROM LessonNoPlan WHERE groupId='$H39'")/$(api GET /api/today | jq_ "any(t['key']=='lessonsNoPlan' for t in (d['data'].get('tasks') if isinstance(d['data'], dict) else d['data']))")" "1/True"
 check "the settings: the management only; the instructor's own page switches off" "$(as39 "$T139" PUT /api/lesson-quality '{"teacherSees":false}' | ok35)/$(api PUT /api/lesson-quality '{"teacherSees":false}' | ok35)/$(code_with "$T139" /api/lesson-quality)/$(api PUT /api/lesson-quality '{}' | ok35)" "False/True/403/True"
 check "the pages open" "$(code_with "$JAR" /dashboard/lesson-quality)/$(code_with "$T139" /dashboard/lesson-quality)/$(code_with "$JAR" /dashboard/live/$LV39/watch)/$(code_with "$T139" /dashboard/live/$LV39)" "200/200/200/200"
+# a practical session: a plan and nothing on the children's screens
+st39() { as39 "$JAR" POST /api/live "{\"groupId\":\"$H39\",\"sessionId\":\"$1\"}"; }
+M "UPDATE CurriculumSession SET plan='{\"parts\":[{\"id\":\"p1\",\"type\":\"BUILD\",\"minutes\":30,\"need\":\"MUST\"}]}' WHERE id='e2es393'"; ST39=$(st39 e2es393)
+check "S2748: a session with a plan and no slides can be taught live; one with neither cannot" "$(echo "$ST39" | ok35)/$(code_with "$JAR" "/api/live/$(echo "$ST39" | jq_ "d['data']['id']")")/$(st39 e2es392 | er35)" "True/200/EMPTY"
 M "UPDATE CurriculumEdition SET status='ARCHIVED' WHERE id IN ('e2eed39','e2eed40')"; [ -n "${ED37:-}" ] && M "UPDATE CurriculumEdition SET status='PUBLISHED' WHERE id='$ED37'"
 rm -f "$SE39" "$T139" "$T239" "$PA39" "$BM39"
 echo "== P40. EXAM MODE, ASK THE ENGINEER, CARRY ON, COURSE RATINGS (S2771, S2769, S2770, S2772)"
