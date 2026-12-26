@@ -8,5 +8,5 @@ export const STEP_TEXT: Record<SeedStep, [string, string, string]> = {
   GROUP: ['A group with children', 'جروب بأطفال ومدرب', '/dashboard/groups'],
   PACKAGES: ['Two family packages', 'باقتين للعائلات', '/dashboard/family-packages'],
   KITS: ['Five kits to scan', '5 كيتات للمسح', '/dashboard/inventory'],
-  PAYROLL: ['Pay deals and an advance', 'اتفاقات مرتبات وسلفة', '/dashboard/payroll'],
+  PAYROLL: ['Pay deals and an advance', 'اتفاقات مرتبات وسلفة', '/dashboard/payroll?tab=deals'],
 }

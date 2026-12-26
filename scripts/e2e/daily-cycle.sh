@@ -9803,6 +9803,7 @@ M "DELETE FROM WorkMeeting WHERE campusId='$CX41' AND date='$(D 0)'; INSERT INTO
 check "S2791: an hour before it the sheet fills itself, once, with the weekly day switched off" "$(cr41)/$(cr41)/$(M "SELECT sheet IS NOT NULL FROM WorkMeeting WHERE id='wmb-$CX41-$(D 0)'")" "1/1/1"
 fr41() { as35 "$1" GET "/api/weekly/friday$2"; }
 check "Friday board: the owner sees money in and out, a branch manager not the expenses; an instructor and a wrong date are refused" "$(fr41 "$JAR" "" | jq_ "(sorted(n['key'] for n in d['data']['numbers'] if n['unit']=='money'), any(b['text'].endswith('broken 41') and b['answered'] for b in d['data']['blocked']))")/$(fr41 "$BM41" "" | jq_ "'spent' in [n['key'] for n in d['data']['numbers']]")/$(fr41 "$BX41" "" | jq_ "any(b['text'].endswith(' 41') for b in d['data']['blocked'])")/$(fr41 "$T41" "" | ok35)/$(fr41 "$JAR" "?friday=2026-02-31" | ok35)" "(['income', 'spent'], True)/False/False/False/False"
+check "S2792: the practice data does not exist outside the training copy, even for the Super Admin" "$(code_with "$JAR" /api/training-seed)/$(api POST /api/training-seed '{"step":"MODULES"}' | jq_ "d['success']")" "404/False"
 check "the pages open" "$(code_with "$T41" "/dashboard/work?tab=week")/$(code_with "$BM41" "/dashboard/work?tab=meetings")/$(code_with "$JAR" "/dashboard/owner-board?tab=week")" "200/200/200"
 rm -f "$T41" "$BM41" "$BX41" "$SE41"
 echo "== P42. THE GAMES TOOL COMPLETED, THE PUZZLE CARD, AD LINKS (S1913, S1917, S1921, S1924, S2775, S2776)"

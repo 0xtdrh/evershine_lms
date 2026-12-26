@@ -10,7 +10,7 @@ import { L } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
 import { STEPS, STEP_TEXT, type SeedStep } from '@/lib/training/seed-steps'
 
-type State = Partial<Record<SeedStep, { note: string }>>
+type State = Partial<Record<SeedStep, { note: string; ids?: { groupId?: string } }>>
 
 export function PracticeData() {
   const { data: session } = useSession(), qc = useQueryClient(), sa = session?.user?.role === 'SUPER_ADMIN'
@@ -48,7 +48,7 @@ export function PracticeData() {
                 <span className="font-semibold text-slate-800">{L(en, ar)}</span>
                 {done && <span className="block text-xs text-slate-500">{done.note}</span>}
               </span>
-              {done && <Link href={href} className="inline-flex min-h-10 items-center text-xs font-semibold text-indigo-700 underline">{L('Open', 'افتحها')}</Link>}
+              {done && <Link href={done.ids?.groupId ? `${href}?group=${done.ids.groupId}` : href} className="inline-flex min-h-10 items-center text-xs font-semibold text-indigo-700 underline">{L('Open', 'افتحها')}</Link>}
             </li>
           )
         })}
