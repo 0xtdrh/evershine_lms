@@ -57,7 +57,27 @@ jq_() { local in r n; in=$(cat); for n in 1 2 3; do printf '%s' "$in" | python -
 as35() { if [ -n "${4:-}" ]; then printf '%s' "$4" | curl -s -b "$1" -X "$2" -H 'Content-Type: application/json' --data-binary @- "$B$3"; else curl -s -b "$1" -X "$2" "$B$3"; fi; } # jar method path body
 ok35() { jq_ "d['success']"; }; er35() { jq_ "d['error']['code']"; }
 # 19/12: the app crashed and is starting again (scripts/e2e/run-app.cjs): wait for it, up to 60 s
-curl() { local w=0; while [ -f /d/tn-e2e-app-down ] && [ $w -lt 120 ]; do sleep 0.5; w=$((w+1)); done; command curl "$@"; }
+up_() { local w=0; while [ -f /d/tn-e2e-app-down ] && [ $w -lt 120 ]; do sleep 0.5; w=$((w+1)); done; }
+# 26/12: a READ whose answer was lost because the app ended at that moment is asked once more (a write never is: it may have been
+# done). Only when the app's own counter of crashes went up meanwhile; the run's last line still says how many times it ended.
+curl() {
+  local a prev='' get=1 code='' n0=0 n1=0 r out
+  up_
+  for a in "$@"; do
+    case "$prev" in -X|--request) [ "$a" = GET ] || get=0;; esac
+    case "$a" in -d|--data*|-F|--form*|-T|-X?*) get=0;; -w) code=1;; esac
+    prev=$a
+  done
+  [ $get = 1 ] || { command curl "$@"; return; }
+  { read -r n0 < /d/tn-e2e-app-crashes.txt; } 2>/dev/null
+  if [ -n "$code" ]; then out=$(command curl "$@"); r=$?; else command curl "$@"; r=$?; fi
+  if [ $r = 52 ] || [ $r = 56 ] || [ $r = 7 ]; then
+    sleep 2; up_; { read -r n1 < /d/tn-e2e-app-crashes.txt; } 2>/dev/null
+    if [ "${n1:-0}" != "${n0:-0}" ]; then echo "   (the app ended during a read: asked again)" >&2; command curl "$@"; return; fi
+  fi
+  [ -n "$code" ] && printf '%s' "$out"
+  return $r
+}
 # S68 (30/11): the body goes through stdin — on Windows an Arabic command-line argument reaches the server as «????»
 # the sign-in token, asked again if the machine was too busy to start the tool (w43, 14/12: an empty token looked like a broken two-step sign-in)
 csrf_() { local x i; for i in 1 2 3 4; do x=$(curl -s "$@" "$B/api/auth/csrf" | sed -n 's/.*"csrfToken":"\([^"]*\)".*/\1/p'); [ -n "$x" ] && break; sleep 1; done; printf '%s' "$x"; }
