@@ -9918,10 +9918,10 @@ check "S2799: a family gets nothing from the list; the pages open" "$(as35 "$PA4
 WD44="e2e44wd"; M "INSERT INTO WalletWithdrawal (id,studentId,amount,fee,payoutMethod,status,requestedVia,requestedById,createdAt,updatedAt) VALUES ('$WD44','$A44',50,0,'Cash','PENDING','STAFF','x44',NOW(3),NOW(3))"
 check "S2799: the rest of the system is in it too: a wallet withdrawal waits there, is refused there, and leaves the list" "$(sd_44 "$JAR" $WD44 | grep -c "YOU\|BRANCH")/$(as35 "$JAR" PATCH /api/wallet/withdrawals/$WD44 '{"action":"reject","reason":"e2e"}' | ok35)/$(sd_44 "$JAR" $WD44)" "1/True/[]"
 M "INSERT INTO WalletWithdrawal (id,studentId,amount,fee,payoutMethod,status,requestedVia,requestedById,createdAt,updatedAt) VALUES ('e2e44big','$A44',700,0,'Cash','PENDING','STAFF','x44',NOW(3),NOW(3))"
-BX44=$(M "SELECT id FROM MoneyAccount WHERE campusId='$CAMPUS' AND kind='CASH' LIMIT 1"); [ -n "$BX44" ] || BX44=$(M "SELECT id FROM MoneyAccount WHERE campusId='$CAMPUS' LIMIT 1")
+BX44=$(api POST /api/treasury/accounts "{\"name\":\"E2E box 44\",\"kind\":\"CASH\",\"campusId\":\"$CAMPUS\",\"openingBalance\":1000}" | jq_ "d['data']['id']")
 M "INSERT INTO CashCount (id,accountId,date,expected,counted,difference,status,countedById,createdAt) VALUES ('e2e44box','$BX44','$(D 0)',1000,700,-300,'PENDING','x44',NOW(3))"
 check "S2799: a wallet withdrawal of 700 (his number is 500) and a box 300 short (his is 100) are above him; pressing yes anyway is refused and nothing moves; the owner has both" "$(sd_44 "$BM44" e2e44big)$(sd_44 "$BM44" e2e44box)/$(as35 "$BM44" PATCH /api/wallet/withdrawals/e2e44big '{"action":"approve"}' | er35)/$(as35 "$BM44" PATCH /api/treasury/counts/e2e44box '{"action":"approve"}' | er35)/$(M "SELECT CONCAT((SELECT status FROM WalletWithdrawal WHERE id='e2e44big'),(SELECT status FROM CashCount WHERE id='e2e44box'))")/$(sd_44 "$JAR" e2e44big)$(sd_44 "$JAR" e2e44box)" "['ABOVE']['ABOVE']/OVER_LIMIT/OVER_LIMIT/PENDINGPENDING/['YOU']['YOU']"
-M "DELETE FROM WalletWithdrawal WHERE id='e2e44big'; DELETE FROM CashCount WHERE id='e2e44box'"
+M "DELETE FROM WalletWithdrawal WHERE id='e2e44big'; DELETE FROM CashCount WHERE id='e2e44box'; DELETE FROM MoneyAccount WHERE id='$BX44'"
 md44 "$JAR" OWNER false >/dev/null; api PUT /api/staff/limits "$L0_44" >/dev/null; api PUT /api/treasury/settings "$(echo "$T0_44" | jq_ "json.dumps({'expenseApprovalOn': d['data']['on'], 'expenseApprovalFrom': d['data']['expenseFrom'], 'expenseWeeklyFrom': d['data']['weeklyFrom']})")" >/dev/null
 rm -f "$PA44" "$PB44" "$BM44"
 echo
