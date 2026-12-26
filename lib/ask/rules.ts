@@ -6,15 +6,24 @@ export const askSettingsSchema = z.object({
   on: z.boolean(),
   /** the instructor answers within these hours */
   replyHours: z.number().int().min(1).max(168),
-  /** who answers in a recorded course (it has no instructor); null = the managers */
-  recordedAssigneeId: z.string().max(40).nullable(),
+  /** S2797: the team that answers in recorded courses (they have no instructor). Empty = whoever is qualified for the course, then the managers */
+  recordedTeam: z.array(z.string().max(40)).max(30).default([]),
+  /** saved before S2797: the one person; still counted as a member */
+  recordedAssigneeId: z.string().max(40).nullable().default(null),
   perDay: z.number().int().min(1).max(30),
   /** so many children asking in one lesson = the curriculum team is told */
   repeatAt: z.number().int().min(2).max(50),
 })
 export type AskSettings = z.infer<typeof askSettingsSchema>
-export const ASK_DEFAULTS: AskSettings = { on: true, replyHours: 24, recordedAssigneeId: null, perDay: 5, repeatAt: 3 }
+export const ASK_DEFAULTS: AskSettings = { on: true, replyHours: 24, recordedTeam: [], recordedAssigneeId: null, perDay: 5, repeatAt: 3 }
 export const mergeAskSettings = (raw: unknown): AskSettings => { const p = askSettingsSchema.partial().safeParse(raw ?? {}); return { ...ASK_DEFAULTS, ...(p.success ? p.data : {}) } }
+
+export const answerTeam = (s: AskSettings) => [...new Set([...s.recordedTeam, ...(s.recordedAssigneeId ? [s.recordedAssigneeId] : [])])]
+/** the one with the fewest questions waiting gets the next one; equal → the one who was given one longest ago */
+export function pickAnswerer(people: string[], load: Map<string, { open: number; last: number }>): string | null {
+  const of = (id: string) => load.get(id) ?? { open: 0, last: 0 }
+  return [...people].sort((a, b) => of(a).open - of(b).open || of(a).last - of(b).last || a.localeCompare(b))[0] ?? null
+}
 
 /** a child writes about the lesson only: no phone, no account, no link */
 export function askProblem(text: string): 'SHORT' | 'CONTACT' | null {

@@ -15,7 +15,7 @@ import { KeyNumbers } from '@/components/ui/key-numbers'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import type { AskSettings } from '@/lib/ask/rules'
+import { answerTeam, type AskSettings } from '@/lib/ask/rules'
 
 interface Row { id: string; body: string; session: number; sessionId: string; group: string; child: string; at: string; dueAt: string; late: boolean; status: string; answer: string | null; helped: boolean | null; fixedFor: string | null; fixedBody: string | null; to: string | null; by: string | null }
 interface Board { numbers: { asked: number; open: number; late: number; hours: number | null; inTime: number | null; helped: number | null }; canFixAll: boolean; canSet: boolean; most: { level: string; session: number; sessionId: string; n: number; children: number }[]; rows: Row[]; settings?: AskSettings; people?: { id: string; name: string }[] }
@@ -89,7 +89,7 @@ function Question({ r, canFixAll, onSaved }: { r: Row; canFixAll: boolean; onSav
 }
 
 function Settings({ value, people, onSaved }: { value: AskSettings; people: { id: string; name: string }[]; onSaved: () => void }) {
-  const [s, setS] = useState(value)
+  const [s, setS] = useState(value), team = answerTeam(s)
   const save = useMutation({ mutationFn: () => fetchApi('/api/lesson-questions', { method: 'PUT', body: JSON.stringify(s) }), onSuccess: () => { notify.success(L('Saved', 'اتحفظ')); onSaved() }, onError: (e: Error) => notify.error(e.message) })
   const num = (k: 'replyHours' | 'perDay' | 'repeatAt', label: string, min: number, max: number) => <label className="flex items-center justify-between gap-3">{label}<Input type="number" min={min} max={max} className="h-11 w-24" value={s[k]} onChange={(e) => setS({ ...s, [k]: Number(e.target.value) })} /></label>
   return (
@@ -98,9 +98,11 @@ function Settings({ value, people, onSaved }: { value: AskSettings; people: { id
       {num('replyHours', L('Answer within (hours)', 'الرد خلال (ساعة)'), 1, 168)}
       {num('perDay', L('Questions a child may ask in a day', 'كام سؤال للطفل في اليوم'), 1, 30)}
       {num('repeatAt', L('Tell the curriculum team when this many children ask in one lesson', 'بلّغ فريق المنهج لما العدد ده يسأل في حصة واحدة'), 2, 50)}
-      <label className="block space-y-1">{L('Who answers in recorded courses', 'مين يرد في الكورسات المسجّلة')}
-        <select className="h-11 w-full rounded-lg border border-slate-300 bg-white px-2" value={s.recordedAssigneeId ?? ''} onChange={(e) => setS({ ...s, recordedAssigneeId: e.target.value || null })}><option value="">{L('The managers', 'الإدارة')}</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-      </label>
+      <fieldset className="space-y-1 rounded-xl border border-slate-200 p-3">
+        <legend className="px-1 font-medium">{L('The team that answers in recorded courses', 'فريق الرد في الكورسات المسجّلة')}</legend>
+        <p className="text-xs text-slate-500">{team.length ? L('Each new question goes to the one with the fewest waiting.', 'كل سؤال جديد بيروح للي عنده أقل أسئلة مستنية.') : L('Nobody chosen: the question goes to an instructor who can teach the course, and to the managers if there is none.', 'محدش متحدد: السؤال بيروح لمدرب يقدر يدرّس الكورس، ولو مفيش يروح للإدارة.')}</p>
+        <div className="max-h-60 overflow-y-auto">{people.map((p) => <label key={p.id} className="flex min-h-11 items-center gap-2"><input type="checkbox" className="h-5 w-5" checked={team.includes(p.id)} onChange={(e) => setS({ ...s, recordedAssigneeId: null, recordedTeam: e.target.checked ? [...team, p.id] : team.filter((x) => x !== p.id) })} />{p.name}</label>)}</div>
+      </fieldset>
       <Button className="min-h-11" disabled={save.isPending} onClick={() => save.mutate()}>{L('Save', 'احفظ')}</Button>
     </div>
   )

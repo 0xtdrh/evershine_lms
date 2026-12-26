@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { ASK_DEFAULTS, askProblem, fixedProblem, late, mergeAskSettings, repeatedNow, replyNumbers } from '@/lib/ask/rules'
+import { answerTeam, ASK_DEFAULTS, askProblem, fixedProblem, late, mergeAskSettings, pickAnswerer, repeatedNow, replyNumbers } from '@/lib/ask/rules'
 
 const T = new Date('2026-12-26T10:00:00Z'), h = (n: number) => new Date(T.getTime() + n * 3_600_000)
 describe('ask the engineer (S2769)', () => {
   it('bad settings fall back', () => { expect(mergeAskSettings({ replyHours: 0 })).toEqual(ASK_DEFAULTS); expect(mergeAskSettings({ replyHours: 5 }).replyHours).toBe(5) })
+  it('S2797: recorded courses have a team; the old single person is still in it; the next question goes to the least busy', () => {
+    expect(answerTeam(mergeAskSettings({ recordedAssigneeId: 'a' }))).toEqual(['a'])
+    expect(answerTeam({ ...ASK_DEFAULTS, recordedTeam: ['b', 'a'], recordedAssigneeId: 'a' })).toEqual(['b', 'a'])
+    const load = new Map([['a', { open: 2, last: 1 }], ['b', { open: 1, last: 9 }], ['c', { open: 1, last: 3 }]])
+    expect([pickAnswerer(['a', 'b', 'c'], load), pickAnswerer(['a', 'new'], load), pickAnswerer([], load)]).toEqual(['c', 'new', null])
+  })
   it('a question about the lesson only', () => {
     expect(askProblem('ليه')).toBe('SHORT')
     expect(askProblem('كلمني على 01012345678 لو سمحت')).toBe('CONTACT')

@@ -1,5 +1,5 @@
-/** S2769 «ask the engineer» — server only. A question goes to the instructor of the child's group (a recorded course: a chosen
- *  person), with a time to answer; a manager reads every word of his places. */
+/** S2769 «ask the engineer» — server only. A question goes to the instructor of the child's group (a recorded course: the
+ *  answering team, shared out), with a time to answer; a manager reads every word of his places. */
 import type { Prisma, Role } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
@@ -10,7 +10,7 @@ import { groupWhere, loadPlaces } from '@/lib/places/server'
 import { activeUserIds } from '@/lib/users/active'
 import { notifyUsers, usersWithPermission } from '@/lib/notifications/events'
 import { staffNames } from '@/lib/contacts/contact-log'
-import { askProblem, fixedProblem, late, mergeAskSettings, repeatedNow, replyNumbers, type AskSettings } from './rules'
+import { answerTeam, askProblem, fixedProblem, late, mergeAskSettings, pickAnswerer, repeatedNow, replyNumbers, type AskSettings } from './rules'
 
 type User = { id: string; role: string; campusId?: string | null }
 type Out<T = object> = { ok: true; value: T } | { ok: false; code: string; message: string; status: number }
@@ -19,10 +19,27 @@ const KEY = 'ask.settings'
 export const askSettings = async (): Promise<AskSettings> => mergeAskSettings(await getSetting(KEY, null))
 export const saveAskSettings = async (v: AskSettings, userId: string) => { await setSetting(KEY, v, userId); return v }
 
+async function shareOut(people: string[]) {
+  if (people.length < 2) return people[0] ?? null
+  const [open, last] = await Promise.all([
+    prisma.lessonQuestion.groupBy({ by: ['assigneeId'], where: { assigneeId: { in: people }, status: 'OPEN' }, _count: { _all: true } }),
+    prisma.lessonQuestion.groupBy({ by: ['assigneeId'], where: { assigneeId: { in: people } }, _max: { createdAt: true } }),
+  ])
+  return pickAnswerer(people, new Map(people.map((id) => [id, { open: open.find((o) => o.assigneeId === id)?._count._all ?? 0, last: last.find((o) => o.assigneeId === id)?._max.createdAt?.getTime() ?? 0 }])))
+}
 async function answererOf(groupId: string, s: AskSettings): Promise<string | null> {
-  const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { kind: true, campusId: true, subjectOfferings: { select: { teacher: { select: { userId: true } } } } } })
-  const wanted = g?.kind === 'RECORDED' ? [s.recordedAssigneeId] : (g?.subjectOfferings ?? []).map((o) => o.teacher?.userId)
-  const [one] = await activeUserIds(wanted.filter((x): x is string => !!x))
+  const g = await prisma.classSection.findUnique({ where: { id: groupId }, select: { kind: true, campusId: true, level: { select: { id: true, subjectId: true, subject: { select: { trackId: true } } } }, subjectOfferings: { select: { teacher: { select: { userId: true } } } } } })
+  const active = (ids: (string | null | undefined)[]) => activeUserIds(ids.filter((x): x is string => !!x))
+  let one: string | null = null
+  if (g?.kind === 'RECORDED') {
+    let people = await active(answerTeam(s))
+    if (!people.length && g.level) {
+      const { id: levelId, subjectId, subject } = g.level
+      const able = await prisma.teacherQualifiedSubject.findMany({ where: { teacher: { isActive: true, partnerId: null }, OR: [{ levelId }, { subjectId }, ...(subject.trackId ? [{ trackId: subject.trackId }] : [])] }, select: { teacher: { select: { userId: true } } } })
+      people = await active([...new Set(able.map((q) => q.teacher.userId))])
+    }
+    one = await shareOut(people)
+  } else [one = null] = await active((g?.subjectOfferings ?? []).map((o) => o.teacher?.userId))
   return one ?? (await usersWithPermission('lesson_quality', 'approve', g?.campusId))[0] ?? null
 }
 
@@ -86,7 +103,7 @@ export async function questionScope(user: User): Promise<Prisma.LessonQuestionWh
     return { OR: [{ assigneeId: user.id }, { classSectionId: { in: groups.map((g) => g.classSectionId).filter((x): x is string => !!x) } }] }
   }
   if (['STUDENT', 'PARENT', 'GUARDIAN', 'PARTNER'].includes(user.role)) return null
-  return (await prisma.lessonQuestion.count({ where: { assigneeId: user.id } })) || (await askSettings()).recordedAssigneeId === user.id ? { assigneeId: user.id } : null
+  return (await prisma.lessonQuestion.count({ where: { assigneeId: user.id } })) || answerTeam(await askSettings()).includes(user.id) ? { assigneeId: user.id } : null
 }
 const canFixAll = (user: User) => checkPermission(user.role as Role, 'curriculum', 'update')
 

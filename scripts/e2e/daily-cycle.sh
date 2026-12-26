@@ -9742,6 +9742,11 @@ as40 "$K2J40" e2es413 "How long is this project?" >/dev/null; M "UPDATE LessonQu
 check "S2769: no answer in time → one task for the instructor, and the managers see it as late in their work today" "$(M "SELECT CONCAT(COUNT(*),'/',MAX(assigneeId='$TU40')) FROM WorkTask WHERE autoKind='LESSON_QUESTION' AND linkId='$G40' AND status<>'DONE'")/$(as35 "$T140" GET /api/lesson-questions | jq_ "(d['data']['numbers']['late'], len(d['data']['rows']))")/$(as35 "$T240" GET /api/lesson-questions | jq_ "len(d['data']['rows'])")/$(api GET "/api/today" | grep -c lessonQuestions)/$(as35 "$K1J40" GET /api/lesson-questions | ok35)" "1/1/(1, 1)/0/1/False"
 AS40=$(api GET /api/lesson-questions | jq_ "json.dumps(d['data']['settings'])")
 check "S2769: the settings are the management's; switched off → no new question" "$(as35 "$T140" PUT /api/lesson-questions "$AS40" | ok35)/$(api PUT /api/lesson-questions "$(echo "$AS40" | python -c "import sys,json;d=json.load(sys.stdin);d['on']=False;print(json.dumps(d))")" | ok35)/$(as40 "$K1J40" e2es412 "Another question for the day" | er35)/$(api PUT /api/lesson-questions "$AS40" | ok35)" "False/True/ASK_OFF/True"
+M "UPDATE ClassSection SET kind='RECORDED' WHERE id='$G40'"
+api PUT /api/lesson-questions "$(echo "$AS40" | python -c "import sys,json;d=json.load(sys.stdin);d['recordedTeam']=['$TU40',sys.argv[1]];d['recordedAssigneeId']=None;print(json.dumps(d))" "$(M "SELECT id FROM User WHERE role='SUPER_ADMIN' LIMIT 1")")" >/dev/null
+RQ40=$(as40 "$K1J40" e2es412 "How does the team share the questions?" | jq_ "d['data']['id']")
+check "S2797: a recorded course shares its questions out: the one with nothing waiting gets it, not the one with an open question" "$(M "SELECT assigneeId<>'$TU40' FROM LessonQuestion WHERE id='$RQ40'")" "1"
+M "UPDATE ClassSection SET kind='GROUP' WHERE id='$G40'"; api PUT /api/lesson-questions "$AS40" >/dev/null
 # S2770
 le40 "$K1J40" e2es412 >/dev/null
 CO40() { as35 "$K1J40" GET /api/lessons/continue | jq_ "d['data'] and (d['data']['number'], d['data']['next'])"; }
