@@ -39,6 +39,7 @@ export const AR_NOUN = {
   project: { one: 'مشروع', two: 'مشروعين', few: 'مشاريع' },
   staff: { one: 'موظف', two: 'موظفين', few: 'موظفين' },
   star: { one: 'نجمة', two: 'نجمتين', few: 'نجوم' },
+  time: { one: 'مرة', two: 'مرتين', few: 'مرات' },
   homework: { one: 'واجب', two: 'واجبين', few: 'واجبات' },
 } satisfies Record<string, ArNoun>
 

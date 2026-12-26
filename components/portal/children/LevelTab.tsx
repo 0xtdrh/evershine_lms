@@ -10,6 +10,8 @@ import { NovaCard } from '@/components/nova/NovaCard'
 import Link from 'next/link'
 import { L } from '@/lib/i18n/client'
 import { ProgressTrendCard } from '@/components/portal/ProgressTrendCard'
+import { StudyDays } from '@/components/study/StudyDays'
+import { ChildLinkCard } from '@/components/study/ChildLinkCard'
 import { HomeworkList } from '@/components/assignments/HomeworkList'
 import { StudentWatchCard } from '@/components/videos/StudentWatchCard'
 import { ActivitiesList } from '@/components/portal/ActivitiesList'
@@ -26,6 +28,7 @@ export function LevelTab({ k }: { k: ChildKid }) {
   return (
     <div className="space-y-3">
       <ProgressTrendCard studentId={k.id} tip={k.tip} />
+      <StudyDays studentId={k.id} />
       <NovaCard studentId={k.id} />
       <DailyCard studentId={k.id} />
       <section className="space-y-2">
@@ -48,6 +51,7 @@ export function LevelTab({ k }: { k: ChildKid }) {
         <summary className="cursor-pointer text-sm font-bold text-slate-900">🎬 {L('Interactive activities', 'الأنشطة التفاعلية')}</summary>
         <div className="mt-2"><ActivitiesList studentId={k.id} enabled /></div>
       </details>
+      <ChildLinkCard studentId={k.id} name={k.firstName} />
       <DeclaredResults studentId={k.id} />
     </div>
   )

@@ -9883,6 +9883,39 @@ check "S2774: another person's tour is untouched; «start again» forgets everyt
 check "S2774: the switch belongs to who runs the system; off for the team = no bubbles for them" "$(as35 "$SE43" PUT /api/tour/settings '{"staff":true,"families":true}' | ok35)/$(api PUT /api/tour/settings '{"staff":false,"families":true}' | ok35)/$(g43 | cut -d, -f1)/$(api PUT /api/tour/settings '{"staff":true,"families":true}' | ok35)" "False/True/(False/True"
 check "the pages open" "$(code_with "$SE43" /dashboard/guide)/$(code_with "$JAR" '/dashboard/guide?tab=tour')" "200/200"
 rm -f "$SE43"
+echo "== P44. STUDY DAYS, THE CHILD'S LINK, ONE PLACE FOR APPROVALS (S2795, S2798, S2799)"
+PA44=$(mktemp); PB44=$(mktemp); BM44=$(mktemp); IP44=10.0.244; G44=$(mkgroup "E2E 44 Link" "$NLEVEL"); A44=$(mkstu Linkkid 01066644001 LinkMum 01066644011); B44=$(mkstu Otherkid 01066644002 OtherMum 01066644012)
+api POST /api/groups/$G44/students "{\"studentId\":\"$A44\"}" >/dev/null; E44=$(M "SELECT id FROM StudentEnrollment WHERE studentId='$A44' AND classSectionId='$G44'"); sess $G44 "$(D -1)" "$(rec $E44 PRESENT)" >/dev/null
+GA44=$(M "SELECT id FROM Guardian WHERE phoneNumber='01066644011'"); GB44=$(M "SELECT id FROM Guardian WHERE phoneNumber='01066644012'")
+for x in "$A44 $GA44 $PA44 1" "$B44 $GB44 $PB44 2"; do read -r s g j n <<< "$x"; api POST /api/students/$s/portal-password "{\"target\":\"guardian\",\"guardianId\":\"$g\"}" > /tmp/pw44; M "UPDATE User SET mustChangePassword=0 WHERE id=(SELECT userId FROM Guardian WHERE id='$g')"; login_jar "$(jq_ "d['data']['loginId']" < /tmp/pw44)" "$(jq_ "d['data']['password']" < /tmp/pw44)" "$j" $IP44.$n; done; rm -f /tmp/pw44
+sd44() { as35 "$1" GET /api/students/$A44/study-days | jq_ "$2"; }
+check "S2795: the board has 12 weeks; the day he came to the session is a study day" "$(sd44 "$PA44" "(len(d['data']['cells']), d['data']['days'], d['data']['sessions'], [c['level'] for c in d['data']['cells'] if c['day']=='$(D -1)'])")" "(84, 1, 1, [2])"
+check "S2795: another family does not see it" "$(code_with "$PB44" /api/students/$A44/study-days)" "403"
+ln44() { as35 "$1" POST /api/students/$A44/report-link "$2"; }; pub44() { curl -s -H "X-Forwarded-For: $IP44.50" "$B/api/public/child-report/$1"; }
+L44=$(ln44 "$JAR" "{\"days\":30,\"guardianId\":\"$GA44\"}"); T44=$(echo "$L44" | jq_ "d['data']['token']"); I44=$(echo "$L44" | jq_ "d['data']['id']")
+check "S2798: the branch makes one link for a parent; asking again gives the same one; other days, a parent of another child and another family are refused" "$([ ${#T44} -ge 30 ] && echo long)/$([ "$(ln44 "$JAR" "{\"days\":7,\"guardianId\":\"$GA44\"}" | jq_ "d['data']['token']")" = "$T44" ] && echo same)/$(ln44 "$JAR" "{\"days\":365,\"guardianId\":\"$GA44\"}" | ok35)/$(ln44 "$JAR" "{\"days\":30,\"guardianId\":\"$GB44\"}" | ok35)/$(ln44 "$PB44" '{"days":30}' | ok35)" "long/same/False/False/False"
+check "S2798: the link opens without signing in: his first name, his attendance and his study days" "$(pub44 $T44 | jq_ "(d['data']['name'], d['data']['groups'][0]['sessions'][0]['status'], d['data']['board']['days'])")" "('Linkkid', 'PRESENT', 1)"
+check "S2798: …and never a phone, a family name, money or an id" "$(pub44 $T44 | grep -cE "0106664|LinkMum|$A44|nvoice|mount|photo|campus")" "0"
+check "S2798: it does not open his account: the learning and money routes stay shut, and the page opens" "$(curl -s -o /dev/null -w '%{http_code}' $B/api/students/$A44/study-days)/$(curl -s -o /dev/null -w '%{http_code}' $B/r/$T44)" "401/200"
+P44=$(ln44 "$PA44" '{"days":7}' | jq_ "d['data']['token']")
+check "S2798: a parent makes his own, sees only his; the views are counted" "$([ -n "$P44" ] && [ "$P44" != "$T44" ] && echo own)/$(as35 "$PA44" GET /api/students/$A44/report-link | jq_ "(len(d['data']['links']), d['data']['guardians'])")/$(M "SELECT views>=2 FROM ChildReportLink WHERE id='$I44'")" "own/(1, [])/1"
+M "UPDATE ChildReportLink SET expiresAt=UTC_TIMESTAMP(3) - INTERVAL 1 MINUTE WHERE token='$P44'"
+ST44=$(as35 "$JAR" DELETE "/api/students/$A44/report-link?link=$I44" | ok35)
+check "S2798: an ended link and a stopped one show nothing, and a made-up one neither" "$ST44/$(pub44 $P44 | ok35)/$(pub44 $T44 | ok35)/$(pub44 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | ok35)" "True/False/False/False"
+api POST /api/users/create-admin "{\"firstName\":\"Branch\",\"lastName\":\"Boss44\",\"email\":\"bm44@e2e.local\",\"password\":\"E2eStaff12345\",\"role\":\"BRANCH_MANAGER\",\"campusId\":\"$CAMPUS\"}" >/dev/null; login_jar bm44@e2e.local E2eStaff12345 "$BM44" $IP44.3
+T0_44=$(api GET /api/approvals/mode); L0_44=$(api GET /api/staff/limits | jq_ "json.dumps(d['data'])")
+md44() { as35 "$1" PUT /api/approvals/mode "{\"mode\":\"$2\",\"amounts\":{\"DISCOUNT\":10,\"REFUND\":500,\"EXPENSE\":600,\"VOID\":500,\"PAYROLL\":0},\"expenses\":$3,\"expenseFrom\":300,\"weeklyFrom\":0}"; }
+ex44() { local id; id=$(api POST /api/accountant/expenses "{\"title\":\"E2E 44 $1\",\"amount\":$1,\"category\":\"UTILITIES\",\"date\":\"$(D 0)\",\"campusId\":\"$CAMPUS\"}" | jq_ "d['data']['id']"); M "UPDATE Expense SET isApproved=0 WHERE id='$id'" >/dev/null; echo "$id"; }
+sd_44() { as35 "$1" GET /api/approvals | jq_ "[w['side'] for w in d['data'] if w['id']=='$2']"; }; ye44() { as35 "$BM44" POST "/api/accountant/expenses/$1/decision" '{"approve":true}'; }
+check "S2799: only the owner chooses who approves the money" "$(md44 "$BM44" OWNER false | ok35)/$(md44 "$JAR" OWNER false | jq_ "(d['data']['mode'], d['data']['expenses'], d['data']['expenseFrom'])")" "False/('OWNER', False, 300)"
+X44=$(ex44 400); Y44=$(ex44 900); sleep 4
+check "S2799: «me»: it waits for the owner; the branch manager does not see expenses" "$(sd_44 "$JAR" $X44)/$(sd_44 "$BM44" $X44)/$(ye44 $X44 | ok35)" "['YOU']/[]/False"
+md44 "$JAR" BRANCH true >/dev/null; sleep 4
+check "S2799: «the branch manager» up to 600: 400 is his and 900 is above him; the owner sees which is whose" "$(sd_44 "$BM44" $X44)$(sd_44 "$BM44" $Y44)/$(sd_44 "$JAR" $X44)$(sd_44 "$JAR" $Y44)" "['YOU']['ABOVE']/['BRANCH']['YOU']"
+check "S2799: he approves 400 and is refused 900; the owner approves it and both leave the list" "$(ye44 $X44 | ok35)/$(ye44 $Y44 | ok35)/$(api POST /api/accountant/expenses/$Y44/decision '{"approve":true}' | ok35)/$(sd_44 "$JAR" $X44)$(sd_44 "$JAR" $Y44)" "True/False/True/[][]"
+check "S2799: a family does not open the list; the pages open" "$(code_with "$PA44" /api/approvals)/$(code_with "$JAR" /dashboard/approvals)/$(code_with "$BM44" /dashboard/approvals)" "403/200/200"
+md44 "$JAR" OWNER false >/dev/null; api PUT /api/staff/limits "$L0_44" >/dev/null; api PUT /api/treasury/settings "$(echo "$T0_44" | jq_ "json.dumps({'expenseApprovalOn': d['data']['on'], 'expenseApprovalFrom': d['data']['expenseFrom'], 'expenseWeeklyFrom': d['data']['weeklyFrom']})")" >/dev/null
+rm -f "$PA44" "$PB44" "$BM44"
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"

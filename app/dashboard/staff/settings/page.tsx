@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field, send } from '@/components/payroll/shared'
 import { KIND_INFO, LIMIT_KINDS, type LimitKind, type LimitTable } from '@/lib/approvals/rules'
+import { WhoApproves } from '@/components/approvals/WhoApproves'
 import { LEAVE_TYPES, type LeaveSettings } from '@/lib/leaves/balance-rules'
 
 const ROLES = ['ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'SECRETARY']
@@ -30,7 +31,7 @@ export default function StaffSettingsPage() {
   return (
     <PageFrame width="max-w-5xl">
       <PageHeader icon={SlidersHorizontal} title={L('Approval limits and leaves', 'حدود الموافقة والإجازات')} help={L('Who may say yes to how much alone, and how many leave days a year.', 'مين يوافق لوحده لحد كام، وكام يوم إجازة في السنة.')} />
-      <Limits /><Leaves />
+      <WhoApproves /><Limits /><Leaves />
     </PageFrame>
   )
 }

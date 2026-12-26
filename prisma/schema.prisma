@@ -10735,3 +10735,20 @@ model CourseRating {
   @@index([levelId, publicState])
   @@index([createdAt])
 }
+
+/// S2798: a link of one child for his parent — opens his follow-up page to read only, without a password (plain ids)
+model ChildReportLink {
+  id           String    @id @default(cuid())
+  studentId    String    @db.VarChar(40)
+  /// the parent the branch sent it to; null = made by the parent himself (createdById)
+  guardianId   String?   @db.VarChar(40)
+  token        String    @unique @db.VarChar(64)
+  createdById  String    @db.VarChar(40)
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  views        Int       @default(0)
+  lastOpenedAt DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([studentId])
+}

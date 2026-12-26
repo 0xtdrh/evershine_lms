@@ -35,6 +35,8 @@ import { MakeupCard } from '@/components/makeup/MakeupCard'
 import { StudentPackageCard } from '@/components/family-packages/StudentPackageCard'
 import { StudentFeesCard } from '@/components/students/StudentFeesCard'
 import { StudentTransferCard } from '@/components/students/StudentTransferCard'
+import { StudyDays } from '@/components/study/StudyDays'
+import { ChildLinkCard } from '@/components/study/ChildLinkCard'
 import { StudentContactLogCard } from '@/components/students/StudentContactLogCard'
 import { StudentPapersCard } from '@/components/students/StudentPapersCard'
 import { GuardianBirthdaysCard } from '@/components/birthdays/DateOfBirthCards'
@@ -551,6 +553,8 @@ export default function StudentDetailPage({ params }: { params: Promise<{ id: st
               <GuardianAccessPanel studentId={student.id} canManage={canEditStudent} />
               {/* RL06 + NG25: the signed contract + issued documents, «show to the parent» (hidden without student_papers:read) */}
               <StudentPapersCard studentId={student.id} firstName={student.firstName} />
+              <StudyDays studentId={student.id} />
+              {can('contact_logs', 'create') && <ChildLinkCard staff studentId={student.id} name={student.firstName} />}
               <StudentContactLogCard studentId={student.id} />
               <StudentConsentCard studentId={student.id} />
               <StudentIncidentsCard studentId={student.id} />

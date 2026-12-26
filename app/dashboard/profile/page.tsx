@@ -19,6 +19,7 @@ import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
 import { uploadProfileMedia } from '@/components/profile/uploadProfileMedia'
+import { StudyDays } from '@/components/study/StudyDays'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -138,6 +139,7 @@ export default function ProfilePage() {
       {tab === 'journey' && (
         <>
           {p.viewer === 'PARENT' && <ParentSummary journey={p.journey} studentId={studentId} next={p.map.next} canBook={p.can.interest} booking={act.isPending} onBook={(levelId) => act.mutate({ action: 'interest', levelId })} />}
+          {studentId && <StudyDays studentId={studentId} />}
           <JourneyMap islands={p.map.islands} journey={p.journey} canBook={p.can.interest} booking={act.isPending} look={p.look} onBook={(levelId) => act.mutate({ action: 'interest', levelId })} />
           {p.journey.timeline.length > 0 && (
             <Card>
