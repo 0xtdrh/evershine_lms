@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { code128, code128Bars } from '@/lib/inventory/code128'
-import { cleanSettings, extendTo, needsReason, orderQty, readItemCode, scanAction, supplierChoice } from '@/lib/inventory/rules'
+import { cleanSettings, extendTo, needsReason, orderQty, readItemCode, scanAction, scanIsMust, supplierChoice } from '@/lib/inventory/rules'
 import { pixelReader } from '@/lib/scan/decoder'
 import QRCode from 'qrcode'
 
@@ -34,6 +34,11 @@ describe('2-ج: rules', () => {
     expect(needsReason('CHECKOUT', true, '', true)).toBe(false); expect(needsReason('CHECKOUT', false, 'label fell off', true)).toBe(false)
     expect(needsReason('CHECKIN', false, '', true)).toBe(false); expect(needsReason('CHECKOUT', false, '', false)).toBe(false)
     expect(cleanSettings({}).scanToLeave).toBe(true)
+  })
+  it('S2803: when scanning is a must no reason opens the door', () => {
+    expect(scanIsMust('CHECKOUT', false, true)).toBe(true); expect(scanIsMust('TRANSFER', false, true)).toBe(true)
+    expect(scanIsMust('CHECKOUT', true, true)).toBe(false); expect(scanIsMust('RETURN', false, true)).toBe(false); expect(scanIsMust('CHECKOUT', false, false)).toBe(false)
+    expect(cleanSettings({}).scanOnly).toBe(false)
   })
   it('order again: how many, and from whom', () => {
     expect(orderQty(3, 10, 0)).toBe(17); expect(orderQty(3, 10, 17)).toBe(0)

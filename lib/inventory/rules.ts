@@ -55,6 +55,8 @@ export const settingsSchema = z.object({
   rentDays: z.number().int().min(1).max(365).default(30),
   /** 2-ج: a unit leaves its place by a scan; without one a reason is written (kept in its history) */
   scanToLeave: z.boolean().default(true),
+  /** S2803 (owner 26/12): never without a scan, a written reason is not enough (a label that fell off is printed again first) */
+  scanOnly: z.boolean().default(false),
 })
 export type InvSettings = z.infer<typeof settingsSchema>
 export const DEFAULT_SETTINGS: InvSettings = settingsSchema.parse({})
@@ -293,6 +295,8 @@ export function scanAction(dir: ScanDir, locType: string): UnitAction | 'HERE' |
 /** The item code on our shelf label (ITM-0001), else null. */
 export const readItemCode = (raw: string) => String(raw ?? '').match(/ITM-\d{1,13}/i)?.[0].toUpperCase() ?? null
 export const cleanBarcode = (raw: string) => String(raw ?? '').trim().replace(/\s+/g, '').slice(0, 80)
+/** S2803: scanning is a must — nothing leaves by hand. */
+export const scanIsMust = (action: string, scanned: boolean, only: boolean) => only && !scanned && (action === 'CHECKOUT' || action === 'TRANSFER')
 /** A unit leaves without its label being scanned: is a reason missing? */
 export const needsReason = (action: string, scanned: boolean, note: string | undefined, on: boolean) =>
   on && !scanned && (action === 'CHECKOUT' || action === 'TRANSFER') && (note ?? '').trim().length < 3

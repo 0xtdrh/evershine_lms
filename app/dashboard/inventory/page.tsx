@@ -468,7 +468,7 @@ function Bag({ h }: { h: Head }) {
 }
 
 // ---------- settings ----------
-interface Settings { placeModes: Record<string, 'KEEP' | 'CARRY'>; teacherReturnHours: number; teacherSelfCheckout: boolean; consumeOnAttendance: boolean; shortageWarning: boolean; shortageDaysBefore: number; countDay: number; countAutoApproveNoDiff: boolean; teacherMissingToManager: boolean; rentDays: number; scanToLeave: boolean }
+interface Settings { placeModes: Record<string, 'KEEP' | 'CARRY'>; teacherReturnHours: number; teacherSelfCheckout: boolean; consumeOnAttendance: boolean; shortageWarning: boolean; shortageDaysBefore: number; countDay: number; countAutoApproveNoDiff: boolean; teacherMissingToManager: boolean; scanOnly: boolean; rentDays: number; scanToLeave: boolean }
 function SettingsTab({ h }: { h: Head }) {
   const qc = useQueryClient()
   const s = useQuery({ queryKey: ['inventory', 'settings'], queryFn: () => fetchApi<Settings>('/api/inventory/settings') })
@@ -503,6 +503,7 @@ function SettingsTab({ h }: { h: Head }) {
         {box('countAutoApproveNoDiff', 'A count with no difference is approved by itself', 'الجرد اللي مفيهوش فرق يتوافق لوحده')}
         {box('teacherMissingToManager', 'Show instructors\' missing parts to the manager (never deducted)', 'اعرض ناقص المدربين للمدير (مابيتخصمش)')}
         {box('scanToLeave', 'A kit leaves only by a scan (without one, a reason is written)', 'الكيت مايخرجش غير بالمسح (من غيره لازم سبب مكتوب)')}
+        {box('scanOnly', 'Never without a scan, even with a reason (label gone: print it again)', 'ممنوع يخرج من غير مسح خالص، حتى بسبب (الملصق ضاع؟ اطبعه تاني)')}
         {num('rentDays', 'Days in a rent month', 'أيام شهر الإيجار')}
       </section>
       <Button disabled={save.isPending} onClick={() => save.mutate()}>{save.isPending && <Loader2 className="me-1 h-4 w-4 animate-spin" />}{L('Save', 'حفظ')}</Button>

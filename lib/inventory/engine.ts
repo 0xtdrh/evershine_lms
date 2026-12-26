@@ -10,7 +10,7 @@ import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { takeNumber } from '@/lib/ids/counter'
 import { allowsCampus, campusWhere, type Places } from '@/lib/places/rules'
 import {
-  allowedActions, needsReason, capMissing, cleanMissing, cleanSettings, conditionOf, isNumbered, missingCount, nextMaintenance, placeAfter,
+  allowedActions, needsReason, scanIsMust, capMissing, cleanMissing, cleanSettings, conditionOf, isNumbered, missingCount, nextMaintenance, placeAfter,
   UNIT_PREFIX, type InvSettings, type itemSchema, type Missing, type needSchema, type stockMoveSchema, type UnitAction, type unitActionSchema, type unitsCreateSchema,
 } from './rules'
 import type { z } from 'zod'
@@ -259,6 +259,7 @@ export async function unitAction(unitId: string, v: z.infer<typeof unitActionSch
       if (!v.toCampusId || v.toCampusId === u.campusId) throw new InvError('BAD_PLACE', 'Choose the other place · اختار المكان التاني')
       if (!allowsCampus(places, v.toCampusId)) throw new InvError('PLACE', 'Not one of your places · المكان ده مش من أماكنك', 403)
     }
+    if (scanIsMust(v.action, !!v.scanned, s.scanOnly)) throw new InvError('SCAN_ONLY', 'It leaves only by scanning its label; the label is gone? print it again first · مايخرجش غير بمسح الملصق. الملصق ضاع؟ اطبعه تاني الأول', 409)
     if (needsReason(v.action, !!v.scanned, v.note, s.scanToLeave)) throw new InvError('SCAN_FIRST', 'Scan its label, or write why it leaves without a scan · امسح الملصق، أو اكتب ليه خارج من غير مسح', 409)
     const to = placeAfter(v.action, u, { holderId, toCampusId: v.toCampusId, now, returnHours: s.teacherReturnHours })
     let missing: Missing = cleanMissing(u.missing)

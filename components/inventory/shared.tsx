@@ -117,7 +117,7 @@ export function UnitActions({ unit, places, staff, onDone, scanned }: { unit: Un
           )}
           {(open === 'TRANSFER' || open === 'MOVE_SHELF') && <Input placeholder={L('Shelf (optional)', 'الرف (اختياري)')} value={shelf} onChange={(e) => setShelf(e.target.value)} />}
           {(open === 'MAINT_START' || open === 'MAINT_END') && <Input inputMode="decimal" placeholder={L('Cost (optional)', 'التكلفة (اختياري)')} value={cost} onChange={(e) => setCost(e.target.value.replace(/[^\d.]/g, ''))} />}
-          {!scanned && (open === 'CHECKOUT' || open === 'TRANSFER') && <p className="rounded bg-amber-50 p-2 text-xs text-amber-800">{L('The label was not scanned: write why (it stays in the history), or open it by a scan.', 'الملصق ماتمسحش: اكتب السبب (بيفضل في تاريخها)، أو افتحها بالمسح.')}</p>}
+          {!scanned && (open === 'CHECKOUT' || open === 'TRANSFER') && <p className="rounded bg-amber-50 p-2 text-xs text-amber-800">{L('The label was not scanned: open it by a scan, or write why if that is allowed (it stays in the history).', 'الملصق ماتمسحش: افتحها بالمسح، أو اكتب السبب لو مسموح (بيفضل في تاريخها).')}</p>}
           <Input placeholder={!scanned && (open === 'CHECKOUT' || open === 'TRANSFER') ? L('Why without a scan? e.g. the label fell off', 'ليه من غير مسح؟ مثلًا الملصق وقع') : L('Note (optional)', 'ملاحظة (اختياري)')} value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="flex gap-2">
             <Button disabled={run.isPending || (open === 'TRANSFER' && !toCampusId)} onClick={() => run.mutate(open)}>{run.isPending && <Loader2 className="me-1 h-4 w-4 animate-spin" />}{L('Confirm', 'تأكيد')}</Button>
