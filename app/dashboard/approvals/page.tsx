@@ -61,6 +61,7 @@ export default function ApprovalsPage() {
     setBusy(false); setNo(null); setWhy(''); setPicked([])
     if (done) notify.success(yes ? L(`Approved: ${done}`, `اتوافق على ${done}`) : L('Refused', 'اترفض'))
     if (failed.length) notify.error(failed.join('\n'))
+    await qc.refetchQueries({ queryKey: ['approvals'] }) // first the list, then the number in the menu that is counted from it
     void qc.invalidateQueries()
   }
   const card = (w: Waiting) => (
