@@ -20,6 +20,7 @@ interface Report {
   lesson: { id: string; titleEn: string; titleAr: string; objectivesEn: string | null; objectivesAr: string | null } | null
   attendance: string
   missedLessonLink: string | null
+  recap?: { parts: { title: string; titleEn: string; icon: string }[]; parentMessage: string; homework: string } | null
   previousHomework: { title: string; state: 'DONE' | 'LATE' | 'MISSING' | 'NOT_DUE'; grade: 'SHOWN' | 'GRADING' | 'LATER' | 'RETURNED' | 'NONE'; score: number | null; maxScore: number | null; gradesAt: string | null }[]
   quizzes: { title: string; state: 'DONE' | 'GRADING' | 'NOT_TAKEN'; percent: number | null; passed: boolean | null }[]
   activities?: { title: string; percent: number | null; completed: boolean }[]
@@ -93,6 +94,11 @@ function ReportBody({ id }: { id: string }) {
                 {((ar && r.lesson.objectivesAr) || r.lesson.objectivesEn) && <p className="whitespace-pre-line text-gray-700">{(ar && r.lesson.objectivesAr) || r.lesson.objectivesEn}</p>}
               </>
             ) : <p className="text-gray-500">{L('—', '—')}</p>}
+            {!!r.recap?.parts.length && (
+              <div data-testid="report-recap">{r.missedLessonLink && <p className="font-semibold">{L('What was missed:', 'اللي فات:')}</p>}
+                <ul className="grid gap-x-4 gap-y-0.5 sm:grid-cols-2">{r.recap.parts.map((p, i) => <li key={i}>{p.icon} {ar ? p.title : p.titleEn}</li>)}</ul></div>
+            )}
+            {r.recap?.parentMessage && !r.missedLessonLink && <p className="whitespace-pre-line rounded bg-gray-50 p-2">{r.recap.parentMessage}</p>}
             {r.groupNote && <p className="rounded bg-gray-50 p-2">{r.groupNote}</p>}
           </Section>
 
@@ -102,6 +108,8 @@ function ReportBody({ id }: { id: string }) {
               <p className="text-gray-700">{L('You missed this session — the lesson is on the platform to review at home.', 'فاتتك الحصة دي — الدرس موجود على المنصة تراجعه في البيت.')} <a href={r.missedLessonLink} className="text-blue-700 underline print:hidden">{L('Open the lesson', 'افتح الدرس')}</a></p>
             )}
           </Section>
+
+          {r.recap?.homework && <Section title={L('At home', 'في البيت')}><p className="whitespace-pre-line">{r.recap.homework}</p></Section>}
 
           {r.previousHomework.length > 0 && (
             <Section title={L('Homework of the last session', 'واجب الحصة اللي فاتت')}>

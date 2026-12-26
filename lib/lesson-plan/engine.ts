@@ -7,6 +7,7 @@ import { prisma } from '@/lib/prisma'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { canManageGroupLessons } from '@/lib/lms/engine'
 import { LiveError } from '@/lib/live/engine'
+import { readMarks } from '@/lib/session-marks/rules'
 import { catchUp, isTeamPart, liveReport, minPracticeOf, planProblems, planSchema, programOf, qualitySettingsSchema, readPlan, skipAsk, spentMinutes, whereNow, type LessonPlan, type PartLog, type Program, type QualitySettings, type Wait } from './rules'
 
 type Who = { id: string; role: string; campusId?: string | null }
@@ -61,7 +62,7 @@ export async function keepAddition(logId: string, keep: boolean) {
     const to = draft ? await prisma.curriculumSession.findUnique({ where: { editionId_number: { editionId: draft.id, number: from!.number } }, select: { id: true, plan: true } }) : null
     const plan = readPlan(to?.plan)
     if (to && plan && plan.parts.length < 30) {
-      plan.parts.push({ id: `a${Math.random().toString(36).slice(2, 7)}`, type: 'LEARN', title: l.title.slice(0, 120), minutes: Math.max(1, spentMinutes(toLog(l))), need: 'OPTIONAL', teacher: (l.note ?? '').slice(0, 1500), student: '', script: '', mistakes: '', blockIds: [], safety: false, points: [], code: '', codeLang: '', steps: '' })
+      plan.parts.push({ id: `a${Math.random().toString(36).slice(2, 7)}`, type: 'LEARN', title: l.title.slice(0, 120), minutes: Math.max(1, spentMinutes(toLog(l))), need: 'OPTIONAL', teacher: (l.note ?? '').slice(0, 1500), student: '', script: '', mistakes: '', blockIds: [], safety: false, markKeys: [], points: [], code: '', codeLang: '', steps: '' })
       await prisma.curriculumSession.update({ where: { id: to.id }, data: { plan: json(plan) } }); added = true
     }
   }
@@ -77,7 +78,7 @@ export const logsOf = async (liveId: string) => (await prisma.livePartLog.findMa
 export async function livePlanOf(liveId: string) {
   const l = await prisma.liveClass.findUnique({ where: { id: liveId } })
   if (!l) return null
-  const s = await prisma.curriculumSession.findUnique({ where: { id: l.sessionId }, select: { id: true, plan: true, durationMin: true, editionId: true, number: true, titleAr: true, titleEn: true } })
+  const s = await prisma.curriculumSession.findUnique({ where: { id: l.sessionId }, select: { id: true, plan: true, durationMin: true, editionId: true, number: true, titleAr: true, titleEn: true, marks: true } })
   return { live: l, session: s, plan: readPlan(s?.plan) }
 }
 export async function programOfLive(sessionId: string): Promise<Program | null> {
@@ -100,12 +101,14 @@ export async function planView(x: NonNullable<Awaited<ReturnType<typeof livePlan
   const before = await prisma.liveClass.findMany({ where: { groupId: x.live.groupId, id: { not: x.live.id }, startedAt: { lt: x.live.startedAt } }, orderBy: { startedAt: 'desc' }, take: 3, select: { id: true } })
   const left = before.length ? await prisma.liveTeam.findMany({ where: { liveId: { in: before.map((b) => b.id) }, later: 'NEXT', laterSeenAt: null }, select: { id: true, members: true, point: true } }) : []
   return {
-    plan: x.plan, now: Date.now(), running: w.running, next: w.next, left: w.left.map((p) => p.id), catchUp: catchUp(w.left).map((p) => p.id),
+    plan: x.plan, marks: readMarks(x.session?.marks).map((m) => ({ key: m.key, ar: m.ar, en: m.en })), now: Date.now(), running: w.running, next: w.next, left: w.left.map((p) => p.id), catchUp: catchUp(w.left).map((p) => p.id),
     logs: logs.map((l) => ({ ...l, spent: spentMinutes(l) })),
     leftOver: left.map((t) => ({ id: t.id, names: ((t.members as { name: string }[]) ?? []).map((m) => m.name).join('، '), point: t.point })),
   }
 }
 export const planForStaff = async (user: Who, liveId: string) => planView(await own(user, liveId))
+/** S2748: for whoever teaches now (a substitute too) — what the last session left. */
+export const lastForStaff = async (user: Who, liveId: string) => { const x = await own(user, liveId); return (await import('./links')).lastTime(x.live.groupId, x.live) }
 
 export interface PlanAct { action: 'START' | 'SKIP' | 'WAIT' | 'RESUME' | 'ADD' | 'DONE' | 'SEEN_LEFT'; partId?: string; reason?: string; note?: string; title?: string; safetyOk?: boolean }
 

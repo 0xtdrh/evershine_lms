@@ -537,6 +537,8 @@ export async function studentLesson(studentId: string, groupId: string, sessionI
       session: { id: s!.id, number: s!.number, titleEn: s!.titleEn, titleAr: s!.titleAr, missionEn: s!.missionEn ?? null, missionAr: s!.missionAr ?? null, objectivesEn: s!.objectivesEn, objectivesAr: s!.objectivesAr, materialsEn: s!.materialsEn, materialsAr: s!.materialsAr, durationMin: s!.durationMin },
       blocks, done, workKind: ex.work.kind, exam: examForStudent(ex, all.filter((b) => !own(b.type)).length),
       notes: await groupNotes(groupId, s!.number),
+      // S2748: an absent child sees the parts his group did without him (never while an exam lecture is closed)
+      missed: ex.state === 'NONE' ? await (await import('@/lib/lesson-plan/links')).missedOf(studentId, groupId, sessionId).catch(() => null) : null,
       prevId: open[i - 1]?.id ?? null,
       nextId: open[i + 1]?.id ?? null,
     },

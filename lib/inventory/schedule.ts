@@ -84,11 +84,14 @@ export async function bagFor(teacherUserId: string, date = addDays(cairoToday(),
     select: { id: true, code: true, itemId: true, label: true, campusId: true, locType: true, holderId: true, condition: true },
   }))
   const lines = buildBag(sessions, units, teacherUserId, home)
+  // S2748: the lesson plan's own materials (what the shelf is short of), beside the level's fixed needs
+  const { materialsAt, planAt } = await import('@/lib/lesson-plan/links')
+  const plans = new Map(await Promise.all(sessions.map(async (x) => { const p = await planAt(x.groupId, x.sessionNo); return [`${x.groupId}|${x.time}`, p ? await materialsAt(p, Math.max(1, x.students), x.campusId) : []] as const })))
   const name = (id: string) => items.find((i) => i.id === id)
   return {
     date,
     sessions: sessions.sort((a, b) => a.time.localeCompare(b.time)).map((x) => ({
-      ...x,
+      ...x, materials: plans.get(`${x.groupId}|${x.time}`) ?? [],
       lines: lines.filter((l) => l.groupId === x.groupId).map((l) => ({ itemId: l.itemId, itemAr: name(l.itemId)?.nameAr ?? '', itemEn: name(l.itemId)?.nameEn ?? '', need: l.need, short: l.short, units: l.units.map((u) => ({ id: u.id, code: u.code, label: u.label, withMe: u.locType === 'TEACHER', condition: u.condition, campusName: campuses.get(u.campusId)?.name ?? '' })) })),
       pieces: x.pieces.map((p) => ({ ...p, itemAr: name(p.itemId)?.nameAr ?? '', itemEn: name(p.itemId)?.nameEn ?? '' })),
     })),

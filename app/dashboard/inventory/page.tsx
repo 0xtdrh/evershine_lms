@@ -429,7 +429,7 @@ function Moves({ h }: { h: Head }) {
 }
 
 // ---------- tomorrow's bag ----------
-interface Bag { date: string; toTake: number; sessions: { groupId: string; groupName: string; campusName: string; time: string; students: number; mode: 'KEEP' | 'CARRY'; lines: { itemId: string; itemAr: string; itemEn: string; need: number; short: number; units: { id: string; code: string; label: string | null; withMe: boolean; condition: string; campusName: string }[] }[]; pieces: { itemAr: string; qty: number }[] }[] }
+interface Bag { date: string; toTake: number; sessions: { groupId: string; groupName: string; campusName: string; time: string; students: number; mode: 'KEEP' | 'CARRY'; materials: { item: string; count: number; short: number }[]; lines: { itemId: string; itemAr: string; itemEn: string; need: number; short: number; units: { id: string; code: string; label: string | null; withMe: boolean; condition: string; campusName: string }[] }[]; pieces: { itemAr: string; qty: number }[] }[] }
 function Bag({ h }: { h: Head }) {
   const [who, setWho] = useState('')
   const [date, setDate] = useState('')
@@ -447,13 +447,17 @@ function Bag({ h }: { h: Head }) {
           {bag.data.sessions.map((s) => (
             <section key={s.groupId} className="rounded-lg border border-slate-200 p-3 text-sm">
               <h3 className="font-semibold">{s.time} · {s.groupName} · {s.campusName} <span className="text-xs font-normal text-slate-500">({L(`${s.students} student(s)`, `${s.students} طالب`)} · {s.mode === 'CARRY' ? L('you carry the kits', 'انت بتشيل الكيتات') : L('kits stay at the place', 'الكيتات عند المكان')})</span></h3>
-              {!s.lines.length && !s.pieces.length ? <p className="text-slate-500">{L('This session needs nothing from the stock.', 'الحصة دي مش محتاجة حاجة من المخزون.')}</p> : null}
+              {!s.lines.length && !s.pieces.length && !s.materials.length ? <p className="text-slate-500">{L('This session needs nothing from the stock.', 'الحصة دي مش محتاجة حاجة من المخزون.')}</p> : null}
               {s.lines.map((l) => (
                 <div key={l.itemId} className="mt-1">
                   <p>{L(l.itemEn || l.itemAr, l.itemAr)} × {l.need}{l.short ? <b className="ms-2 text-red-600">{L(`short ${l.short}`, `ناقص ${l.short}`)}</b> : null}</p>
                   {s.mode === 'CARRY' && <ul className="ms-3 list-disc text-xs text-slate-600">{l.units.map((u) => <li key={u.id}><Link className="font-mono text-blue-700" href={`/dashboard/inventory/units/${u.id}`}>{u.code}</Link>{u.label && ` · ${u.label}`} · {u.withMe ? L('already with you', 'معاك خلاص') : u.campusName}{u.condition !== 'OK' && ` · ${condLabel(u.condition)}`}</li>)}</ul>}
                 </div>
               ))}
+              {s.materials.length ? (
+                <div className="mt-1" data-testid="bag-plan"><p className="text-xs text-slate-500">🧭 {L('From the lesson plan', 'من خطة الحصة')}</p>
+                  <ul className="flex flex-wrap gap-1.5">{s.materials.map((m, i) => <li key={i} className={`rounded-full px-2.5 py-1 text-xs ${m.short ? 'bg-rose-50 font-semibold text-rose-700' : 'bg-slate-100 text-slate-700'}`}>{m.item} × {m.count}{m.short ? ` · ${L(`short ${m.short}`, `ناقص ${m.short}`)}` : ''}</li>)}</ul></div>
+              ) : null}
               {s.pieces.length ? <p className="mt-1 text-xs text-slate-600">{L('Pieces', 'قطع')}: {s.pieces.map((p) => `${p.itemAr} × ${p.qty}`).join('، ')}</p> : null}
             </section>
           ))}

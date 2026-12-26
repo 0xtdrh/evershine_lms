@@ -14,7 +14,8 @@ import { liveContent, LiveError } from '@/lib/live/engine'
 import { deviceState } from '@/lib/live/rules'
 import { livePlanOf, freezePlan, planFail, planView, qualitySettings } from './engine'
 import { faultTable, scorePct, type Score } from './team-rules'
-import { materialsFor, readPlan, teamsFor, type LiveReport } from './rules'
+import { materialsAt } from './links'
+import { readPlan, teamsFor, type LiveReport } from './rules'
 
 type Who = { id: string; role: string; campusId?: string | null }
 const can = (u: Who, a: 'read' | 'approve' | 'update') => checkPermission(u.role as never, 'lesson_quality', a)
@@ -180,7 +181,7 @@ export async function prepTomorrow(day = addDays(cairoToday(), 1)) {
     const n = Math.max(1, g._count.enrollments)
     out.push({
       ref: `${g.id}:${day}`, groupId: g.id, campusId: g.campusId, name: `${label(g)} — ${slot.time}`, teacherUserId: o.teacherUserId, deadlineAt: new Date(cairoDateTimeToUtc(day, slot.time || '12:00').getTime() - q.prepHours * 3_600_000),
-      steps: [`${teamsFor(n, plan.perTeam)} × فريق (${n} طلاب)`, ...materialsFor(plan, n).map((m) => `${m.item} × ${m.count}`), ...plan.setup, ...plan.safety.map((s) => `🦺 ${s}`)].slice(0, 20),
+      steps: [`${teamsFor(n, plan.perTeam)} × فريق (${n} طلاب)`, ...(await materialsAt(plan, n, g.campusId)).map((m) => `${m.item} × ${m.count}${m.short ? ` ⚠️ ناقص ${m.short} في المكان` : ''}`), ...plan.setup, ...plan.safety.map((s) => `🦺 ${s}`)].slice(0, 20),
     })
   }
   return out

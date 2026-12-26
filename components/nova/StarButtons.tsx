@@ -13,11 +13,16 @@ import { useMyPermissions } from '@/hooks/use-my-permissions'
 type Given = { on: boolean; given: { studentId: string; source: string }[] }
 const KINDS = [['STAR', '⭐', 'Star of the session', 'نجم الحصة'], ['HELPER', '🤝', 'Helped a friend', 'ساعد زميله'], ['PROJECT', '🛠️', 'Great project', 'مشروع مميز']] as const
 
-export function StarButtons({ groupId, day, studentId }: { groupId: string; day: string; studentId: string }) {
+/** Who got what today, and whether «نوفا» is on for this person (one shared request per group + day). */
+export function useNova(groupId: string, day: string) {
   const { can, ready } = useMyPermissions()
+  return useQuery({ queryKey: ['nova-given', groupId, day], queryFn: () => fetchApi<Given>(`/api/nova/points?groupId=${groupId}&day=${day}`), enabled: ready && can('gamification', 'create') && !!groupId, staleTime: 30_000, retry: false })
+}
+
+export function StarButtons({ groupId, day, studentId }: { groupId: string; day: string; studentId: string }) {
   const qc = useQueryClient()
   const key = ['nova-given', groupId, day]
-  const { data } = useQuery({ queryKey: key, queryFn: () => fetchApi<Given>(`/api/nova/points?groupId=${groupId}&day=${day}`), enabled: ready && can('gamification', 'create') && !!groupId, staleTime: 30_000, retry: false })
+  const { data } = useNova(groupId, day)
   const give = useMutation({
     mutationFn: (kind: string) => fetchApi('/api/nova/points', { method: 'POST', body: JSON.stringify({ groupId, studentId, kind, day }) }),
     onSuccess: () => { notify.success(L('Given 🎉', 'اتدّت 🎉')); void qc.invalidateQueries({ queryKey: key }) },

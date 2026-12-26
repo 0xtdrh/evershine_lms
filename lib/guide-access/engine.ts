@@ -1,4 +1,5 @@
 /** 2-د: the guide of a partner's teacher — opening days, the printed file's QR, one device at a time. Rules: ./rules. Server only. */
+import { readPlan } from '@/lib/lesson-plan/rules'
 import { randomInt } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { cairoToday } from '@/lib/dates/cairo'
@@ -75,6 +76,14 @@ export async function weekFiles(places: Places, groupId: string) {
       return { number: s.number, titleAr: s.titleAr, titleEn: s.titleEn, date: s.scheduledAt, code: f?.code ?? null, openedAt: f?.openedAt ?? null, wrongScans: f?.wrongScans ?? 0, emergency: e ? { code: e.openedAt ? null : e.code, openedAt: e.openedAt } : null }
     }),
   }
+}
+/** S2748: the paper itself — the plan of the sessions that have a waiting file (the office prints it; a session with no plan has a cover only). */
+export async function weekGuides(places: Places, groupId: string, numbers: number[]) {
+  const w = await weekFiles(places, groupId)
+  if (!w.on) return []
+  const want = new Set(w.sessions.filter((s) => s.code && !s.openedAt && (!numbers.length || numbers.includes(s.number))).map((s) => s.number)), gl = await groupLessons(groupId)
+  const rows = await prisma.curriculumSession.findMany({ where: { id: { in: (gl?.sessions ?? []).filter((s) => want.has(s.number)).map((s) => s.id) } }, orderBy: { number: 'asc' }, select: { number: true, titleAr: true, titleEn: true, plan: true } })
+  return rows.flatMap((r) => { const plan = readPlan(r.plan); return plan ? [{ ...r, plan }] : [] })
 }
 /** New files for some sessions. A session that has one gets a new code and the old paper stops (a file that was opened already stays). */
 export async function makeWeekFiles(places: Places, by: Who, i: { groupId: string; numbers: number[] }) {

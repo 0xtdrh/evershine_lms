@@ -96,7 +96,7 @@ export default function LiveRemote() {
             <Button disabled={act.isPending} size="lg" variant={data.locked ? 'default' : 'outline'} className="mt-2 h-12 w-full gap-1" onClick={() => act.mutate({ locked: !data.locked })}>{data.locked ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}{data.locked ? L('Free the screens', 'افتح الشاشات') : L('Eyes on me (lock screens)', 'كله يبص عليّا (اقفل الشاشات)')}</Button>
             {data.lesson.notes && <details className="mt-2 rounded-xl bg-amber-50 p-2 text-sm text-amber-900"><summary className="cursor-pointer font-semibold">{L('Your notes (only you)', 'ملاحظاتك (ليك بس)')}</summary><p className="mt-1 whitespace-pre-wrap">{data.lesson.notes}</p></details>}
           </div>
-          <LivePlanPanel liveId={id} />
+          <LivePlanPanel liveId={id} groupId={data.group.id} kids={data.attendance.filter((a) => a.joined || (att[a.studentEnrollmentId] ?? a.status) !== 'ABSENT').map((a) => ({ studentId: a.studentId, name: a.name }))} />
           {waiting.length > 0 && (
             <div className="space-y-1.5 rounded-2xl border border-sky-200 bg-sky-50 p-3 text-sm">
               <div className="flex items-center justify-between"><b className="text-sky-900">{L('Waiting to join', 'مستنيين يدخلوا')} ({waiting.length})</b><button disabled={act.isPending} type="button" onClick={() => act.mutate({ approve: 'ALL' })} className="min-h-9 rounded-full bg-sky-600 px-3 text-xs font-semibold text-white">{L('Let all in', 'دخّل الكل')}</button></div>

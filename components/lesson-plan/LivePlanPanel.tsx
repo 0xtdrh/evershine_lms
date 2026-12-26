@@ -11,15 +11,20 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { notify } from '@/lib/notify'
 import { Button } from '@/components/ui/button'
 import { isTeamPart, NEED_LABEL, PART_LABEL, SKIP_REASONS, spentMinutes, WAIT_REASONS, type LessonPlan, type PartLog, type PlanPart } from '@/lib/lesson-plan/rules'
+import { StarButtons, useNova } from '@/components/nova/StarButtons'
+import { cairoToday } from '@/lib/dates/cairo'
 import { TeamBoard } from './TeamBoard'
 
-interface View { plan: LessonPlan; now: number; running: PartLog | null; next: PlanPart | null; left: string[]; catchUp: string[]; logs: (PartLog & { id: string; spent: number })[]; leftOver: { id: string; names: string; point: number }[] }
+interface Last { by: string; date: string; left: { title: string; titleEn: string; reason: string | null }[]; note: string | null }
+interface View { plan: LessonPlan; marks: { key: string; ar: string; en: string }[]; now: number; running: PartLog | null; next: PlanPart | null; left: string[]; catchUp: string[]; logs: (PartLog & { id: string; spent: number })[]; leftOver: { id: string; names: string; point: number }[] }
 const box = 'space-y-2 rounded-2xl border border-slate-200 bg-white p-3 text-sm'
 
-export function LivePlanPanel({ liveId }: { liveId: string }) {
+export function LivePlanPanel({ liveId, groupId, kids = [] }: { liveId: string; groupId?: string; kids?: { studentId: string; name: string }[] }) {
   const { pick } = useI18n()
   const qc = useQueryClient(), key = ['live-plan', liveId]
   const { data } = useQuery({ queryKey: key, queryFn: () => fetchApi<View | null>(`/api/live/${liveId}/plan`), refetchInterval: 6000, retry: false })
+  const { data: last } = useQuery({ queryKey: ['live-plan-last', liveId], queryFn: () => fetchApi<Last | null>(`/api/live/${liveId}/plan?last=1`), staleTime: Infinity, retry: false })
+  const { data: nova } = useNova(groupId ?? '', cairoToday())
   const [ask, setAsk] = useState<{ kind: 'SKIP' | 'WAIT' | 'ADD' | 'SAFETY'; part?: PlanPart } | null>(null)
   const [note, setNote] = useState('')
   const [ticked, setTicked] = useState<string[]>([])
@@ -45,6 +50,13 @@ export function LivePlanPanel({ liveId }: { liveId: string }) {
           <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => act.mutate({ action: 'SEEN_LEFT' })}>{L('Done with it', 'خلّصناها')}</Button>
         </div>
       )}
+      {last && !data.logs.length && (
+        <div className="space-y-1 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" data-testid="plan-last">
+          <p className="font-semibold">🧷 {L(`Last session (${last.by}, ${last.date.split('-').reverse().join('/')})`, `الحصة اللي فاتت (${last.by}، ${last.date.split('-').reverse().join('/')})`)}</p>
+          {!!last.left.length && <p>{L('Not done:', 'اللي ماتعملش:')} {last.left.map((x) => { const why = x.reason ? SKIP_REASONS[x.reason as keyof typeof SKIP_REASONS] : null; return pick(x.titleEn, x.title) + (why ? ` (${pick(why[0], why[1])})` : '') }).join(L(', ', '، '))}</p>}
+          {last.note && <p className="whitespace-pre-wrap">💬 {last.note}</p>}
+        </div>
+      )}
       <div className={box}>
         <div className="flex items-center justify-between text-xs text-slate-500"><span>🧭 {L('Lesson plan', 'خطة الحصة')}</span><span>{done} / {plan.parts.length}</span></div>
         <div className="flex gap-1">{plan.parts.map((p) => { const l = data.logs.find((x) => x.partId === p.id); return <span key={p.id} title={name(p)} className={`h-1.5 flex-1 rounded-full ${l?.status === 'RUNNING' ? 'bg-indigo-600' : l?.status === 'DONE' ? 'bg-emerald-500' : l?.status === 'SKIPPED' ? 'bg-slate-400' : 'bg-slate-200'}`} /> })}</div>
@@ -56,6 +68,7 @@ export function LivePlanPanel({ liveId }: { liveId: string }) {
             </div>
             {part.teacher && <p className="whitespace-pre-wrap text-slate-800">{part.teacher}</p>}
             {part.student && <p className="whitespace-pre-wrap rounded-xl bg-slate-50 p-2 text-slate-700">👧 {part.student}</p>}
+            {data.marks.filter((m) => part.markKeys?.includes(m.key)).map((m) => <p key={m.key} className="rounded-xl bg-emerald-50 p-2 text-emerald-900" data-testid="plan-mark">✅ {L('Look for:', 'خد بالك من:')} {pick(m.en, m.ar)}</p>)}
             {part.script && <details className="rounded-xl bg-amber-50 p-2 text-amber-900"><summary className="min-h-8 cursor-pointer font-semibold">{L('Say it like this', 'قولها كده')}</summary><p className="mt-1 whitespace-pre-wrap">{part.script}</p></details>}
             {part.mistakes && <details className="rounded-xl bg-slate-50 p-2 text-slate-700"><summary className="min-h-8 cursor-pointer font-semibold">{L('Common mistakes', 'أخطاء بتتكرر')}</summary><p className="mt-1 whitespace-pre-wrap">{part.mistakes}</p></details>}
           </>
@@ -93,6 +106,11 @@ export function LivePlanPanel({ liveId }: { liveId: string }) {
             </>}
             <button type="button" className="min-h-9 text-xs text-slate-600" onClick={() => { setAsk(null); setNote(''); setTicked([]) }}>{L('Cancel', 'إلغاء')}</button>
           </div>
+        )}
+        {!!groupId && !!kids.length && nova?.on && (
+          <details className="text-slate-700" data-testid="plan-star"><summary className="min-h-11 cursor-pointer py-2 font-semibold">⭐ {L('Star of the session', 'نجم الحصة')}</summary>
+            {kids.map((k) => <div key={k.studentId} className="flex items-center gap-2 border-t border-slate-100 py-1.5"><span className="min-w-0 flex-1 truncate">{k.name}</span><StarButtons groupId={groupId} day={cairoToday()} studentId={k.studentId} /></div>)}
+          </details>
         )}
         <details className="text-slate-700"><summary className="min-h-8 cursor-pointer text-xs text-slate-500">{L('All the parts', 'كل الأجزاء')}</summary>
           {plan.parts.map((p) => { const l = data.logs.find((x) => x.partId === p.id); return <div key={p.id} className="flex items-center gap-2 border-t border-slate-100 py-1.5"><span className="flex-1">{l?.status === 'DONE' ? '✓' : l?.status === 'SKIPPED' ? '↷' : l ? '▶' : '○'} {name(p)}</span><span className="text-xs text-slate-500">{l && l.status !== 'SKIPPED' ? `${l.spent}′ / ` : ''}{p.minutes}′</span>{!l && <Button size="sm" variant="ghost" disabled={act.isPending} onClick={() => start(p)}>{L('Start', 'ابدأ')}</Button>}</div> })}

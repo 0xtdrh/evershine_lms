@@ -15,6 +15,7 @@ import { ask } from '@/components/ui/confirm-dialog'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PlanRehearsal } from './PlanRehearsal'
 import { isTeamPart, NEEDS, NEED_LABEL, newPartId, PART_LABEL, PART_TYPES, plannedMinutes, planSchema, practiceMinutes, readPlan, type LessonPlan, type PlanPart } from '@/lib/lesson-plan/rules'
 
 const area = 'min-h-[60px] w-full rounded-md border border-slate-200 bg-white p-2 text-sm'
@@ -26,12 +27,13 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return <label className="block space-y-1 text-xs text-slate-600"><span>{label}</span>{children}</label>
 }
 
-export function LessonPlanCard({ sessionId, plan: raw, duration, canEdit, blocks, onSaved }: { sessionId: string; plan: unknown; duration: number | null; canEdit: boolean; blocks: { id: string; type: string; titleEn: string | null; titleAr: string | null }[]; onSaved: () => void }) {
+export function LessonPlanCard({ sessionId, plan: raw, duration, canEdit, canPrint = false, title = '', marks = [], blocks, onSaved }: { sessionId: string; plan: unknown; duration: number | null; canEdit: boolean; canPrint?: boolean; title?: string; marks?: { key: string; ar: string; en: string }[]; blocks: { id: string; type: string; titleEn: string | null; titleAr: string | null }[]; onSaved: () => void }) {
   const { pick } = useI18n()
   const saved = readPlan(raw)
   const [plan, setPlan] = useState<LessonPlan | null>(saved)
   const [open, setOpen] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
+  const [practise, setPractise] = useState(false)
   const file = useRef<HTMLInputElement>(null)
   const change = (p: LessonPlan) => { setPlan(p); setDirty(true) }
   const put = (v: Partial<LessonPlan>) => plan && change({ ...plan, ...v })
@@ -58,6 +60,13 @@ export function LessonPlanCard({ sessionId, plan: raw, duration, canEdit, blocks
       </CardHeader>
       <CardContent className="space-y-3">
         {!plan && <p className="text-sm text-slate-500">{L('This session has no plan yet.', 'الحصة دي مالهاش خطة لسه.')}</p>}
+        {saved && (
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={() => setPractise(true)}>🎬 {L('Practise the session', 'اتدرّب على الحصة')}</Button>
+            {canPrint && <Button type="button" size="sm" variant="outline" asChild><a href={`/reports/lesson-guide/${sessionId}`} target="_blank" rel="noopener noreferrer">🖨️ {L('Teacher’s guide + children’s cards', 'دليل المدرّسة + كارت الحصة')}</a></Button>}
+          </div>
+        )}
+        {practise && saved && <PlanRehearsal plan={saved} title={title} marks={marks} onClose={() => setPractise(false)} />}
         {canEdit && (
           <div className="flex flex-wrap gap-2">
             {!plan && <Button type="button" size="sm" onClick={() => change({ ...empty(), parts: [blank()] })}><Plus className="me-1 h-4 w-4" />{L('Write a plan', 'اكتب خطة')}</Button>}
@@ -102,6 +111,11 @@ export function LessonPlanCard({ sessionId, plan: raw, duration, canEdit, blocks
                           <div className="flex flex-wrap gap-1.5">{blocks.map((b) => { const on = p.blockIds.includes(b.id); return <button key={b.id} type="button" onClick={() => part(i, { blockIds: on ? p.blockIds.filter((x) => x !== b.id) : [...p.blockIds, b.id] })} className={`min-h-9 rounded-full px-3 ${on ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}`}>{pick(b.titleEn, b.titleAr) || b.type}</button> })}</div>
                         </div>
                       )}
+                      {!!marks.length && (
+                        <div className="space-y-1 text-xs text-slate-600"><p>{L('Session marks the children show here', 'علامات الحصة اللي بتبان في الجزء ده')}</p>
+                          <div className="flex flex-wrap gap-1.5">{marks.map((m) => { const on = p.markKeys.includes(m.key); return <button key={m.key} type="button" aria-pressed={on} onClick={() => part(i, { markKeys: on ? p.markKeys.filter((x) => x !== m.key) : [...p.markKeys, m.key].slice(-3) })} className={`min-h-9 rounded-full px-3 ${on ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'}`}>{pick(m.en, m.ar)}</button> })}</div>
+                        </div>
+                      )}
                       {canEdit && (
                         <div className="flex gap-1">
                           <Button type="button" size="sm" variant="ghost" disabled={i === 0} onClick={() => move(i, -1)} aria-label={L('Up', 'لفوق')}><ArrowUp className="h-4 w-4" /></Button>
@@ -138,6 +152,7 @@ export function LessonPlanCard({ sessionId, plan: raw, duration, canEdit, blocks
                 <Field label={L('Common faults: problem | cause | fix (one per line)', 'أعطال متوقعة: العطل | السبب | الحل (كل عطل في سطر)')}><textarea className={area} defaultValue={plan.errors.map((e) => [e.problem, e.cause, e.fix].join(' | ')).join('\n')} onBlur={(e) => put({ errors: lines(e.target.value).filter((x) => x.trim()).slice(0, 20).map((x) => { const [a = '', b = '', c = ''] = x.split('|').map((y) => y.trim()); return { problem: a.slice(0, 200), cause: b.slice(0, 200), fix: c.slice(0, 300) } }) })} /></Field>
                 {(['basic', 'harder', 'extra'] as const).map((k) => <Field key={k} label={{ basic: L('Challenge: basic', 'التحدي الأساسي'), harder: L('Harder', 'أصعب'), extra: L('Expert', 'خبير') }[k]}><Input maxLength={500} value={plan.challenges[k]} onChange={(e) => put({ challenges: { ...plan.challenges, [k]: e.target.value } })} /></Field>)}
                 <Field label={L('Homework', 'الواجب')}><textarea className={area} maxLength={1000} value={plan.homework} onChange={(e) => put({ homework: e.target.value })} /></Field>
+                <Field label={L('To the parent (in the session report)', 'رسالة لولي الأمر (في تقرير الحصة)')}><textarea className={area} maxLength={1000} value={plan.parentMessage} onChange={(e) => put({ parentMessage: e.target.value })} /></Field>
               </fieldset>
             </details>
             {canEdit && (
@@ -152,4 +167,4 @@ export function LessonPlanCard({ sessionId, plan: raw, duration, canEdit, blocks
     </Card>
   )
 }
-const blank = (): PlanPart => ({ id: newPartId(), type: 'LEARN', title: '', minutes: 10, need: 'MUST', teacher: '', student: '', script: '', mistakes: '', blockIds: [], safety: false, points: [], code: '', codeLang: '', steps: '' })
+const blank = (): PlanPart => ({ id: newPartId(), type: 'LEARN', title: '', minutes: 10, need: 'MUST', teacher: '', student: '', script: '', mistakes: '', blockIds: [], safety: false, markKeys: [], points: [], code: '', codeLang: '', steps: '' })

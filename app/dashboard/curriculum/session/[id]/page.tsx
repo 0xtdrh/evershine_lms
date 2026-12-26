@@ -261,7 +261,7 @@ export default function CurriculumSessionPage() {
       )}
 
       {mode !== 'STUDENT' && (data.can.edit || !!(s as { plan?: unknown }).plan) && (
-        <LessonPlanCard key={`${s.id}-plan`} sessionId={s.id} plan={(s as { plan?: unknown }).plan ?? null} duration={s.durationMin ?? null} canEdit={isEdit}
+        <LessonPlanCard key={`${s.id}-plan`} sessionId={s.id} plan={(s as { plan?: unknown }).plan ?? null} duration={s.durationMin ?? null} canEdit={isEdit} canPrint={data.can.edit || data.can.approve} title={pick(s.titleEn, s.titleAr) || t('cur.session', { n: s.number })} marks={s.marks ?? []}
           blocks={data.blocks.filter((b) => b.audience !== 'INSTRUCTOR').map((b) => ({ id: b.id, type: b.type, titleEn: b.titleEn ?? null, titleAr: b.titleAr ?? null }))} onSaved={refresh} />
       )}
       {mode !== 'STUDENT' && (data.can.edit || data.can.approve) && <WorkCard key={`${s.id}-work`} sessionId={s.id} work={(s as { work?: unknown }).work ?? null} onSaved={refresh} />}

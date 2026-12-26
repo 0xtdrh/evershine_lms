@@ -31,6 +31,8 @@ const partSchema = z.object({
   teacher: line(1500), student: line(1500), script: line(4000), mistakes: line(1500), blockIds: z.array(z.string().max(40)).max(40).default([]),
   /** a safety check the instructor ticks before the part starts (batteries, tools, soldering) */
   safety: z.boolean().default(false),
+  /** the session marks (keys) the children show in this part: the instructor looks for them here */
+  markKeys: z.array(z.string().max(40)).max(3).default([]),
   /** practical: the points the instructor confirms, in order */
   points: lines(160, 8),
   /** another program: the ready code the children copy or download */

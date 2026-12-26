@@ -6,6 +6,8 @@ import QRCode from 'qrcode'
 import { fetchApi } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
 import { I18nProvider, L } from '@/lib/i18n/client'
+import { GuideSheet } from '@/components/lesson-plan/GuideSheet'
+import type { LessonPlan } from '@/lib/lesson-plan/rules'
 import type { WeekFiles } from '@/components/guide-access/WeekFilesPanel'
 import { Printer } from 'lucide-react'
 
@@ -15,6 +17,7 @@ function Covers({ groupId }: { groupId: string }) {
   const [qr, setQr] = useState<Record<string, string>>({}), [want, setWant] = useState<number[] | null>(null)
   useEffect(() => { const n = new URLSearchParams(window.location.search).get('n'); setWant(n ? n.split(',').map(Number) : []) }, [])
   const rows = (data?.sessions ?? []).filter((s) => s.code && !s.openedAt && (!want?.length || want.includes(s.number)))
+  const guides = useQuery({ queryKey: ['week-guides', groupId, want?.join()], enabled: want !== null, queryFn: () => fetchApi<{ number: number; titleAr: string; titleEn: string; plan: LessonPlan }[]>(`/api/week-files?groupId=${groupId}&guides=${want!.join(',')}`), retry: false })
   const codes = rows.map((s) => s.code!).join()
   useEffect(() => { void Promise.all(codes.split(',').filter(Boolean).map(async (c) => [c, await QRCode.toDataURL(`${window.location.origin}/dashboard/week-file?code=${c}`, { margin: 1, width: 320 })] as const)).then((r) => setQr(Object.fromEntries(r))) }, [codes])
   if (error) return <p className="p-8 text-center">{(error as Error).message}</p>
@@ -34,6 +37,7 @@ function Covers({ groupId }: { groupId: string }) {
           <p className="mt-1 text-xs">امسح الكود من حسابك: بيفتح دليل الحصة مرة واحدة. الملف ده لجروبك بس.</p>
         </div>
       ))}</div>
+      {guides.data?.map((s) => <GuideSheet key={s.number} {...s} sub={`${data?.place ?? ''} · ${data?.group ?? ''}`} />)}
     </div>
   )
 }

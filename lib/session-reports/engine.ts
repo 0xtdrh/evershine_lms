@@ -353,6 +353,8 @@ export async function studentReport(user: User, reportId: string, studentId: str
       return d ? [{ title: b.titleEn || 'Quiz', ...quizLine(atts.filter((a) => a.blockId === b.id), d.scoring, d.passMark) }] : []
     })
   }
+  // S2748: what the class really did, from the lesson plan the instructor followed (an absent child: what he missed)
+  const recap = cur ? await (await import('@/lib/lesson-plan/links')).recapOf(r.classSectionId, cur.id, date).catch(() => null) : null
   const e = r.students[0]
   const marks = (e?.skills as Record<string, boolean> | null) ?? {}
   const marked = Object.keys(marks).length ? await prisma.courseSkill.findMany({ where: { id: { in: Object.keys(marks) } }, orderBy: { order: 'asc' }, select: { id: true, nameEn: true, nameAr: true } }) : []
@@ -370,6 +372,7 @@ export async function studentReport(user: User, reportId: string, studentId: str
     teacher: name(teacher),
     lesson: cur ? { id: cur.id, titleEn: cur.titleEn, titleAr: cur.titleAr, objectivesEn: cur.objectivesEn, objectivesAr: cur.objectivesAr } : null,
     attendance: rec.status,
+    recap: recap && { parts: recap.parts.map((p) => ({ title: p.title, titleEn: p.titleEn, icon: p.icon })), parentMessage: recap.parentMessage, homework: recap.homework },
     missedLessonLink: cur && (rec.status === 'ABSENT' || rec.status === 'EXCUSED') ? `/dashboard/my-lessons/${cur.id}?g=${r.classSectionId}` : null,
     previousHomework, quizzes, activities, nextHomework,
     skills: marked.map((s) => ({ en: s.nameEn, ar: s.nameAr || s.nameEn, got: marks[s.id] })),

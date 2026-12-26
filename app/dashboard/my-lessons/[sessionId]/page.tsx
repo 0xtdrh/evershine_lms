@@ -25,6 +25,7 @@ interface Lesson {
   session: { id: string; number: number; titleEn: string; titleAr: string; missionEn?: string | null; missionAr?: string | null; objectivesEn: string | null; objectivesAr: string | null; materialsEn: string | null; materialsAr: string | null; durationMin: number | null }
   blocks: Block[]; done: string[]; notes: { id: string; body: string; url: string | null }[]
   prevId: string | null; nextId: string | null; watermark: string | null; kidMode: boolean
+  /** S2748 */ missed?: { title: string; titleEn: string; icon: string; student: string; steps: string; code: string; blockIds: string[] }[] | null
   /** S2771 */ workKind?: 'EXPLAIN' | 'HOMEWORK' | 'EXAM'; exam?: Exam | null
   /** S102 */ display?: { mode: 'SCROLL' | 'STEPS' | 'PAGES'; stepGate: boolean; groups: string[][] }
 }
@@ -48,6 +49,7 @@ export default function LessonPage() {
   const qc = useQueryClient()
   const [step, setStep] = useState(0)
   const [showAll, setShowAll] = useState(false)
+  const [onlyMissed, setOnlyMissed] = useState(false)
   const key = ['lesson', sessionId, groupId]
   // S75: an interactive video ticks itself when its questions are done → refresh the ticks
   useEffect(() => { const f = () => qc.invalidateQueries({ queryKey: key }); window.addEventListener('tn-lesson-progress', f); return () => window.removeEventListener('tn-lesson-progress', f) })
@@ -76,9 +78,10 @@ export default function LessonPage() {
   const allDone = data.blocks.length > 0 && data.blocks.every((b) => data.done.includes(b.id))
   // S102 (owner 29/11): one under the other / one at a time / pages (from the lesson, the group, or the age)
   const groups = data.display?.groups?.length ? data.display.groups : (kid ? data.blocks.map((b) => [b.id]) : [data.blocks.map((b) => b.id)])
-  const stepped = groups.length > 1 && !showAll
+  const missedIds = new Set((data.missed ?? []).flatMap((p) => p.blockIds)), onlyM = onlyMissed && data.blocks.some((b) => missedIds.has(b.id))
+  const stepped = groups.length > 1 && !showAll && !onlyM
   const cur = Math.min(step, Math.max(0, groups.length - 1))
-  const shown = stepped ? data.blocks.filter((b) => groups[cur].includes(b.id)) : data.blocks
+  const shown = stepped ? data.blocks.filter((b) => groups[cur].includes(b.id)) : onlyM ? data.blocks.filter((b) => missedIds.has(b.id)) : data.blocks
   // «Next» waits for the ticks on this screen (homework / quizzes are not ticked: they never block)
   const screenDone = shown.filter((b) => b.type !== 'ASSIGNMENT' && b.type !== 'QUIZ').every((b) => data.done.includes(b.id))
   const nextBlocked = !data.exam && !!data.display?.stepGate && !screenDone
@@ -109,6 +112,20 @@ export default function LessonPage() {
         </div>
       )}
 
+      {!!data.missed?.length && (
+        <div className="space-y-2 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sky-950" data-testid="lesson-missed">
+          <p className="font-bold">👋 {L('You were away: this is what your group did', 'كنت غايب: ده اللي جروبك عمله')}</p>
+          <ul className="space-y-1.5">{data.missed.map((p, i) => (
+            <li key={i} className="rounded-xl bg-white p-2.5 text-sm text-slate-800">
+              <p className="font-semibold">{p.icon} {pick(p.titleEn, p.title)}</p>
+              {p.student && <p className="mt-0.5 whitespace-pre-line">{p.student}</p>}
+              {p.steps && <p className="mt-0.5 whitespace-pre-line text-slate-600">{p.steps}</p>}
+              {p.code && <pre dir="ltr" className="mt-1 max-h-60 overflow-auto rounded-lg bg-slate-900 p-2 text-xs text-slate-100">{p.code}</pre>}
+            </li>
+          ))}</ul>
+          {data.blocks.some((b) => missedIds.has(b.id)) && <Button variant={onlyM ? 'default' : 'outline'} className="min-h-11" onClick={() => setOnlyMissed(!onlyMissed)}>{onlyM ? L('Show the whole lesson', 'اعرض الدرس كله') : L('Show only what I missed', 'اعرض اللي فاتني بس')}</Button>}
+        </div>
+      )}
       {data.exam && <ExamBox exam={data.exam} sessionId={sessionId} groupId={groupId} onChange={() => { void qc.invalidateQueries({ queryKey: key }); void qc.invalidateQueries({ queryKey: ['my-lessons'] }) }} />}
       {data.workKind === 'HOMEWORK' && <p className="rounded-xl bg-violet-50 p-3 text-sm text-violet-900">📝 {L('This lesson is a homework: answer it by yourself.', 'الدرس ده واجب: حلّه بنفسك.')}</p>}
 
