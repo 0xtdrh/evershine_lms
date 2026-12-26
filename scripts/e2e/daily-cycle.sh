@@ -9953,21 +9953,21 @@ M "DELETE FROM WalletWithdrawal WHERE id='e2e44big'; DELETE FROM CashCount WHERE
 md44 "$JAR" OWNER false >/dev/null; api PUT /api/staff/limits "$L0_44" >/dev/null; api PUT /api/treasury/settings "$(echo "$T0_44" | jq_ "json.dumps({'expenseApprovalOn': d['data']['on'], 'expenseApprovalFrom': d['data']['expenseFrom'], 'expenseWeeklyFrom': d['data']['weeklyFrom']})")" >/dev/null
 rm -f "$PA44" "$PB44" "$BM44"
 echo "== P45. A SUBSTITUTE WHO CANNOT COME, THE ROAD BETWEEN TWO BRANCHES, A NEW INSTRUCTOR, BOOKING AGAIN WITHOUT PAYING, SIBLINGS TOGETHER (S2632, S2718, S2636, S2589, S2612, S2591)"
-SB45=$(mktemp); BM45=$(mktemp); FJ45=$(mktemp); IP45=10.0.245
+SB45=$(mktemp); BM45=$(mktemp); FJ45=$(mktemp); TA45J=$(mktemp); IP45=10.0.245
 P45=$(DATABASE_URL="$URL" E2E_CAMPUS="$CAMPUS" npx tsx -e "import('./lib/prisma').then(async ({ prisma }) => { const { hash } = await import('@node-rs/argon2'); const passwordHash = await hash('E2eStaff12345'); const campusId = process.env.E2E_CAMPUS!; const ids: string[] = []; for (const [k, n, g] of [['tca', 'Away', 'MALE'], ['tcb', 'Sally', 'FEMALE']]) { const u = await prisma.user.create({ data: { email: k + '45@e2e.local', passwordHash, role: 'TEACHER', isActive: true } }); const t = await prisma.teacher.create({ data: { userId: u.id, employeeId: 'TN-45' + k, firstName: n, lastName: 'Fortyfive', cnic: 'e2e-cnic-45' + k, dateOfBirth: new Date('1990-01-01'), gender: g as never, qualification: 'BSc', joiningDate: new Date(), phoneNumber: k === 'tca' ? '01077724501' : '01077724502', email: k + '45@e2e.local', address: 'Hurghada', city: 'Hurghada', emergencyContact: '01077724501', campusId, designation: 'Teacher' } }); ids.push(u.id, t.id) } console.log('IDS ' + ids.join(' ')); process.exit(0) })" 2>/dev/null | grep '^IDS')
 read -r _ UA45 TA45 UB45 TB45 <<< "$P45"
 api POST /api/users/create-admin "{\"firstName\":\"Branch\",\"lastName\":\"Boss45\",\"email\":\"bm45@e2e.local\",\"password\":\"E2eStaff12345\",\"role\":\"BRANCH_MANAGER\",\"campusId\":\"$CAMPUS\"}" >/dev/null
-login_jar tcb45@e2e.local E2eStaff12345 "$SB45" $IP45.1; login_jar bm45@e2e.local E2eStaff12345 "$BM45" $IP45.2
+login_jar tcb45@e2e.local E2eStaff12345 "$SB45" $IP45.1; login_jar bm45@e2e.local E2eStaff12345 "$BM45" $IP45.2; login_jar tca45@e2e.local E2eStaff12345 "$TA45J" $IP45.3
 OC45=$(api POST /api/campuses '{"name":"E2E Far 45","code":"FAR45","address":"Safaga Rd Hurghada","phone":"+201000000145","email":"far45@e2e.local","principalName":"Far Head"}' | jq_ "d['data']['id']")
 NEAR45=$(echo "$EVERYDAY" | sed 's/16:00/10:00/g'); FAR45=$(echo "$EVERYDAY" | sed 's/16:00/14:00/g')
 G45=$(mkgroup "E2E 45 Near" "$NLEVEL"); api PATCH /api/groups/$G45 "{\"scheduleSlots\":$NEAR45}" >/dev/null; api POST /api/groups/$G45/instructor "{\"teacherId\":\"$TA45\"}" >/dev/null
-F45=$(api POST /api/groups "{\"campusId\":\"$OC45\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E 45 Far\",\"sectionName\":\"F\",\"levelId\":\"$NLEVEL\",\"scheduleSlots\":$FAR45}" | jq_ "d['data']['id']"); api POST /api/groups/$F45/instructor "{\"teacherId\":\"$TB45\"}" >/dev/null
+F45=$(api POST /api/groups "{\"campusId\":\"$OC45\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E 45 Far\",\"sectionName\":\"F\",\"levelId\":\"$NLEVEL\"}" | jq_ "d['data']['id']"); api PATCH /api/groups/$F45 "{\"scheduleSlots\":$FAR45}" >/dev/null; api POST /api/groups/$F45/instructor "{\"teacherId\":\"$TB45\"}" >/dev/null
 K45=$(mkstu Fortykid 01066645001 FortyMum 01066645011); api POST /api/groups/$G45/students "{\"studentId\":\"$K45\"}" >/dev/null
 TV45=$(api GET /api/places/travel | jq_ "json.dumps({'pairs': d['data']['pairs']})")
 road45() { api PUT /api/places/travel "{\"pairs\":[$([ "$1" = 0 ] || echo "{\"a\":\"$CAMPUS\",\"b\":\"$OC45\",\"minutes\":$1}")]}" >/dev/null; }
 for n in 1 2; do M "INSERT INTO TeacherAbsence (id,teacherId,date,scope,reason,isForceMajeure,status,requestedAt) VALUES ('e2eab45$n','$TA45','$(D $n)','FULL_DAY','e2e 45',0,'APPROVED',NOW(3))"; done
 as45() { as35 "$1" POST /api/teacher-absences/e2eab45$2/assign-substitute "{\"classSectionId\":\"$G45\",\"substituteTeacherId\":\"$TB45\"${3:+,\"goAhead\":true}}"; }
-sid45() { M "SELECT id FROM SubstituteAssignment WHERE teacherAbsenceId='e2eab45$1' ORDER BY createdAt DESC LIMIT 1"; }; sst45() { M "SELECT status FROM SubstituteAssignment WHERE id='$1'"; }
+sid45() { M "SELECT id FROM SubstituteAssignment WHERE teacherAbsenceId='e2eab45$1' ORDER BY assignedAt DESC LIMIT 1"; }; sst45() { M "SELECT status FROM SubstituteAssignment WHERE id='$1'"; }
 rs45() { as35 "$SB45" POST /api/substitute-assignments/$1/respond "$2"; }
 road45 0
 check "P45 setup: two instructors, two branches, a group in each" "$([ -n "$TB45" ] && [ "$F45" != None ] && echo ok)/$(M "SELECT COUNT(*) FROM SubjectOffering WHERE (classSectionId='$G45' AND teacherId='$TA45') OR (classSectionId='$F45' AND teacherId='$TB45')")" "ok/2"
@@ -9977,7 +9977,7 @@ road45 20
 check "S2636: the road fits between the two sessions → the branch manager sends it without a question" "$(as45 "$BM45" 1 | ok35)" "True"
 A45=$(sid45 1)
 check "S2632: before he says yes there is nothing to give back; then he accepts" "$(rs45 $A45 '{"decision":"WITHDRAW","reason":"I am sick"}' | ok35)/$(rs45 $A45 '{"decision":"ACCEPT"}' | ok35)/$(sst45 $A45)" "False/True/CONFIRMED"
-check "S2632: «I cannot cover it» needs a reason and belongs to him alone; the session waits for another one and the management hears" "$(rs45 $A45 '{"decision":"WITHDRAW","reason":""}' | ok35)/$(tapi POST /api/substitute-assignments/$A45/respond '{"decision":"WITHDRAW","reason":"not mine"}' | ok35)/$(rs45 $A45 '{"decision":"WITHDRAW","reason":"I am sick"}' | ok35)/$(sst45 $A45)/$(M "SELECT COUNT(*)>0 FROM Notification n JOIN User u ON u.id=n.userId WHERE n.type='SUBSTITUTE_DROPPED' AND n.relatedId='$A45' AND u.role='BRANCH_MANAGER'")" "False/False/True/DECLINED/1"
+check "S2632: «I cannot cover it» needs a reason and belongs to him alone; the session waits for another one and the management hears" "$(rs45 $A45 '{"decision":"WITHDRAW","reason":""}' | ok35)/$(as35 "$TA45J" POST /api/substitute-assignments/$A45/respond '{"decision":"WITHDRAW","reason":"not mine"}' | ok35)/$(rs45 $A45 '{"decision":"WITHDRAW","reason":"I am sick"}' | ok35)/$(sst45 $A45)/$(M "SELECT COUNT(*)>0 FROM Notification n JOIN User u ON u.id=n.userId WHERE n.type='SUBSTITUTE_DROPPED' AND n.relatedId='$A45' AND u.role='BRANCH_MANAGER'")" "False/False/True/DECLINED/1"
 check "S2632: another substitute can be chosen for the same session (the window kept saying «waiting»)" "$(as45 "$BM45" 1 | ok35)/$(M "SELECT COUNT(*) FROM SubstituteAssignment WHERE teacherAbsenceId='e2eab451' AND status<>'DECLINED'")" "True/1"
 as45 "$BM45" 2 >/dev/null; B45=$(sid45 2); rs45 $B45 '{"decision":"ACCEPT"}' >/dev/null; C45=$(sst45 $B45)
 L45=$(as35 "$SB45" POST /api/leaves "{\"leaveType\":\"CASUAL\",\"startDate\":\"$(D 2)\",\"endDate\":\"$(D 2)\",\"reason\":\"e2e 45 leave\"}" | jq_ "d['data']['id']")
@@ -10017,7 +10017,7 @@ V4_45=$(bk45 "s:$ST1_45" | jq_ "d['data']['status']"); M "UPDATE CourseBooking S
 check "S2612: after more than 7 days it is a normal booking; the number 0 switches the rule off; 90 days is refused" "$V4_45/$(bk45 "s:$ST1_45" | jq_ "d['data']['status']")/$(api PUT /api/family-accounts/settings '{"repeatDays":90}' | ok35)" "HOLD/HOLD/False"
 check "the pages open" "$(code_with "$SB45" /dashboard/teacher/my-substitutions)/$(code_with "$BM45" /dashboard/absence-requests)/$(code_with "$JAR" /dashboard/family-accounts)" "200/200/200"
 M "UPDATE DiscountType SET isActive=0 WHERE id='$DS45'"; [ "${SO45:-NULL}" = NULL ] || M "UPDATE DiscountType SET isActive=1 WHERE FIND_IN_SET(id,'$SO45')"
-api PUT /api/discounts/rules "$RU45" >/dev/null; api PUT /api/family-accounts/settings "$S0_45" >/dev/null; rm -f "$SB45" "$BM45" "$FJ45"
+api PUT /api/discounts/rules "$RU45" >/dev/null; api PUT /api/family-accounts/settings "$S0_45" >/dev/null; rm -f "$SB45" "$BM45" "$FJ45" "$TA45J"
 echo
 echo "RESULT: $PASS passed, $FAIL failed"
 [ "$(cat /d/tn-e2e-app-crashes.txt 2>/dev/null || echo 0)" = 0 ] || echo "NOTE: the app ended by itself $(cat /d/tn-e2e-app-crashes.txt) time(s) and started again; a check beside it may have failed for that — see /d/tn-e2e-app-ended.txt"
