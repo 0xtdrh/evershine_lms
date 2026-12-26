@@ -70,7 +70,7 @@ curl() {
   done
   [ $get = 1 ] || { command curl "$@"; return; }
   { read -r n0 < /d/tn-e2e-app-crashes.txt; } 2>/dev/null
-  if [ -n "$code" ]; then out=$(command curl "$@"); r=$?; else command curl "$@"; r=$?; fi
+  if [ -n "$code" ]; then out=$(command curl "$@"; printf '%s' "x$?"); r=${out##*x}; out=${out%x*}; else command curl "$@"; r=$?; fi
   if [ $r = 52 ] || [ $r = 56 ] || [ $r = 7 ]; then
     sleep 2; up_; { read -r n1 < /d/tn-e2e-app-crashes.txt; } 2>/dev/null
     if [ "${n1:-0}" != "${n0:-0}" ]; then echo "   (the app ended during a read: asked again)" >&2; command curl "$@"; return; fi
