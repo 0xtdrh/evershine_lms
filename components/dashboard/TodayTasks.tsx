@@ -9,7 +9,9 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
+import { useSession } from 'next-auth/react'
 import { useTodayTasks } from '@/hooks/use-pulse'
+import { gatherDecisions } from '@/lib/today/catalog'
 import { L, useI18n } from '@/lib/i18n/client'
 import { CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ListTodo } from 'lucide-react'
 
@@ -21,8 +23,9 @@ export function TodayTasks() {
   const ar = useI18n().locale === 'ar'
   const { data, isLoading } = useTodayTasks<Task>()
   const [more, setMore] = useState(false)
+  const role = useSession().data?.user?.role
   if (isLoading || !data) return null
-  const tasks = [...data.tasks].sort((a, b) => Number(b.urgent) - Number(a.urgent))
+  const tasks = gatherDecisions(data.tasks, role).sort((a, b) => Number(b.urgent) - Number(a.urgent))
   const top = tasks.slice(0, TOP)
   const rest = tasks.slice(TOP)
   const Arrow = ar ? ChevronLeft : ChevronRight

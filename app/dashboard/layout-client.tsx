@@ -112,7 +112,8 @@ import { TourButton } from '@/components/onboarding/TourButton'
 import { HubTabs } from '@/components/layout/HubTabs'
 import type { HubKey } from '@/lib/navigation/sections'
 import { ActivityPing } from '@/components/layout/ActivityPing'
-import { useBadgeCounts, useBellNotifications, usePulseSync } from '@/hooks/use-pulse'
+import { DECISIONS } from '@/lib/today/catalog'
+import { useBadgeCounts, useBellNotifications, usePulseSync, useTodayTasks } from '@/hooks/use-pulse'
 import { PerfWatch } from '@/components/layout/PerfWatch'
 import { SessionExpiredHold } from '@/components/layout/SessionExpiredHold'
 import { DbDownBanner } from '@/components/layout/DbDownBanner'
@@ -202,7 +203,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'Family Packages', href: '/dashboard/family-packages', icon: BadgePercent,   roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY', 'MARKETING'], perm: [['family_packages', 'read']] },
   { name: 'Discounts',       href: '/dashboard/discounts',    icon: BadgePercent,    roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['discounts', 'read'], ['discount_approvals', 'read'], ['discount_types', 'read']] },
   { name: 'First-Session Guarantee', href: '/dashboard/guarantee', icon: ShieldCheck,     roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['guarantee', 'read']] },
-  { name: 'Approvals',       href: '/dashboard/approvals',    icon: CalendarCheck,   roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'], perm: [['expenses', 'approve'], ['refunds', 'approve'], ['payment_voids', 'approve'], ['leaves', 'approve']] },
+  { name: 'Approvals',       href: '/dashboard/approvals',    icon: CalendarCheck,   roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'SECRETARY', 'ACCOUNTANT'], perm: [['expenses', 'approve'], ['refunds', 'approve'], ['payment_voids', 'approve'], ['leaves', 'approve'], ['wallet', 'approve'], ['treasury', 'approve'], ['absence_excuses', 'approve']] },
   { name: 'Refunds',         href: '/dashboard/refunds',      icon: Undo2,           roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER', 'SECRETARY'], perm: [['refunds', 'read']] },
   { name: 'Expense Ledger',  href: '/dashboard/accountant/expenses', icon: Wallet,     roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER'], perm: [['expenses', 'read']] },
   { name: 'Financial Reports', href: '/dashboard/accountant/reports', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'BRANCH_MANAGER'], perm: [['financial_reports', 'read'], ['profit_loss', 'read']] },
@@ -453,7 +454,9 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
     enabled: status === 'authenticated' && !!role,
   })
 
+  const waiting = (useTodayTasks<{ key: string; count: number }>().data?.tasks ?? []).reduce((n, t) => n + (t.key in DECISIONS ? t.count : 0), 0)
   const getBadgeCount = (itemName: string) => {
+    if (itemName === 'Approvals') return waiting
     if (!countsData?.modules) return 0
     const key = getNotificationModuleForNavLabel(itemName)
     return key ? (countsData.modules[key] ?? 0) : 0

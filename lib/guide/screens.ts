@@ -109,7 +109,7 @@ export const SCREENS: Record<string, ScreenLine> = {
   '/dashboard/family-packages': s('Packages a family buys, and what is left in each.', 'الباقات اللي الأهالي بتشتريها، والباقي في كل واحدة.'),
   '/dashboard/discounts': s('Discount kinds, who has one, and what waits for approval.', 'أنواع الخصومات، ومين عنده خصم، واللي مستني موافقة.'),
   '/dashboard/guarantee': s('Families who asked for their money after the first session.', 'الأهالي اللي طلبوا فلوسهم بعد أول حصة (الضمان).'),
-  '/dashboard/approvals': s('Every request waiting for a yes: expenses, refunds, cancelled receipts, discounts, leaves.', 'كل طلب مستني موافقة: مصاريف، استردادات، إلغاء إيصالات، خصومات، إجازات.'),
+  '/dashboard/approvals': s('Every decision that waits for you, from every part of the system.', 'كل قرار مستنيك، من كل السيستم.'),
   '/dashboard/refunds': s('Money that goes back to a family: ask, check, approve.', 'الفلوس اللي بترجع للأهالي: اطلب وراجع واعتمد.'),
   '/dashboard/wallet': s('Money families paid in advance: top up, use, give back.', 'فلوس الأهالي دفعوها مقدم: شحن وصرف وسحب.'),
   '/dashboard/inventory': s('Kits and tools: where each one is, who took it, what is missing.', 'الكيتات والأدوات: كل واحدة فين، مع مين، وإيه الناقص.'),

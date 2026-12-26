@@ -9913,7 +9913,9 @@ check "S2799: «me»: it waits for the owner; the branch manager does not see ex
 md44 "$JAR" BRANCH true >/dev/null; sleep 4
 check "S2799: «the branch manager» up to 600: 400 is his and 900 is above him; the owner sees which is whose" "$(sd_44 "$BM44" $X44)$(sd_44 "$BM44" $Y44)/$(sd_44 "$JAR" $X44)$(sd_44 "$JAR" $Y44)" "['YOU']['ABOVE']/['BRANCH']['YOU']"
 check "S2799: he approves 400 and is refused 900; the owner approves it and both leave the list" "$(ye44 $X44 | ok35)/$(ye44 $Y44 | ok35)/$(api POST /api/accountant/expenses/$Y44/decision '{"approve":true}' | ok35)/$(sd_44 "$JAR" $X44)$(sd_44 "$JAR" $Y44)" "True/False/True/[][]"
-check "S2799: a family does not open the list; the pages open" "$(code_with "$PA44" /api/approvals)/$(code_with "$JAR" /dashboard/approvals)/$(code_with "$BM44" /dashboard/approvals)" "403/200/200"
+check "S2799: a family gets nothing from the list; the pages open" "$(as35 "$PA44" GET /api/approvals | jq_ "d['data']")/$(code_with "$JAR" /dashboard/approvals)/$(code_with "$BM44" /dashboard/approvals)" "[]/200/200"
+WD44="e2e44wd"; M "INSERT INTO WalletWithdrawal (id,studentId,amount,fee,payoutMethod,status,requestedVia,requestedById,createdAt,updatedAt) VALUES ('$WD44','$A44',50,0,'Cash','PENDING','STAFF','x44',NOW(3),NOW(3))"
+check "S2799: the rest of the system is in it too: a wallet withdrawal waits there, is refused there, and leaves the list" "$(sd_44 "$JAR" $WD44 | grep -c "YOU\|BRANCH")/$(as35 "$JAR" PATCH /api/wallet/withdrawals/$WD44 '{"action":"reject","reason":"e2e"}' | ok35)/$(sd_44 "$JAR" $WD44)" "1/True/[]"
 md44 "$JAR" OWNER false >/dev/null; api PUT /api/staff/limits "$L0_44" >/dev/null; api PUT /api/treasury/settings "$(echo "$T0_44" | jq_ "json.dumps({'expenseApprovalOn': d['data']['on'], 'expenseApprovalFrom': d['data']['expenseFrom'], 'expenseWeeklyFrom': d['data']['weeklyFrom']})")" >/dev/null
 rm -f "$PA44" "$PB44" "$BM44"
 echo

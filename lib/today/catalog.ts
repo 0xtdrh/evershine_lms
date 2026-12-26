@@ -81,7 +81,7 @@ export const TASKS: TaskDef[] = [
 
   { key: 'proofs', en: 'Payment receipts to check', ar: 'إيصالات دفع محتاجة مراجعة', href: '/dashboard/fees', urgent: true, perm: ['fees', 'update'], roles: STAFF },
   { key: 'topUps', en: 'Wallet top-up receipts to check', ar: 'إيصالات شحن محفظة محتاجة مراجعة', href: '/dashboard/wallet?tab=approve', urgent: true, perm: ['wallet', 'approve'] },
-  { key: 'withdrawals', en: 'Wallet withdrawals to decide', ar: 'طلبات سحب من المحفظة مستنية قرار', href: '/dashboard/wallet?tab=withdrawals', urgent: true, perm: ['wallet', 'approve'] },
+  { key: 'withdrawals', en: 'Wallet withdrawals to decide', ar: 'طلبات سحب من المحفظة مستنية قرار', href: '/dashboard/approvals', urgent: true, perm: ['wallet', 'approve'] },
   { key: 'reportsNotRated', en: 'Session reports with no instructor rating (last 7 days)', ar: 'تقارير حصص من غير تقييم من المدرب (آخر 7 أيام)', href: '/dashboard/session-reports', perm: ['session_reports', 'approve'] },
   { key: 'paymentVoids', en: 'Payments to cancel (recorded by mistake)', ar: 'طلبات إلغاء دفعات اتسجلت غلط', href: '/dashboard/approvals', urgent: true, perm: ['payment_voids', 'approve'] },
   { key: 'refunds', en: 'Refund requests to approve', ar: 'طلبات استرداد مستنية موافقة', href: '/dashboard/approvals', urgent: true, perm: ['refunds', 'approve'] },
@@ -135,7 +135,7 @@ export const TASKS: TaskDef[] = [
   { key: 'familiesNoChild', en: 'New family accounts with no student yet (last 30 days)', ar: 'حسابات عائلات جديدة لسه مفيهاش طالب (آخر 30 يوم)', href: '/dashboard/family-accounts?tab=accounts', perm: ['family_accounts', 'read'], roles: [...OFFICE, 'MARKETING'] },
   { key: 'leads', en: 'New website leads', ar: 'عملاء جداد من الموقع', href: '/dashboard/leads', perm: ['admissions', 'read'], roles: [...OFFICE, 'MARKETING'] },
   { key: 'followUps', en: 'Parents to call today', ar: 'أولياء أمور لازم تكلّمهم النهارده', href: '/dashboard/follow-ups', urgent: true, perm: ['contact_logs', 'read'] },
-  { key: 'excuses', en: 'Absence excuses to review', ar: 'أعذار غياب محتاجة مراجعة', href: '/dashboard/absence-excuses', urgent: true, perm: ['absence_excuses', 'approve'] },
+  { key: 'excuses', en: 'Absence excuses to review', ar: 'أعذار غياب محتاجة مراجعة', href: '/dashboard/approvals', urgent: true, perm: ['absence_excuses', 'approve'] },
   { key: 'complaintsLate', en: 'Complaints past their reply time', ar: 'شكاوى عدّى ميعاد الرد عليها', href: '/dashboard/complaints', urgent: true, perm: ['complaints', 'update'] },
   { key: 'complaintsMine', en: 'Open complaints you are responsible for', ar: 'شكاوى مفتوحة إنت المسؤول عنها', href: '/dashboard/complaints', perm: ['complaints', 'update'] },
   { key: 'absenceRequests', en: 'Instructor absence requests to decide', ar: 'طلبات غياب مدربين مستنية قرار', href: '/dashboard/absence-requests', urgent: true, perm: ['teacher_absences', 'approve'], roles: OFFICE },
@@ -168,9 +168,9 @@ export const TASKS: TaskDef[] = [
   { key: 'announcementsToApprove', en: 'Announcements waiting for your approval', ar: 'إعلانات مستنية موافقتك', href: '/dashboard/announcements?tab=pending', urgent: true, perm: ['announcements', 'approve'] },
   { key: 'announcementsToConfirm', en: 'Important announcements to confirm you read', ar: 'إعلانات مهمة محتاجة تأكيد إنك قريتها', href: '/dashboard/announcements', urgent: true, roles: [...STAFF, 'TEACHER'] },
   { key: 'boxDiffsToDecide', en: 'Old expenses changed after the box was counted: decide', ar: 'مصاريف قديمة اتغيّرت بعد جرد الخزنة: محتاجة قرارك', href: '/dashboard/treasury#box-diffs', urgent: true, perm: ['treasury', 'approve'] },
-  { key: 'cashCountsToApprove', en: 'Cash count differences to approve', ar: 'فروق جرد خزنة مستنية موافقة', href: '/dashboard/treasury?tab=counts', urgent: true, perm: ['treasury', 'approve'] },
+  { key: 'cashCountsToApprove', en: 'Cash count differences to approve', ar: 'فروق جرد خزنة مستنية موافقة', href: '/dashboard/approvals', urgent: true, perm: ['treasury', 'approve'] },
   { key: 'expensesToApprove', en: 'Expenses waiting for your approval', ar: 'مصاريف مستنية موافقتك', href: '/dashboard/approvals', urgent: true, perm: ['expenses', 'approve'] },
-  { key: 'transfersToApprove', en: 'Transfers between accounts to approve', ar: 'تحويلات بين الحسابات مستنية موافقة', href: '/dashboard/treasury?tab=transfers', urgent: true, perm: ['treasury', 'approve'] },
+  { key: 'transfersToApprove', en: 'Transfers between accounts to approve', ar: 'تحويلات بين الحسابات مستنية موافقة', href: '/dashboard/approvals', urgent: true, perm: ['treasury', 'approve'] },
   { key: 'cashBoxesNotCounted', en: 'Cash boxes not counted today', ar: 'خزن لسه ماتقفلتش النهارده', href: '/dashboard/treasury?tab=counts', urgent: true, perm: ['cash_count', 'create'] },
   { key: 'moneyNotPlaced', en: 'Money not placed in an account (set the payment method account)', ar: 'فلوس مش متسجلة على حساب (حدد حساب طريقة الدفع)', href: '/dashboard/admin/finance-settings#accounts', perm: ['treasury', 'update'] },
   { key: 'budgetOver', en: 'Expense categories over their budget this month', ar: 'بنود مصاريف عدّت ميزانيتها الشهر ده', href: '/dashboard/treasury?tab=budget', urgent: true, perm: ['expenses', 'read'], roles: ['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT'] },
@@ -192,6 +192,32 @@ export const TASKS: TaskDef[] = [
   { key: 'oneToOneOffers', en: 'One-to-One requests waiting for your answer', ar: 'طلبات One-to-One مستنية ردك', href: '/dashboard/teacher/one-to-one-offers', urgent: true, roles: ['TEACHER'] },
   { key: 'birthdays', en: 'Student birthdays today', ar: 'أعياد ميلاد طلاب النهارده', href: '/dashboard/birthdays', perm: ['birthdays', 'read'], roles: OFFICE },
 ]
+
+/**
+ * S2799: the jobs that wait for a yes or no, by area. They are gathered under «Needs your approval» (/dashboard/approvals): `here` = answered on
+ * that screen, the others open their own page from it. RULE: a new decision in the system adds its key here.
+ */
+export type DecisionArea = 'MONEY' | 'FAMILIES' | 'TEAM' | 'LEARNING' | 'PARTNERS'
+export const DECISIONS: Partial<Record<TaskKey, { area: DecisionArea; here?: true }>> = {
+  expensesToApprove: { area: 'MONEY', here: true }, refunds: { area: 'MONEY', here: true }, paymentVoids: { area: 'MONEY', here: true }, discountsToApprove: { area: 'MONEY', here: true },
+  withdrawals: { area: 'MONEY', here: true }, transfersToApprove: { area: 'MONEY', here: true }, cashCountsToApprove: { area: 'MONEY', here: true },
+  discounts: { area: 'MONEY' }, proofs: { area: 'MONEY' }, topUps: { area: 'MONEY' }, boxDiffsToDecide: { area: 'MONEY' }, guaranteeToDecide: { area: 'MONEY' }, invCountsToApprove: { area: 'MONEY' }, invRentAsks: { area: 'MONEY' },
+  excuses: { area: 'FAMILIES', here: true }, admissions: { area: 'FAMILIES' }, bookingsToReview: { area: 'FAMILIES' }, studentRequestsApproval: { area: 'FAMILIES' }, stopsToConfirm: { area: 'FAMILIES' }, studentMerges: { area: 'FAMILIES' }, gatheringsDue: { area: 'FAMILIES' },
+  leaves: { area: 'TEAM', here: true }, absenceRequests: { area: 'TEAM' }, payrollToDecide: { area: 'TEAM' },
+  certificatesToApprove: { area: 'LEARNING' }, curriculumReview: { area: 'LEARNING' }, announcementsToApprove: { area: 'LEARNING' }, communityToReview: { area: 'LEARNING' }, sessionPhotos: { area: 'LEARNING' },
+  partnerStatements: { area: 'PARTNERS' }, partnerRequests: { area: 'PARTNERS' }, partnerCollections: { area: 'PARTNERS' }, eventPartnerAsks: { area: 'PARTNERS' },
+}
+export const AREA_NAME: Record<DecisionArea, { en: string; ar: string }> = {
+  MONEY: { en: 'Money', ar: 'الفلوس' }, FAMILIES: { en: 'Families', ar: 'الأهالي والطلاب' }, TEAM: { en: 'The team', ar: 'الفريق' }, LEARNING: { en: 'Learning & messages', ar: 'التعليم والإعلانات' }, PARTNERS: { en: 'Partners', ar: 'الشركاء' },
+}
+/** The home page of who runs the place shows them as one line (the front desk keeps its own lines); a single kind keeps its own words and its own page. */
+export function gatherDecisions<T extends { key: string; en: string; ar: string; href: string; urgent: boolean; count: number }>(tasks: T[], role?: string | null): T[] {
+  if (!role || !MANAGERS.includes(role as never)) return tasks
+  const mine = tasks.filter((t) => t.key in DECISIONS)
+  if (mine.length < 2) return tasks
+  const one = { ...mine[0], key: 'approvals', en: 'Requests waiting for your decision', ar: 'طلبات مستنية قرارك', href: '/dashboard/approvals', urgent: mine.some((t) => t.urgent), count: mine.reduce((n, t) => n + t.count, 0) }
+  return [one, ...tasks.filter((t) => !(t.key in DECISIONS))]
+}
 
 /** Tasks a person may see (before counting). */
 export function tasksFor(role: string, can: (r: Resource, a: Action) => boolean): TaskDef[] {

@@ -6,6 +6,8 @@
  */
 
 const FAMILY = new Set(['PARENT', 'GUARDIAN'])
+const DECIDERS = new Set(['SUPER_ADMIN', 'ADMIN', 'BRANCH_MANAGER'])
+const WAITS = new Set(['TREASURY_APPROVAL', 'DISCOUNT_APPROVAL', 'DISCOUNT_REQUEST', 'REFUND_REQUEST', 'EXCUSE_PENDING', 'PAYMENT_VOID_REQUEST'])
 
 const CHILD = (tab: 'sessions' | 'level' | 'profile') => `/dashboard/my-children?tab=${tab}`
 
@@ -32,6 +34,8 @@ export function notificationHref(type: string, relatedId: string | null | undefi
   if (type === 'EVENT_BOOKING') return id ? `/dashboard/events?id=${id}` : '/dashboard/events'
   if (type === 'GROUP_GATHERING_STAFF') return '/dashboard/incomplete-groups'
   if (type === 'GROUP_LOSS') return id ? `/dashboard/groups?group=${id}` : '/dashboard/profitability#risk'
+  // S2799: who decides goes to the one list; who only asked keeps the page of his request
+  if (role && DECIDERS.has(role) && WAITS.has(type)) return '/dashboard/approvals'
   if (type === 'DISCOUNT_APPROVAL') return '/dashboard/discounts?tab=requests'
   if (type === 'BRANCH_EXPENSES') return '/dashboard/accountant/expenses'
   if (type === 'INCIDENT_NEW') return id ? `/dashboard/incidents?id=${id}` : '/dashboard/incidents'
@@ -39,7 +43,7 @@ export function notificationHref(type: string, relatedId: string | null | undefi
   if (type === 'SCHOOLS_WEEKLY') return '/dashboard/schools/board'
   if (type === 'OWNER_DIGEST') return '/dashboard/owner-board'
   if (type === 'GROUP_ATTENDANCE_HELP') return id ? `/dashboard/groups?group=${id}` : '/dashboard/groups'
-  if (type === 'APPROVAL_ABOVE') return /^Refund:/.test(relatedId ?? '') ? '/dashboard/refunds?tab=requests' : /^PaymentVoid:/.test(relatedId ?? '') ? '/dashboard/payment-voids' : /^(PaySheet|SalarySlip|StaffAdvance):/.test(relatedId ?? '') ? '/dashboard/payroll' : '/dashboard'
+  if (type === 'APPROVAL_ABOVE') return /^(PaySheet|SalarySlip|StaffAdvance):/.test(relatedId ?? '') ? '/dashboard/payroll' : '/dashboard/approvals'
   if (type === 'TEACHER_WEEK') return '/dashboard/education'
   if (type === 'TEAM_MONTH') return id === 'BRANCH' ? '/dashboard/business-growth' : '/dashboard/my-file?tab=work'
   if (type === 'STUDENT_MONTH') return '/dashboard/profile?tab=journey'

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { amountsOf, FIRST_AMOUNTS, modeOf, modeSchema, tableFor } from '@/lib/approvals/mode'
 import { limitFor } from '@/lib/approvals/rules'
+import { DECISIONS, gatherDecisions, TASKS } from '@/lib/today/catalog'
 
 const A = { DISCOUNT: 10, REFUND: 500, EXPENSE: 3000, VOID: 500, PAYROLL: 0 }
 describe('S2799: who approves the money', () => {
@@ -28,5 +29,19 @@ describe('S2799: who approves the money', () => {
     expect(modeSchema.safeParse(v).success).toBe(true)
     expect(modeSchema.safeParse({ ...v, amounts: { ...A, DISCOUNT: 120 } }).success).toBe(false)
     expect(modeSchema.safeParse({ ...v, mode: 'ALL' }).success).toBe(false)
+  })
+})
+
+describe('S2799: one line for every decision', () => {
+  const t = (key: string, count: number, urgent = false) => ({ key, en: key, ar: key, href: `/${key}`, urgent, count })
+  it('the managers see one line with the sum; one kind alone keeps its page; the desk keeps its lines', () => {
+    const list = [t('refunds', 2, true), t('overdueInvoices', 9), t('certificatesToApprove', 3)]
+    const g = gatherDecisions(list, 'BRANCH_MANAGER')
+    expect(g.map((x) => [x.key, x.count, x.urgent])).toEqual([['approvals', 5, true], ['overdueInvoices', 9, false]])
+    expect(gatherDecisions(list.slice(0, 2), 'ADMIN')).toEqual(list.slice(0, 2))
+    expect(gatherDecisions(list, 'SECRETARY')).toEqual(list)
+  })
+  it('every decision is a real task, and what is answered there opens there', () => {
+    for (const [key, d] of Object.entries(DECISIONS)) { const task = TASKS.find((x) => x.key === key); expect(task, key).toBeTruthy(); expect(task!.href === '/dashboard/approvals', key).toBe(!!d!.here) }
   })
 })
