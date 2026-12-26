@@ -196,6 +196,8 @@ export async function endDeal(viewer: Who, id: string, toDate: string) {
   if (!d || d.status !== 'APPROVED') throw new PayrollError('NOT_FOUND', 'Not found · مش موجود', 404)
   await guard(viewer, d.userId)
   if (toDate < d.fromDate) throw new PayrollError('BAD_DATE', 'Before its first day · قبل أول يوم فيه')
+  // a deal is only shortened: made longer it would run beside the next one (paid twice) or be new pay nobody approved
+  if (d.toDate && toDate > d.toDate) throw new PayrollError('LONGER', 'It already ended: write a new deal · الاتفاق ده خلص: اكتب اتفاق جديد', 409)
   await prisma.payDeal.update({ where: { id }, data: { toDate } })
 }
 /** Called when a service ends: his deal stops on the last day. */

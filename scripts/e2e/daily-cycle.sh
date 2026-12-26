@@ -9176,6 +9176,9 @@ M "UPDATE AppSetting SET value='{\"mix\": false}' WHERE \`key\`='familyPackages.
 check "S2740: from next month Plus — today he is still on Basic; «today» shows the move" "$UP30/$(api GET "/api/family-packages?student=$A30" | jq_ "[(s['name'], s['next']['name']) for s in d['data'] if s['status']=='ACTIVE']")/$(as30 "$SE30" GET /api/today | jq_ "any(t['key']=='packageMoves' for t in d['data']['tasks'])")" "True/[('Basic30', 'Plus30')]/True"
 M "UPDATE AppSetting SET value='{\"mix\": true}' WHERE \`key\`='familyPackages.settings'"; sleep 1
 check "S2741: a free seat is the owner's decision, not the front desk's or the branch manager's" "$(as30 "$SE30" PATCH /api/family-packages/subscriptions "{\"action\":\"FREE\",\"id\":\"$SBID\",\"on\":true}" | ok30)/$(as30 "$BM30" PATCH /api/family-packages/subscriptions "{\"action\":\"FREE\",\"id\":\"$SBID\",\"on\":true}" | ok30)" "False/False"
+M "UPDATE PackageSubscription SET freeSeat=1 WHERE id='$SBID'"
+check "S2741: a child on a free seat does not go up to a dearer package today for nothing" "$(as30 "$SE30" PATCH /api/family-packages/subscriptions "{\"action\":\"CHANGE\",\"id\":\"$SBID\",\"packageId\":\"$PP\",\"when\":\"NOW\"}" | jq_ "d['error']['code']")/$(M "SELECT packageId='$PB' FROM PackageSubscription WHERE id='$SBID'")" "FREE_SEAT/1"
+M "UPDATE PackageSubscription SET freeSeat=0 WHERE id='$SBID'"
 check "S2738: Basic says 3 children at most → the group page says so" "$(api GET /api/groups/$GA30 | jq_ "d['data']['seats']['max']")" "3"
 # S2743: a new price is for new children only
 api PUT /api/family-packages/$PB "$(pk30 Basic30 950 '{"key":"MAX_GROUP","n":3},{"key":"MAKEUP","n":1,"per":"LEVEL"}')" >/dev/null
@@ -9274,6 +9277,8 @@ M "INSERT INTO Refund (id,invoiceId,studentId,suggestedAmount,amount,method,stat
 check "the student took his money back: the paid month stays 3,600, this month shows −200 as its difference" "$(row31 "$AD31" $LM31 $US31 "r['net']")/$(row31 "$AD31" $(D 0 | cut -c1-7) $US31 "[l['amount'] for l in r['lines'] if l['key']=='SETTLE:$LM31']")" "3600/[-200]"
 # a new deal closes the old one
 check "a change is a new deal: the old one ends the day before and keeps its pieces; an older start is refused" "$(as31 "$AC31" POST /api/payroll/deals "$(fx31 $US31 $(D 5) 5000)" >/dev/null; ND31=$(M "SELECT id FROM PayDeal WHERE userId='$US31' AND status='PENDING'"); as31 "$AD31" PATCH /api/payroll/deals/$ND31 '{"action":"APPROVE"}' | ok31)/$(M "SELECT CONCAT(toDate='$(D 4)','/',JSON_LENGTH(pieces)) FROM PayDeal WHERE id='$DI31'")/$(as31 "$AC31" POST /api/payroll/deals "$(fx31 $US31 $(D 1) 100)" | er31)" "True/1/3/LATER_DEAL"
+OD31=$(M "SELECT id FROM PayDeal WHERE userId='$US31' AND status='APPROVED' AND toDate='$(D 4)' LIMIT 1")
+check "an old deal is never made longer beside the new one (that would pay both)" "$(as31 "$AD31" PATCH /api/payroll/deals/$OD31 "{\"action\":\"END\",\"toDate\":\"$(D 40)\"}" | jq_ "d['error']['code']")/$(M "SELECT toDate='$(D 4)' FROM PayDeal WHERE id='$OD31'")" "LONGER/1"
 # a partner carries a part
 PT31=$(M "SELECT id FROM Partner LIMIT 1")
 if [ -n "$PT31" ]; then

@@ -318,6 +318,8 @@ export async function changePackage(subId: string, packageId: string | null, whe
   if (when === 'NEXT') { await prisma.packageSubscription.update({ where: { id: s.id }, data: { nextPackageId: packageId } }); return { invoiceId: null, amount: 0 } }
 
   const p = shape(row)
+  // the free seat was earned on THIS package: a dearer one today would be given away without the owner's word
+  if (s.freeSeat) throw new PackageError('FREE_SEAT', 'He sits on a free seat: change from the next month, or take the free seat back first · هو على مقعد مجاني: غيّرها من الشهر الجاي، أو ارجع في المقعد المجاني الأول', 409)
   if (p.monthly <= Number(s.monthly)) throw new PackageError('DOWN_LATER', 'A cheaper package starts from the next month · الباقة الأرخص بتبدأ من الشهر الجاي', 409)
   const others = (await subsInGroup(g.id)).filter((x) => x.studentId !== s.studentId && x.packageId !== p.id)
   if (g.familyPackageId && g.familyPackageId !== p.id || (!(await packageSettings()).mix && others.length)) throw new PackageError('NEEDS_MOVE', 'This group is for one package: move him to a group of the new one, or change from the next month · الجروب ده لباقة واحدة: انقله لجروب الباقة الجديدة، أو غيّرها من الشهر الجاي', 409)
@@ -330,7 +332,7 @@ export async function changePackage(subId: string, packageId: string | null, whe
   const months = s.levelMonths ?? 1, total = paidLevel ? per * months : per
   const passed = paidLevel ? (months - monthsLeft(g)) * per + done : done
   const newLevel = paidLevel ? Math.round(p.monthly * months * (1 - (p.levelPct ?? 0) / 100) * 100) / 100 : null
-  const amount = s.freeSeat ? 0 : upgradeDue({ from: paidLevel ? Number(s.levelPrice) : Number(s.monthly), to: paidLevel ? newLevel! : p.monthly, left: Math.max(0, total - passed), total })
+  const amount = upgradeDue({ from: paidLevel ? Number(s.levelPrice) : Number(s.monthly), to: paidLevel ? newLevel! : p.monthly, left: Math.max(0, total - passed), total })
   // the package first (guarded: a double press changes once), then the difference
   const moved = await prisma.packageSubscription.updateMany({ where: { id: s.id, packageId: s.packageId, status: 'ACTIVE' }, data: { packageId: p.id, monthly: p.monthly, ...(newLevel !== null && { levelPrice: newLevel }), features: json(p.features), nextPackageId: null } })
   if (!moved.count) throw new PackageError('CHANGED', 'It was just changed: refresh the page · اتغيرت حالاً: حدّث الصفحة', 409)
