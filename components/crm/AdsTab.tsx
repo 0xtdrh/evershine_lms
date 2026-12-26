@@ -12,6 +12,7 @@ import { notify } from '@/lib/notify'
 import { L } from '@/lib/i18n/client'
 import { egp } from '@/lib/i18n/money'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { askText } from '@/components/ui/confirm-dialog'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { CHANNELS, CHANNEL_TEXT, TARGETS, TARGET_TEXT, type Target } from '@/lib/ads/rules'
 
@@ -33,7 +34,7 @@ export function AdsTab() {
   })
   if (isLoading || !data) return <PageSkeleton variant="list" rows={4} title={false} />
   const link = (a: Ad) => `${typeof window === 'undefined' ? '' : window.location.origin}/a/${a.code}`
-  const copy = async (a: Ad) => { try { await navigator.clipboard.writeText(link(a)); notify.success(L('The link is copied', 'الرابط اتنسخ')) } catch { window.prompt(L('Copy the link', 'انسخ الرابط'), link(a)) } }
+  const copy = async (a: Ad) => { try { await navigator.clipboard.writeText(link(a)); notify.success(L('The link is copied', 'الرابط اتنسخ')) } catch { void askText(L('Copy the link', 'انسخ الرابط'), { value: link(a) }) } }
   const refs = e?.target === 'FORM' ? data.forms : data.courses
   return (
     <div className="space-y-3" data-testid="ads-tab">
