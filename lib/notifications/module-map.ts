@@ -108,3 +108,14 @@ export function summarizeNotificationCounts(types: Array<{ type: string }>): Not
     modules,
   }
 }
+
+/** The number of a whole menu section: pages that show the same number (Fees, Fee Collection…) count it once. */
+export function sectionBadge(names: string[], badge: (name: string) => number): number {
+  const seen = new Set<string>()
+  return names.reduce((sum, name) => {
+    const key = getNotificationModuleForNavLabel(name) ?? name
+    if (seen.has(key)) return sum
+    seen.add(key)
+    return sum + badge(name)
+  }, 0)
+}

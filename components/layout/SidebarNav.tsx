@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { navLabel, NAV_AR } from '@/lib/i18n/nav'
 import { buildHubs, hubLabel, LEGACY_ITEMS, matchesSearch, pushRecent, type HubKey } from '@/lib/navigation/sections'
+import { sectionBadge } from '@/lib/notifications/module-map'
 
 export interface SideItem { name: string; href: string; icon: React.ComponentType<{ className?: string }>; match?: string[] }
 
@@ -124,7 +125,7 @@ export function SidebarNav({ items, role, userId, locale, isActive, badge, order
               const Icon = HUB_ICON[h.key]
               const pages = Object.values(h.members).flat()
               const active = current ? pages.some((i) => i.name === current) : pages.some((i) => isActive(i.href, i.match))
-              const n = pages.reduce((s, i) => s + badge(i.name), 0)
+              const n = sectionBadge(pages.map((i) => i.name), badge)
               return (
                 <Link key={h.key} href={h.items[0].href} onClick={() => { try { sessionStorage.setItem('tn_hub', h.key) } catch { /* private window */ } window.dispatchEvent(new Event('tn-hub')) }} data-hub={h.key} className={linkCls(active)}>
                   <span className="flex min-w-0 items-center gap-3"><Icon className="h-4 w-4 flex-shrink-0" /><span className="truncate">{hubLabel(h.key, ar, role)}</span></span>
