@@ -9247,7 +9247,7 @@ check "the approvers are told and «today» shows it" "$(M "SELECT COUNT(*)>0 FR
 as31 "$AD31" PATCH /api/payroll/deals/$DI31 '{"action":"APPROVE"}' > /tmp/pr31a & W1P=$!; as31 "$AD31" PATCH /api/payroll/deals/$DI31 '{"action":"APPROVE"}' > /tmp/pr31b & W2P=$!; wait $W1P $W2P
 check "S2680: two approvals pressed together are one; the month counts itself: 3,000 + 300" "$(cat /tmp/pr31a /tmp/pr31b | grep -o '"success":true' | wc -l)/$(row31 "$AD31" $LM31 $US31 "(r['state'], r['net'], len(r['lines']))")" "1/('READY', 3300, 2)"
 # a new student of last month: his customer file belongs to the secretary
-N31=$(mkstu Newkid 01066631001 NewMum 01066631011); X31=$(mkstu Twinkid 01066631002 OtherMum 01066631012)
+N31=$(mkstu Paykid31 01066631001 NewMum 01066631011); X31=$(mkstu Paytwin31 01066631002 OtherMum 01066631012)
 G31=$(api POST /api/groups "{\"campusId\":\"$CAMPUS\",\"shiftId\":\"$SHIFT\",\"className\":\"E2E Pay31\",\"sectionName\":\"A\",\"levelId\":\"$NLEVEL\"}" | jq_ "d['data']['id']"); api PATCH /api/groups/$G31 '{"priceOverride":500}' >/dev/null
 for s in $N31 $X31; do api POST /api/groups/$G31/students "{\"studentId\":\"$s\"}" >/dev/null; I31=$(M "SELECT id FROM FeeInvoice WHERE studentId='$s' AND classSectionId='$G31' LIMIT 1"); pay $I31 500 >/dev/null; M "UPDATE FeePayment SET paymentDate='$LM31-15 12:00:00' WHERE invoiceId='$I31'"; done
 for p in 01066631011 01066631012; do M "INSERT INTO CrmContact (id,name,phone,ownerId,createdAt,updatedAt) VALUES (UUID(),'c31','$p','$US31',NOW(3),NOW(3)) ON DUPLICATE KEY UPDATE ownerId='$US31'"; done
