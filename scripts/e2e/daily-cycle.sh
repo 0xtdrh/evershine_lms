@@ -6260,6 +6260,16 @@ echo "== 112. MONEY CHECK (28/11): the books balance after everything above (scr
 MB=$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1)
 echo "$MB" | grep -vE "^OK " | sed 's/^/   /'
 check "money balance: every rule holds on the whole e2e database" "$(echo "$MB" | tail -1)" "$(echo "$MB" | tail -1 | sed -E 's/[0-9]+ with problems/0 with problems/')"
+MW112=$(M "SELECT m.id FROM MoneyMovement m JOIN Expense e ON e.id=m.expenseId WHERE e.title='E2E closed-month rent' AND ABS(m.amount-e.amount)>=0.01 LIMIT 1")
+if [ -n "$MW112" ]; then
+  check "money balance: an old expense changed after the count / the close is not a mistake, it is in the list that waits for a person" "$(api GET /api/treasury/box-diffs | python -c "import sys; print('$MW112' in sys.stdin.read())")" "True"
+fi
+MX112=$(M "SELECT m.id FROM MoneyMovement m JOIN Expense e ON e.id=m.expenseId WHERE e.isApproved=1 AND m.settled IS NULL AND m.reconciledAt IS NULL AND NOT EXISTS (SELECT 1 FROM CashCount c WHERE c.accountId=m.accountId) AND NOT EXISTS (SELECT 1 FROM MonthLock l WHERE l.status='LOCKED') LIMIT 1")
+if [ -n "$MX112" ]; then
+  M "UPDATE MoneyMovement SET amount=amount+7 WHERE id='$MX112'"
+  check "money balance: a real difference (nothing counted, nothing closed) is still caught" "$(DATABASE_URL="$URL" npx tsx scripts/security/money-balance.ts 2>&1 | grep -c '^BAD .*an expense is in the cash box')" "1"
+  M "UPDATE MoneyMovement SET amount=amount-7 WHERE id='$MX112'"
+else echo "   (no uncounted expense to try the real difference on)"; fi
 echo "== 112b. ONE ATTENDANCE RULE (owner 24/10, phase 3 4/12): present + late = attended; absent + excused = not — every screen"
 AYR=$(M "SELECT id FROM AcademicYear ORDER BY isActive DESC, startDate DESC LIMIT 1")
 ATTSQL=$(M "SELECT ROUND(SUM(r.status IN ('PRESENT','LATE'))/COUNT(*)*1000)/10 FROM EnrollmentAttendanceRecord r JOIN StudentEnrollment e ON e.id=r.studentEnrollmentId WHERE e.status='ACTIVE' AND e.academicYearId='$AYR'")
