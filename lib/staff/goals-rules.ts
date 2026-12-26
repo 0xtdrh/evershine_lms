@@ -8,6 +8,8 @@ export type Goals = z.infer<typeof goalsSchema>
 export function goalFor(g: Goals, who: { userId: string; role: string; titleId?: string | null }, metric: string): number | null {
   return g[`U:${who.userId}`]?.[metric] ?? (who.titleId ? g[`T:${who.titleId}`]?.[metric] : undefined) ?? g[who.role]?.[metric] ?? null
 }
+/** The goals before anybody writes any (owner 26/12): every instructor keeps 80% attendance. A cleared table stays empty. */
+export const FIRST_GOALS: Goals = { TEACHER: { attendance: 80 } }
 export type GoalState = 'MET' | 'NEAR' | 'FAR' | 'NO_NUMBER'
 /** Reached · within a tenth of it · far. A missing number is never a zero. */
 export function goalState(value: number | null | undefined, goal: number, dir: Metric['dir']): GoalState {

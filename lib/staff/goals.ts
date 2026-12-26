@@ -4,11 +4,11 @@ import { cairoToday } from '@/lib/dates/cairo'
 import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import type { Who } from '@/lib/places/server'
 import { STAFF_METRICS, TEACHER_METRICS, teamNumbers } from '@/lib/team/engine'
-import { goalFor, goalsSchema, goalState, pacedGoal, type Goals } from './goals-rules'
+import { FIRST_GOALS, goalFor, goalsSchema, goalState, pacedGoal, type Goals } from './goals-rules'
 import { staffList } from './engine'
 
 const KEY = 'staff.goals'
-export async function goals(): Promise<Goals> { const v = goalsSchema.safeParse(await getSetting<unknown>(KEY, {})); return v.success ? v.data : {} }
+export async function goals(): Promise<Goals> { const v = goalsSchema.safeParse((await getSetting<unknown>(KEY, null)) ?? FIRST_GOALS); return v.success ? v.data : {} }
 export const saveGoals = (v: Goals, userId: string) => setSetting(KEY, v, userId)
 
 export async function goalsBoard(viewer: Who & { role: string }, ym: string, only?: string) {

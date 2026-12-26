@@ -9425,6 +9425,7 @@ check "S2686: a visit of a group that is not his, or a day that passed, is refus
 check "only who visited writes it, after the day comes, once" "$(w33 "$AD33" $V1 | er33)/$(w33 "$BM33" $V2 | er33)/$(w33 "$BM33" $V1 | ok33)/$(w33 "$BM33" $V1 | er33)" "NOT_YOURS/EARLY/True/DONE"
 check "he reads it in his file, hears about it once, and «to improve» is a task on him" "$(as33 "$TE33" GET /api/staff/me/part/work | jq_ "(d['data']['visits'][0]['score'], len(d['data']['visits']), 'check the tools first' in [t['title'] for t in d['data']['tasks']])")/$(M "SELECT COUNT(*) FROM Notification WHERE userId='$U1' AND type='QUALITY_VISIT'")" "(4, 1, True)/1"
 # goals
+check "S2684: before anybody writes a goal every instructor has 80% attendance (owner 26/12)" "$(M "SELECT COUNT(*) FROM AppSetting WHERE \`key\`='staff.goals'")/$(api GET /api/staff/goals | jq_ "d['data']['goals']")" "0/{'TEACHER': {'attendance': 80}}"
 check "S2684: the management writes the goals; a branch manager reads and does not write" "$(as33 "$BM33" PUT /api/staff/goals '{"TEACHER":{"attendance":10}}' | ok33)/$(api PUT /api/staff/goals "{\"TEACHER\":{\"attendance\":80},\"U:$U1\":{\"attendance\":70}}" | ok33)" "False/True"
 check "his own goal wins over the goal of the job; no number yet is not a zero" "$(as33 "$TE33" GET /api/staff/me/part/work | jq_ "[(g['goal'], g['state']) for g in d['data']['goals']]")" "[(70, 'NO_NUMBER')]"
 # leaves for real
@@ -9435,7 +9436,7 @@ check "S2685: the hand-over sheet: no groups left, his task is still open, it do
 ex33 '{"check":"KEYS","on":true}' >/dev/null
 check "ticked with who ticked it; closed with a reason; closed stays closed" "$(ex33 '{"note":"the task goes to nobody","close":true}' | jq_ "(d['data']['checks'][0]['done'], d['data']['closed'] is not None)")/$(ex33 '{"check":"CHATS","on":true}' | er33)" "(True, True)/CLOSED"
 check "the pages open; the front desk does not open the needs page's data" "$(code_with "$BM33" /dashboard/staff/goals)/$(code_with "$JAR" "/dashboard/staff?tab=hiring")/$(code_with "$JAR" "/dashboard/staff/$U1")/$(code_with "$SE33" /api/quality-visits)" "200/200/200/403"
-api PUT /api/staff/goals '{}' >/dev/null
+check "S2684: the goals cleared → they stay cleared (80% does not come back by itself)" "$(api PUT /api/staff/goals '{}' | ok33)/$(api GET /api/staff/goals | jq_ "d['data']['goals']")" "True/{}"
 rm -f "$AD33" "$SE33" "$BM33" "$TE33" /tmp/h33 /tmp/ho33
 echo "== P34. ONE MESSAGE A WEEK, ONE REPORT A MONTH (S2764)"
 PA34=$(mktemp); G34=$(mkgroup "E2E 34 Week" "$NLEVEL"); A34=$(mkstu Weekone 01066634001 WeekMum 01066634011)
