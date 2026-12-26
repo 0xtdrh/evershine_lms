@@ -52,7 +52,7 @@ M() {
 ok()   { PASS=$((PASS+1)); echo "  ✅ $1"; }
 bad()  { FAIL=$((FAIL+1)); echo "  ❌ $1"; }
 check() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (expected '$3', got '$2')"; fi; }
-jq_() { python -c "import sys,json;d=json.load(sys.stdin);print($1)" 2>/dev/null; }
+jq_() { local in r n; in=$(cat); for n in 1 2 3; do printf '%s' "$in" | python -c "import sys,json;d=json.load(sys.stdin);print($1)" 2>/dev/null; r=$?; [ $r -le 2 ] && return $r; echo "   (python did not start: $r, try $n)" >&2; sleep 1; done; return $r; }
 # used by the sections from P35 on (here so that each may run alone)
 as35() { if [ -n "${4:-}" ]; then printf '%s' "$4" | curl -s -b "$1" -X "$2" -H 'Content-Type: application/json' --data-binary @- "$B$3"; else curl -s -b "$1" -X "$2" "$B$3"; fi; } # jar method path body
 ok35() { jq_ "d['success']"; }; er35() { jq_ "d['error']['code']"; }
