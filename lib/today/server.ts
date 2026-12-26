@@ -39,9 +39,13 @@ interface Ctx {
   groups: () => Promise<string[] | null>
   students: () => Promise<string[] | null>
   occ: () => Promise<GroupOccurrences[]>
+  /** everything on «needs your approval» (S2799) */
+  waiting: () => Promise<import('@/lib/approvals/waiting').Waiting[]>
 }
 
 const memo = <T,>(f: () => Promise<T>) => { let p: Promise<T> | null = null; return () => (p ??= f()) }
+/** What waits for HIM: never what is above his limit, or already with the branch manager. The same list the page shows. */
+const yours = async (c: Ctx, kind: import('@/lib/approvals/waiting').WaitKind) => (await c.waiting()).filter((w) => w.kind === kind && w.side === 'YOU').length
 const inIds = (ids: string[] | null) => (ids ? { in: ids.length ? ids : ['__none__'] } : undefined)
 
 const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
@@ -84,7 +88,7 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   formAnswersMine: async (c) => prisma.formResponse.count({ where: { assignedToId: c.user.id, status: { in: ['NEW', 'PENDING'] } } }),
   studentMerges: async (c) => prisma.studentMerge.count({ where: { status: 'PENDING', ...(c.places.all ? {} : { OR: [{ campusId: null }, { campusId: { in: c.places.campusIds ?? [] } }] }) } }),
   studentRequests: async (c) => prisma.studentRequest.count({ where: { OR: [{ status: 'PENDING' }, { status: 'DONE', backAskedAt: { not: null }, returnedAt: null }], ...(c.places.all ? {} : { studentId: { in: (await visibleStudentIds(c.places)) ?? [] } }) } }),
-  discountsToApprove: async (c) => (await (await import('@/lib/discounts/hand-approval')).waitingDiscounts(c.places)).length,
+  discountsToApprove: async (c) => yours(c, 'DISCOUNT'),
   stopsToConfirm: async (c) => (await (await import('@/lib/students/stop')).pendingStops(c.places)).length,
   studentRequestsApproval: async (c) => prisma.studentRequest.count({ where: { status: 'APPROVAL', ...(c.places.all ? {} : { studentId: { in: (await visibleStudentIds(c.places)) ?? [] } }) } }),
   systemErrors: async () => prisma.errorEvent.count({ where: { resolvedAt: null } }),
@@ -136,19 +140,19 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   followUps: async (c) => prisma.contactLog.count({ where: { followUpAt: { lt: day(addDays(c.today, 1)) }, followUpDoneAt: null, ...campusWhere(c.places), studentId: { notIn: await (await import('@/lib/students/stop')).deceasedIds() } } }),
   proofs: async (c) => prisma.feeInvoice.count({ where: { ...PENDING_PROOF, ...invoiceWhere(c.places) } }),
   topUps: async (c) => prisma.walletTopUp.count({ where: { status: 'PENDING', ...(await studentIn(c)) } }),
-  withdrawals: async (c) => prisma.walletWithdrawal.count({ where: { status: 'PENDING', ...(await studentIn(c)) } }),
-  refunds: async (c) => prisma.refund.count({ where: { status: 'PENDING', ...(await studentIn(c)) } }),
+  withdrawals: async (c) => yours(c, 'WITHDRAW'),
+  refunds: async (c) => yours(c, 'REFUND'),
   reportsNotRated: async (c) => {
     if (!(await getSessionReportSettings()).enabled) return 0
     const g = await c.groups()
     return prisma.sessionReport.count({ where: { sessionDate: { gte: new Date(Date.now() - 7 * 86_400_000) }, ...(g ? { classSectionId: { in: g } } : {}), students: { none: { scores: { not: Prisma.DbNull } } } } })
   },
-  paymentVoids: async (c) => prisma.paymentVoid.count({ where: { status: 'PENDING', requestedById: { not: c.user.id }, ...(await studentIn(c)) } }),
+  paymentVoids: async (c) => yours(c, 'VOID'),
   discounts: async (c) => {
     const [s, g] = [await c.students(), await c.groups()]
     return prisma.discountAssignment.count({ where: { status: 'PENDING', ...(s && g ? { OR: [{ studentId: inIds(s) }, { classSectionId: inIds(g) }] } : {}) } })
   },
-  excuses: async (c) => prisma.absenceExcuse.count({ where: { status: 'PENDING', ...(await groupIn(c)) } }),
+  excuses: async (c) => yours(c, 'EXCUSE'),
   complaintsLate: async (c) => prisma.complaint.count({ where: { status: { in: ['NEW', 'IN_PROGRESS'] }, kind: { in: ['COMPLAINT', 'TECH', 'MONEY', 'ADMIN'] }, dueAt: { lt: new Date() }, ...(c.places.all ? {} : { OR: [{ campusId: null }, campusWhere(c.places)] }) } }),
   complaintsMine: async (c) => prisma.complaint.count({ where: { status: { in: ['NEW', 'IN_PROGRESS'] }, assignedToId: c.user.id } }),
   absenceRequests: async (c) => prisma.teacherAbsence.count({ where: { status: 'PENDING', date: { gte: day(c.today) }, ...(c.places.all ? {} : { teacher: teacherWhere(c.places) }) } }),
@@ -170,7 +174,7 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
     }
     return n
   },
-  leaves: async (c) => prisma.leaveRequest.count({ where: { status: 'PENDING', ...(c.places.all ? {} : { applicantId: { in: (await prisma.user.findMany({ where: (await import('@/lib/places/rules')).userWhere(c.places, ''), select: { id: true } })).map((u) => u.id) } }) } }),
+  leaves: async (c) => yours(c, 'LEAVE'),
   missingAttendance: async (c) => {
     const y = addDays(c.today, -1)
     return (await c.occ()).reduce((s, g) => s + g.occurrences.filter((o) => o.date === y && o.status === 'MISSING').length, 0)
@@ -223,9 +227,9 @@ const COUNTERS: Record<TaskKey, (c: Ctx) => Promise<number>> = {
   announcementsToApprove: async (c) => prisma.announcement.count({ where: { status: 'PENDING', isActive: true, createdBy: { not: c.user.id }, ...(c.places.all ? {} : { campusId: inIds(c.places.campusIds) }) } }),
   announcementsToConfirm: async (c) => pendingAcks(c.user.id),
   boxDiffsToDecide: async (c) => (await import('@/lib/treasury/paid-from-decide')).boxDiffsToDecide(c.user),
-  cashCountsToApprove: async (c) => prisma.cashCount.count({ where: { status: 'PENDING', countedById: { not: c.user.id }, accountId: { in: await accountIds(c) } } }),
-  expensesToApprove: async (c) => prisma.expense.count({ where: { isApproved: false, isDeleted: false, ...campusWhere(c.places), ...(c.user.role === 'SUPER_ADMIN' ? {} : { OR: [{ recordedByUserId: null }, { recordedByUserId: { not: c.user.id } }] }) } }),
-  transfersToApprove: async (c) => prisma.moneyTransfer.count({ where: { status: 'PENDING', createdById: { not: c.user.id }, fromAccountId: { in: await accountIds(c) } } }),
+  cashCountsToApprove: async (c) => yours(c, 'BOX'),
+  expensesToApprove: async (c) => yours(c, 'EXPENSE'),
+  transfersToApprove: async (c) => yours(c, 'TRANSFER'),
   cashBoxesNotCounted: async (c) => {
     const s = await getTreasurySettings()
     const hour = Number(new Date().toLocaleString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', hour12: false }))
@@ -301,10 +305,6 @@ async function studentIn(c: Ctx) {
   const s = await c.students()
   return s ? { studentId: inIds(s) } : {}
 }
-async function groupIn(c: Ctx) {
-  const g = await c.groups()
-  return g ? { classSectionId: inIds(g) } : {}
-}
 
 /** The person's tasks for today (count > 0), urgent first. */
 export async function todayTasks(user: { id: string; role: string }): Promise<TodayTask[]> {
@@ -319,6 +319,7 @@ export async function todayTasks(user: { id: string; role: string }): Promise<To
   const ctx: Ctx = {
     user, places, today, teacherId: teacher?.id ?? null, myGroups, groups,
     students: memo(() => visibleStudentIds(places)),
+    waiting: memo(async () => (await import('@/lib/approvals/waiting')).waitingFor(user, places)),
     // sessions from 7 days ago to today: missing attendance (instructor: the last week), finished months, today's sessions
     occ: memo(async () => {
       const ids = await groups()

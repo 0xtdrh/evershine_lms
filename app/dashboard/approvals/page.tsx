@@ -89,12 +89,13 @@ export default function ApprovalsPage() {
   )
   // the other decisions of the system: each opens its own page (a picture to look at, a group to choose, a statement to read)
   const others = useTodayTasks<Task>().data?.tasks.filter((t) => { const d = DECISIONS[t.key as TaskKey]; return d && !d.here }) ?? []
-  const kinds = (Object.keys(KIND) as WaitKind[]).map((k) => ({ k, n: all.filter((w) => w.kind === k).length })).filter((x) => x.n)
+  const yours = all.filter((w) => w.side === 'YOU') // the numbers are what waits for him, never what is with somebody else
+  const kinds = (Object.keys(KIND) as WaitKind[]).map((k) => ({ k, n: yours.filter((w) => w.kind === k).length })).filter((x) => x.n)
   return (
     <PageFrame width="max-w-3xl">
       <PageHeader icon={CheckCheck} title={L('Needs your approval', 'محتاج موافقتك')} help={L('Every decision in the system that waits for you, in one place.', 'كل قرار مستنيك في السيستم كله، في مكان واحد.')} />
       {sa && <p className="text-sm text-slate-600"><Link href="/dashboard/staff/settings" className="font-medium text-indigo-700">{L('Who approves, and up to how much', 'مين بيوافق ولحد كام')}</Link></p>}
-      {kinds.length > 1 && <div className="flex gap-2 overflow-x-auto pb-1">{[{ k: null, n: all.length }, ...kinds].map(({ k, n }) => <button key={k ?? 'all'} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setPicked([]) }} className={`min-h-11 shrink-0 rounded-full border px-3 text-sm ${kind === k ? 'border-indigo-600 bg-indigo-50 font-semibold text-indigo-800' : 'border-slate-200 bg-white text-slate-700'}`}>{k ? L(KIND[k][0], KIND[k][1]) : L('All', 'الكل')} {n}</button>)}</div>}
+      {kinds.length > 1 && <div className="flex gap-2 overflow-x-auto pb-1">{[{ k: null, n: yours.length }, ...kinds].map(({ k, n }) => <button key={k ?? 'all'} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setPicked([]) }} className={`min-h-11 shrink-0 rounded-full border px-3 text-sm ${kind === k ? 'border-indigo-600 bg-indigo-50 font-semibold text-indigo-800' : 'border-slate-200 bg-white text-slate-700'}`}>{k ? L(KIND[k][0], KIND[k][1]) : L('All', 'الكل')} {n}</button>)}</div>}
       {isLoading ? <div className="h-32 animate-pulse rounded-2xl bg-slate-100" /> : error ? <p className="text-sm text-rose-700">{(error as Error).message}</p> : !shown.length && !others.length && <p className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-slate-600">{L('Nothing is waiting. All done!', 'مفيش حاجة مستنية. تمام!')}</p>}
       {mine.length > 1 && <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
         <Button variant="outline" className="h-11" onClick={() => setPicked(chosen.length === mine.length ? [] : mine.map(key))}>{chosen.length === mine.length ? L('Clear', 'شيل الاختيار') : L('Choose all', 'اختار الكل')}</Button>
@@ -102,7 +103,7 @@ export default function ApprovalsPage() {
       </div>}
       <ul className="space-y-2">{mine.map(card)}</ul>
       {rest.length > 0 && (
-        <details className="space-y-2" open={!mine.length}><summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-slate-700">{sa ? L(`With the branch manager: ${rest.length}`, `عند مدير الفرع: ${rest.length}`) : L(`Above your limit: ${rest.length}`, `فوق حدك: ${rest.length}`)}</summary><ul className="mt-2 space-y-2">{rest.map(card)}</ul></details>
+        <details className="space-y-2" open={!mine.length && !sa}><summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-slate-700">{sa ? L(`With the branch manager: ${rest.length}`, `عند مدير الفرع: ${rest.length}`) : L(`Above your limit: ${rest.length}`, `فوق حدك: ${rest.length}`)}</summary><ul className="mt-2 space-y-2">{rest.map(card)}</ul></details>
       )}
       {others.length > 0 && !kind && (
         <section className="space-y-3" data-testid="other-decisions">

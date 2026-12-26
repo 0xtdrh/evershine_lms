@@ -11,6 +11,7 @@ import { visibleGroupIds, visibleStudentIds, type Who } from '@/lib/places/serve
 import { isStopManager } from '@/lib/students/stop-rules'
 import { waitingDiscounts } from '@/lib/discounts/hand-approval'
 import { limitTable, standsFor } from './engine'
+import { modeOf } from './mode'
 import { decide, limitFor, type DeputyPower, type LimitKind } from './rules'
 
 export type WaitKind = 'EXPENSE' | 'REFUND' | 'VOID' | 'DISCOUNT' | 'WITHDRAW' | 'TRANSFER' | 'BOX' | 'EXCUSE' | 'LEAVE'
@@ -75,6 +76,8 @@ export async function waitingFor(user: Who, places: Places): Promise<Waiting[]> 
   const child = (id: string) => { const c = children.find((x) => x.id === id); return c ? `${c.firstName} ${c.lastName}`.trim() : '—' }
   const side = (kind: WaitKind, value: number | null): Waiting['side'] => {
     const limit = (role: string, titleId?: string | null) => (LIMITED[kind] ? limitFor(table, { role, titleId }, LIMITED[kind]!) : null)
+    // only when the owner chose «the branch manager up to these numbers»; nothing chosen, or «me» = it is his
+    if (owner && modeOf(table) !== 'BRANCH') return 'YOU'
     if (manager) return manager(kind) && decide({ own: true, ownLimit: limit('BRANCH_MANAGER'), amount: value, standsFor: [] }).ok ? 'BRANCH' : 'YOU'
     const as = POWER[kind] ? stands.filter((s) => s.powers.includes(POWER[kind]!)) : []
     return decide({ own: true, ownLimit: limit(user.role, me?.jobTitleId), amount: value, standsFor: as }).ok ? 'YOU' : 'ABOVE'
