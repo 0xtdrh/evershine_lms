@@ -8,6 +8,7 @@ import QRScannerModal from '@/components/QRScannerModal'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
+import { AccessDenied } from '@/components/AccessDenied'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { ListEmpty } from '@/components/ui/list-empty'
@@ -23,6 +24,7 @@ function WeekFile() {
   useI18n()
   const { data: s } = useSession()
   if (!s) return null
+  if (['STUDENT', 'PARENT', 'GUARDIAN', 'PARTNER'].includes(s.user.role)) return <AccessDenied />
   return (
     <PageFrame>
       <PageHeader icon={FileKey2} title={s.user.role === 'TEACHER' ? L('Open the session file', 'افتح ملف الحصة') : L('Session files scanned wrongly', 'ملفات حصص اتمسحت غلط')}

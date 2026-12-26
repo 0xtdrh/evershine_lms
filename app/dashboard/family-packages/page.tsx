@@ -3,6 +3,7 @@
 /** S2735–S2746: family packages — the list (drafts first), side by side, what we owe the children, the report, settings (with makeup sessions). */
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSession } from 'next-auth/react'
 import { Copy, Package, Pencil, Plus, Trash2 } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
@@ -10,6 +11,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { arCount, AR_NOUN } from '@/lib/i18n/plural'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useUrlTab } from '@/hooks/use-url-tab'
+import { AccessDenied } from '@/components/AccessDenied'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { ListEmpty } from '@/components/ui/list-empty'
@@ -32,6 +34,7 @@ export default function FamilyPackagesPage() {
   useI18n()
   const qc = useQueryClient()
   const { can, ready } = useMyPermissions()
+  const role = useSession().data?.user?.role
   const [tab, setTab] = useUrlTab()
   const [edit, setEdit] = useState<Partial<PackageRow> | 'NEW' | null>(null)
   const { data, isLoading, isError, refetch } = useQuery({ queryKey: ['family-packages'], queryFn: () => fetchApi<Data>('/api/family-packages'), enabled: can('family_packages', 'read') })
@@ -45,6 +48,7 @@ export default function FamilyPackagesPage() {
   const rows = [...(data?.packages ?? [])].sort((a, b) => ['PUBLISHED', 'DRAFT', 'CLOSED'].indexOf(a.status) - ['PUBLISHED', 'DRAFT', 'CLOSED'].indexOf(b.status))
   const create = can('family_packages', 'create'), approve = can('family_packages', 'approve')
 
+  if (ready && role && role !== 'TEACHER' && !can('family_packages', 'read')) return <AccessDenied />
   // an instructor sees only what he owes his children (no prices)
   if (ready && !can('family_packages', 'read')) return <PageFrame><PageHeader icon={Package} title={L('Promised in the packages', 'من باقات الأطفال')} help={L('Mark each one when you do it.', 'علّم على كل حاجة لما تعملها.')} /><PackageTasks /></PageFrame>
 

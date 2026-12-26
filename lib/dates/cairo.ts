@@ -132,6 +132,7 @@ export function cairoDateTimeToUtc(date: string, time: string): Date {
  *  are read as that calendar day; a Date is read in Cairo time. Anything else comes back as it is. */
 export function arDay(v: string | Date | null | undefined): string {
   if (!v) return ''
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) return arDay(new Date(v)) // a full moment: its Cairo day
   const d = typeof v === 'string' ? (/^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T12:00:00Z`) : null) : v
   if (!d || Number.isNaN(d.getTime())) return String(v)
   return d.toLocaleDateString('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', timeZone: typeof v === 'string' ? 'UTC' : 'Africa/Cairo' })

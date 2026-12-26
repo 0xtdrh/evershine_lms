@@ -31,7 +31,7 @@ export function StudentPackageCard({ studentId, groups }: { studentId: string; g
     for (const k of ['student-packages', 'student-fees', 'student-extra-fees']) void qc.invalidateQueries({ queryKey: [k, studentId] })
   }
   return (
-    <Card data-testid="student-package">
+    <Card data-testid="student-package" className="[&:not(:has([data-slot=card-content]>*))]:hidden" /* no open package yet = no empty card */>
       <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-base"><Package className="h-4 w-4 text-indigo-600" aria-hidden />{L('Package', 'الباقة')}</CardTitle></CardHeader>
       <CardContent className="space-y-3 text-sm">
         {live.map((s) => <Row key={s.id} s={s} edit={edit} approve={can('family_packages', 'approve')} run={run} />)}

@@ -9,6 +9,8 @@ import { useSearchParams } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import QRScannerModal from '@/components/QRScannerModal'
 import { ApiError, fetchApi } from '@/lib/api-client'
+import { AccessDenied } from '@/components/AccessDenied'
+import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { PageFrame } from '@/components/ui/page-frame'
 import { PageHeader } from '@/components/ui/page-header'
 import { ListEmpty } from '@/components/ui/list-empty'
@@ -27,7 +29,11 @@ type Mode = 'ONE' | ScanDir
 interface Head { places: Place[]; staff: { id: string; name: string }[]; teacher: boolean; manage: boolean }
 interface ScanAnswer { kind: 'UNIT' | 'ITEM'; code: string; nameAr: string; nameEn: string; hasParts: boolean; state: 'DONE' | 'HERE' | 'OUT_ALREADY' | 'ORDER'; en: string; ar: string; order?: ScanOrder }
 
-export default function ScanWrap() { return <Suspense><Scan /></Suspense> }
+export default function ScanWrap() {
+  const { can, ready } = useMyPermissions()
+  if (ready && !can('inventory', 'read')) return <AccessDenied />
+  return <Suspense><Scan /></Suspense>
+}
 
 function Scan() {
   useI18n()

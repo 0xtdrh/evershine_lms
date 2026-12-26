@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ChevronDown } from 'lucide-react'
 import { navLabel } from '@/lib/i18n/nav'
+import { showTab } from '@/lib/ui/show-tab'
 import { buildHubs, splitTabs, type HubKey } from '@/lib/navigation/sections'
 import type { SideItem } from './SidebarNav'
 
@@ -52,7 +53,7 @@ export function HubTabs({ items, role, locale, isActive, order }: { items: SideI
       {best.hub.items.length > 1 && (
         <nav className="flex items-end gap-1 border-b border-gray-200">
           <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {shown.map((i) => <Link key={i.name} href={i.href} data-tab={i.name} className={tabCls(i === best!.lead)}>{navLabel(i.name, locale)}</Link>)}
+            {shown.map((i) => <Link key={i.name} ref={i === best!.lead ? showTab : undefined} href={i.href} data-tab={i.name} className={tabCls(i === best!.lead)}>{navLabel(i.name, locale)}</Link>)}
           </div>
           {more.length > 0 && (
             <div className="relative shrink-0" ref={moreRef}>

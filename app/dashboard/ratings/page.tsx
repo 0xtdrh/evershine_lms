@@ -49,17 +49,17 @@ export default function RatingsPage() {
         </div>
         <Select value={days} onValueChange={setDays}>
           <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
-          <SelectContent>{[['30', 'Last 30 days'], ['90', 'Last 3 months'], ['180', 'Last 6 months'], ['365', 'Last year']].map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
+          <SelectContent>{[['30', L('Last 30 days', 'آخر 30 يوم')], ['90', L('Last 3 months', 'آخر 3 شهور')], ['180', L('Last 6 months', 'آخر 6 شهور')], ['365', L('Last year', 'آخر سنة')]].map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
         </Select>
       </div>
       {isLoading || !data ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : (
         <>
           <div className="grid gap-3 sm:grid-cols-4">
             {[
-              ['Sessions (students)', data.totals.sessionFaces, 4, data.totals.sessionCount],
-              ['Instructors (parents)', data.totals.instructor, 5, data.totals.surveyCount],
-              ['Sessions (parents)', data.totals.sessionsQ, 5, data.totals.surveyCount],
-              ['TechNova (parents)', data.totals.company, 5, data.totals.surveyCount],
+              [L('Sessions (students)', 'الحصص (الطلاب)'), data.totals.sessionFaces, 4, data.totals.sessionCount],
+              [L('Instructors (parents)', 'المدربين (أولياء الأمور)'), data.totals.instructor, 5, data.totals.surveyCount],
+              [L('Sessions (parents)', 'الحصص (أولياء الأمور)'), data.totals.sessionsQ, 5, data.totals.surveyCount],
+              [L('TechNova (parents)', 'TechNova (أولياء الأمور)'), data.totals.company, 5, data.totals.surveyCount],
             ].map(([label, v, of, count]) => (
               <Card key={label as string}><CardContent className="pt-5">
                 <p className="text-xs text-slate-500">{label as string}</p>

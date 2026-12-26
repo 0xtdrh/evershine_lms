@@ -29,6 +29,7 @@ import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { STAGES, type Heat, type NextStep } from '@/lib/crm/journey'
 import { HEAT_CLASS, KIND_TEXT, STATUS_TEXT, fmtWhen, heatBadge, stageText, t3, type Options } from '@/components/crm/labels'
 import { CrmSettingsPanel } from '@/components/crm/CrmSettingsPanel'
+import { showTab } from '@/lib/ui/show-tab'
 import { AdsTab } from '@/components/crm/AdsTab'
 import { Ambassadors, AtRisk, DealsBoard, WinBack } from '@/components/crm/CareTabs'
 
@@ -78,7 +79,7 @@ export default function CrmPage() {
       <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <div className="flex w-max min-w-full gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
           {[['', L('Contacts', 'العملاء')], ['deals', L('Deals', 'الصفقات')], ['risk', L('At risk', 'في خطر')], ['winback', L('Bring back', 'رجّعهم')], ['ambassadors', L('Ambassadors', 'السفراء')], ['ads', L('Ads', 'الإعلانات')], ...(can('crm', 'approve') ? [['settings', L('Settings', 'الإعدادات')]] : [])].map(([k, label]) => (
-            <button key={k} type="button" onClick={() => setTab(k)} className={`min-h-10 flex-1 whitespace-nowrap rounded-lg px-3 ${(tab ?? '') === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{label}</button>
+            <button key={k} ref={(tab ?? '') === k ? showTab : undefined} type="button" onClick={() => setTab(k)} className={`min-h-10 flex-1 whitespace-nowrap rounded-lg px-3 ${(tab ?? '') === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{label}</button>
           ))}
         </div>
       </div>

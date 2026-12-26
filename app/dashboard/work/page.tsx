@@ -25,6 +25,7 @@ import { L, useI18n } from '@/lib/i18n/client'
 import { AR_NOUN, arCount } from '@/lib/i18n/plural'
 import { notify } from '@/lib/notify'
 import { useUrlTab } from '@/hooks/use-url-tab'
+import { showTab } from '@/lib/ui/show-tab'
 import { cairoToday } from '@/lib/dates/cairo'
 import { PageSkeleton } from '@/components/ui/page-skeleton'
 import { Button } from '@/components/ui/button'
@@ -264,7 +265,7 @@ export default function WorkPage() {
       />
       <AttentionLine screen="tasks" />
       <div className="-mx-1 flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 text-sm font-semibold">
-        {tabs.map(([k, label]) => <button key={k} type="button" onClick={() => setTab(k)} className={`min-h-10 flex-1 whitespace-nowrap rounded-lg px-3 ${t === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{label}</button>)}
+        {tabs.map(([k, label]) => <button key={k} ref={t === k ? showTab : undefined} type="button" onClick={() => setTab(k)} className={`min-h-10 flex-1 whitespace-nowrap rounded-lg px-3 ${t === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{label}</button>)}
       </div>
       {t === 'mine' && <Tasks scope="MINE" addTick={addTick} />}
       {t === 'given' && <Tasks scope="GIVEN" />}

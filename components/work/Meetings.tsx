@@ -22,7 +22,7 @@ interface Meeting { id: string; title: string; date: string; state: string | nul
 type Form = { title: string; date: string; attendeeIds: string[]; notes: string; previousId: string | null; decisions: { title: string; assigneeId: string; dueDate: string }[] }
 
 const when = (d: string) => shortDay(d, L('en', 'ar') === 'ar')
-const PERSON = { one: 'واحد حضر', two: 'اتنين حضروا', few: 'حضروا' }, DECISION = { one: 'قرار', two: 'قرارين', few: 'قرارات' }
+const PERSON = { one: 'فرد', two: 'فردين', few: 'أفراد' }, DECISION = { one: 'قرار', two: 'قرارين', few: 'قرارات' }
 const done = (d: Decision) => (d.status === 'DONE' ? '✅' : d.dueDate && d.dueDate < cairoToday() ? '🔴' : '⏳')
 
 function DecisionList({ list }: { list: Decision[] }) {
