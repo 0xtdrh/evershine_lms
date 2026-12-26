@@ -120,7 +120,7 @@ export default function LessonPage() {
               <p className="font-semibold">{p.icon} {pick(p.titleEn, p.title)}</p>
               {p.student && <p className="mt-0.5 whitespace-pre-line">{p.student}</p>}
               {p.steps && <p className="mt-0.5 whitespace-pre-line text-slate-600">{p.steps}</p>}
-              {p.code && <pre dir="ltr" className="mt-1 max-h-60 overflow-auto rounded-lg bg-slate-900 p-2 text-xs text-slate-100">{p.code}</pre>}
+              {p.code && <pre dir="ltr" className="mt-1 max-h-60 overflow-auto rounded-lg bg-slate-900 p-2 text-xs text-white/90">{p.code}</pre>}
             </li>
           ))}</ul>
           {data.blocks.some((b) => missedIds.has(b.id)) && <Button variant={onlyM ? 'default' : 'outline'} className="min-h-11" onClick={() => setOnlyMissed(!onlyMissed)}>{onlyM ? L('Show the whole lesson', 'اعرض الدرس كله') : L('Show only what I missed', 'اعرض اللي فاتني بس')}</Button>}
