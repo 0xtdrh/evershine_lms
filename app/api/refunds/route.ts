@@ -9,6 +9,7 @@ import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import type { Prisma, Role } from '@prisma/client'
 import { auth } from '@/lib/auth'
+import { staffNames } from '@/lib/contacts/contact-log'
 import { prisma } from '@/lib/prisma'
 import { checkPermission } from '@/lib/rbac'
 import { createdResponse, errorResponse, errors, successResponse } from '@/lib/api-response'
@@ -46,15 +47,14 @@ export async function GET(request: NextRequest) {
   if (visible) where.studentId = studentId ? (visible.includes(studentId) ? studentId : '__none__') : { in: visible }
   const rows = await prisma.refund.findMany({ where, orderBy: { createdAt: 'desc' }, take: 300 })
   const userIds = [...new Set(rows.flatMap((r) => [r.requestedById, r.approvedById]).filter(Boolean))] as string[]
-  const [students, invoices, users] = await Promise.all([
+  const [students, invoices, U] = await Promise.all([
     prisma.student.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.studentId))] } }, select: { id: true, firstName: true, lastName: true, registrationNumber: true } }),
     prisma.feeInvoice.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.invoiceId))] } }, select: { id: true, challanNumber: true, month: true } }),
-    prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, email: true, displayName: true } }),
+    staffNames(userIds),
   ])
   const ts = await getTreasurySettings()
   const S = new Map(students.map((x) => [x.id, x]))
   const I = new Map(invoices.map((x) => [x.id, x]))
-  const U = new Map(users.map((x) => [x.id, x.displayName || 'الإدارة' /* never an e-mail on screen (owner: names only) */]))
   return successResponse(
     rows.map((r) => ({
       ...r,

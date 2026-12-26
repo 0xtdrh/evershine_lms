@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams
   const r = await loadState({ id: session.user.id, role: session.user.role }, q.get('blockId') ?? '', q.get('groupId'))
   if (!r.ok) return fail(r)
-  return successResponse({ saved: r.saved })
+  return successResponse({ saved: r.saved, kept: r.kept })
 }
 
 const body = z.object({ blockId: z.string().min(1).max(40), groupId: z.string().min(1).max(40), state: z.unknown().optional(), progress: z.number().nullable().optional(), version: z.string().max(64).nullable().optional() })

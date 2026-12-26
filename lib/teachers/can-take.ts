@@ -28,14 +28,16 @@ export function taker() {
 }
 
 export interface Candidate { teacherId: string; userId: string; name: string; why: Why }
-/** The free ones first. */
-export async function candidates(g: TakeGroup, except: string[] = [], free = taker()): Promise<Candidate[]> {
+const NOT_WRITTEN = { en: 'teaches this course now, but not written as able to teach it', ar: 'بيدرّس الكورس ده دلوقتي، بس مش مكتوب إنه يقدر يدرّسه' }
+/** The free ones first. `teachingNow`: also who teaches this course today without the qualification written (said beside his name). */
+export async function candidates(g: TakeGroup, except: string[] = [], free = taker(), teachingNow = false): Promise<Candidate[]> {
   const l = g.level
-  const [quals, serve] = await Promise.all([
+  const [quals, serve, now] = await Promise.all([
     prisma.teacherQualifiedSubject.findMany({ where: { OR: [...(g.levelId ? [{ levelId: g.levelId }] : []), ...(l ? [{ subjectId: l.subjectId }] : []), ...(l?.subject.trackId ? [{ trackId: l.subject.trackId }] : [])] }, select: { teacherId: true } }),
     prisma.teacher.findMany({ where: { AND: [teachersOfPlaceWhere(g.campusId), { isActive: true, OR: [{ partnerId: null }, { partnerId: g.campus?.partnerId ?? '-' }] }] }, select: { id: true, userId: true, firstName: true, lastName: true } }),
+    teachingNow && l ? prisma.subjectOffering.findMany({ where: { teacherId: { not: null }, classSection: { status: 'ACTIVE', level: { subjectId: l.subjectId } } }, select: { teacherId: true }, distinct: ['teacherId'] }) : [],
   ])
-  const ok = new Set(quals.map((q) => q.teacherId)), out: Candidate[] = []
-  for (const t of serve) if (ok.has(t.id) && !except.includes(t.id)) out.push({ teacherId: t.id, userId: t.userId, name: `${t.firstName} ${t.lastName}`.trim(), why: await free(t.id, g) })
+  const ok = new Set(quals.map((q) => q.teacherId)), today = new Set(now.map((o) => o.teacherId)), out: Candidate[] = []
+  for (const t of serve) if ((ok.has(t.id) || today.has(t.id)) && !except.includes(t.id)) out.push({ teacherId: t.id, userId: t.userId, name: `${t.firstName} ${t.lastName}`.trim(), why: (await free(t.id, g)) ?? (ok.has(t.id) ? null : NOT_WRITTEN) })
   return out.sort((a, b) => Number(!!a.why) - Number(!!b.why) || a.name.localeCompare(b.name))
 }

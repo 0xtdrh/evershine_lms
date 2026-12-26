@@ -70,16 +70,17 @@ export function HtmlFrame({ blockId, groupId, height = 640, doneButton = true, e
   }, [flush])
 
   const restore = useCallback(async () => {
-    let saved: Saved | null = null
+    let saved: Saved | null = null, kept: number[] = []
     if (groupId) {
       const r = await fetch(`/api/h5p/state?blockId=${encodeURIComponent(blockId)}&groupId=${encodeURIComponent(groupId)}`).then((x) => x.json()).catch(() => null)
-      saved = r?.data?.saved ?? null
+      saved = r?.data?.saved ?? null; kept = r?.data?.kept ?? []
     } else {
       try { const raw = sessionStorage.getItem(previewKey(blockId)); saved = raw ? JSON.parse(raw) : null } catch { saved = null }
     }
     if (saved?.progress != null) setProgress(saved.progress)
     setResumed(!!saved?.state)
     ref.current?.contentWindow?.postMessage({ type: 'tn:restore', saved: saved ? { state: saved.state, version: saved.version ?? '', savedAt: saved.savedAt ?? null } : null }, '*')
+    for (const k of kept) ref.current?.contentWindow?.postMessage({ type: 'tn:kept', k }, '*')
   }, [blockId, groupId])
 
   // ── the result + answers ──

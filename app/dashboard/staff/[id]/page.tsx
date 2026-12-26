@@ -19,6 +19,7 @@ import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { actionName, categoryName, resourceName, roleName } from '@/lib/admin/permission-labels'
 import { leftBehind, SOURCE_LABEL, type Source } from '@/lib/staff/rules'
 import { auditLine } from '@/lib/audit/labels'
+import { DateInput } from '@/components/ui/date-input'
 import { cairoToday } from '@/lib/dates/cairo'
 import { ExitSheet, GroupPicker } from '@/components/staff/Leaving'
 import type { GroupTo } from '@/lib/staff/handover'
@@ -166,7 +167,7 @@ export default function StaffProfilePage({ params }: { params: Promise<{ id: str
           )}
           {p.teacherId && p.handover.groups > 0 && <GroupPicker id={id} value={end.groups} onChange={(groups) => setEnd({ ...end, groups, goAhead: false })} />}
           <label className="block text-xs text-rose-800">{L('Last working day (empty = stop now)', 'آخر يوم شغل (سيبه فاضي = يقف دلوقتي)')}
-            <input type="date" className="mt-1 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm" value={end.lastDay} min={cairoToday()} onChange={(e) => setEnd({ ...end, lastDay: e.target.value })} />
+            <DateInput className="mt-1 h-11 rounded-xl border-slate-200 bg-white" value={end.lastDay} min={cairoToday()} onChange={(e) => setEnd({ ...end, lastDay: e.target.value })} />
           </label>
           {held.length > 0 && <ul className="list-disc space-y-0.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 ps-7 text-amber-900" data-testid="staff-in-hands">{held.map((x) => <li key={x}>{x}</li>)}</ul>}
           {left && <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900" data-testid="staff-left-behind">⚠{leftText(left)}</p>}

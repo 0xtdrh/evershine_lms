@@ -120,7 +120,7 @@ export async function groupExam(groupId: string, sessionId: string) {
     return { studentId: s.id, name: `${s.firstName} ${s.lastName}`.trim(), state: examState(work, r, new Date()), endedBy: r?.endedBy ?? null, score: r?.score ?? null, maxScore: r?.maxScore ?? null, percent: pctOf(r?.score ?? null, r?.maxScore ?? null), again: ((r?.history as unknown[] | null) ?? []).length }
   })
   const marks = students.flatMap((s) => (s.percent == null ? [] : [s.percent]))
-  return { minutes: work.minutes, students, average: marks.length ? Math.round(marks.reduce((a, b) => a + b, 0) / marks.length) : null }
+  return { minutes: work.minutes, students, average: marks.length ? Math.round((marks.reduce((a, b) => a + b, 0) / marks.length) * 10) / 10 : null }
 }
 
 /** «another try» (the net cut, he was ill): the old try stays written in the history; a reason is a must. */

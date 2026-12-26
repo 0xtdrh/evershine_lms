@@ -112,6 +112,8 @@ describe('a lesson file that uses the browser storage (final test 14/12)', () =>
   })
   it('a turned slide is told to the lesson at once, so closing the page the same second keeps the place (final test 14/12)', () => {
     const js = injectBridge('<html><head></head><body></body></html>', 'b', { mode: 'student' })
+    // 26/12: an exam opened again marks the options he chose, without a tap waiting
+    expect(js).toContain('pend[d.k]||document.querySelector(')
     expect(js).toContain('last=c;if(gotRestore)autoNow()')
     // a file that marks its open slide in another way: the only slide that can be seen
     expect(js).toContain('offsetHeight>0')

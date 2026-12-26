@@ -22,7 +22,12 @@ export function KeepText() {
     if (!uid) return
     const set = typed.current
     const onInput = (e: Event) => { if (e.isTrusted && ok(e.target)) set.add(e.target) }
-    const saved = () => set.clear() // something was saved: what is on the screen is no longer «not saved»
+    const saved = () => {
+      // the words offered back were typed again and saved now → nothing to give back
+      const now = [...set].map((f) => f.value.trim())
+      setKept((k) => { if (!k || !k.fields.every((f) => now.includes(f.text.trim()))) return k; try { localStorage.removeItem(TEXT_KEY) } catch { /* nothing kept */ } return null })
+      set.clear()
+    } // something was saved: what is on the screen is no longer «not saved»
     const leave = () => {
       const fields = [...set].filter((f) => f.isConnected && worthKeeping(f.value)).map((f) => ({ label: labelOf(f), text: f.value.slice(0, 8000) })).slice(0, 8)
       if (fields.length) try { localStorage.setItem(TEXT_KEY, JSON.stringify({ uid, path: window.location.pathname, at: Date.now(), fields } satisfies KeptText)) } catch { /* full / private window */ }

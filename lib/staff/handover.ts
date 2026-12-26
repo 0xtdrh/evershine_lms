@@ -12,7 +12,7 @@ export async function handoverList(userId: string) {
   const t = await prisma.teacher.findUnique({ where: { userId }, select: { id: true } })
   if (!t) return []
   const groups = await groupsForTake(await groupIds(t.id)), free = taker(), out = []
-  for (const g of groups) out.push({ id: g.id, label: takeLabel(g), place: g.campus?.name ?? '', slots: g.scheduleSlots, candidates: await candidates(g, [t.id], free) })
+  for (const g of groups) out.push({ id: g.id, label: takeLabel(g), place: g.campus?.name ?? '', slots: g.scheduleSlots, candidates: await candidates(g, [t.id], free, true) })
   return out
 }
 /** Checks the choices against each other too (two groups at the same hour for the same person). Returns what is wrong; throws on what is never allowed. */

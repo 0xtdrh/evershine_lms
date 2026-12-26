@@ -31,17 +31,17 @@ export function GroupPicker({ id, value, onChange }: { id: string; value: GroupT
 
 export function ExitSheet({ id }: { id: string }) {
   const ar = useI18n().locale === 'ar'
-  const qc = useQueryClient(), [note, setNote] = useState<string | null>(null)
+  const qc = useQueryClient(), [note, setNote] = useState<string | null>(null), [tick, setTick] = useState<{ key: string; on: boolean } | null>(null)
   const { data: s } = useQuery({ queryKey: ['exit', id], queryFn: () => fetchApi<Awaited<ReturnType<typeof exitSheet>>>(`/api/staff/${id}/exit`) })
   if (!s?.leaving) return null
-  const go = async (body: object) => { if (await send(`/api/staff/${id}/exit`, 'PATCH', body)) void qc.invalidateQueries({ queryKey: ['exit', id] }) }
+  const go = async (body: object) => { if (await send(`/api/staff/${id}/exit`, 'PATCH', body)) await qc.invalidateQueries({ queryKey: ['exit', id] }) }
   const open = s.items.filter((i) => i.left > 0).length + s.checks.filter((c) => !c.done).length
   return (
     <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 text-sm" data-testid="exit-sheet">
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-slate-900">{L('Hand-over and last account', 'التسليم وآخر حساب')}</h2>{s.closed ? <StatusPill tone="good">{L('Closed by', 'قفلها')} {s.closed.by}</StatusPill> : <StatusPill tone={open ? 'wait' : 'good'}>{open ? L(`${open} still open`, `فاضل ${open}`) : L('Everything is done', 'كله خلص')}</StatusPill>}</div>
       <ul className="grid gap-x-6 sm:grid-cols-2">{s.items.map((i) => <li key={i.key} className="flex justify-between gap-2 border-b border-slate-100 py-2"><span className="text-slate-800">{i.left ? '○' : '✓'} {ar ? i.ar : i.en}</span>{i.left > 0 && <b className="text-amber-800">{L('left', 'فاضل')} {i.left}</b>}</li>)}</ul>
       {s.kits.length > 0 && <p className="text-slate-700">{s.kits.join('، ')}</p>}
-      <div className="grid gap-x-6 sm:grid-cols-2">{s.checks.map((c) => <label key={c.key} className="flex min-h-11 items-center gap-2 text-slate-800"><input type="checkbox" className="h-5 w-5" checked={c.done} disabled={!!s.closed} onChange={(e) => go({ check: c.key, on: e.target.checked })} />{ar ? c.ar : c.en}{c.by && <span className="text-xs text-slate-500">({c.by})</span>}</label>)}</div>
+      <div className="grid gap-x-6 sm:grid-cols-2">{s.checks.map((c) => <label key={c.key} className="flex min-h-11 items-center gap-2 text-slate-800"><input type="checkbox" className="h-5 w-5" checked={tick?.key === c.key ? tick.on : c.done} disabled={!!s.closed || !!tick} onChange={async (e) => { const on = e.target.checked; setTick({ key: c.key, on }); await go({ check: c.key, on }); setTick(null) }} />{ar ? c.ar : c.en}{c.by && <span className="text-xs text-slate-500">({c.by})</span>}</label>)}</div>
       <p className="text-xs text-slate-600">{L(`Leave not taken: ${s.leaveLeft} days (to know only, no money is added by itself).`, `إجازات ماتاخدتش: ${arCount(Math.max(0, s.leaveLeft), AR_NOUN.day)} (للعلم بس، مفيش فلوس بتتضاف لوحدها).`)}</p>
       {!s.closed && <><Textarea rows={2} placeholder={L('Note (why something stays open)', 'ملاحظة (ليه في حاجة فضلت مفتوحة)')} value={note ?? s.note} onChange={(e) => setNote(e.target.value)} />
         <div className="flex gap-2">{note !== null && note !== s.note && <Button variant="outline" className="h-11 bg-white" onClick={() => go({ note })}>{L('Save the note', 'احفظ الملاحظة')}</Button>}{s.stopped && <Button className="h-11" onClick={() => go({ ...(note !== null && { note }), close: true })}>{L('Close the hand-over', 'اقفل التسليم')}</Button>}</div></>}

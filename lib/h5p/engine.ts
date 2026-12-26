@@ -79,7 +79,7 @@ export async function checkHtmlOption(user: User, input: { groupId: string; bloc
   const v = verdict(await fileKey(b.publicId), input.k)
   if (!v) return { ok: false as const, code: 'NOT_FOUND', message: 'Option not found' }
   const key = { blockId_studentId_classSectionId_itemId: { blockId: input.blockId, studentId: access.studentId, classSectionId: input.groupId, itemId: `html:${v.group}`.slice(0, 40) } }
-  const shown = { q: String(input.question ?? '').slice(0, 300), a: String(input.answer ?? '').slice(0, 200) }
+  const shown = { q: String(input.question ?? '').slice(0, 300), a: String(input.answer ?? '').slice(0, 200), k: input.k }
   const old = await prisma.videoAnswer.findUnique({ where: key })
   const exam = (await workOf(b.sessionId)).kind === 'EXAM' // S2771: the first answer stays and nothing is said
   if (old && exam) return { ok: true as const, value: { exam: true, ok: null, right: [], first: false } }
@@ -234,9 +234,13 @@ export function cleanState(v: unknown): { ok: boolean; json?: string; message?: 
 export async function loadState(user: User, blockId: string, groupId: string | null) {
   const a = await playAccess(user, blockId, groupId)
   if (!a.ok) return { ok: false as const, code: a.code, message: a.message }
-  if (!a.studentId || !groupId) return { ok: true as const, saved: null } // staff preview: nothing kept on the server
+  if (!a.studentId || !groupId) return { ok: true as const, saved: null, kept: [] as number[] } // staff preview: nothing kept on the server
   const r = await prisma.lessonState.findUnique({ where: { studentId_blockId_classSectionId: { studentId: a.studentId, blockId, classSectionId: groupId } } })
-  return { ok: true as const, saved: r ? { state: r.state, progress: r.progress, version: r.version, savedAt: r.updatedAt } : null }
+  // an exam opened again shows what he already chose (never if it is right)
+  const b = await loadBlock(blockId), exam = b?.type === 'HTML' && (await workOf(b.sessionId)).kind === 'EXAM'
+  const rows = exam ? await prisma.videoAnswer.findMany({ where: { blockId, studentId: a.studentId, classSectionId: groupId, itemId: { startsWith: 'html:' } }, select: { answer: true } }) : []
+  const kept = rows.flatMap((x) => { const k = (x.answer as { k?: number } | null)?.k; return typeof k === 'number' ? [k] : [] })
+  return { ok: true as const, saved: r ? { state: r.state, progress: r.progress, version: r.version, savedAt: r.updatedAt } : null, kept }
 }
 
 export async function saveState(user: User, input: { blockId: string; groupId: string; state?: unknown; progress?: number | null; version?: string | null }) {
