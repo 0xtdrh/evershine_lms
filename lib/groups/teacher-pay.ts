@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { bodyPeriods } from '@/lib/partners/body-teacher'
 import { leavingRule } from '@/lib/teachers/leaving-rule'
 import { shareFacts, shareOf } from '@/lib/teachers/group-share'
+import { levelInvoices, levelShares } from '@/lib/teachers/level-share'
 import { resolveCycleStart } from './cycle-start'
 import { preDiscountCollected } from '@/lib/discounts/calculate'
 import { groupIsOnline, groupParts, modeOfDay, onlineFrom, sessionRate, type RuleWithOnline } from '@/lib/teachers/online-pay'
@@ -150,7 +151,7 @@ export async function computeTeacherGroupPay(
   let percentAmount = 0
   if (percentOfStudentPayment && paidInCycle) {
     const invoices = await prisma.feeInvoice.findMany({
-      where: { classSectionId, cycleNumber },
+      where: { classSectionId, cycleNumber, id: { notIn: await levelInvoices(classSectionId) } },
       select: { paidAmount: true, refundedAmount: true, subtotal: true, totalAmount: true, status: true },
     })
     const collected = invoices.reduce(
@@ -158,7 +159,9 @@ export async function computeTeacherGroupPay(
         sum + preDiscountCollected({ paidAmount: Number(inv.paidAmount) - Number(inv.refundedAmount), subtotal: Number(inv.subtotal), totalAmount: Number(inv.totalAmount), status: inv.status }),
       0
     )
-    percentAmount = Math.round(collected * part * (percentOfStudentPayment / 100) * 100) / 100
+    // S2801: a whole level paid at once brings this month's part only
+    const prepaid = (await levelShares(classSectionId)).reduce((n, l) => n + l.at(new Date()), 0)
+    percentAmount = Math.round((collected + prepaid) * part * (percentOfStudentPayment / 100) * 100) / 100
   }
 
   // Per-session component: distinct session dates this teacher marked

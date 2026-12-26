@@ -11,7 +11,7 @@ import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { campusWhere, groupWhere, loadPlaces, type Places } from '@/lib/places/server'
 import { checkPermission } from '@/lib/rbac'
 import {
-  cleanFeatures, cycleBill, DEFAULT_SETTINGS, dutiesFor, feature, featureText, freeSeats, levelPrice, offeredHere, upgradeDue,
+  cleanFeatures, cycleBill, DEFAULT_SETTINGS, dutiesFor, feature, featureText, freeSeats, levelLeft, levelPrice, offeredHere, upgradeDue,
   type FamilyPackageSettings, type Feature, type PackageInput, type ScopeOf,
 } from './rules'
 
@@ -183,7 +183,10 @@ async function levelBilled(s: { levelInvoiceId: string | null }, db: Db = prisma
   return !!i && i.status !== 'CANCELLED' && !(Number(i.refundedAmount) > 0 && Number(i.refundedAmount) >= Number(i.paidAmount))
 }
 
-export interface PackageBill { amount: number; subId: string; name: string; note: { en: string; ar: string } | null; /** the invoice covers the whole level: its sessions */ levelSessions: number | null }
+/** What the whole level costs him from this month on (a level sold as one piece has one price). */
+const levelNow = (s: { levelPrice: unknown; levelMonths: number | null }, g: Group) => (s.levelPrice === null ? null : g.level!.pricingType !== 'MONTHLY' ? { price: Number(s.levelPrice), months: s.levelMonths ?? 1 } : levelLeft(Number(s.levelPrice), s.levelMonths ?? 1, monthsLeft(g)))
+
+export interface PackageBill { amount: number; subId: string; name: string; note: { en: string; ar: string } | null; /** the invoice covers the whole level: its sessions */ levelSessions: number | null; /** … and its months at the full monthly price (S2801); null = one group holds the whole level */ covers: { months: number; monthly: number; price: number } | null }
 /**
  * What this child is billed for this month of the group, or null = he has no package (the group's own price). A group that is only
  * for one package puts a new child on it by itself.
@@ -196,12 +199,16 @@ export async function packageBill(studentId: string, groupId: string, userId: st
   if (!s) return null
   const p = await db.familyPackage.findUnique({ where: { id: s.packageId }, select: { name: true } })
   const billed = await levelBilled(s, db)
-  const b = cycleBill({ plan: s.plan, monthly: Number(s.monthly), level: num(s.levelPrice), freeSeat: s.freeSeat, levelBilled: billed })
-  return { amount: b.amount, subId: s.id, name: p?.name ?? '', note: b.note, levelSessions: s.plan === 'LEVEL' && !billed && !s.freeSeat ? sessionsPerCycle(g.level, g.cycleSessions) * (g.level.pricingType === 'MONTHLY' ? s.levelMonths ?? 1 : 1) : null }
+  const now = levelNow(s, g), b = cycleBill({ plan: s.plan, monthly: Number(s.monthly), level: now?.price ?? null, freeSeat: s.freeSeat, levelBilled: billed })
+  return { amount: b.amount, subId: s.id, name: p?.name ?? '', note: b.note, levelSessions: s.plan === 'LEVEL' && !billed && !s.freeSeat ? sessionsPerCycle(g.level, g.cycleSessions) * (g.level.pricingType === 'MONTHLY' ? now?.months ?? 1 : 1) : null, covers: g.level.pricingType === 'MONTHLY' && now ? { months: now.months, monthly: Number(s.monthly), price: now.price } : null }
 }
 /** The invoice of the whole level is made: remember it, so the next months cost nothing. */
 export async function levelInvoiced(b: PackageBill | null, invoiceId: string | null) {
-  if (b?.levelSessions && invoiceId) await prisma.packageSubscription.update({ where: { id: b.subId }, data: { levelInvoiceId: invoiceId } })
+  if (!b?.levelSessions || !invoiceId) return
+  await prisma.packageSubscription.update({ where: { id: b.subId }, data: { levelInvoiceId: invoiceId, ...(b.covers && { levelPrice: b.covers.price, levelMonths: b.covers.months }) } })
+  if (!b.covers) return
+  const { months, monthly } = b.covers
+  await prisma.levelInvoiceCover.upsert({ where: { invoiceId }, create: { invoiceId, months, monthly }, update: { months, monthly } })
 }
 /** The price of a month to show / estimate for one child (nothing is written). */
 export async function monthPriceFor(studentId: string, groupId: string, groupPrice: number): Promise<number> {
@@ -216,7 +223,9 @@ export async function levelInvoiceUse(invoiceId: string, db: Db = prisma) {
   const g = await db.classSection.findUnique({ where: { id: s.classSectionId }, select: { cycleSessions: true } })
   if (!level) return null
   const months = s.levelMonths ?? 1, per = level.pricingType === 'MONTHLY' ? sessionsPerCycle(level, g?.cycleSessions) : Math.max(1, Math.round(level.numberOfSessions / Math.max(1, months)))
-  const taken = await db.enrollmentAttendanceRecord.count({ where: { status: { in: ['PRESENT', 'LATE'] }, createdAt: { gte: s.createdAt }, studentEnrollment: { studentId: s.studentId, classSection: { levelId: s.levelId } } } })
+  // only the months this invoice pays (a month paid before it is not taken off again)
+  const from = (await db.feeInvoice.findUnique({ where: { id: invoiceId }, select: { cycleNumber: true } }))?.cycleNumber
+  const taken = await db.enrollmentAttendanceRecord.count({ where: { status: { in: ['PRESENT', 'LATE'] }, createdAt: { gte: s.createdAt }, studentEnrollment: { studentId: s.studentId, classSection: { levelId: s.levelId, ...(from && { currentCycleNumber: { gte: from } }) } } } })
   return { fullPrice: Number(s.monthly) * months, sessions: per * months, taken }
 }
 
@@ -267,7 +276,7 @@ export async function moveMonthPrice(studentId: string, fromId: string, toId: st
   if (!g?.level) return groupPrice
   const target = g.familyPackageId ?? s?.packageId
   if (!target) return groupPrice
-  if (s && s.packageId === target && s.levelId === g.levelId) return cycleBill({ plan: s.plan, monthly: Number(s.monthly), level: num(s.levelPrice), freeSeat: s.freeSeat, levelBilled: await levelBilled(s, db) }).amount
+  if (s && s.packageId === target && s.levelId === g.levelId) return cycleBill({ plan: s.plan, monthly: Number(s.monthly), level: levelNow(s, g)?.price ?? null, freeSeat: s.freeSeat, levelBilled: await levelBilled(s, db) }).amount
   const p = await db.familyPackage.findUnique({ where: { id: target } })
   return p ? Number(p.monthly) : groupPrice
 }

@@ -5,6 +5,7 @@
 
 import { leavingRule, RULE_FIELDS } from '@/lib/teachers/leaving-rule'
 import { shareFacts, shareOf } from '@/lib/teachers/group-share'
+import { levelInvoices, levelShares } from './level-share'
 import { groupsHeHad } from '@/lib/attendance/session-credit'
 import { prisma } from '@/lib/prisma'
 import { bodyPeriods } from '@/lib/partners/body-teacher'
@@ -167,14 +168,14 @@ export async function teacherPayStatement(
     const students: { student: string; preDiscountPaid: number }[] = []
     if (rule.percent || rule.onlinePercent) {
       const acc = new Map<string, { student: string; v: number; before: number }>()
-      const start = split && now.part !== was ? new Date(0) : from
+      const start = split && now.part !== was ? new Date(0) : from, whole = await levelInvoices(g.id)
       const [pays, refunds, freeInvoices] = await Promise.all([
         prisma.feePayment.findMany({
-          where: { status: 'COMPLETED', paymentDate: { gte: start, lt: to }, invoice: { classSectionId: g.id } },
+          where: { status: 'COMPLETED', paymentDate: { gte: start, lt: to }, invoice: { classSectionId: g.id, id: { notIn: whole } } },
           select: { amount: true, paymentDate: true, invoice: { select: { subtotal: true, totalAmount: true, student: { select: { id: true, firstName: true, lastName: true } } } } },
         }),
         // Refund has no relation to its invoice: match by the group's invoice ids
-        prisma.feeInvoice.findMany({ where: { classSectionId: g.id }, select: { id: true, subtotal: true, totalAmount: true, student: { select: { id: true, firstName: true, lastName: true } } } })
+        prisma.feeInvoice.findMany({ where: { classSectionId: g.id, id: { notIn: whole } }, select: { id: true, subtotal: true, totalAmount: true, student: { select: { id: true, firstName: true, lastName: true } } } })
           .then(async (invs) => {
             const byId = new Map(invs.map((i) => [i.id, i]))
             const rows = invs.length ? await prisma.refund.findMany({ where: { status: 'APPROVED', approvedAt: { gte: start, lt: to }, invoiceId: { in: [...byId.keys()] } }, select: { amount: true, approvedAt: true, invoiceId: true } }) : []
@@ -182,7 +183,7 @@ export async function teacherPayStatement(
           }),
         // a 100% discount counts as fully paid (preDiscountCollected), in the month the invoice was made
         prisma.feeInvoice.findMany({
-          where: { classSectionId: g.id, totalAmount: { lte: 0 }, status: { not: 'CANCELLED' }, createdAt: { gte: start, lt: to } },
+          where: { classSectionId: g.id, id: { notIn: whole }, totalAmount: { lte: 0 }, status: { not: 'CANCELLED' }, createdAt: { gte: start, lt: to } },
           select: { subtotal: true, createdAt: true, student: { select: { id: true, firstName: true, lastName: true } } },
         }),
       ])
@@ -195,6 +196,14 @@ export async function teacherPayStatement(
       for (const p of pays) if (paidByTechNovaOn(periods, p.paymentDate)) add(p.invoice.student, preDiscountValue(Number(p.amount), Number(p.invoice.subtotal), Number(p.invoice.totalAmount)), p.paymentDate)
       for (const r of refunds) if (r.approvedAt && paidByTechNovaOn(periods, r.approvedAt)) add(r.invoice.student, -preDiscountValue(Number(r.amount), Number(r.invoice.subtotal), Number(r.invoice.totalAmount)), r.approvedAt)
       for (const f of freeInvoices) if (paidByTechNovaOn(periods, f.createdAt)) add(f.student, Number(f.subtotal), f.createdAt)
+      // S2801: the whole level was paid at once → this month's part only, on the full monthly price
+      for (const l of await levelShares(g.id)) {
+        if (!paidByTechNovaOn(periods, l.startDate)) continue
+        const before = l.at(from), v = round2(l.at(to) - before)
+        if (!v && !(split && now.part !== was && before)) continue
+        const cur = acc.get(l.student.id) ?? { student: `${l.student.firstName} ${l.student.lastName}`.trim(), v: 0, before: 0 }
+        acc.set(l.student.id, { ...cur, v: round2(cur.v + v), before: round2(cur.before + before) })
+      }
       for (const v of acc.values()) {
         const his = split ? dividedAmount(v.v, v.before, now.part, was) : round2(v.v * now.part)
         if (his || (!split && !former)) students.push({ student: v.student, preDiscountPaid: his })

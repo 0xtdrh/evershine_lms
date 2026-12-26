@@ -9235,7 +9235,8 @@ check "a05: today he is a guest on the attendance screen of the other group, and
 PL30=$(M "SELECT campusId FROM ClassSection WHERE id='$GA30'")
 check "S2800: switched off in one place → his missed sessions say so and nothing is booked there; a parent never gets the list of places; on again → as before" "$(api PUT /api/makeup "{\"offPlaces\":[\"$PL30\"]}" | ok30)/$(as30 "$PA30" GET "$MK?student=$A30" | jq_ "(any(s['no']=='OFF' for s in d['data']['sessions']), 'offPlaces' in d['data']['settings'])")/$(bm30 "$SE30" $(D -2) $(D 2) /api/makeup | jq_ "d['error']['code']")/$(api PUT /api/makeup '{"offPlaces":[]}' | ok30)/$(as30 "$PA30" GET "$MK?student=$A30" | jq_ "any(s['no']=='OFF' for s in d['data']['sessions'])")" "True/(True, False)/OFF/True/False"
 check "a05: the settings are the management's; switched off → nothing can be booked" "$(as30 "$SE30" PUT /api/makeup '{"on":false}' | ok30)/$(api PUT /api/makeup '{"on":false}' | ok30)/$(bm30 "$SE30" $(D -2) $(D 2) /api/makeup | jq_ "d['error']['code']")/$(api PUT /api/makeup '{"on":true}' | ok30)" "False/True/OFF/True"
-# whole level at once
+# whole level at once (a level of 3 months here: he pays the first month alone, then the two left together)
+LM30=$(M "SELECT numberOfMonths FROM Level WHERE id='$NLEVEL'"); M "UPDATE Level SET numberOfMonths=3 WHERE id='$NLEVEL'"
 add30 $GB30 $C30; sub30 $C30 $GB30 $PP LEVEL >/dev/null
 EC30=$(M "SELECT id FROM StudentEnrollment WHERE studentId='$C30' AND classSectionId='$GB30'")
 M "UPDATE ClassSection SET startDate='$(D -12)', currentCycleStartDate='$(D -12)' WHERE id IN ('$GA30','$GB30')"
@@ -9246,6 +9247,27 @@ AE30=$(api POST /api/groups/$GA30/advance-cycle "{\"continuingStudentIds\":[\"$A
 check "S2740: next month he is on Plus and billed 1,300" "$(iv30 $A30 $AE30)/$(M "SELECT CONCAT(packageId='$PP','/',status) FROM PackageSubscription WHERE studentId='$A30' AND classSectionId='$AE30'")" "1300/ISSUED/1/ACTIVE"
 echo "   whole level: months left $MO30, invoice $(iv30 $C30 $AD30), sub $(M "SELECT CONCAT(plan,'/',CAST(levelPrice AS DOUBLE),'/',IFNULL(levelInvoiceId,'-')) FROM PackageSubscription WHERE studentId='$C30' AND status='ACTIVE'")"
 check "S2737: the whole level at once is billed one time with its 10% less" "$(python -c "print($(iv30 $C30 $AD30 | cut -d/ -f1) == float($(M "SELECT CAST(levelPrice AS DOUBLE) FROM PackageSubscription WHERE studentId='$C30' AND status='ACTIVE'")))")" "True"
+check "S2801: put on the package after paying the first month → he pays the two months left (2,340), not all three" "$(iv30 $C30 $AD30)/$(M "SELECT levelMonths FROM PackageSubscription WHERE studentId='$C30' AND status='ACTIVE'")" "2340/ISSUED/2"
+# S2801: the instructor's percentage of a level paid at once
+IL30=$(M "SELECT levelInvoiceId FROM PackageSubscription WHERE studentId='$C30' AND status='ACTIVE'")
+if [ "$MO30" -ge 2 ] && [ -n "$IL30" ] && [ "$IL30" != NULL ]; then
+  read -r PM30 TM30 <<< "$(python -c "import datetime as d; t=d.date.fromisoformat('$(D 0)').replace(day=1); print((t-d.timedelta(days=1)).strftime('%Y-%m'), t.strftime('%Y-%m'))")"
+  OT30=$(M "SELECT id FROM Teacher WHERE id<>'$TT30' AND isActive=1 LIMIT 1"); OP30=$(M "SELECT IFNULL(defaultPercentOfStudentPayment,'NULL') FROM Teacher WHERE id='$OT30'")
+  M "UPDATE Teacher SET defaultPercentOfStudentPayment=40 WHERE id IN ('$TT30','$OT30')"
+  ps30() { api GET "/api/teachers/$1/pay-statement?month=$2&groupId=$3" | jq_ "sum(g['percentAmount'] for g in d['data']['groups'])"; }
+  LP30=$(M "SELECT totalAmount FROM FeeInvoice WHERE id='$IL30'")
+  check "S2801: the invoice remembers its months and the full price of one; paid in full" "$(M "SELECT CONCAT(months,'/',CAST(monthly AS DOUBLE)) FROM LevelInvoiceCover WHERE invoiceId='$IL30'")/$(pay $IL30 $LP30 | ok30)" "$MO30/1300/True"
+  M "UPDATE FeePayment SET paymentDate='$PM30-05' WHERE invoiceId='$IL30'; UPDATE ClassSection SET startDate='$PM30-10', currentCycleStartDate='$PM30-10' WHERE id='$AD30'; UPDATE SubjectOffering SET teacherId='$TT30' WHERE classSectionId='$AD30'"
+  AF30=$(api POST /api/groups/$AD30/advance-cycle "{\"continuingStudentIds\":[\"$C30\"],\"force\":true}" | jq_ "d['data']['newGroupId']")
+  M "UPDATE ClassSection SET startDate=NULL WHERE id='$AF30'; UPDATE SubjectOffering SET teacherId='$OT30' WHERE classSectionId='$AF30'"
+  check "S2801: the month he taught brings one month at the full price (40% of 1,300), not the whole level and not the discounted price; the month that has not begun brings nothing" "$(ps30 $TT30 $PM30 $AD30)/$(ps30 $TT30 $TM30 $AD30)/$(ps30 $OT30 $TM30 $AF30)/$(api GET /api/groups/$AD30/financials | jq_ "d['data']['teacherPay']['percentAmount']")" "520/0/0/520"
+  M "INSERT INTO Refund (id,invoiceId,studentId,suggestedAmount,amount,method,status,requestedById,approvedAt,createdAt,updatedAt) VALUES ('e2e30rf','$IL30','$C30',1,$LP30-1300,'CASH','APPROVED','e2e','$(D 0)',NOW(3),NOW(3))"
+  check "S2801: the months not taught were given back → nothing is taken from who taught" "$(ps30 $TT30 $TM30 $AD30)/$(api GET /api/groups/$AD30/financials | jq_ "d['data']['teacherPay']['percentAmount']")" "0/520"
+  M "DELETE FROM Refund WHERE id='e2e30rf'; UPDATE ClassSection SET startDate='$TM30-01', currentCycleStartDate='$TM30-01' WHERE id='$AF30'"
+  check "S2801: another instructor teaches the next month → its part is his; the first one stays as he was" "$(ps30 $OT30 $TM30 $AF30)/$(ps30 $TT30 $PM30 $AD30)/$(ps30 $TT30 $TM30 $AD30)" "520/520/0"
+  M "UPDATE Teacher SET defaultPercentOfStudentPayment=NULL WHERE id='$TT30'; UPDATE Teacher SET defaultPercentOfStudentPayment=$OP30 WHERE id='$OT30'"
+else check "S2801: a whole-level invoice to look at" "months $MO30, invoice $IL30" "at least 2 months"; fi
+M "UPDATE Level SET numberOfMonths=$LM30 WHERE id='$NLEVEL'"
 # tasks (they start when the new month has started)
 M "UPDATE ClassSection SET startDate='$(D 0)', currentCycleStartDate='$(D 0)' WHERE id='$AE30'"
 curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null; curl -s -H 'Authorization: Bearer e2e-cron' $B/api/cron/daily >/dev/null

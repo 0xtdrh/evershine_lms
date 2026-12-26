@@ -10219,6 +10219,15 @@ model PackageSubscription {
   @@index([packageId, status])
 }
 
+/// S2801 (owner 26/12): an invoice that pays a whole level at once: how many months it covers and the full price of one (before the
+/// discount) — the instructor's percentage comes down month by month, to who teaches the month. No row = a normal invoice.
+model LevelInvoiceCover {
+  invoiceId String   @id @db.VarChar(40)
+  months    Int
+  monthly   Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+}
+
 /// S2738 / S2745: what a package makes somebody do for one child (a report, a call, a free-text feature) with its «done» mark
 model PackageTask {
   id             String    @id @default(cuid())

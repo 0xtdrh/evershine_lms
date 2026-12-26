@@ -121,6 +121,10 @@ const round2 = (n: number) => Math.round(n * 100) / 100
 /** The whole level paid at once: the monthly price × months, less the discount. null = not offered. */
 export const levelPrice = (monthly: number, months: number, pct: number | null) => (pct === null || months < 2 ? null : round2(monthly * months * (1 - pct / 100)))
 
+/** S2801: the whole level is billed for the months LEFT of it — a child put on the package after paying a month does not pay it again. */
+export const levelLeft = (price: number, months: number, left: number): { price: number; months: number } =>
+  (left >= months || months < 1 ? { price, months } : { price: round2((price * Math.max(1, left)) / months), months: Math.max(1, left) })
+
 export interface CycleBill { amount: number; note: { en: string; ar: string } | null }
 /** What one month (cycle) of a child on a package is billed. LEVEL = everything with the first month, then nothing until the level ends. */
 export function cycleBill(s: { plan: string; monthly: number; level: number | null; freeSeat: boolean; levelBilled: boolean }): CycleBill {
