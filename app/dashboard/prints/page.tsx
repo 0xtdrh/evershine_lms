@@ -1,10 +1,11 @@
 'use client'
 
 /** S2765 «المطبوعات»: every paper in one place — see a real one, who signs it, and when it was last printed fine. */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CheckCircle2, ExternalLink, PenLine, Printer } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ExternalLink, PenLine, Printer, SlidersHorizontal } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { notify } from '@/lib/notify'
 import { L, useI18n } from '@/lib/i18n/client'
@@ -17,9 +18,10 @@ import { StatusPill } from '@/components/ui/status-pill'
 import { useMyPermissions } from '@/hooks/use-my-permissions'
 import { useUrlTab } from '@/hooks/use-url-tab'
 import { Signatures } from '@/components/prints/Signatures'
-import { CHECKS, PAPER_GROUPS, type CheckKey, type CheckState, type Paper, type PaperCheck, type PaperGroup, type Signer } from '@/lib/prints/rules'
+import { PaperCustomise } from '@/components/prints/PaperCustomise'
+import { canCustomise, CHECKS, PAPER_GROUPS, type CheckKey, type CheckState, type Paper, type PaperCheck, type PaperGroup, type PaperSet, type Signer } from '@/lib/prints/rules'
 
-export interface PaperRow extends Paper { sample: string | null; signedBy: { signer: string | null; stamp: boolean } | null; toCheck: CheckKey[]; check: PaperCheck | null; state: CheckState }
+export interface PaperRow extends Paper { sample: string | null; signedBy: PaperSet | null; toCheck: CheckKey[]; check: PaperCheck | null; state: CheckState }
 export interface Board { papers: PaperRow[]; signers: Signer[]; stampId: string | null; canSet: boolean }
 const STATE: Record<CheckState, { tone: 'neutral' | 'bad' | 'wait' | 'good'; en: string; ar: string }> = {
   NEVER: { tone: 'neutral', en: 'Not printed yet', ar: 'لسه ماتجربتش' }, BAD: { tone: 'bad', en: 'Something is wrong', ar: 'فيها حاجة غلط' }, OLD: { tone: 'wait', en: 'Look at it again', ar: 'بصّ عليها تاني' }, OK: { tone: 'good', en: 'Printed fine', ar: 'اتطبعت صح' },
@@ -29,13 +31,16 @@ export default function PrintsPage() {
   const ar = useI18n().locale === 'ar'
   const { status } = useSession(), { can, ready } = useMyPermissions(), qc = useQueryClient()
   const [urlTab, setTab] = useUrlTab(), tab = urlTab === 'sign' ? 'sign' : 'papers'
-  const [only, setOnly] = useState<CheckState | 'ALL'>('ALL'), [open, setOpen] = useState<PaperRow | null>(null)
+  const [only, setOnly] = useState<CheckState | 'ALL'>('ALL'), [open, setOpen] = useState<PaperRow | null>(null), [custom, setCustom] = useState<string | null>(null)
+  // «Customise this paper» on the paper itself lands here with the paper's own window open.
+  useEffect(() => { setCustom(new URLSearchParams(window.location.search).get('paper')) }, [])
   const allowed = can('documents', 'read')
   const { data, isLoading } = useQuery({ queryKey: ['prints'], queryFn: () => fetchApi<Board>('/api/prints'), enabled: allowed })
   if (status === 'loading' || !ready) return null
   if (!allowed) return <AccessDenied />
   const again = () => qc.invalidateQueries({ queryKey: ['prints'] })
   const rows = (data?.papers ?? []).filter((p) => only === 'ALL' || p.state === only), count = (s: CheckState) => (data?.papers ?? []).filter((p) => p.state === s).length
+  const customRow = data?.canSet ? data.papers.find((p) => p.key === custom && canCustomise(p)) : undefined
   const tabCls = (on: boolean) => `min-h-11 rounded-xl px-4 text-sm font-semibold ${on ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700 border border-slate-200'}`
   return (
     <PageFrame>
@@ -49,13 +54,15 @@ export default function PrintsPage() {
           <section key={g} className="space-y-2">
             <h2 className="text-sm font-bold text-slate-700">{L(...PAPER_GROUPS[g])}</h2>
             <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">{rows.filter((r) => r.group === g).map((p) => {
-              const who = data.signers.find((s) => s.id === p.signedBy?.signer), st = STATE[p.state]
+              const names = [p.signedBy?.signer, p.signedBy?.signer2].map((i) => data.signers.find((s) => s.id === i)).filter((s): s is Signer => !!s).map((s) => L(s.nameEn || s.nameAr, s.nameAr)), st = STATE[p.state]
               return (
                 <article key={p.key} className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3" data-testid="paper-row">
                   <div className="flex items-start justify-between gap-2"><h3 className="font-semibold text-slate-900">{ar ? p.ar : p.en}</h3><StatusPill tone={st.tone}>{L(st.en, st.ar)}</StatusPill></div>
-                  {p.sign && <p className="flex items-center gap-1 text-xs text-slate-600"><PenLine className="h-3.5 w-3.5" />{who ? L(who.nameEn || who.nameAr, who.nameAr) : L('No signature chosen', 'مفيش توقيع متحدد')}{p.signedBy?.stamp && ` · ${L('with the stamp', 'بالختم')}`}</p>}
+                  {p.sign && <p className="flex items-center gap-1 text-xs text-slate-600"><PenLine className="h-3.5 w-3.5" />{names.length ? names.join(L(' and ', ' و')) : p.signedBy?.stamp ? '' : L('No signature chosen', 'مفيش توقيع متحدد')}{p.signedBy?.stamp && (names.length ? ` · ${L('with the stamp', 'بالختم')}` : L('The stamp only', 'الختم بس'))}</p>}
                   {p.check && <p className="text-xs text-slate-500">{p.check.at} · {p.check.by}{p.check.missing.length > 0 && <span className="text-red-700"> · {p.check.missing.map((k) => { const c = CHECKS.find(([x]) => x === k)!; return L(c[1], c[2]) }).join('، ')}{p.check.note && `: ${p.check.note}`}</span>}</p>}
                   <div className="flex flex-wrap gap-2">
+                    {data.canSet && canCustomise(p) && <button type="button" onClick={() => setCustom(p.key)} className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-indigo-700"><SlidersHorizontal className="h-4 w-4" />{L('Customise', 'خصّصها')}</button>}
+                    {data.canSet && p.design && <Link href={p.design} className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-indigo-700"><SlidersHorizontal className="h-4 w-4" />{L('Its designer', 'المصمّم بتاعها')}</Link>}
                     {p.sample ? <a href={p.sample} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-sky-700"><ExternalLink className="h-4 w-4" />{L('See the last one', 'شوف آخر واحدة')}</a> : <span className="inline-flex min-h-11 items-center text-xs text-slate-500">{L('None printed yet in the system', 'لسه مفيش واحدة في السيستم')}</span>}
                     {p.sample && <button type="button" onClick={() => setOpen(p)} className="inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-semibold text-indigo-700"><CheckCircle2 className="h-4 w-4" />{L('I printed it', 'طبعتها')}</button>}
                   </div>
@@ -65,6 +72,7 @@ export default function PrintsPage() {
           </section>
         ))}
       </>}
+      {data && customRow && <PaperCustomise key={customRow.key} p={customRow} board={data} title={ar ? customRow.ar : customRow.en} onClose={() => setCustom(null)} onSaved={() => { again(); qc.invalidateQueries({ queryKey: ['paper-foot'] }) }} />}
       {open && <CheckDialog p={open} ar={ar} onClose={() => setOpen(null)} onSaved={again} />}
     </PageFrame>
   )

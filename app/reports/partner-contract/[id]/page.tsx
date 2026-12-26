@@ -8,6 +8,7 @@ import { Printer } from 'lucide-react'
 import { fetchApi } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
 import { I18nProvider, L } from '@/lib/i18n/client'
+import { PaperFoot } from '@/components/prints/PaperFoot'
 
 interface Draft { partner: string; address: string | null; contact: string | null; today: string; title: string; sections: { heading: string; clauses: string[] }[] }
 
@@ -41,6 +42,7 @@ function View({ id }: { id: string }) {
             <div><p className="font-semibold">الطرف الأول — TechNova</p><p className="mt-10 border-t border-slate-300 pt-1 text-slate-500">التوقيع والتاريخ</p></div>
             <div><p className="font-semibold">الطرف الثاني — {d.partner}</p><p className="mt-10 border-t border-slate-300 pt-1 text-slate-500">التوقيع والتاريخ</p></div>
           </div>
+          <PaperFoot paper="partnerContract" />
         </div>
       )}
     </div>

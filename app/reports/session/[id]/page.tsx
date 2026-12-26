@@ -11,6 +11,7 @@ import { I18nProvider, L, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 import { Button } from '@/components/ui/button'
 import { ReportReply } from '@/components/session-reports/ReportReply'
 import { ArrowLeft, Printer } from 'lucide-react'
+import { PaperFoot } from '@/components/prints/PaperFoot'
 
 interface Report {
   id: string; status: string; sentAt: string | null; date: string; sessionNumber: number | null; perCycle: number | null
@@ -172,6 +173,7 @@ function ReportBody({ id }: { id: string }) {
           {r.parentReply && <Section title={L('Your reply', 'ردك')}><p>{r.parentReply}</p></Section>}
           {r.canReply && <ReportReply reportId={r.id} studentId={r.student.id} />}
 
+          <PaperFoot paper="sessionReport" />
           <p className="mt-5 text-[11px] text-gray-500">{L('Prepared automatically from attendance, homework and quizzes. Grades given later appear here by themselves. You can rate the session from the portal.', 'التقرير ده بيتعمل أوتوماتيك من الحضور والواجبات والكويزات. الدرجات اللي بتتحط بعدين بتظهر هنا لوحدها. تقدر تقيّم الحصة من البورتال.')}</p>
         </div>
       )}

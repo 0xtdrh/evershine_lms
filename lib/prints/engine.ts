@@ -4,17 +4,26 @@ import { getSetting, setSetting } from '@/lib/settings/app-settings'
 import { cairoToday } from '@/lib/dates/cairo'
 import { checkPermission, type Action, type AcademicResource as Resource } from '@/lib/rbac'
 import { staffNames } from '@/lib/contacts/contact-log'
-import { checksOf, checkState, cleanPrints, PAPERS, paperOf, PRINTS_DEFAULT, type PaperCheck, type PrintsSettings } from './rules'
+import { canCustomise, checksOf, checkState, cleanPrints, isSigned, PAPERS, paperOf, PRINTS_DEFAULT, type PaperCheck, type PaperSet, type PrintsSettings } from './rules'
 
 const KEY = 'prints.settings', CHECKED = 'prints.checks'
 export class PrintError extends Error { constructor(public code: string, message: string, public status = 400) { super(message) } }
 type Me = { id: string; role: string }
 export const printsSettings = async (): Promise<PrintsSettings> => cleanPrints(await getSetting<unknown>(KEY, PRINTS_DEFAULT))
 export async function savePrints(raw: unknown, by: string) {
-  const v = cleanPrints(raw), ids = [...new Set([...v.signers.map((s) => s.imageId), v.stampId].filter((x): x is string => !!x))]
+  const v = cleanPrints({ papers: (await printsSettings()).papers, ...(raw as object) }), ids = [...new Set([...v.signers.map((s) => s.imageId), v.stampId].filter((x): x is string => !!x))]
   if (ids.length && (await prisma.certificateAsset.count({ where: { id: { in: ids }, kind: 'SIGNATURE' } })) !== ids.length) throw new PrintError('NO_IMAGE', 'Upload the picture again · ارفع الصورة تاني')
   await setSetting(KEY, v, by)
   return v
+}
+
+/** What one paper carries (the «customise» button on it). The other papers are not touched. */
+export async function savePaper(key: string, set: PaperSet, by: string) {
+  const p = paperOf(key)
+  if (!p || !canCustomise(p)) throw new PrintError('NOT_FOUND', 'Paper not found · الورقة مش موجودة', 404)
+  const now = await printsSettings(), v = cleanPrints({ ...now, papers: { ...now.papers, [key]: set } })
+  await setSetting(KEY, v, by)
+  return v.papers[key] ?? null
 }
 
 const FAMILY = new Set(['PARENT', 'GUARDIAN', 'STUDENT'])
@@ -26,12 +35,15 @@ async function picture(id: string | null | undefined) {
 /** What goes at the foot of one paper. A family gets it only on the papers a family may open. */
 export async function footOf(me: Me, key: string) {
   const p = paperOf(key)
-  if (!p?.sign) return null
+  if (!p || !canCustomise(p)) return null
   if (FAMILY.has(me.role) && !p.family) throw new PrintError('FORBIDDEN', 'Not allowed · مش مسموح', 403)
   const s = await printsSettings(), mine = s.papers[key]
   if (!mine) return null
-  const who = s.signers.find((x) => x.id === mine.signer)
-  return { signer: who ? { nameAr: who.nameAr, nameEn: who.nameEn, titleAr: who.titleAr, titleEn: who.titleEn, image: await picture(who.imageId) } : null, stamp: mine.stamp ? await picture(s.stampId) : null }
+  const person = async (id: string | null) => {
+    const who = s.signers.find((x) => x.id === id)
+    return who ? { nameAr: who.nameAr, nameEn: who.nameEn, titleAr: who.titleAr, titleEn: who.titleEn, image: await picture(who.imageId) } : null
+  }
+  return { signer: await person(mine.signer), signer2: await person(mine.signer2), stamp: mine.stamp ? await picture(s.stampId) : null, size: mine.size, place: mine.place, noteAr: mine.noteAr, noteEn: mine.noteEn }
 }
 
 /** The newest real paper of each kind (a sample from real life, not a drawn one). Each needs the read permission of its own screen. */
@@ -70,7 +82,7 @@ export async function printsBoard(me: Me) {
   const [s, c] = await Promise.all([printsSettings(), checks()]), today = cairoToday()
   const canSet = checkPermission(me.role as never, 'platform_settings', 'update')
   const papers = await Promise.all(PAPERS.map(async (p) => {
-    const x = SAMPLE[p.key], may = x ? checkPermission(me.role as never, ...x.perm) : checkPermission(me.role as never, 'documents', 'read'), signed = !!s.papers[p.key]
+    const x = SAMPLE[p.key], may = x ? checkPermission(me.role as never, ...x.perm) : checkPermission(me.role as never, 'documents', 'read'), signed = isSigned(s.papers[p.key])
     return may ? { ...p, sample: x ? await x.url().catch(() => null) : p.from, signedBy: s.papers[p.key] ?? null, toCheck: checksOf(p, signed), check: c[p.key] ?? null, state: checkState(c[p.key], today) } : null
   }))
   return { papers: papers.filter((p) => p !== null), signers: s.signers.map((x) => (canSet ? x : { ...x, imageId: null })), stampId: canSet ? s.stampId : null, canSet }
@@ -80,7 +92,7 @@ export async function printsBoard(me: Me) {
 export async function saveCheck(me: Me, i: { paper: string; good: string[]; note: string }) {
   const p = paperOf(i.paper)
   if (!p) throw new PrintError('NOT_FOUND', 'Paper not found · الورقة مش موجودة', 404)
-  const need = checksOf(p, !!(await printsSettings()).papers[p.key]), good = need.filter((k) => i.good.includes(k)), missing = need.filter((k) => !good.includes(k))
+  const need = checksOf(p, isSigned((await printsSettings()).papers[p.key])), good = need.filter((k) => i.good.includes(k)), missing = need.filter((k) => !good.includes(k))
   if (missing.length && i.note.length < 3) throw new PrintError('NEEDS_NOTE', 'Write what was wrong · اكتب إيه اللي كان غلط')
   const row: PaperCheck = { at: cairoToday(), by: (await staffNames([me.id])).get(me.id) ?? '—', good, missing, note: i.note }
   await setSetting(CHECKED, { ...(await checks()), [p.key]: row }, me.id)

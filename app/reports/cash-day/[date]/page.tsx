@@ -8,6 +8,7 @@
 
 import { use, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { PaperFoot } from '@/components/prints/PaperFoot'
 import { fetchApi } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
 import { DateInput } from '@/components/ui/date-input'
@@ -107,6 +108,7 @@ function Detail({ date, accountId }: { date: string; accountId: string }) {
           <div key={x}><div className="mb-1 h-10 border-b border-gray-400" />{x}</div>
         ))}
       </div>
+      <PaperFoot paper="cashDay" />
       <p className="mt-6 text-center text-xs text-gray-400">TechNova · {date}</p>
     </div>
   )
@@ -145,6 +147,7 @@ function Summary({ date, campusId }: { date: string; campusId: string }) {
       <div className="mt-8 grid grid-cols-2 gap-6 text-center text-xs">
         {[L('Prepared by', 'أعدّه'), L('Reviewed by', 'راجعه')].map((x) => <div key={x}><div className="mb-1 h-10 border-b border-gray-400" />{x}</div>)}
       </div>
+      <PaperFoot paper="cashDay" />
     </div>
   )
 }

@@ -8,6 +8,7 @@ import { fetchApi } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
 import { I18nProvider, LanguageSwitch, useI18n } from '@/lib/i18n/client'
 import { Printer } from 'lucide-react'
+import { PaperFoot } from '@/components/prints/PaperFoot'
 
 interface Status { items: { source: string; en: string; ar: string }[]; families: { studentId: string; student: string; parent: string | null }[] }
 
@@ -37,6 +38,7 @@ function View({ groupId }: { groupId: string }) {
             <div className="border-t pt-2">{pick('Parent / guardian signature', 'توقيع ولي الأمر')}</div>
             <div className="border-t pt-2">{pick('Date', 'التاريخ')}</div>
           </div>
+          <PaperFoot paper="groupRules" />
         </div>
       )}
     </div>
