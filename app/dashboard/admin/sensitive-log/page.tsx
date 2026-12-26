@@ -10,6 +10,7 @@ import { useSession } from 'next-auth/react'
 import { useQuery } from '@tanstack/react-query'
 import { Eye } from 'lucide-react'
 import { PageFrame } from '@/components/ui/page-frame'
+import { detailAr } from '@/lib/sensitive/detail-words'
 import { PageHeader } from '@/components/ui/page-header'
 import { AccessDenied } from '@/components/AccessDenied'
 import { fetchApi } from '@/lib/api-client'
@@ -82,7 +83,7 @@ export default function SensitiveLogPage() {
                   <Link href={`/dashboard/students/${r.studentId}`} className="text-[11px] text-indigo-600">{L('open', 'افتح')}</Link>
                 </span>
               )}
-              {r.detail && <span className="min-w-0 break-words text-xs text-slate-400" dir="auto">{r.detail}</span>}
+              {r.detail && <span className="min-w-0 break-words text-xs text-slate-400" dir="auto">{L(r.detail, detailAr(r.detail))}</span>}
               <span className="ms-auto shrink-0 text-xs tabular-nums text-slate-500">{when(r.at)}</span>
             </li>
           ))}
