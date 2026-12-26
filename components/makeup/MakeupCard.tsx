@@ -27,8 +27,8 @@ export function MakeupCard({ studentId, family }: { studentId: string; family?: 
   const [open, setOpen] = useState<Missed | null>(null)
   const [busy, setBusy] = useState(false)
   const { data: options, isLoading, isError } = useQuery({ queryKey: ['makeup-options', studentId, open?.groupId, open?.date], queryFn: () => fetchApi<Option[]>(`${base}?student=${studentId}&from=${open!.groupId}&date=${open!.date}`), enabled: !!open, retry: false })
-  // nothing to say: switched off, or every missed session is old / over
-  const list = (data?.sessions ?? []).filter((s) => s.makeup || s.no !== 'OLD')
+  // nothing to say: switched off (here or everywhere), or every missed session is old / over
+  const list = (data?.sessions ?? []).filter((s) => s.makeup || (s.no !== 'OLD' && s.no !== 'OFF'))
   if (!data?.settings.on || !list.length) return null
   const book = family ? data.settings.familyBooks : can('makeup_sessions', 'create'), left = list[0].allowance
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['makeup', studentId] }); void qc.invalidateQueries({ queryKey: ['makeup-options'] }) }

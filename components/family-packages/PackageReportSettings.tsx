@@ -50,6 +50,7 @@ export function PackageSettings({ settings }: { settings: FamilyPackageSettings 
   const { data } = useQuery({ queryKey: ['makeup-settings'], queryFn: () => fetchApi<MakeupSettings>('/api/makeup?settings=1') })
   const [edited, setM] = useState<MakeupSettings | null>(null)
   const m = edited ?? data
+  const { data: places = [] } = useQuery<{ id: string; name: string; label?: string }[]>({ queryKey: ['campuses'], queryFn: () => fetchApi('/api/campuses'), enabled: can('makeup_sessions', 'approve') })
   const save = async (url: string, body: object) => { try { await fetchApi(url, { method: 'PUT', body: JSON.stringify(body) }); notify.success(L('Saved', 'اتحفظ')); void qc.invalidateQueries({ queryKey: ['family-packages'] }); void qc.invalidateQueries({ queryKey: ['makeup-settings'] }) } catch (e) { notify.error((e as Error).message) } }
   const check = 'flex min-h-11 items-center gap-2 text-sm text-slate-800'
   return (
@@ -64,6 +65,12 @@ export function PackageSettings({ settings }: { settings: FamilyPackageSettings 
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4" id="makeup">
           <h3 className="font-bold text-slate-900">{L('Making up a missed session', 'تعويض حصة فاتت')}</h3>
           <label className={check}><input type="checkbox" className="h-4 w-4" checked={m.on} onChange={(e) => setM({ ...m, on: e.target.checked })} />{L('Allowed', 'مسموح')}</label>
+          {m.on && places.length > 1 && (
+            <details className="rounded-xl bg-slate-50 px-3" open={m.offPlaces.length > 0}><summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-slate-800">{m.offPlaces.length ? L(`Switched off in: ${m.offPlaces.length}`, `مقفول في: ${m.offPlaces.length}`) : L('Switch it off in some places', 'اقفله في أماكن معينة')}</summary>
+              {places.map((p) => <label key={p.id} className={check}><input type="checkbox" className="h-4 w-4" checked={m.offPlaces.includes(p.id)} onChange={(e) => setM({ ...m, offPlaces: e.target.checked ? [...m.offPlaces, p.id] : m.offPlaces.filter((x) => x !== p.id) })} />{p.label ?? p.name}</label>)}
+              <p className="pb-2 text-xs text-slate-500">{L('Ticked = no new makeup there, even with a package. What is already booked stays.', 'اللي عليه علامة = مفيش تعويض جديد فيه، حتى لو معاه باقة. اللي اتحجز قبل كده يفضل.')}</p>
+            </details>
+          )}
           <div className="flex flex-wrap items-end gap-2">
             <label className="w-28 space-y-1 text-xs text-slate-600">{L('Without a package', 'من غير باقة')}<Input dir="ltr" type="number" inputMode="numeric" min={0} placeholder={L('no limit', 'من غير حد')} value={m.count ?? ''} onChange={(e) => setM({ ...m, count: e.target.value === '' ? null : Number(e.target.value) })} /></label>
             <label className="space-y-1 text-xs text-slate-600">{L('Every', 'كل')}<select className="h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm" value={m.per} onChange={(e) => setM({ ...m, per: e.target.value as 'MONTH' })}><option value="MONTH">{L('month', 'شهر')}</option><option value="LEVEL">{L('level', 'مستوى')}</option></select></label>

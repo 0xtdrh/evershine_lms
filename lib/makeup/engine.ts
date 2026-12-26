@@ -10,7 +10,7 @@ import { overlapsBy } from '@/lib/rooms/rules'
 import { groupWhere, type Places } from '@/lib/places/server'
 import { cleanFeatures, feature } from '@/lib/family-packages/rules'
 import { notifyFamilies, notifyUsers } from '@/lib/notifications/events'
-import { allowance, DEFAULT_MAKEUP, NO_TEXT, sortOptions, whyNot, type Allowance, type MakeupInput, type MakeupSettings, type Option } from './rules'
+import { allowance, allowedIn, DEFAULT_MAKEUP, NO_TEXT, sortOptions, whyNot, type Allowance, type MakeupInput, type MakeupSettings, type Option } from './rules'
 
 export class MakeupError extends Error { constructor(public code: string, message: string, public status = 409) { super(message) } }
 const KEY = 'makeup.settings'
@@ -39,7 +39,7 @@ export async function missedSessions(studentId: string) {
   const [settings, today] = [await makeupSettings(), cairoToday()]
   const rows = await prisma.enrollmentAttendanceRecord.findMany({
     where: { status: { in: ['ABSENT', 'EXCUSED'] }, attendanceDate: { gte: new Date(`${addDays(today, -Math.max(45, settings.daysBack))}T00:00:00Z`) }, studentEnrollment: { studentId, classSection: { kind: 'GROUP', levelId: { not: null } } } },
-    orderBy: { attendanceDate: 'desc' }, take: 20, select: { attendanceDate: true, status: true, studentEnrollment: { select: { classSection: { select: { id: true, className: true, sectionName: true, levelId: true } } } } },
+    orderBy: { attendanceDate: 'desc' }, take: 20, select: { attendanceDate: true, status: true, studentEnrollment: { select: { classSection: { select: { id: true, className: true, sectionName: true, levelId: true, campusId: true } } } } },
   })
   const booked = await prisma.makeupBooking.findMany({ where: { studentId } })
   const to = await prisma.classSection.findMany({ where: { id: { in: booked.map((b) => b.toGroupId) } }, select: { id: true, className: true, sectionName: true, campus: { select: { name: true } } } })
@@ -49,10 +49,10 @@ export async function missedSessions(studentId: string) {
     const g = r.studentEnrollment.classSection, date = r.attendanceDate.toISOString().slice(0, 10)
     if (!left.has(g.id)) left.set(g.id, await allowanceFor(studentId, g, settings))
     const b = booked.find((x) => x.fromGroupId === g.id && x.missedDate === date && x.status !== 'CANCELLED') ?? null, a = left.get(g.id)!, host = b && to.find((x) => x.id === b.toGroupId)
-    const no = whyNot({ settings, status: r.status, daysAgo: Math.round((Date.parse(today) - Date.parse(date)) / 86_400_000), booked: b?.status ?? null, left: a.left })
+    const no = whyNot({ settings: { ...settings, on: allowedIn(settings, g.campusId) }, status: r.status, daysAgo: Math.round((Date.parse(today) - Date.parse(date)) / 86_400_000), booked: b?.status ?? null, left: a.left })
     out.push({ groupId: g.id, group: label(g), date, status: r.status, allowance: a, no, noText: no ? NO_TEXT[no] : null, makeup: b ? { id: b.id, date: b.date, time: b.time, status: b.status, group: host ? label(host) : '', place: host?.campus.name ?? '' } : null })
   }
-  return { settings, sessions: out }
+  return { settings: { on: settings.on, familyBooks: settings.familyBooks }, sessions: out }
 }
 
 /** The sessions of other groups of the same level he may join in the next three weeks. */
@@ -60,9 +60,10 @@ export async function makeupOptions(studentId: string, fromGroupId: string, miss
   const from = await prisma.classSection.findUnique({ where: { id: fromGroupId }, select: { id: true, levelId: true, campusId: true, currentCycleNumber: true, campus: { select: { partnerId: true } } } })
   if (!from?.levelId) return []
   const today = cairoToday()
+  const { offPlaces } = await makeupSettings()
   const groups = await prisma.classSection.findMany({
     // the same lessons: the same level AND the same month of it; a partner's children stay in that partner's places
-    where: { levelId: from.levelId, id: only ? only.groupId : { not: from.id }, currentCycleNumber: from.currentCycleNumber, kind: 'GROUP', status: 'ACTIVE', isActive: true, unnamedHeadcount: null, campus: { partnerId: from.campus.partnerId } },
+    where: { levelId: from.levelId, id: only ? only.groupId : { not: from.id }, currentCycleNumber: from.currentCycleNumber, kind: 'GROUP', status: 'ACTIVE', isActive: true, unnamedHeadcount: null, campusId: { notIn: offPlaces }, campus: { partnerId: from.campus.partnerId } },
     select: { id: true, className: true, sectionName: true, sessionMinutes: true, campus: { select: { name: true } } }, take: 40,
   })
   const mineIds = (await prisma.studentEnrollment.findMany({ where: { studentId, status: { in: ['ACTIVE', 'AWAITING_PAYMENT'] as never[] }, classSection: { isActive: true, status: 'ACTIVE' } }, select: { classSectionId: true } })).map((e) => e.classSectionId)
